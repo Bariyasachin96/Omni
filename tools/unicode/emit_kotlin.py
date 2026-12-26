@@ -25,7 +25,14 @@ def parse(src, name):
     if not m:
         raise SystemExit("table not found: " + name)
     body = m.group(1)
-    rows = re.findall(r"\{\s*(0x[0-9A-Fa-f]+|\d+)\s*,\s*(0x[0-9A-Fa-f]+|\d+)\s*(?:,\s*(0x[0-9A-Fa-f]+|\d+)\s*)?\}", body)
+    # A NEGATIVE THIRD FIELD IS A VALUE, NOT A NON-MATCH (2026-12-26). kUniLowerDelta carries
+    # deltas that are negative (U+0130's lowercase is a shorter code point than itself), and the
+    # pattern below had no minus sign in it - so every row with a negative delta matched NOTHING and
+    # was dropped without a word: 68 of the header's 697 rows, 186 code points, including the
+    # Georgian Mtavruli block and the Greek capitals with psili. The native core had them and the
+    # Kotlin copy did not, and 180 code points lowercased differently because of it. A parser that
+    # silently skips what it does not understand is the same defect as a gate that measures nothing.
+    rows = re.findall(r"\{\s*(0x[0-9A-Fa-f]+|\d+)\s*,\s*(0x[0-9A-Fa-f]+|\d+)\s*(?:,\s*(-?(?:0x[0-9A-Fa-f]+|\d+))\s*)?\}", body)
     out = []
     for r in rows:
         lo = int(r[0], 0); hi = int(r[1], 0)
