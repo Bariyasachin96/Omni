@@ -3272,3 +3272,117 @@ FIFTY-SEVENTH SLICE (2026-12-26): the list, the names and the settings loaders i
   jahan per ham voice select karte hain ... us language ke liye"). The set of iso3 codes it is on for, kept as one
   comma-separated key and read into EasyVoiceTtsService.backupLangs, the static every reader uses (the
   settings-live-in-statics rule). Nothing stored means off for every language.
+
+FIFTY-EIGHTH SLICE (2026-12-26): the rest of LangStore.kt: the per-app keys, the list writers and the one ON path, 170
+comment lines out, 95 in, no code line touched.
+- ANNOUNCEMENTS FROM THE DEVELOPER (owner, 2026-12-16; Announcements.kt). The switch (on by default) is a static like
+  every other setting and is also written at once, because an arriving announcement may start a process that loaded no
+  settings; "applied" is what the topic was last brought to ("on", "off", or "" when nothing was applied yet), "asked"
+  that the notification permission was asked once, "installation" the Firebase installation id.
+- THE NEW DEFAULT HAS TO REACH A PHONE THAT ALREADY HAS A false (2026-12-25, bug 3). putFlags writes show_notification
+  on every persist, so any phone that has ever left a screen holds an explicit false written by the OLD default - and
+  `?: notificationDefaultOn()` never applies to it. On Android 17 that phone runs no foreground service and the
+  inbuilt voices stay silenced until someone finds the switch. The switch now records that the USER chose
+  (NOTIFICATION_CHOSEN_KEY), so a stored false without that marker is the old default rather than a decision, and the
+  new default applies once. A phone whose owner actually turned it off carries the marker and keeps their choice.
+- "Use dedicated engines" is loaded HERE, with every other setting, once per process (2026-12-16). It was read only by
+  the service's voice-list loader, and only when that list was still empty -- so a process a screen started (Easy
+  Voice not the phone's TTS, or the service not started yet) showed the switch OFF on Voice setup, and the first save
+  -- leaving any screen, the scan's publish -- wrote false over the stored true (putVoiceList writes it). A round-trip
+  test lost it in 10 of 20 such restarts; 0 now. AutoTTS reads it in its service only too (AutoTtsService:1421) and
+  carries the same hole.
+- Loaded ONCE per process. Every change goes to the static and the file together (the functions below), so the static
+  is never older than the file; reading the file again -- MainActivity and the service both call here -- could only
+  put an older copy over a newer one, or replace the objects a voice screen is editing.
+- PER-APP VOICE (owner, 2026-11-10): each chosen app keeps its OWN list of languages and each of those its own voice,
+  the same fields the main voice screen sets. While the app is in front, a language set up for it is read with the
+  app's voice; everything else uses the main setup unchanged. THE KEYS, AND NOWHERE ELSE (INVARIANTS #4b):
+  per_app_voice, per_app_list, app_<pkg>_langs, app_<pkg>_<iso3> = "<engine>#<locale>", and its _variant, _speed,
+  _volume, _pitch, _backup. An app or language taken off a list keeps its keys, so ticking it again brings its voices
+  back; only Delete configuration removes them. A LANGUAGE TICKED FOR AN APP STARTS WITH NOTHING OF ITS OWN (owner,
+  2026-11-11): no voice, *Default variant, every slider at 100 - the copy of the main setup is gone from the writer.
+  Its Add language and voice screens are the MAIN ones (owner, 2026-11-10), and a language ticked only for an app is
+  recognised while that app is in front. The three passes and their owners' words: CODE_NOTES, "per-app voice".
+  ========================================================================== One language's voice inside one app.
+  Mutable like LangEntry, because the voice screen moves the sliders live and Test must hear them; @Volatile because
+  the speaking path reads it with no lock.
+- The app's languages, exactly as listed (its own Add language screen). A language new to the app starts with nothing
+  of the app's own (no voice, *Default, sliders at 100); one ticked again gets back what was set for it in this app
+  before -- its keys survive unticking -- never the main setup.
+- What the voice screen set, to the file. Read from the object the static holds NOW, so it is always the one the
+  speaking path reads. `later`: queued, not waited for -- the speaking path's Backup TTS writes this way, as
+  setUpAlternative writes the main setup.
+- An app and everything set up for it, gone: off the list, and every key it has -- its language list and the voice of
+  every language it ever had, ticked now or not. Matched by those exact shapes, so another app whose package merely
+  starts the same way ("com.x" and "com.x_y") is untouched. THE SHAPES ARE A LIST, ONE LINE EACH (2026-12-23). The
+  first one-voice-per-app design's six keys (app_<pkg>_engine, _locale, _variant, _speed, _volume, _pitch) were
+  retired on 2026-11-10 and are no longer matched: nothing has written them since, and an install that still holds
+  them keeps three unused strings rather than losing a setting it can reach. A new shape is one line here. "[a-z]{3}"
+  is the language code as the settings key it: three letters, which is what every stored row and every engine uses
+  (IsoCodes.toIso3). A key whose code is any other length is not one this app wrote.
+- NO SCAN IN THIS PROCESS, NOTHING TO WRITE (2026-09-23). lastScanEngines is filled only by a finished scan, and four
+  screens persist in onPause without scanning -- Voice setup, Mode settings and Languages when Android restores the
+  process straight onto them, and the main screen when it is left before its scan ends. Writing then put "end" at
+  engine_0 and handed the running service an EMPTY engine list, so the next service start bound only the device
+  language's engine and every other engine -- Google on the owner's phone -- was never bound again. persistVoiceList
+  has always had this guard; this is the same one.
+- ONE READER FOR A LIST STORED AS NUMBERED KEYS (2026-12-23). The engine list and the voice list are stored the way
+  AutoTTS stored them - engine_0..n-1 with engine_n = "end", voice_0..n-1 with voice_n = "" - and four places parsed
+  that shape by hand: two for the engines (the service's startup list and EngineFinder's "everything we know"), two
+  for the voices (the service's list and the scan's keep-the-failed-engine's-voices step). Each had its own stop rule,
+  none had a bound, and one wrapped the loop in a catch that could only ever hide a mistake. This is the one parser.
+  It stops on a missing key or on the terminator (an empty value stops it too, so the voice list needs no separate
+  rule), and it never reads past `limit` entries, so a corrupt or hand-edited file cannot make a startup path loop.
+  The stored shape itself does not change: the keys are shared with every saved installation.
+- ONE COMMIT FOR ALL ROWS (owner, 2026-10-01). This was one synchronous disk write PER ROW -- dozens on a language
+  with many voices, on the main thread, on every Previous/Next. The only read below (the language's own key) happens
+  at index 0, before any write, so collecting the puts and committing once leaves the same file. THE STORED COPY IS
+  READ ONLY FOR THAT QUESTION, AND ONLY WHEN NO VOICE WAS PICKED (owner, 2026-11-20): a pick writes the key whatever
+  is stored, so the read is skipped then.
+- THE LANGUAGE'S OWN KEY IS WRITTEN ONLY ON A CHOICE (2026-09-23). This ran on every persist -- every onPause, every
+  Previous/Next -- so merely opening Voice setup wrote whatever row happened to be first over the configuration: in
+  Google mode the rows are Google's alone, so a language set up on any other engine was rewritten to Google; with
+  Google unread, the other way round. Now it is written when the user picked a voice here, or when nothing was stored
+  yet (the first-use default AutoTTS relies on). The order weight (the row's key -> its index) is still written every
+  time; it only sorts the list.
+- What the screens hold, to the file, in one write -- WITHOUT Voice setup's rows, and so with no read of the stored
+  copy. VOICE SETUP'S ROWS ARE WRITTEN BY VOICE SETUP ALONE (owner, 2026-11-20: "prasist all yah Baki Kyon Rakha").
+  currentVoiceRows describes the language last open on that screen and stays in memory after the screen is gone, and
+  this function used to write them on every call -- leaving the main screen, Languages and Mode settings, and the
+  scan's publish. So that language's voice was written again over any change made since: a "Delete configuration" made
+  after visiting the language came back at the next start (nothing stored -> the first-use default wrote row 0 again),
+  and, after a pick, a move by Invert TTS or by the scan (an uninstalled engine) was put back. The stored copy was
+  read on every call only for that rows' question. tools/verify/persist/run.sh, "after a visit".
+- ONE COMMIT, NOT SEVEN (owner, 2026-10-01). Every onPause, and every Previous/Next on Voice setup, made seven
+  synchronous disk writes on the main thread, one per part. The parts write disjoint keys in the same order into one
+  editor, and the one read among them (putVoiceRows's own key) is of a key none of the parts before it writes -- so
+  the file is the one the seven commits left (tools/verify/persist/run.sh).
+- QUEUED, NOT WAITED FOR (owner, 2026-11-20). Memory is the truth since the settings are read once per process; this
+  is its copy on disk. Every leave of four screens and every Previous/Next on Voice setup used to stand the main
+  thread still until the file was written (measured with DataStore 1.3.0: 1.0-1.5 ms with nothing changed, ~2.4 ms
+  with one value). The queue is one write at a time and in order, so nothing that reads the stored copy afterwards
+  (ensureList's rebuild, the scan's) reads it before this has landed. Stated: a process killed within milliseconds of
+  leaving a screen can lose that last change; the file itself is never torn (DataStore writes a temporary file and
+  renames it).
+- A content-equal list keeps the OBJECT the service already holds (owner, 2026-10-01). The service caches its parsed
+  voice list by identity (voiceEntries), so handing it a fresh but equal ArrayList on every onPause made the next
+  language switch re-split hundreds of entries.
+- ONE PLACE THAT TURNS A LANGUAGE BACK ON (2026-12-24). "A language is off" had TWO carriers: `disabled`, which the
+  Languages screen and the Home screen write, and the "Disable" sentinel in `enginePkg`, which the voice setup
+  screen's Disable row writes (VoiceRows). Every path that turned a language ON cleared `disabled` and nothing else -
+  so a language switched off from that row and then switched on anywhere else kept enginePkg = "Disable", and every
+  consumer returns early on that string (EasyVoiceTtsService 132, 1908, 4015, 4831), so it never spoke again. One
+  fact, one place: every ON path calls this, so a fourth ON path added later cannot forget the sentinel, which is the
+  failure mode that produced the bug.
+- The engine of a language: the FIRST entry with that code -- "Disable" when it is disabled -- or "" when there is
+  none; the built-in engine in Google mode. The header and the answer are logged; the walk that also logged every
+  language before the match is gone with the walk.
+- The three one-at-a-time slider accessors that stood here (speedFor, volumeFor, pitchFor) are gone (2026-12-25):
+  nothing called them, and voiceParamsFor below is the only reader of the sliders -- one lock for all three.
+  onIsLanguageAvailable / onIsValidVoiceName's question: an entry with that code that is not disabled.
+- What one language load needs, under ONE lock (owner, 2026-10-06: "double double ... ek hi bar mein"): available  =
+  isAvailable(raw) rawEngine  = engineFor(raw, modeInt) locale / engine / variant = voiceTargetFor(lang, modeInt)
+  `raw` is the code as the caller passed it, `lang` its iso3; they are usually the same string.
+- The voice a language loads with. Each part keeps its own rule: the engine is the FIRST entry with that iso3
+  ("Disable" if it is disabled), while locale and variant come from the first entry that also has a usable engine.
+  Order: locale, engine, variant.
