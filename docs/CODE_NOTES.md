@@ -1561,3 +1561,30 @@ reader would have gone looking for a reflection that is not there. What the bloc
   looks like the engine we asked for. What is left is the named state, said once per process, so a reader of the log
   knows the question was asked and could not be answered rather than inferring it from silence. Do not re-add the
   field thinking it was dropped by accident: it was removed, and this is the record.
+
+NINTH SLICE (same day): one block in `EngineFinder.kt`, 39 comment lines out, 11 in, no code line touched. The
+header over `EngineService` / `installedEngines`. What it said, kept here:
+- THE SYSTEM'S OWN LIST OF VOICE ENGINES, ASKED IN ONE PLACE (2026-09-24). Five places used to ask the package
+  manager "which apps are voice engines", each in its own way - three queryIntentServices with different flags and
+  four copies of `resolveService(...) != null`. They are these two functions now, shaped after AOSP's own TtsEngines
+  (the class behind TextToSpeech.getEngines(), which is PUBLIC API since API 14 - this comment said @hide until
+  2026-12-23, and that wrong belief is why the empty-list floor fell back to reading Settings.Secure instead of
+  asking the framework): an engine is an app with a service for TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE; its
+  name is that service's label; it is a system engine when its app is in the system image; and the intent filter's
+  priority ranks it.
+- ONE query, WITHOUT MATCH_DEFAULT_ONLY (owner, 2026-11-20: "jo bhi item mili hai sabhi fix kar do"). THE WIDTH
+  COMES FROM OMITTING MATCH_DEFAULT_ONLY, NOT FROM MATCH_ALL (audit, 2026-12-23): this comment used to credit
+  MATCH_ALL, and for a SERVICE query that flag is a no-op - it is read only for activities' browser candidates.
+  MATCH_ALL is still passed because it costs nothing and says the intent of the call, but nothing depends on it. It
+  replaced the union of three AutoTTS B0() calls - MATCH_ALL, GET_META_DATA and no flags - three binder calls to the
+  package manager each time. Read in AOSP (android-7.0.0_r1, android-10.0.0_r1 and main) before dropping two: a
+  service query is filtered by updateFlagsForResolve and the service resolver's isEnabledAndMatches /
+  PackageUserState.isMatch, which read the direct-boot, system-only, disabled, uninstalled, any-user,
+  known-packages and instant-app flags and nothing else; MATCH_ALL is read only for activities' browser candidates,
+  and GET_META_DATA only fills ServiceInfo.metaData, which nothing here reads. The three answered the same services
+  in the same order, and the first pass gave every label, system flag and priority (the later two only repeated
+  packages already seen). The order is the system's own resolution order - the scan walks engines in it, so it is
+  NOT re-sorted here.
+- The manifest's <queries> TTS_SERVICE intent makes every engine visible, in the background as well as the
+  foreground (QUERY_ALL_PACKAGES went on 2026-10-08: AOSP's AppsFilter matches that intent against each app's own
+  manifest, so no engine needs the Play-restricted permission).

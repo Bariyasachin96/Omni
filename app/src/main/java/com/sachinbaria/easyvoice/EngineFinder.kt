@@ -107,43 +107,15 @@ object EngineFinder {
     }
 
     // ==========================================================================
-    //  THE SYSTEM'S OWN LIST OF VOICE ENGINES, ASKED IN ONE PLACE (2026-09-24)
-    //
-    //  Five places used to ask the package manager "which apps are voice
-    //  engines" each in its own way -- three queryIntentServices with different
-    //  flags, and four copies of resolveService(...) != null. They are these two
-    //  functions now, shaped after AOSP's own TtsEngines (the class behind
-    //  TextToSpeech.getEngines(), which is PUBLIC API since API 14 -- this
-    //  comment said @hide until 2026-12-23, and that wrong belief is why the
-    //  empty-list floor below fell back to reading Settings.Secure instead of
-    //  asking the framework): an engine is an app with a
-    //  service for TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE; its name is
-    //  that service's label; it is a system engine when its app is in the system
-    //  image; and the intent filter's priority ranks it.
-    //
-    //  ONE query, WITHOUT MATCH_DEFAULT_ONLY (owner, 2026-11-20: "jo bhi item mili
-    //  hai sabhi fix kar do"). THE WIDTH COMES FROM OMITTING MATCH_DEFAULT_ONLY, NOT
-    //  FROM MATCH_ALL (audit, 2026-12-23): this comment used to credit MATCH_ALL, and
-    //  for a SERVICE query that flag is a no-op - the text further down says as much,
-    //  that it is read only for activities' browser candidates. MATCH_ALL is still
-    //  passed because it costs nothing and says the intent of the call, but nothing
-    //  here should be read as depending on it. It was the union of three AutoTTS's B0() makes -- MATCH_ALL,
-    //  GET_META_DATA and no flags -- three binder calls to the package manager
-    //  each time. Read in AOSP (android-7.0.0_r1, android-10.0.0_r1 and main)
-    //  before dropping two: a service query is filtered by updateFlagsForResolve
-    //  and the service resolver's isEnabledAndMatches / PackageUserState.isMatch,
-    //  which read the direct-boot, system-only, disabled, uninstalled, any-user,
-    //  known-packages and instant-app flags and nothing else -- MATCH_ALL is read
-    //  only for activities' browser candidates, and GET_META_DATA only fills
-    //  ServiceInfo.metaData, which nothing here reads. The three answered the same
-    //  services in the same order, and the first pass gave every label, system
-    //  flag and priority (the later two only repeated packages already seen).
-    //  The order is the system's own resolution order (the scan walks engines in
-    //  it, so it is NOT re-sorted here).
-    //  The manifest's <queries> TTS_SERVICE intent makes every engine visible,
-    //  in the background as well as the foreground (QUERY_ALL_PACKAGES went on
-    //  2026-10-08: AOSP's AppsFilter matches that intent against each app's own
-    //  manifest, so no engine needs the Play-restricted permission).
+    //  THE SYSTEM'S OWN LIST OF VOICE ENGINES, ASKED IN ONE PLACE (2026-09-24): an
+    //  engine is an app with a service for TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE,
+    //  its name is that service's label, it is a system engine when its app is in the
+    //  system image, and the filter's priority ranks it - AOSP's own TtsEngines shape.
+    //  ONE query, and its WIDTH COMES FROM OMITTING MATCH_DEFAULT_ONLY, NOT FROM
+    //  MATCH_ALL (a no-op for a service query). The order is the system's own and is
+    //  NOT re-sorted. What the five places it replaced did, why TextToSpeech.getEngines
+    //  being public matters, and the <queries> TTS_SERVICE entry: CODE_NOTES, "the
+    //  system's own list of engines".
     // ==========================================================================
     data class EngineService(val pkg: String, val label: String, val system: Boolean, val priority: Int)
     @JvmStatic
