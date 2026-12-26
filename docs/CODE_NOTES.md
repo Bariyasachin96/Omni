@@ -4180,3 +4180,56 @@ SIXTY-NINTH SLICE (2026-12-26): LanguagesActivity.kt: the heading, the row and t
   it. Both change here, so the two stay identical. "My languages" also says what the filter actually leaves on screen,
   which "Show selected" never did. (Owner asked for the accessibility attributes to be put right everywhere,
   2026-09-02.)
+
+SEVENTIETH SLICE (2026-12-26): PerAppScreens.kt: the per-app tab, the app list and the usage-access page, 83 comment
+lines out, 42 in, no code line touched.
+- PER-APP VOICE: ITS OWN TAB AND ITS OWN SCREENS (owner, 2026-11-10: "per app voice iske liye Hamen Ek alag sa hi tab
+  Rakhna chahie aur alag Sahi setup ... add application ka button ... jaise ki language ki list khulati Hai vaise ki
+  vaise Hi Ek application ki list ... chuni Hui app ke andar Jaenge to add language iska Ek button ... more action
+  button ke sath ... TTS select karo ... variant select karo ... slider"). The same shape as the main setup, one level
+  down -- and since the second pass the same SCREENS (owner, same day: "extra screen banane ki jarurat Kyon Padi ...
+  add language per click karta hun to ... Puri list aani chahie ... voice setup wali Jo screen Hai vaise hi aani
+  chahie ... sare option Sab Kuchh"): Per-app voice tab      the switch, usage access, the chosen apps
+  (ConfigurationScreen's list), Add app Add app (AppsActivity) every launchable app, ticked like Languages an app
+  (AppConfig...)  its languages with their voices and the same More actions as a language, Add language its Add
+  language       LanguagesActivity with the app: the main Add language screen, every language, the app's ticks a
+  language             VoiceSetupActivity with the app: the main voice screen, every option, the app's voice The
+  speaking side is EasyVoiceTtsService.onSynthesizeTextImpl (appSetup, appChunkVoices); the storage is LangStore's
+  per-app block. Which app is in front is read on the phone only (UsageStatsManager, the user's own Usage Access
+  grant), and only while the switch is on. ==========================================================================
+- The user's launchable apps for the Add app list, as (package, label), sorted by label. Made visible by the
+  manifest's MAIN/LAUNCHER <queries>, the documented alternative to QUERY_ALL_PACKAGES. Easy Voice itself is left out.
+  It reads every app's label, i.e. every app's resources: on a slow phone that takes seconds, so AppsScreen runs it
+  OFF the main thread (2026-11-11; it ran in composition, and the screen stood still until it was done). KEPT IN
+  MEMORY (owner, 2026-11-19: "Ram mein le jaane layak"): the list and every app's name are read once per process, for
+  the phone language they were read in, and forgotten when any app is installed, updated or removed (AppNames.forget,
+  from EngineFinder's package receiver, which lives as long as the process). Add app showed "Reading the apps on this
+  phone" on every open, and the App configuration tab read each configured app's name again on every refresh.
+- ONE CALL, THE ONE THAT EXISTS ON EVERY LEVEL THIS APP INSTALLS ON (2026-12-23). This used to branch at API 33 for
+  the ResolveInfoFlags form, on the belief that the int form was deprecated there. It is not: read in AOSP's
+  PackageManager.java (refs/heads/main), neither queryIntentActivities(Intent, int) nor getApplicationInfo(String,
+  int) carries @Deprecated, and the flags form's own javadoc says what it is for - "use queryIntentActivities(Intent,
+  ResolveInfoFlags) when long flags are needed". Flags 0 is not a long flag, and the same int call with no suppression
+  already compiled in this module (EngineFinder.isInstalled, ConfigurationScreen's resolveActivity), which is what
+  settled it. So the branch and its two helpers are gone rather than kept beside a call that never needed them.
+- The switch, usage access while it is missing, and the chosen apps -- the Configuration tab's own list, one row per
+  app, its languages under its name. Tapping an app opens its setup; More actions deletes it or takes it off. USAGE
+  ACCESS OPENS EASY VOICE'S OWN PAGE, NOT THE LIST (owner, 2026-11-12: "Puri app ki list khulati hai ... mujhe aisa
+  Nahin chahie Direct Access"). Read in AOSP's Settings, not assumed: its manifest has TWO activities for
+  android.settings.USAGE_ACCESS_SETTINGS -- Settings$UsageAccessSettingsActivity (no <data>: the list of every app
+  that asks for usage access) and, since Android 10 (in android-10.0.0_r1, still in main),
+  Settings$AppUsageAccessSettings- Activity with <data android:scheme="package"/>, whose fragment is
+  UsageAccessDetails: that one app's switch. AppInfoBase.retrieveAppEntry takes the package from
+  intent.getData().getSchemeSpecificPart(). An intent with data cannot match a filter that has no <data>
+  (IntentFilter.matchData), so on Android 7-9, or a maker's Settings without that page, the first start throws
+  ActivityNotFoundException and the list opens as before. Starting an activity is not limited by package visibility,
+  so no <queries> entry is needed. False when neither page could be opened.
+- THE SWITCH ASKS FOR USAGE ACCESS ITSELF (owner, 2026-11-19: "switch chalu karne ke time per hi a Jana chahie ...
+  alag se button aur alag se yah thoda time kharab karta hai"). Android has no dialog for this permission:
+  PACKAGE_USAGE_STATS is signature|privileged|development|appop|retailDemo (frameworks/base
+  core/res/AndroidManifest.xml, main: "device can grant permission through the Settings application"), so its page IS
+  the request. Turning the switch on without access opens Easy Voice's own page at once. When the screen comes back
+  (ON_RESUME: back from that page, or the app opened again) with the switch on and no access, the switch is turned off
+  and a short message says why: a switch that says On while nothing can work would tell a screen reader the wrong
+  thing. ON_RESUME, not modeRefresh: a scan can finish while the page is in front, and that must not turn the switch
+  off under the user.
