@@ -1969,3 +1969,35 @@ touched.
   laid-out width, which is a TextMeasurer cache hit. Baselines are published so Material layouts that align on them
   still can.
 - USE IT ONLY INSIDE A CONTROL THAT CARRIES THE SAME WORDS AS ITS NAME. Text that nothing else speaks must stay a Text.
+
+TWENTY-FIFTH SLICE (2026-12-26): the "role and the non-TalkBack reader" record in `ComposeTheme.kt`, 59 comment lines
+out, 10 in, no code line touched. It says of itself "KEEP THE FINDINGS, so this is not rediscovered a third time", so
+all five are here in full.
+- `EvRoleClass` used to live here. It is gone, and so is the last `accessibilityClassName` in the app, because the
+  owner asked for the UI to rest on the library alone ("apne haath se kuchh bhi nahin") and because the one place it
+  survived was describing a list row as a button. That row is a list item now and says so through
+  `collectionItemInfo`, which is the library's own way of naming what it is. See ConfigurationScreen.kt.
+- 1. The delegate applies a Role only under `if (semanticsNode.isFake || semanticsNode.replacedChildren.isEmpty())`,
+  and it does so before `accessibilityClassName`, which is applied last and UNGATED
+  (AndroidComposeViewAccessibilityDelegateCompat, the role block and the final AccessibilityClassName let). Every
+  merged control with a text child fails that gate, so its role goes to a FAKE ROLE CHILD (SemanticsNode.emitFakeNodes,
+  guarded by unmergedChildren.isNotEmpty()) which the service receives as its own virtual node. TalkBack walks those
+  children; a reader that inspects only the focused node does not.
+- 2. So putting accessibilityClassName on a node that ALSO has a Role states the role TWICE. The owner heard exactly
+  that on 2026-09-03: "button button", and the dropdown twice. Never do it again.
+- 3. An IconButton is the case that already works everywhere, and why is worth knowing: Icon(contentDescription =
+  null) adds NO semantics modifier, so the button has no semantics children, replacedChildren is empty, the gate
+  PASSES and info.className = "android.widget.Button" lands on the real node. One source, every reader.
+- 4. What is still not reachable, checked rather than assumed: there is no roleDescription semantics API - in the
+  version the BOM pins, SemanticsPropertiesAndroid has exactly three members (AccessibilityClassName,
+  CredentialRequest @RequiresApi 34, TestTagsAsResourceId; compose ui api/1.12.0-beta01.txt), and a TAB is announced
+  by Compose with roleDescription = "Tab" and no class name at all, so on a non-TalkBack reader the tab role cannot be
+  reached from this app (android.app.ActionBar$Tab was tried and the owner's second reader does not recognise it); the
+  fake child cannot be suppressed, because Compose has no API to unset a Role a Material component already set; and
+  `clearAndSetSemantics` passed to a component as its modifier is NOT the way in - LayoutNode.calculateSemantics
+  Configuration walks tailToHead and a clearing node RESETS the config, and our modifier is at the head, so it would
+  wipe the component's own onClick, role and disabled state. That is the bug that once made the Configuration rows
+  unopenable.
+- 5. The one shape that DOES put the role on the focused node for every reader is clearing the node and declaring
+  role, state and click again by hand. That was shipped as `evControl` on 2026-09-04 and removed on 2026-09-29,
+  because the owner wants those three from the components, not written by us.
