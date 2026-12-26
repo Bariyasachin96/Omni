@@ -17,10 +17,10 @@
 # list that assertion reads, and it is a migration queue rather than a permission: every entry is a harness that should
 # eventually state its own verdict, and the four shapes below say how far away it is.
 #
-# 50 ON 2026-12-26, COUNTED FROM THIS FILE: 40 a, 5 b, 1 c, 4 d. The 67 that stood here before was already wrong when
+# 49 ON 2026-12-26, COUNTED FROM THIS FILE: 40 a, 4 b, 1 c, 4 d. The 67 that stood here before was already wrong when
 # it was written - the file held 53 rows - and the per-shape figures had drifted too, which is the same lesson twice:
 # the count is taken from this file, not from memory, and a shape that is wrong here is a defect. The three rows that
-# left today are normalizer, autottslog and speechtext, each stating its own verdict now; the notes under the shapes say
+# left today are normalizer, autottslog, speechtext and latency, each stating its own verdict now; the notes under the shapes say
 # why. Earlier removals, one per
 # change that touched a harness: pipersplitload (patch 181), scanblob (184), allscripts (190), registernatives (205),
 # audioemit's verdict before them. speechtext left in the re-point that made its subject the app's Kotlin chunker: its
@@ -33,7 +33,8 @@
 #   c  prints ONLY its failure, so a green prints nothing at all - the worst of the four, and the first to be migrated,
 #      because on a passing run there is nothing to read. 1 of them.
 #   a  a per-check ok/fail line and exits on the first failure, so the verdict is the exit code. One line each. 40.
-#   b  a count line that is not called a verdict; the figure exists and needs naming. 5. autottslog left this shape on
+#   b  a count line that is not called a verdict; the figure exists and needs naming. 4. latency left it on 2026-12-26
+#      (it prints texts, chunks, fields and differ now); autottslog left this shape on
 #      2026-12-26: it states texts, chunks, differ and structural, and it holds the Kotlin port against a recording of
 #      the core rather than linking the core.
 #   d  reports a number and nothing else - the dump-and-compare harnesses. Exempt permanently: they report the thing, and
@@ -59,7 +60,6 @@ keybytes	a	# EV_NEG=bigchunk|norefuse breaks the copy (must FAIL)
 knownengines	a	fun check(what: String, ok: Boolean) { if (!ok) { println("FAIL " + what); bad++ } }
 knownvoice	a	if (bad != 0) { println("FAIL"); kotlin.system.exitProcess(1) }
 langnames	a	println(if (ok) "ALL PASS" else "FAILED")
-latency	b	return duration<double, std::milli>(steady_clock::now().time_since_epoch()).count();
 localespans	a	if (newBad > 0) { println("FAIL"); kotlin.system.exitProcess(1) }
 modegold	a	echo "FAIL: the decisions changed"
 modekeep	a	else { failures++; println(" FAIL $what -> mode $got, wanted $want") }

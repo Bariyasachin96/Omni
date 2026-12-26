@@ -1,0 +1,18 @@
+# THE LATENCY HARNESS'S REFERENCE: WHAT THE TREE'S C++ CORE ANSWERED, AND WHAT IS IN IT.
+# Regenerate with tools/verify/latency/record.sh while the core still exists; do not edit.
+# The .gz is a gzip of this header, then the core's own lines, one field per line.
+arm	tree-core (the C++ core in this tree at the app commit below, through its own JNI entry points)
+subject	the Kotlin port: PortDirect.records and PortDirect.foldAndSpans
+app-commit	d341bb5372061141ab951f8dea5a3e06fb5ee113
+core	tts_engine_core.cpp	e2570b480c5db848eb5a95ebd64a2f16a0f392008a094000ff068480dc76d69f
+cld2-commit	b56fa78a2fe44ac2851bae5bf4f4693a0644da7b
+texts	3bd3f093314d89220b128191ac0dd280c7adc9a1d41b6624f1744e5cdd914f72
+recorder	record.sh 26b521b42f5b65e90f46cc94d619fe7ff97bc20db2f5dd1f3d2d1386d01ebd38 record.cpp 0fedda413c4d497d273e69b4a61f629def63209d2a88d9d222a8942fe6d5eee8
+settings	reading eng guj mix / 0 0 0 1 0 1 1 1 <detect> 0; hints en gu hi mr; detectOk eng guj hin mar; iso map 16 pairs
+sequence	per text: S (detect off), D (foldAndDetect per chunk), O (detect on); one warm-up pass first, discarded
+lines	7286
+raw-bytes	129032
+gz-bytes	3760
+rows-sha256	1ca42473cb0e93c896b107df2f8410309c2df905fecea0b36b6337ac5081279a
+gz-sha256	15504260c86605eed980bc023d1d27de2311eef37449f3ad3f8132da7f0b170f
+recorded-twice	byte-identical

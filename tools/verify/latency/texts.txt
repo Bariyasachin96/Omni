@@ -1,0 +1,13 @@
+# THE TEXTS THIS HARNESS TIMES, one paragraph per line (2026-12-26).
+#
+# Gujarati, Hindi and Marathi, each with a Latin name and a Latin acronym inside it --
+# the shape the owner described when he reported the wait: three languages in one
+# message, and a 25-to-30 paragraph text. The text for N paragraphs is these three
+# repeated in that order, joined with a blank line, which is what record.cpp and
+# Driver.kt both build from this file -- one file, so the two sides cannot drift.
+#
+# These are the paragraphs the C++ harness carried as \xE0... escapes; the escapes are
+# decoded here so a reader can see what is being read aloud. Nothing else changed.
+આ મીટિંગનો ઉદ્દેશ્ય Rinkesh Patel સાથે BRTS સંબંધિત મુદ્દાઓ ચર્ચવાનો છે.
+यह बैठक का उद्देश्य Meet Choudhary के साथ हाल के मुद्दों पर चर्चा करना है.
+ही बैठक आयोजित करण्याचा उद्देश Sachin Bariya यांनी सांगितलेल्या मुद्द्यांवर आहे.

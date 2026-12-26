@@ -1,3 +1,35 @@
+# THE LATENCY HARNESS TIMES THE KOTLIN NOW, AND STILL MEANS WHAT IT MEANT (2026-12-26)
+
+`tools/verify/latency` measured the work that must finish before the first word can be spoken, by linking
+the REAL `tts_engine_core.cpp` with CLD2 and a JVM. The core is on its way out, so the harness now times the
+PORT, through `PortDirect` - the seam the service itself reads through - and holds the port's answers against
+what the core answered for the same texts. The two sides, in one sentence: **our
+`PortDirect.records` + `PortDirect.foldAndSpans` against the C++ core's recorded answers, pinned at
+`tools/verify/latency/reference/latency.record.gz`** (recorded from `tts_engine_core.cpp` at app `d341bb53`,
+core sha256 `e2570b48`, CLD2 `b56fa78a`; the file's header carries all three and the harness prints them).
+
+- **The reference is a recording of the CORE, never of the port.** `record.sh` writes it while the C++ still
+  exists (the same shape as `oldnew/record.sh`), records twice and requires the two byte-identical. Nothing
+  in the harness records an answer from the Kotlin and compares the Kotlin to it: that harness could only
+  ever print a green. A missing reference is a FAIL, never a skip.
+- **The comparison is what keeps the number comparable.** A latency figure whose subject changed is not the
+  old figure. So every run holds the chunk list, each chunk's fold and spans, and the whole `processDirect`
+  record array against the recording -- 7,254 fields over 8 texts, `differ=0` -- and prints FAIL instead of a
+  table when they differ. The subject changed; the work did not.
+- **What the number is.** Kotlin on a desktop JVM (HotSpot), warmed by one untimed pass, the smallest of seven
+  timed passes; NOT the old C++ -O2 figure and not a device figure (that is `ttslatency`, which needs a
+  phone). Measured here: 60 paragraphs, 161 chunks -- segment 0.8-1.6 ms, detect 2.3-2.6 ms, total 3.4-4.0 ms,
+  one call 1.9-2.4 ms. The C++ said 0.6 / 2.6 / 3.3. **The finding survives the port: chunking and detection
+  are milliseconds, so they are not the delay the owner feels.**
+- **`sources.py --no-core`.** The list still comes from `CMakeLists.txt`, but the harness names our own core
+  out of it instead of `grep -v tts_engine_core`-ing the output: a harness that measures the Kotlin against
+  that core must never link it, and a grep by name stops excluding anything the day the list changes shape.
+  The default output is byte-identical for every other caller.
+- **Negatives, both run:** `EV_NEG=ref` alters one expected value in a copy of the reference -> FAIL naming
+  `p1/D`; `EV_NEG=port` writes the record's retired kind field as "1" -> FAIL, 724 fields, 16 texts named.
+- `tools/verify/latency/main.cpp` is deleted: it was the C++ timing probe and its subject is gone. The
+  harness's only native code is `bridge/cld2_bridge.cpp` + CLD2, the library the phone uses.
+
 # THE SPEECHTEXT HARNESS NOW TESTS OUR KOTLIN CHUNKER, NOT THE C++ IT WAS PORTED FROM (2026-12-26)
 
 `tools/verify/speechtext` measured what Hindi and English sound like through the Piper path by slicing
