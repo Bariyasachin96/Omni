@@ -50,6 +50,11 @@ on:
         description: 'One API level only, e.g. 36. Blank runs every level this workflow runs.'
         required: false
         default: ''
+      t0_repeat_count:
+        description: 'Additional t0-only samples after clearing app data each time (same APK and emulator).'
+        type: choice
+        options: ['0', '3', '5']
+        default: '0'
 
 permissions:
   contents: read
@@ -436,6 +441,8 @@ jobs:
       # for as long as the audio lasts: with audio off there is nothing to prove.
       - name: Boot the emulator and make Piper speak
         id: speak
+        env:
+          PIPER_T0_REPEATS: ${{ inputs.t0_repeat_count || '0' }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
@@ -487,7 +494,7 @@ jobs:
         if: always()
         run: |
           api=${{ matrix.api }}
-          if grep -qE '^OK \([0-9]+ tests?\)' instrument-api$api.log 2>/dev/null; then
+          if [ "$(cat exit-api$api.txt 2>/dev/null)" = 0 ] && grep -qE '^OK \([0-9]+ tests?\)' instrument-api$api.log 2>/dev/null; then
             verdict=pass
           else
             verdict=fail
@@ -516,6 +523,10 @@ jobs:
                   out.update(json.load(open(path)))
               except Exception as exc:
                   out["result_error"] = str(exc)
+          repeats = f"t0-repeat-api{api}/spread.json"
+          if os.path.exists(repeats):
+              with open(repeats) as data:
+                  out["t0_repeats"] = json.load(data)
           log = f"instrument-api{api}.log"
           if os.path.exists(log):
               out["instrument_tail"] = open(log, errors="replace").read()[-4000:]
@@ -534,6 +545,7 @@ jobs:
             audio-flinger-api${{ matrix.api }}.txt
             result-api${{ matrix.api }}.json
             exit-api${{ matrix.api }}.txt
+            t0-repeat-api${{ matrix.api }}/
           retention-days: 14
           if-no-files-found: warn
 

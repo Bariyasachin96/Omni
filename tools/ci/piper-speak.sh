@@ -202,4 +202,74 @@ if [ "$preseed" = "ok" ] && [ "$fetch_lang" != "0" ]; then
   exit 1
 fi
 
+
+# Sample the first-run callback on the same APK, without rerunning the long Piper suite.
+# Each sample clears the app and test package data and uses its own log; the wrapped
+# engine and the emulator are reused, so these are fresh app starts, not fresh boots.
+repeats=${PIPER_T0_REPEATS:-0}
+case "$repeats" in
+  0|3|5) ;;
+  *) echo "::error::invalid t0 repeat count (expected 0, 3 or 5)"; echo 1 > "exit-api$api.txt"; exit 1 ;;
+esac
+if [ "$repeats" -ne 0 ]; then
+  out="t0-repeat-api$api"
+  mkdir -p "$out"
+  for ((i=1; i<=repeats; i++)); do
+    sample="$out/sample-$i"
+    # Never measure if the reset failed or if a stale log could be read as this sample.
+    if adb shell pm clear com.sachinbaria.easyvoice.test > "$sample.reset" 2>&1 &&
+       grep -qx 'Success' <(tr -d '\r' < "$sample.reset") &&
+       adb shell pm clear com.sachinbaria.easyvoice >> "$sample.reset" 2>&1 &&
+       [ "$(tr -d '\r' < "$sample.reset" | grep -cx 'Success')" = 2 ] && adb logcat -c; then
+      timeout 240s adb shell am instrument -w -r -e evPiperSpeak 1 \
+        -e class 'com.sachinbaria.easyvoice.PiperSpeakTest#t0_aFreshInstallServesAClient' "$runner" \
+        > "$sample.instrument.log" 2>&1
+      echo "$?" > "$sample.exit"
+      adb logcat -d -v time > "$sample.logcat.txt"
+      echo "$?" > "$sample.logcat.exit"
+    else
+      echo 'App/test reset or log clear failed; no fresh sample taken' >> "$sample.reset"
+    fi
+  done
+  python3 - "$out" "$repeats" <<'REPEATS'
+import collections, json, pathlib, re, sys
+out, count = pathlib.Path(sys.argv[1]), int(sys.argv[2])
+pattern = re.compile(r"a fresh install, no screen ever opened, PLAYBACK client: onStart=(true|false), done=(true|false), error=(null|-?\d+), languages in the list when it ran=(\d+)")
+def read(path):
+    return path.read_text(errors="replace") if path.exists() else ""
+rows, spread = [], collections.Counter()
+for i in range(1, count + 1):
+    stem = f"sample-{i}"
+    status = read(out / f"{stem}.exit").strip()
+    log_status = read(out / f"{stem}.logcat.exit").strip()
+    lines = read(out / f"{stem}.logcat.txt").splitlines()
+    results = [m.groups() for line in lines if re.search(r" I/PIPER-EMULATOR\(", line)
+               if (m := pattern.search(line))]
+    instrument = read(out / f"{stem}.instrument.log")
+    one_test_passed = bool(re.search(r"^OK \(1 test\)\s*$", instrument, re.M))
+    row = {"sample": i, "instrument_status": status or None, "logcat_status": log_status or None}
+    if status in ("", "124") or log_status != "0" or len(results) != 1:
+        label, passed = "unmeasured", False
+    else:
+        start, done, error, languages = results[0]
+        label = f"onStart={start}, done={done}, error={error}"
+        passed = status == "0" and one_test_passed and (start, done, error) == ("true", "true", "null")
+        row.update(onStart=start == "true", done=done == "true", error=None if error == "null" else int(error), languages=int(languages))
+    row.update(outcome=label, passed=passed)
+    spread[label] += 1
+    rows.append(row)
+report = {"requested": count, "passed": sum(row["passed"] for row in rows), "spread": dict(spread), "samples": rows}
+(out / "spread.json").write_text(json.dumps(report, indent=2) + "\n")
+print(f"t0 fresh-app repeats: {report['passed']}/{count} passed; " + "; ".join(f"{n} x {k}" for k, n in spread.items()))
+sys.exit(0 if report["passed"] == count else 1)
+REPEATS
+  repeat_status=$?
+  { echo "### API $api: t0 repeat spread"; echo '```'; cat "$out/spread.json"; echo '```'; } >> "$summary"
+  if [ "$repeat_status" -ne 0 ]; then
+    echo "::error::t0 repeat series failed or did not measure every sample on API $api; see the repeat spread and sample logs"
+    if [ "$status" -eq 0 ]; then status=1; fi
+    echo "$status" > "exit-api$api.txt"
+  fi
+fi
+
 exit "$status"
