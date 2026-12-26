@@ -3119,6 +3119,38 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         try { LangStore.prefs(applicationContext)[
                             androidx.datastore.preferences.core.booleanPreferencesKey(asked + "_disabled")]?.toString() ?: "absent" }
                         catch (_: Throwable) { "unreadable" }))
+                // WHICH ENTRIES DISAGREE WITH THE STORE (2026-12-26). The line above says what the asked
+                // language's entry holds; this says whether the LIST is the list the store describes. Two
+                // candidates remain: the entry the client is asked about is not the entry that made the count,
+                // or `disabled` moved on an attached entry without the setter. A mismatch names the second; a
+                // list whose entries all agree names the first. A missing flag reads as ENABLED here, exactly
+                // as LangStore.kt:341 reads it, so this compares the same two values the loader does.
+                try {
+                    val storedFlags = LangStore.prefs(applicationContext)
+                    val bad = StringBuilder()
+                    var badCount = 0
+                    val total = synchronized(LangStore.languages) {
+                        for (e in LangStore.languages) {
+                            val onDisk = storedFlags[
+                                androidx.datastore.preferences.core.booleanPreferencesKey(e.iso3 + "_disabled")]
+                            val storeCleared = onDisk ?: false
+                            if (e.disabled != storeCleared) {
+                                badCount++
+                                if (bad.length < 400) {
+                                    if (bad.isNotEmpty()) bad.append(' ')
+                                    bad.append(e.iso3).append("(entry=").append(e.disabled)
+                                        .append(",store=").append(if (onDisk == null) "absent" else onDisk.toString())
+                                        .append(')')
+                                }
+                            }
+                        }
+                        LangStore.languages.size
+                    }
+                    EasyVoiceLogger.info(EasyVoiceLogger.TAG, "entries that disagree with the store: " +
+                        badCount + " of " + total + " [" + bad + "]")
+                } catch (ex: Throwable) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "the disagreement dump failed: " + ex.toString())
+                }
             }
             val result = if (ownClient) TextToSpeech.LANG_NOT_SUPPORTED
                 else if (plan.available) TextToSpeech.LANG_AVAILABLE else TextToSpeech.LANG_NOT_SUPPORTED
