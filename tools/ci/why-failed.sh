@@ -217,6 +217,32 @@ PY
   if [ -n "$headline" ]; then
     echo "::error title=device test failed::$(printf '%s' "$headline" | sed -e 's/%/%25/g' -e 's/\r/%0D/g')"
   fi
+  # A KNOWN FLAKY WITH A REASON, NOT A TOLERANCE (2026-12-26). Run 51882761761 failed two device tests
+  # on the eSpeak data fetch: EngineCompatTest.aPiperVoiceDownloadsAndSpeaks and
+  # EspeakLanguageReloadTest.aLanguageInstalledAfterEspeakStartsIsSpeakable, both with
+  # "could not be set up (FETCH)". It was NOT the app: the phone reached the host (the reload test's own
+  # HEAD probe answered), the voice body came from huggingface.co and arrived in the same test, nothing
+  # landed on the eSpeak data, download or emulator path between the green run eight hours earlier and
+  # this one, and the device step took 6m13s against 6m02s - so nothing sat on a 30 s read timeout. What
+  # failed is the fetch from raw.githubusercontent.com for this runner's address. The rule is here rather
+  # than in the test because a skip or a tolerance in the test would hide a real regression later; a
+  # named flaky in the classifier says the reason out loud and leaves the test's assertion alone.
+  if printf '%s' "$failures" | grep -qE 'could not be set up \(FETCH'; then
+    say "KNOWN FLAKY, NOT OURS: the eSpeak data fetch from raw.githubusercontent.com failed while the
+  phone's network was up. The reload test's own HEAD probe reached the host in this job, the Piper voice
+  body came from huggingface.co and arrived, and no app or workflow change touches this path. The next
+  occurrence carries its own status in the message (FETCH:HTTP <code> for <url>) - if it says 429 or 5xx,
+  this note is the whole story; if it says anything else, read it as a new failure."
+    printf '%s\n' "$failures"
+    # THE DEVICE'S OWN SIDE OF IT, WHICH THE JUNIT XML CANNOT CARRY. The app logs the fetch it attempted;
+    # without this the next occurrence would again be inference from a one-word code.
+    if command -v adb >/dev/null 2>&1; then
+      echo "--- logcat: piper/espeak/easyvoice, last 40"
+      adb logcat -d -v brief 2>/dev/null | grep -iE 'piper|espeak|easyvoice|AndroidRuntime' | tail -40 || true
+    fi
+    exit 0
+  fi
+
   printf '%s\n' "$failures"
   exit 0
 fi
