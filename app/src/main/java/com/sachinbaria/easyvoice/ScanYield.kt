@@ -4,37 +4,20 @@ package com.sachinbaria.easyvoice
 //  A BACKGROUND SCAN READS AN ENGINE ONLY WHILE NOTHING IS BEING SPOKEN
 //  (owner, 2026-10-07: "logically ... performance bahut hi fast").
 //
-//  The scan the service runs on its own -- once per process start, on a TTS
-//  package change, when the app's screens close -- asks every engine for its
-//  whole voice set. That is the most expensive call an engine answers, and
-//  right after a cold start it landed while the screen reader's first
-//  utterances were being synthesised by the same engines.
-//
-//  The order is decided by what each piece of work is FOR: speech is what the
-//  user is waiting for, the scan is bookkeeping nobody is waiting for. So a
-//  background scan's walk takes its next engine only when no utterance is in
-//  flight; otherwise that step is parked and is run by the event that frees
-//  the engines -- an utterance ending (EasyVoiceTtsService, the end of
-//  onSynthesizeText). No clock decides anything here.
-//
-//  The scan's own 180 s watchdog bounds a walk that is STUCK, and a walk that
-//  is waiting for speech to end is not stuck, so the watchdog counts walking
-//  time only: it is taken down while a step is parked and put back with what
-//  was left when the step runs.
-//
-//  Since 2026-11-19 there is ONE scan (EngineFinder.runScan) and no "user's
-//  scan", and whether it yields is asked at every step (yieldToSpeech is a
-//  question, not a fixed answer): it yields only while memory already holds a
-//  scan result. With nothing in memory -- a first run -- the scanning page and
-//  the voices the speaking path sets from memory are both waiting for exactly
-//  this scan, so it does not yield; once a result is in memory (applied, or
-//  the saved one restored) it does. The answer only ever goes from "no" to
-//  "yes", so a parked step never has to be called back. The overlap left is at
-//  most ONE engine read -- one that started in a gap between two utterances; a
-//  read in flight cannot be taken back.
-//
-//  Pure Kotlin on purpose: tools/verify/scanyield/run.sh compiles this very
-//  file against a virtual clock.
+//  The scan asks every engine for its whole voice set - the most expensive call
+//  an engine answers - and after a cold start that landed while the reader's
+//  first utterances were being synthesised by the same engines. Speech is what
+//  the user waits for; the scan is bookkeeping nobody waits for. So the walk
+//  takes its next engine only when no utterance is in flight, and a parked step
+//  is run by the event that frees the engines - an utterance ending. NO CLOCK
+//  DECIDES ANYTHING HERE, and the 180 s watchdog counts walking time only.
+//  Since 2026-11-19 there is ONE scan, and yieldToSpeech is a QUESTION asked at
+//  every step: it yields only while memory already holds a scan result (a first
+//  run's page and voices are waiting for exactly this scan), and the answer only
+//  goes "no" -> "yes", so a parked step is never called back. The overlap left is
+//  one engine read already in flight.
+//  Pure Kotlin on purpose: tools/verify/scanyield/run.sh compiles this file
+//  against a virtual clock. The account: CODE_NOTES, "a scan waits for silence".
 // ==========================================================================
 class ScanYield(
     private val yieldToSpeech: () -> Boolean,
