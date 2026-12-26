@@ -116,6 +116,47 @@ jobs:
         timeout-minutes: 15
         run: bash tools/ci/espeak.sh
 
+      # THE DEPENDENCY STORE AND THE DISTRIBUTION, KEPT BETWEEN RUNS (2026-12-26). setup-gradle's own cache is
+      # off in the step below and must stay off: it writes only on the default branch, so on a feature branch it
+      # would never be written and never be found. That reason does not apply to actions/cache, which works on any
+      # branch - so this is the branch-safe equivalent.
+      #
+      # IT IS AN EXPERIMENT WITH A REMOVAL CONDITION, NOT A FIX. The two measuring steps below print the size and
+      # file count of the dependency store when the job starts and when the build has finished. They print it as
+      # an ::notice::, so the number shows up in the run's annotation block and can be read without a signed-in
+      # session - a measurement nobody outside the organisation can read is a measurement we do not have. The FIRST run of
+      # this patch is the cold measurement (nothing to restore, so the start line is small and the end line is
+      # the whole graph); the SECOND run is the test, and its start line has to be close to the first run's end
+      # line. If the second run still downloads the graph, this step comes straight back out - a cache that misses
+      # is worse than no cache, because it looks like it should work.
+      #
+      # WHAT IS CACHED IS NARROWER THAN ~/.gradle/caches ON PURPOSE: modules-2 is the downloaded dependency store
+      # and wrapper/dists is the Gradle distribution - both immutable. fileHashes, journal-1 and build-cache-1 are
+      # NOT cached: they carry up-to-date and task-outcome state from whatever tree wrote them, and a compile gate
+      # must not inherit a verdict about sources it has not seen.
+      #
+      # The key follows the files that decide the dependency graph, and restore-keys lets a catalog or wrapper
+      # bump restore the previous store instead of starting cold.
+      - name: The Gradle dependency store and the distribution are cached
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', '**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
+
+      # THE NUMBER THE EXPERIMENT IS JUDGED ON, SAID IN THE LOG RATHER THAN INFERRED FROM IT.
+      - name: What the dependency store holds when the job starts
+        run: |
+          store="$HOME/.gradle/caches/modules-2"
+          if [ -d "$store" ]; then
+            echo "::notice::dependency store at start: $(du -sh "$store" | cut -f1) in $(find "$store" -type f | wc -l) files"
+          else
+            echo "::notice::dependency store at start: absent, this job is cold"
+          fi
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
@@ -163,6 +204,16 @@ jobs:
       # SAID OUT LOUD, BECAUSE A SILENT FALLBACK WOULD POISON EVERY RESULT BELOW: an
       # APK without x86_64 libraries would install on the emulator and then fail to
       # load its engine, which looks exactly like a Piper bug.
+      # The other half of the measurement above: what the build actually fetched.
+      - name: What the dependency store holds after the build
+        if: always()
+        run: |
+          store="$HOME/.gradle/caches/modules-2"
+          if [ -d "$store" ]; then
+            echo "::notice::dependency store after the build: $(du -sh "$store" | cut -f1) in $(find "$store" -type f | wc -l) files"
+          else
+            echo "::notice::dependency store after the build: absent"
+          fi
       - name: Say which ABIs the APK carries
         run: |
           apk=$(ls app/build/outputs/apk/debug/*.apk | head -1)
