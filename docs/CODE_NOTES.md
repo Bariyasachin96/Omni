@@ -876,7 +876,8 @@ as the untouched landing tip (none from this change), and the first real compile
 ## Keeps: where hand-writing is the answer, and why
 
 The platform audit of 2026-12-26 listed fifteen places where a library, a generator or a framework call was
-rejected on purpose. A keep nobody recorded is a decision that gets reopened in six months by whoever reads the
+rejected on purpose, and the accessibility re-run of the same day added a sixteenth of the other kind, a platform
+component rejected because the hand-written line is better. A keep nobody recorded is a decision that gets reopened in six months by whoever reads the
 hand-written code as debt, so each one is here, under the area it belongs to, with the evidence that settles it.
 
 ### The speech service
@@ -929,6 +930,23 @@ back behaviour is deliberate.
 decisions with their reasons on the line: dynamic colour is deliberately NOT used (`ComposeTheme.kt:139` - it would
 derive the palette from the wallpaper, which is the opposite of a stated pitch-black theme), and
 `currentWindowAdaptiveInfoV2` is called because the non-V2 call is deprecated (`ComposeTheme.kt:312`).
+
+**The dropdown's chosen row stays hand-written, and material3 1.5.0's `SelectableDropdownMenuItem` was rejected on
+measured grounds (`VoiceScreen.kt:172-207`).** The component carries exactly the two things that row declares by hand,
+a role and a selected state, and it was tried because the rule is to use the platform wherever it is genuinely
+better. It is not better here: its `selected` parameter is a plain Boolean, so an UNSELECTED item still publishes
+`selected = false`, and TalkBack then speaks a negative state on all 136 languages the chosen one is not - the
+2026-09-29 complaint returning. The four hops, read in the artifacts the app compiles against, not from memory:
+material3 1.5.0 `Menu.kt:1990-2064` hands `selected` to `Surface(selected = ...)`; `Surface.kt:387` applies
+`Modifier.selectable(selected = ...)`; foundation 1.13.1 `selection/Selectable.kt:331-333` sets
+`selected = this@SelectableNode.selected` with no test on the value; compose ui 1.13.1
+`AndroidComposeViewAccessibilityDelegateCompat.android.kt:758-767` writes a non-Tab `Selected` into `info.isChecked`,
+and `getInfoIsCheckable` at `:3849-3853` makes any node carrying it checkable. What the row does instead is the only
+shape that says nothing about the other rows: `selected = true` on the chosen item alone, and no `Selected` property
+at all on the others. The swap becomes right the day the library can express "no state" rather than a plain Boolean.
+**The rule this work is about is "use the platform where it is genuinely better", and this is a case where the
+platform's component is worse than what we wrote. Recording that is not a fallback or a compromise, it is the rule
+working.**
 
 ### The store and the build
 

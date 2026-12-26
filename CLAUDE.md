@@ -260,7 +260,8 @@ exemption: a notification was the mechanism chosen instead). So the app's access
 Compose UI, and "the platform API" for it is Compose semantics running on androidx's own delegate. That is why the audit
 found almost nothing to adopt: the framework underneath is not the app's to call.
 
-**THE SIX HAND-WRITTEN PIECES, each with the platform API that would replace it and why it cannot.**
+**THE SEVEN ENTRIES: six hand-written pieces, each with the platform API that would replace it and why it cannot,
+and the one platform component that was rejected because it is worse than what we wrote.**
 
 | piece | where | the platform API | level | why it stays |
 |---|---|---|---|---|
@@ -270,6 +271,20 @@ found almost nothing to adopt: the framework underneath is not the app's to call
 | `SilentText`, the label DRAWN with TextMeasurer | buttons, tabs, menu items | `clearAndSetSemantics`, `hideFromAccessibility()` | Compose 1.8.0 | every `Text` is a layout node with a semantics node even when cleared, so the control has a child and the delegate hangs the role and the name on FAKE children; `hideFromAccessibility` is for occlusion and does not remove the child (its own doc points at `clearAndSetSemantics`, which was already tried) |
 | `collectionItemInfo` on a list row | Configuration, PerApp | `CollectionItemInfo` | 19 | no component sets it on a lazy item or a menu item |
 | the slider's "100 of 500" | `ValueSlider` | `stateDescription` | 30 | the library's only fallback is a percentage, and 100 on Speed is the engine's rate, not 20 per cent |
+| the dropdown's chosen row: `selected = true` by hand, and the check icon | `LabeledDropdown` | material3 1.5.0's `SelectableDropdownMenuItem` | library | **REJECTED 2026-12-26, see below: its plain Boolean makes every unselected row publish `selected = false`** |
+
+**THE SEVENTH ENTRY IS THE OTHER DIRECTION: A PLATFORM COMPONENT REJECTED ON MEASURED GROUNDS (added 2026-12-26).** material3
+1.5.0 ships `SelectableDropdownMenuItem`, which carries the role and the selected state the language dropdown's chosen row
+declares by hand, so it was the one adoption the re-run of this audit found. It cannot be used: its `selected` parameter is a
+plain Boolean, so an UNSELECTED item still publishes `selected = false`. Four hops, read in the artifacts the app compiles
+against rather than recalled: material3 1.5.0 `Menu.kt:1990-2064` hands `selected` to `Surface(selected = ...)`; `Surface.kt:387`
+applies `Modifier.selectable(selected = ...)`; foundation 1.13.1 `selection/Selectable.kt:331-333` does
+`selected = this@SelectableNode.selected` with no test on the value; compose ui 1.13.1
+`AndroidComposeViewAccessibilityDelegateCompat.android.kt:758-767` writes a non-Tab `Selected` into `info.isChecked`, and
+`getInfoIsCheckable` at `:3849-3853` makes any node carrying it checkable. The consequence is the regression the owner reported
+on **2026-09-29**: TalkBack saying "Not selected" on all 136 other languages. So the row keeps `selected = true` on the chosen
+item alone and no `Selected` property at all on the others, and the swap becomes right the day the library can express "no
+state" rather than a plain Boolean. Until then the hand-written line is the better code, not the fallback.
 
 **THE SWITCH'S `stateDescription` IS HAND-WRITTEN BECAUSE OF API 36, NOT DESPITE IT. Do not delete it as redundant.**
 Compose 1.11+ reports a toggle change with `CONTENT_CHANGE_TYPE_CHECKED`, which is an **API 36** constant: API 24 to 35 and
