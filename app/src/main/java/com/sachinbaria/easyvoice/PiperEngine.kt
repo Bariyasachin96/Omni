@@ -1005,6 +1005,12 @@ object PiperEngine {
     }
 
     private fun fetch(url: String, local: File, need: FileNeed) {
+        // ONE LINE PER FILE ACTUALLY DOWNLOADED (2026-12-26), at INFO so logcat has it: a file that is
+        // already on the phone with the catalogue's bytes never reaches here, so the presence of this
+        // line IS the fetch and its absence IS the proof that none happened. The emulator harness stages
+        // a language's data before the test and then asserts this line appears zero times; a silent
+        // success was the one thing that could not be told apart from a step that bought nothing.
+        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "espeak fetch " + local.name + " for " + url)
         local.parentFile?.mkdirs()
         val part = File(local.parentFile, local.name + ".part")
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {

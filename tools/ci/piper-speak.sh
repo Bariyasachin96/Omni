@@ -60,6 +60,32 @@ if [ "$app_status" -ne 0 ] || [ "$test_status" -ne 0 ]; then
   exit 1
 fi
 
+# THE LANGUAGE'S eSPEAK DATA, STAGED BEFORE THE TEST (2026-12-26). The app downloads a language's eSpeak
+# file and dictionary sources when a voice of that language is downloaded - that is the production path and
+# the test needs it - but the test needs it once and the emulator's network is not always there: run
+# 51905087535 died at t2 with "not ready (FETCH)", which says nothing about the app. espeak-preseed.sh puts
+# the same bytes where the app would put them, verified against the APK's own catalogue, and deliberately
+# does NOT write lang-<code>.ready, so the app still compiles on this image - the compile is one of the
+# things the test exists to prove. A preseed that cannot run does not fail this job: the test then reports
+# what the app does, which is the honest answer, and the summary says the preseed did not run.
+# THE VOICE'S CONFIG URL IS BUILT FROM THE TWO COORDINATES THE WORKFLOW ALREADY SETS (VOICE_DIR and
+# VOICE_KEY), so the voice is named once and this step cannot drift from the one the test downloads.
+voice_url=${VOICE_CONFIG_URL:-}
+if [ -z "$voice_url" ] && [ -n "${VOICE_DIR:-}" ] && [ -n "${VOICE_KEY:-}" ]; then
+  voice_url="https://huggingface.co/rhasspy/piper-voices/resolve/main/$VOICE_DIR/$VOICE_KEY.onnx.json"
+fi
+preseed=skipped
+if [ -n "$voice_url" ]; then
+  if bash tools/ci/espeak-preseed.sh "$app_apk" "$voice_url"; then
+    preseed=ok
+  else
+    preseed=failed
+    echo "::warning::the eSpeak data could not be staged on API $api; the app will fetch it, and a FETCH failure below is the emulator's network, not the app"
+  fi
+else
+  echo "VOICE_CONFIG_URL is not set: no eSpeak data staged, the app fetches its own"
+fi
+
 # THE GATE FIRST: the same class, run the way the routine test job runs it -- no
 # evPiperSpeak argument -- must do nothing at all. If it ever starts downloading a
 # voice and synthesizing on every build's connectedDebugAndroidTest, this says so
@@ -122,5 +148,24 @@ fi
   adb logcat -d -s 'EasyVoice:*' | tail -60 || true
   echo '```'
 } >> "$summary"
+
+# AND THE ABSENCE OF THE FETCH, NAMED. The app logs one INFO line per eSpeak file it actually downloads
+# ("espeak fetch <name> for <url>"), so a staged language must produce NONE of them. This is the fact the
+# step exists for: without it, "the test passed" looks the same whether the staging bought the fetch or the
+# language happened to be cached from an earlier run.
+fetches=$(grep -ac "espeak fetch" "logcat-api$api.txt" 2>/dev/null || true)
+fetches=${fetches:-0}
+{
+  echo "### API $api: eSpeak data"
+  echo '```'
+  echo "preseed: $preseed"
+  echo "espeak fetch lines in this run's logcat: $fetches"
+  echo '```'
+} >> "$summary"
+if [ "$preseed" = "ok" ] && [ "$fetches" != "0" ]; then
+  echo "::error::the eSpeak data was staged and the app still fetched $fetches file(s) on API $api - the staging bought nothing"
+  echo "1" > "exit-api$api.txt"
+  exit 1
+fi
 
 exit "$status"

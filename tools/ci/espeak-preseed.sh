@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# STAGE A LANGUAGE'S eSPEAK DATA ON THE EMULATOR, SO THE TEST DOES NOT HAVE TO FETCH IT (2026-12-26).
+#
+#   bash tools/ci/espeak-preseed.sh <app apk> <the voice's config url>
+#
+# WHY. The app does not ship a LANGUAGE's eSpeak data (owner, 2026-12-22: "नहीं नहीं नहीं, डेटा हमें ऐप में
+# नहीं रखना है"): the shared tables are in the APK, and a language's file and dictionary sources are downloaded
+# when a voice of that language is downloaded, each checked against the SHA-256 the build wrote. That is the
+# real production path, so the test needs it - but the test needs it ONCE, and it needs it from a network the
+# emulator does not always have. Run 51905087535 failed at t2 with "not ready (FETCH)", and the twelve-level
+# matrix would have been twelve identical reds for a reason that says nothing about the app.
+#
+# WHAT THIS DOES, AND WHAT IT DELIBERATELY DOES NOT. It puts the same bytes the app would download where the
+# app would put them, and nothing else. It does NOT write lang-<code>.ready: that marker is what makes the app
+# skip the COMPILE, and the compile on that Android version is one of the things the test exists to prove. A
+# step that makes a test pass by doing the test's own work is the same defect as a gate that measures nothing.
+#
+# WHERE THE BYTES AND THE SUMS COME FROM: the APK's own assets/piper/espeak-languages.txt.xz, read here with
+# unzip and xz. Never a list kept beside this script - two copies drift, every file then fails its hash check,
+# the app fetches anyway and the step quietly buys nothing.
+#
+# THE PROOF IT LEAVES: one line per file saying the bytes on the DEVICE hash to the catalogue's SHA-256, and a
+# final count. piper-speak.sh then asserts the app logged "espeak fetch" zero times, which is the absence of
+# the fetch itself rather than a hope that it did not happen.
+set -u
+
+apk=${1:?the app apk}
+voice_url=${2:?the config.json url of the voice}
+pkg=com.sachinbaria.easyvoice
+summary=${GITHUB_STEP_SUMMARY:-/dev/null}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+fail() { echo "::error::$*"; exit 1; }
+
+# 1. THE CATALOGUE AND THE eSPEAK VERSION, OUT OF THE APK.
+unzip -p "$apk" assets/piper/espeak-languages.txt.xz > "$tmp/cat.xz" || fail "no espeak catalogue in the APK"
+xz -dc "$tmp/cat.xz" > "$tmp/cat.txt" || fail "the catalogue in the APK is not xz"
+version=$(unzip -p "$apk" assets/piper/espeak-ng-data.version | tr -d '\r\n') || fail "no espeak version in the APK"
+echo "catalogue: $(wc -l < "$tmp/cat.txt") lines, eSpeak NG $version"
+
+# 2. WHICH LANGUAGES: the eSpeak voice the test's voice names, plus English, which every language needs
+#    (PiperEngine.SHARED_LANGUAGE: eSpeak switches per clause, and an English clause without en_dict is empty).
+curl -fsSL "$voice_url" -o "$tmp/voice.json" || fail "the config of the voice did not download: $voice_url"
+voice=$(python3 - "$tmp/voice.json" <<'PY'
+import json, sys
+try:
+    print(json.load(open(sys.argv[1])).get("espeak", {}).get("voice", "en-us"))
+except Exception:
+    print("en-us")
+PY
+)
+# THE APP'S OWN FALLBACK (PiperEngine.languagesFor): the voice names an eSpeak voice, and a name the catalogue
+# does not have falls back to English rather than failing - eSpeak itself falls back for a name it cannot
+# resolve, and the voice still speaks. en-us is exactly that case: the catalogue has one entry for English.
+echo "the voice names the eSpeak voice: $voice"
+
+# 3. EACH FILE THE APP WOULD DOWNLOAD FOR THOSE LANGUAGES, downloaded here, checked against the catalogue,
+#    and written into the app's own directory through run-as (the APK is debuggable, which is also how
+#    piper-speak.sh reads the result file).
+python3 - "$tmp/cat.txt" "$voice" > "$tmp/wanted.txt" <<'PY'
+import sys
+cat, voice = sys.argv[1], sys.argv[2].lower()
+langs, files = {}, {}
+for line in open(cat):
+    f = line.strip().split(" ")
+    if not f or not f[0]:
+        continue
+    if f[0] == "L" and len(f) >= 7:
+        srcs = [] if f[6] == "-" else f[6].split(",")
+        langs[f[1].lower()] = (f[1], f[2], f[3], srcs)      # code, langFile, dict, sources
+    elif f[0] == "F" and len(f) == 4:
+        files[f[1]] = (f[2], f[3])                           # sha256, size
+wanted = [voice] if voice in langs else []
+if not wanted:
+    if "en" not in langs:
+        sys.exit("the catalogue has no entry for " + voice + " and none for en")
+    print("the catalogue has no entry for " + voice + "; the app falls back to en, so en is staged",
+          file=sys.stderr)
+    wanted = ["en"]
+if "en" in langs and "en" not in wanted:
+    wanted.append("en")
+print("staging languages: " + ", ".join(wanted), file=sys.stderr)
+seen = set()
+for w in wanted:
+    code, lang_file, _dict, srcs = langs[w]
+    for path in [lang_file] + srcs:
+        if path not in files:
+            sys.exit("the catalogue has no F line for " + path)
+        sha, size = files[path]
+        # THE DESTINATION IS THE APP'S OWN (PiperEngine.fetchLanguage): a dictionary source is placed by its
+        # BASENAME under dictsource/, and a language file keeps its path. Two languages share English's
+        # dictsource files, so a destination is staged once.
+        dest = ("files/piper/espeak/dictsource/" + path.rsplit("/", 1)[-1]) if path.startswith("dictsource/") \
+               else ("files/piper/espeak/" + path)
+        if dest in seen:
+            continue
+        seen.add(dest)
+        print("%s\t%s\t%s\t%s\t%s" % (code, path, sha, size, dest))
+PY
+[ -s "$tmp/wanted.txt" ] || fail "no files to stage (the catalogue has no entry for this voice's language)"
+
+adb shell "run-as $pkg mkdir -p files/piper/espeak/dictsource" || fail "run-as could not make the data directory"
+
+staged=0
+while IFS=$'\t' read -r code path sha size dest; do
+  name=$(basename "$path")
+  url="https://raw.githubusercontent.com/espeak-ng/espeak-ng/$version/$path"
+  curl -fsSL "$url" -o "$tmp/$name" || fail "could not download $url"
+  got_sha=$(sha256sum "$tmp/$name" | cut -d' ' -f1)
+  got_size=$(wc -c < "$tmp/$name" | tr -d ' ')
+  [ "$got_size" = "$size" ] || fail "$path is $got_size bytes, the catalogue says $size"
+  [ "$got_sha" = "$sha" ] || fail "$path hashes to $got_sha, the catalogue says $sha"
+  adb shell "run-as $pkg sh -c 'cat > $dest'" < "$tmp/$name" || fail "run-as could not write $dest"
+  # READ BACK THROUGH exec-out AND HASHED ON THE HOST: toybox's sha256sum is not on every image this runs
+  # on, and a verification step that cannot run on API 24 is a step that proves nothing on API 24.
+  on_device=$(adb exec-out run-as $pkg cat "$dest" | sha256sum | cut -d' ' -f1)
+  [ "$on_device" = "$sha" ] || fail "$dest on the device hashes to $on_device, the catalogue says $sha"
+  echo "staged $code: $dest ($size bytes, sha $sha) - on the device, matched"
+  staged=$((staged + 1))
+done < "$tmp/wanted.txt"
+
+[ "$staged" -gt 0 ] || fail "nothing was staged"
+{
+  echo "### API preseed: eSpeak data staged before the test"
+  echo '```'
+  echo "eSpeak NG $version; the voice names \"$voice\"; staged $staged file(s)"
+  echo "$staged file(s), each verified by SHA-256 against the APK's own catalogue and re-read from the device"
+  echo "the compile is NOT preseeded: no lang-<code>.ready was written, so the app still compiles on this image"
+  echo '```'
+} >> "$summary"
+echo "espeak preseed: $staged file(s) staged and verified; the compile is left to the app"
