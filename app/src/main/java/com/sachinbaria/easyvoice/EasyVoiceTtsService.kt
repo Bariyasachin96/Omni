@@ -322,7 +322,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
         NotificationManagerCompat.from(this).createNotificationChannel(channel)
     }
     // A callback that never started must be ended with error(), not done(): see CODE_NOTES, "start()/finishCallback".
-    private inline fun <T> traced(name: String, block: () -> T): T {
+    // NOT INLINE, AND THAT IS A LINT FACT RATHER THAN A STYLE ONE (2026-12-26). beginSection and endSection are in
+    // one try/finally here, so no early return and no throw can leave the section open - but lint cannot see across an
+    // inline boundary and reported "the code in between may return early / may throw an exception" on both call
+    // sites. Making it a plain function puts the pair in a single method where the check can see the finally, and the
+    // cost is one lambda object at each of its two call sites, both once per utterance.
+    private fun <T> traced(name: String, block: () -> T): T {
         var began = false
         try {
             android.os.Trace.beginSection(name)
@@ -344,7 +349,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // above that. Both are read under syncLock, as everywhere else in this class.
         val stopped = synchronized(syncLock) { stopsSeen > stopsAtUtteranceStart }
         if (!callback.hasStarted() && !stopped) {
-            try { callback.error(TextToSpeech.ERROR) } catch (_: Throwable) {}
+            // ERROR_SYNTHESIS, NOT TextToSpeech.ERROR (2026-12-26). SynthesisCallback.error(int) accepts exactly seven
+            // codes - ERROR_SYNTHESIS, ERROR_SERVICE, ERROR_OUTPUT, ERROR_NETWORK, ERROR_NETWORK_TIMEOUT,
+            // ERROR_INVALID_REQUEST, ERROR_NOT_INSTALLED_YET - and the generic TextToSpeech.ERROR (-1) is none of
+            // them: lint rejects it on this call, and a client that receives a code outside the contract cannot act on
+            // it. Of the seven this is the honest one for what actually happened: the utterance ended without
+            // producing any audio, which is a synthesis failure. It is NOT ERROR_INVALID_REQUEST (the client's
+            // request was well formed - the engine could not make the sound), not ERROR_SERVICE (this service is alive
+            // and answering), not ERROR_OUTPUT (no output device failed) and not the two network codes.
+            try { callback.error(TextToSpeech.ERROR_SYNTHESIS) } catch (_: Throwable) {}
         }
         callback.done()
     }
