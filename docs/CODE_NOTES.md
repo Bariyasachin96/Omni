@@ -2223,3 +2223,20 @@ code line touched.
 - THE CONFIGURATION TAB'S OWN TWO TABS ARE THIS TAB TOO (owner, 2026-12-09), in a SecondaryTabRow and with no icon
   (iconRes null): a text tab, as material3 draws a secondary row's, at least SmallTabHeight (48dp, Tab.kt) tall so a
   finger finds it, its label centred in it.
+
+THIRTY-THIRD SLICE (2026-12-26): the app-bar block in `MainActivity.kt`, 26 comment lines out, 9 in, no code line
+touched.
+- THE BAR IS ALWAYS COMPOSED NOW, AND DROPPING IT ON A SHORT WINDOW BECAME A REAL REGRESSION THE MOMENT IT GAINED
+  ACTIONS (found in review, 2026-09-17, before it shipped). It used to read `if (!compactHeight) TopAppBar(...)`, on
+  Google's own worked example for compact height - "decide whether to show the top app bar based on window size
+  class" - and that was right while the bar held nothing but the app's name and a decorative icon.
+  `evIsCompactHeight()` is a window shorter than 480dp, which is an ordinary phone IN LANDSCAPE and either half of a
+  portrait split-screen.
+- The overflow menu is the app's ONLY route to About and to the system TTS settings (it holds the TTS settings and
+  About and help; the donation is on the About page). So on a rotated phone the bar vanished and took both
+  destinations with it: no gesture, no swipe and no focus traversal could reach the build number and the version,
+  which are the two facts the owner is asked for when they report a bug, and nothing on screen would have said they
+  existed. AccessibilityChecksTest could not catch it either - the emulator runs portrait, so `compactHeight` is false
+  under every test.
+- The guidance still holds for a bar that is only a title. It does not hold for one that is a destination. 64dp is
+  what a short window now pays to keep two screens reachable.
