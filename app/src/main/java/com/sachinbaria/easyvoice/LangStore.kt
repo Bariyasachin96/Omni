@@ -317,32 +317,11 @@ object LangStore {
         }
         return parsed
     }
-    // THE ONE WAY THE LIST IS EVER REPLACED (2026-09-10), and it exists because
-    // every writer skipped the monitor that every reader takes.
-    //
-    // `languages` is a shared static and the app is ONE process, so the settings
-    // screens on the main thread, the synthesis thread inside
-    // reloadLanguagesIfMissing, and Android's BINDER threads inside onGetVoices
-    // / onIsValidVoiceName / onIsLanguageAvailable all reach it. Those three
-    // engine-facing overrides go through availableLanguages, which walks by
-    // index under synchronized(languages) precisely so a rebuild cannot tear the
-    // walk -- but `clear()` followed by `addAll()` was written bare at all five
-    // sites, so the writer never took the lock the readers were waiting on. A
-    // clear() landing between a reader's size read and its get() is not a lost
-    // element, it is IndexOutOfBoundsException thrown inside a binder call.
-    //
-    // AutoTTS does NOT have this hole at the site that matters. Its P() is
-    //     synchronized (c3.n.c) { if (!w || c.isEmpty()) { log(...); e0(); } }
-    // i.e. it holds the list monitor ACROSS the loader, so e0's own clear and
-    // refill are inside it. Ours moved the reload out of that monitor on purpose
-    // -- holding it across loadLanguages would take `this` while holding
-    // `languages`, and onLoadLanguage takes them the other way round -- so this
-    // is our refactor's hole, not AutoTTS's, the same split as
-    // releaseWaitWithoutSpeaking and the double scan.
-    //
-    // The list is BUILT outside the monitor and only the swap is inside it, so
-    // nothing else is ever taken while holding it: `languages` stays the leaf
-    // lock every order already recorded in this project depends on.
+    // THE ONE WAY THE LIST IS EVER REPLACED (2026-09-10): the list is BUILT outside
+    // the monitor and only the swap is inside it, so `languages` stays the leaf lock
+    // every order recorded in this project depends on; a bare clear()+addAll() tore
+    // the readers' walk with IndexOutOfBoundsException inside a binder call. Why, and
+    // AutoTTS's shape: docs/CODE_NOTES.md, "the lock on the language list".
     @JvmStatic
     fun replaceAll(fresh: List<LangEntry>) {
         listBuiltFrom = null
@@ -379,27 +358,11 @@ object LangStore {
     // equality, so a lost race between two writers still leaves it changed.
     @JvmField val listVersion = java.util.concurrent.atomic.AtomicLong()
     // THE LANGUAGE LIST IS BUILT WHEN WHAT IT IS BUILT FROM CHANGES, NOT PER SCREEN
-    // (owner, 2026-11-20: "Ram mein ... vah Charon chijon kar do"). Every return to
-    // the main screen, every visit to the System voice configuration tab, every
-    // Voice setup, Languages and Mode settings screen rebuilt the whole list from
-    // the scan and the stored settings -- after a save the screen waited for --
-    // and threw the language index away, although the list in memory already was
-    // that list. It is ONE list now, every language of the scan for the mode, kept
-    // in memory; the screens that show only the selected languages filter it
-    // (voiceView), where the list used to be rebuilt as a second, shorter list.
-    //
-    // It is rebuilt only when one of its inputs changed: the scan applied (a new
-    // list object, so compared by identity), the reading mode, the languages the
-    // mode needs (requiredLangs), Google mode's built-in engine, and the phone's
-    // language -- the names (languageNames, by the DISPLAY locale) and their order
-    // (the Collator, by the default locale) come from it. Any other way the list
-    // is replaced (the service's loadLanguages) forgets this, so the next screen
-    // builds it again.
-    //
-    // A rebuild reads every language's settings from the stored copy, so the list
-    // in memory is saved first, WAITING: the write queue is one at a time and in
-    // order, so this also lands every save still queued (taps, a screen's leave)
-    // before the read. That wait is on this rare path only.
+    // (owner, 2026-11-20). ONE list in memory, filtered by the screens that show
+    // fewer; rebuilt only when an input changes (the scan object, the mode, the
+    // mode's languages, Google mode's engine, the phone's language), after a WAITING
+    // save. The inputs and what the per-screen rebuild cost: CODE_NOTES, "the list
+    // is built from its inputs".
     private data class ListInputs(
         val voices: List<EngineFinder.ScanVoice>,
         val modeInt: Int,
@@ -667,28 +630,10 @@ object LangStore {
         return languageName(locale)
     }
     // A LANGUAGE'S AND A COUNTRY'S NAME IN THE PHONE'S LANGUAGE, AS A LIST OR A MENU
-    // SHOWS IT (owner, 2026-11-20: "aur bhi aise classes ... sab kuchh kar do").
-    // Locale.getDisplayLanguage() is ICU's display name with no context -- read in
-    // libcore: Locale.getDisplayLanguage -> com.android.icu.util.LocaleNative ->
-    // ICU getDisplayLanguage on the two BCP 47 tags, after answering the code
-    // itself for "" and for a code BCP 47 cannot hold. Where the phone's language
-    // writes language names in lower case inside a sentence, that is the name it
-    // gave -- French "anglais", Spanish "inglés", Russian "английский" -- at the head
-    // of every row. ICU's LocaleDisplayNames, told the name is an item of a list or
-    // a menu (DisplayContext.CAPITALIZATION_FOR_UI_LIST_OR_MENU), applies the
-    // language's own CLDR rule for that place: "Anglais", "Inglés", "Английский".
-    // Measured with ICU4J 79.1 over 305 codes in 906 phone languages
-    // (tools/verify/langnames): 239,084 names identical, 37,246 differ in their
-    // capitals only (cs da es fi fr hr it kgp pt ru sk sv uk yrl), none otherwise;
-    // country names identical everywhere (231,030). One LocaleDisplayNames per phone
-    // language, kept with the names table below.
-    // The same answers as libcore's for what is not a name: "" for no code, and the
-    // code itself for one BCP 47 cannot hold (a language of other than two or
-    // three letters, "und"; a region of other than two letters or three digits).
-    // The language subtag alone is named, as the row it names is keyed by it: the
-    // JDK's old spelling of Nynorsk, Locale("no", "NO", "NY"), is BCP 47 "nn-NO",
-    // and getDisplayLanguage() called it Norwegian Nynorsk in the row "nor"
-    // (tools/verify/rebuild found it; the table above is per language subtag).
+    // SHOWS IT (owner, 2026-11-20): ICU's LocaleDisplayNames with
+    // CAPITALIZATION_FOR_UI_LIST_OR_MENU over getDisplayLanguage, one per phone
+    // language, and libcore's answers for what is not a name. Measured over 305 codes
+    // in 906 languages: docs/CODE_NOTES.md, "names as a list shows them".
     @JvmStatic
     fun languageName(locale: java.util.Locale): String {
         val code = locale.language
@@ -739,38 +684,11 @@ object LangStore {
     @Synchronized
     fun rebuildFromScan(ctx: Context, onlyEnabled: Boolean, modeInt: Int, required: List<String>,
                         voices: List<EngineFinder.ScanVoice>): ArrayList<LangEntry> {
-        // LESS WORK PER VOICE, SAME LIST (owner, 2026-10-01). This runs over
-        // every scanned voice -- hundreds -- each time the Configuration tab,
-        // the Languages screen or Voice setup builds its list, and it did three
-        // things per voice that grow with the list: an ArrayList.contains over
-        // every name seen so far, a walk of `out` for the language's first entry,
-        // and a fresh display-name and ISO lookup although both depend only on
-        // the locale's language subtag. A HashSet answers the same "seen?", a
-        // map remembers the first entry of each iso3 as it is added (the walk's
-        // answer: the FIRST entry with that iso3, compared ignoring case), and
-        // the names come from languageNames, worked out once per language for
-        // the phone's language (2026-11-19). Same entries, same order
-        // (tools/verify/rebuild/run.sh).
-        //
-        // ONE ROW PER LANGUAGE (owner, 2026-11-04: "Chinese language select Nahin
-        // ho rahi ... jahan jahan per bhi problem ... Sabhi language"). Every
-        // setting of a language is keyed by its three-letter code -- "zho_disabled",
-        // "zho" (its voice), "zho_speed" -- but the list was de-duplicated by the
-        // DISPLAY NAME alone, and one code can arrive under several names: Google
-        // lists Mandarin as zh_CN ("Chinese"), an engine that keys its voices with
-        // three letters lists zho_CHN (Android names that "zho") or cmn ("cmn"),
-        // and cmn / hak / gan / lzh all fold to zho. Each name became its own row,
-        // all of them over the one "zho_disabled": ticking one row was undone by
-        // the other row's flag when the list was saved, and onRowToggled always
-        // changed the FIRST row of that code -- so such a language could never be
-        // ticked at all, and in Voice setup each row edited the same settings.
-        // The same holds for any language two engines spell differently (de and
-        // deu, nb and nob, ff and ful ...). Now a voice whose code already has a
-        // row joins that row (its engine is added, as a second voice of the same
-        // name always was), and the row is named after the code's two-letter
-        // language when it has one (zho -> "Chinese", deu -> "German"), so the
-        // name no longer depends on which engine was scanned first. A voice whose
-        // OWN name another code already took is still left out, as before.
+        // ONE ROW PER LANGUAGE (owner, 2026-11-04), keyed by the three-letter code and
+        // not by the display name: seenNames, builtIso3 and firstByIso3 below are that
+        // decision, and the names come from languageNames once per language. Why one
+        // code used to split into several rows, and the per-voice work this removed:
+        // docs/CODE_NOTES.md, "one row per language".
         val seenNames = HashSet<String>()
         val builtIso3 = HashSet<String>()
         val firstByIso3 = HashMap<String, LangEntry>()
@@ -1000,37 +918,12 @@ object LangStore {
     fun lastExitLogged(ctx: Context): Long = (prefs(ctx)[longPreferencesKey("last_exit_logged")] ?: 0L)
     @JvmStatic
     fun persistLastExitLogged(ctx: Context, at: Long) = writeLater(ctx) { it[longPreferencesKey("last_exit_logged")] = at }
-    // Load the statics ONLY if this process has never loaded them.
-    //
-    // AutoTTS has one settings screen, NewSettingsActivity, and it both loads
-    // (onCreate) and persists (onPause -> n.t). We split that screen into four
-    // activities and all four persist in onPause, but only MainActivity loads.
-    // Android restores the TOP activity of a task after the process is killed,
-    // not the whole stack, so ModeSettings / Languages / VoiceSetup can each
-    // come back in a process where nothing has loaded -- statics at their
-    // declared defaults, modeInt 0, every mode language "", every Advanced flag
-    // false -- and their onPause would then write all of that over the user's
-    // real settings. That is a silent wipe, and for someone whose only TTS
-    // engine this is, it is not a recoverable one.
-    //
-    // The guard is autoLang, because that is exactly the marker the service's
-    // loadAllSettings guards loadModeLangs with: it is "" only before anything has loaded,
-    // and both loaders end with ifEmpty { deviceIso3 }, so it can never be
-    // empty afterwards. That matters more than convenience -- reloading over a
-    // LIVE edit is its own bug, the one that made the service route to the
-    // previously stored language while the UI showed the new one, and this
-    // cannot do that: if anything is loaded, this returns immediately.
-    //
-    // THE ONE LOAD, FOR EVERYONE (owner, 2026-11-19: "Ram mein le jaane layak").
-    // The main screen read the mode, the flags and the logging switch from the
-    // file on EVERY open -- a rotation included -- and the service read the mode
-    // and the flags again when it started, though this process already held
-    // them. DataStore keeps the file in memory after its first read, so that
-    // cost little; what it could do is worse: a change still on its way to the
-    // file (writeLater) was overwritten in memory by the older copy. Every
-    // screen and the service come through here, and only the first one reads.
-    // The service comes through ensureSettings; a screen through ensureLoaded,
-    // which is ensureSettings and what a screen shows besides.
+    // Load the statics ONLY if this process has never loaded them: the guard is
+    // autoLang, "" only before anything loaded, so a screen restored into a new
+    // process cannot write its defaults over the user's settings, and a live edit is
+    // never reloaded over. THE ONE LOAD, FOR EVERYONE (owner, 2026-11-19): every screen
+    // and the service come through here, and only the first one reads. Why that field,
+    // and the silent wipe it prevents: CODE_NOTES, "the one settings load".
     @JvmStatic
     fun ensureSettings(ctx: Context, given: Preferences? = null) {
         // Every screen reaches here, so every screen knows which engines are
@@ -1047,33 +940,10 @@ object LangStore {
         EasyVoiceLogger.setLoggingEnabled(loggingEnabled(settings))
     }
     // A SCREEN BROUGHT BACK STRAIGHT INTO A NEW PROCESS SHOWS WHAT WAS SAVED
-    // (2026-12-16, found by recreating every screen in a fresh process). Android
-    // ends the app in the background and, when the user returns, recreates the
-    // screen they were on, in a new process: nothing in memory but what that
-    // screen loads. Every screen comes through here first (onCreate), before it
-    // builds a list.
-    //
-    // 1. THE SAVED SCAN, BEFORE THE SCREEN DRAWS. Screens build their lists from
-    //    the scan (ensureList), and a new process has it only once the preload's
-    //    read is applied on the main thread -- which, on a phone, comes AFTER the
-    //    screen's onCreate: the screen's launch is already queued on the main
-    //    thread behind the process start, and reading and parsing the saved scan
-    //    takes longer. The screen then built nothing and never looked again:
-    //    Voice setup said "This mode has no voice settings.", the Languages list
-    //    "No languages match your search." with nothing typed, Mode settings
-    //    showed both preferred languages blank, an app's voice was "not found in
-    //    the last scan" -- until the screen was left and opened again. So a screen
-    //    waits for this process's read (the preload's, started at the process
-    //    start; one is started if none was) and applies it itself, now. Once a
-    //    scan is applied this costs one read of a field; the wait is at most what
-    //    remains of the read, once per process. The service does not come here:
-    //    it needs the scan only for named voices, and its start is what a screen
-    //    reader is waiting on.
-    // 2. NO SCAN AT ALL (none saved, or it could not be read): the list the file
-    //    holds, as the service holds it, named. The file keeps the codes, not the
-    //    names (a rebuild names them from the scan), so a list read from it showed
-    //    " (hin)" on every screen; such a list is named here the way the App voice
-    //    configuration names a code it has no entry for (appLanguageName).
+    // (2026-12-16, INVARIANTS #53): it waits for this process's scan read and applies
+    // it before it builds a list (1), and with no scan at all it names the codes the
+    // file holds (2). What each screen showed without this: CODE_NOTES, "a screen in
+    // a new process".
     @JvmStatic
     fun ensureLoaded(ctx: Context) {
         ensureSettings(ctx)

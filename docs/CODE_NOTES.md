@@ -1051,3 +1051,101 @@ WHAT IS LEFT FOR THE NEXT PASS, SAID PLAINLY: this was the first slice - the blo
 2026-12-26 in the two files that carry the language and synthesis paths. The older narration in those two files and
 in the rest of the app (the screens, EngineFinder, PiperEngine, the native bridge) has not been trimmed, and it is
 where most of the remaining comment volume is.
+
+THIRD SLICE (same day): six blocks in `LangStore.kt`, 162 comment lines out, 26 in, no code line touched (the diff's
+every removed line is a comment). Line numbers below are the ones before the slice.
+- THE LOCK ON THE LANGUAGE LIST (`replaceAll`): `languages` is a shared static in a one-process app, so the settings
+  screens on the main thread, the synthesis thread inside `reloadLanguagesIfMissing` and Android's BINDER threads
+  inside `onGetVoices` / `onIsValidVoiceName` / `onIsLanguageAvailable` all reach it. The engine-facing three walk it
+  by index under `synchronized(languages)` so a rebuild cannot tear the walk, but `clear()` + `addAll()` was written
+  bare at all five write sites, so the writer never took the lock the readers wait on: a clear landing between a
+  reader's size read and its get() is not a lost element, it is IndexOutOfBoundsException thrown inside a binder
+  call. AutoTTS does NOT have this hole at the site that matters - its P() is
+  `synchronized (c3.n.c) { if (!w || c.isEmpty()) { log(...); e0(); } }`, holding the list monitor ACROSS the
+  loader, so e0's own clear and refill are inside it. Ours moved the reload out of that monitor on purpose -
+  holding it across `loadLanguages` would take `this` while holding `languages`, and `onLoadLanguage` takes them
+  the other way round - so this is our refactor's hole, not AutoTTS's, the same split as
+  releaseWaitWithoutSpeaking and the double scan. The list is built outside the monitor and only the swap is
+  inside it, so nothing else is ever taken while holding it.
+- THE LIST IS BUILT FROM ITS INPUTS (`ListInputs`): every return to the main screen, every visit to the System
+  voice configuration tab, every Voice setup, Languages and Mode settings screen rebuilt the whole list from the
+  scan and the stored settings - after a save the screen waited for - and threw the language index away, although
+  the list in memory already was that list (owner, 2026-11-20: "Ram mein ... vah Charon chijon kar do"). It is ONE
+  list now, every language of the scan for the mode, kept in memory; the screens that show only the selected
+  languages filter it (voiceView), where the list used to be rebuilt as a second, shorter list. It is rebuilt only
+  when one of its inputs changed: the scan applied (a new list object, compared by identity), the reading mode, the
+  languages the mode needs (requiredLangs), Google mode's built-in engine, and the phone's language - the names
+  (languageNames, by the DISPLAY locale) and their order (the Collator, by the default locale) come from it. Any
+  other way the list is replaced (the service's loadLanguages) forgets this, so the next screen builds it again. A
+  rebuild reads every language's settings from the stored copy, so the list in memory is saved first, WAITING: the
+  write queue is one at a time and in order, so that also lands every save still queued (taps, a screen's leave)
+  before the read. That wait is on this rare path only.
+- NAMES AS A LIST SHOWS THEM (`languageName`): `Locale.getDisplayLanguage()` is ICU's display name with no context
+  (owner, 2026-11-20: "aur bhi aise classes ... sab kuchh kar do") - read in libcore: getDisplayLanguage ->
+  com.android.icu.util.LocaleNative -> ICU getDisplayLanguage on the two BCP 47 tags, after answering the code
+  itself for "" and for a code BCP 47 cannot hold. Where the phone's language writes language names in lower case
+  inside a sentence, that is the name it gave - French "anglais", Spanish "inglés", Russian "английский" - at the
+  head of every row. ICU's LocaleDisplayNames, told the name is an item of a list or a menu
+  (DisplayContext.CAPITALIZATION_FOR_UI_LIST_OR_MENU), applies the language's own CLDR rule for that place:
+  "Anglais", "Inglés", "Английский". Measured with ICU4J 79.1 over 305 codes in 906 phone languages
+  (tools/verify/langnames): 239,084 names identical, 37,246 differ in their capitals only (cs da es fi fr hr it kgp
+  pt ru sk sv uk yrl), none otherwise; country names identical everywhere (231,030). One LocaleDisplayNames per
+  phone language, kept with the names table. The same answers as libcore's for what is not a name: "" for no code,
+  and the code itself for one BCP 47 cannot hold (a language of other than two or three letters, "und"; a region of
+  other than two letters or three digits). The language subtag alone is named, as the row it names is keyed by it:
+  the JDK's old spelling of Nynorsk, Locale("no", "NO", "NY"), is BCP 47 "nn-NO", and getDisplayLanguage() called
+  it Norwegian Nynorsk in the row "nor" (tools/verify/rebuild found it; the names table is per language subtag).
+- ONE ROW PER LANGUAGE, AND THE PER-VOICE WORK (`rebuildFromScan`): every setting of a language is keyed by its
+  three-letter code - "zho_disabled", "zho" (its voice), "zho_speed" - but the list was de-duplicated by the DISPLAY
+  NAME alone, and one code arrives under several names: Google lists Mandarin as zh_CN ("Chinese"), an engine that
+  keys its voices with three letters lists zho_CHN (Android names that "zho") or cmn, and cmn / hak / gan / lzh all
+  fold to zho (owner, 2026-11-04: "Chinese language select Nahin ho rahi ... jahan jahan per bhi problem ... Sabhi
+  language"). Each name became its own row, all of them over the one "zho_disabled": ticking one row was undone by
+  the other row's flag when the list was saved, and onRowToggled always changed the FIRST row of that code, so such
+  a language could never be ticked at all, and in Voice setup each row edited the same settings. The same holds for
+  any language two engines spell differently (de and deu, nb and nob, ff and ful ...). Now a voice whose code
+  already has a row joins that row (its engine is added, as a second voice of the same name always was), and the
+  row is named after the code's two-letter language when it has one (zho -> "Chinese", deu -> "German"), so the
+  name no longer depends on which engine was scanned first; a voice whose OWN name another code already took is
+  still left out, as before. THE PER-VOICE WORK (owner, 2026-10-01): this runs over every scanned voice - hundreds -
+  each time the Configuration tab, the Languages screen or Voice setup builds its list, and it did three things per
+  voice that grow with the list: an ArrayList.contains over every name seen so far, a walk of `out` for the
+  language's first entry, and a fresh display-name and ISO lookup although both depend only on the locale's
+  language subtag. A HashSet answers the same "seen?", a map remembers the first entry of each iso3 as it is added
+  (the walk's answer: the FIRST entry with that iso3, compared ignoring case), and the names come from
+  languageNames, worked out once per language for the phone's language (2026-11-19). Same entries, same order
+  (tools/verify/rebuild/run.sh).
+- THE ONE SETTINGS LOAD (`ensureSettings`): AutoTTS has one settings screen, NewSettingsActivity, and it both loads
+  (onCreate) and persists (onPause -> n.t). We split that screen into four activities and all four persist in
+  onPause, but only MainActivity loads. Android restores the TOP activity of a task after the process is killed, not
+  the whole stack, so ModeSettings / Languages / VoiceSetup can each come back in a process where nothing has loaded
+  - statics at their declared defaults, modeInt 0, every mode language "", every Advanced flag false - and their
+  onPause would then write all of that over the user's real settings: a silent wipe, and for someone whose only TTS
+  engine this is, not a recoverable one. The guard is `autoLang`, because that is exactly the marker the service's
+  loadAllSettings guards loadModeLangs with: it is "" only before anything has loaded, and both loaders end with
+  `ifEmpty { deviceIso3 }`, so it can never be empty afterwards. That matters more than convenience - reloading
+  over a LIVE edit is its own bug, the one that made the service route to the previously stored language while the
+  UI showed the new one, and this cannot do that: if anything is loaded, it returns immediately. THE ONE LOAD, FOR
+  EVERYONE (owner, 2026-11-19: "Ram mein le jaane layak"): the main screen read the mode, the flags and the logging
+  switch from the file on EVERY open - a rotation included - and the service read the mode and the flags again when
+  it started, though this process already held them. DataStore keeps the file in memory after its first read, so
+  that cost little; what it could do is worse: a change still on its way to the file (writeLater) was overwritten in
+  memory by the older copy. The service comes through ensureSettings; a screen through ensureLoaded, which is
+  ensureSettings and what a screen shows besides.
+- A SCREEN IN A NEW PROCESS (`ensureLoaded`, INVARIANTS #53): 2026-12-16, found by recreating every screen in a
+  fresh process. Android ends the app in the background and, when the user returns, recreates the screen they were
+  on in a new process: nothing in memory but what that screen loads, and every screen comes through here first
+  (onCreate), before it builds a list. (1) THE SAVED SCAN, BEFORE THE SCREEN DRAWS: screens build their lists from
+  the scan (ensureList), and a new process has it only once the preload's read is applied on the main thread -
+  which, on a phone, comes AFTER the screen's onCreate: the screen's launch is already queued on the main thread
+  behind the process start, and reading and parsing the saved scan takes longer. The screen then built nothing and
+  never looked again: Voice setup said "This mode has no voice settings.", the Languages list "No languages match
+  your search." with nothing typed, Mode settings showed both preferred languages blank, an app's voice was "not
+  found in the last scan" - until the screen was left and opened again. So a screen waits for this process's read
+  (the preload's, started at the process start; one is started if none was) and applies it itself, now. Once a scan
+  is applied this costs one read of a field; the wait is at most what remains of the read, once per process. The
+  service does not come here: it needs the scan only for named voices, and its start is what a screen reader is
+  waiting on. (2) NO SCAN AT ALL (none saved, or it could not be read): the list the file holds, as the service
+  holds it, named - the file keeps the codes, not the names (a rebuild names them from the scan), so a list read
+  from it showed " (hin)" on every screen; such a list is named here the way the App voice configuration names a
+  code it has no entry for (appLanguageName).
