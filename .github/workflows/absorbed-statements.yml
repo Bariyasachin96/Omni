@@ -43,4 +43,20 @@ jobs:
             echo "absorbed: first push on this branch, no pre-image to compare - not a pass, nothing to check"
             exit 0
           fi
-          python3 tools/check/absorbed.py "$base" "$HEAD_SHA"
+          # ONE ANNOTATION THAT SAYS WHICH KIND OF RED THIS IS (2026-12-26). The check exits 2 when it could not
+          # run - a base that is not a commit in this clone - and 1 when it found an absorbed statement. Its
+          # message went to stderr, so the run showed "Process completed with exit code 2" and nothing else, and
+          # tonight that cost a diagnosis: probe/shape-c had been rebased, its pre-image was no longer an
+          # ancestor, and nothing in the run said so. The exit status is unchanged; only the reason becomes
+          # readable.
+          out=$(python3 tools/check/absorbed.py "$base" "$HEAD_SHA" 2>&1); status=$?
+          printf '%s\n' "$out"
+          if [ "$status" -ne 0 ]; then
+            first=$(printf '%s\n' "$out" | head -1)
+            if [ "$status" -eq 2 ]; then
+              echo "::error::the absorbed check could not run: ${first:-(no message)} -- exit 2 is a broken call, usually a rewritten branch whose pre-image is not in this clone, and it is not a pass"
+            else
+              echo "::error::${first:-(no message)}"
+            fi
+            exit "$status"
+          fi
