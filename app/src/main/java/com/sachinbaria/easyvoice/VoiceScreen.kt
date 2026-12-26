@@ -129,48 +129,20 @@ fun LabeledDropdown(
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(top = 4.dp, bottom = 2.dp).clearAndSetSemantics { }
         )
-        // THE MENU IS MATERIAL'S OWN NOW, not a Button plus a DropdownMenu wired
-        // together here. `ExposedDropdownMenuBox` owns everything that used to
-        // be hand-written on this control:
-        //   * `role = Role.DropdownList` and the accessibility click action,
-        //     from Modifier.expandable inside menuAnchor;
-        //   * opening on touch, in the Initial pointer pass;
-        //   * Enter / space / arrow key handling;
-        //   * `BackHandler(enabled = expanded)`, so back closes the menu;
-        //   * focus, and `exposedDropdownSize`, which measures the menu against
-        //     the anchor instead of leaving it to size itself;
-        //   * a scrollState on the menu, which a 137-language list needs.
-        // The two expand/collapse ACTIONS added on 2026-09-03 are GONE with it:
-        // TalkBack announced the state twice, once from stateDescription and
-        // once from the action it was offering, which is what the owner heard.
-        //
-        // onClick is deliberately EMPTY. menuAnchor consumes the gesture in the
-        // Initial pass and toggles the menu itself, so a real onClick here would
-        // toggle a second time and the menu would open and shut in one tap.
-        //
-        // Two things are added, and both are what the accessibility guideline
-        // REQUIRES of a dropdown (owner, 2026-09-30: "accessibility ki guideline
-        // padhakar hi karna chahie tha"):
-        //   * the NAME (INVARIANTS #7): this node merges its children and
-        //     carries no name of its own;
-        //   * the EXPANDED / COLLAPSED state. W3C's combobox pattern: "When the
-        //     combobox popup is not visible, the element with role combobox has
-        //     aria-expanded set to false. When the popup element is visible,
-        //     aria-expanded is set to true." Compose has no expanded property,
-        //     and material3 1.4.0's own `Modifier.expandable` answers this with
-        //     `stateDescription = if (expanded) expandedDescription else
-        //     collapsedDescription` -- the words "Expanded" / "Collapsed" -- but
-        //     only on its SecondaryEditable branch; for this PrimaryNotEditable
-        //     anchor it sets the DropdownList role and the click and states
-        //     nothing. So the library's own line is written here, with the
-        //     library's own words. (Its string resources are private to the aar
-        //     -- public.txt is empty -- so the words are spelled out.)
-        // The 2026-09-29 removal of this state was wrong: a component that
-        // does not supply a state the guideline requires is not a reason to
-        // leave the state out. What made TalkBack say it twice on 2026-09-03 was
-        // the expand/collapse ACTIONS beside it, and those stay gone.
-        // Held here rather than inside the menu so the measured position
-        // survives the menu closing and reopening.
+        // THE MENU IS MATERIAL'S OWN NOW, not a Button plus a DropdownMenu wired here: the box
+        // owns the DropdownList role and click, opening on touch, the key handling, back, focus,
+        // exposedDropdownSize and the menu's scrollState. The two expand/collapse ACTIONS added on
+        // 2026-09-03 are GONE with it - TalkBack announced the state twice, from the state and from
+        // the action.
+        // onClick is deliberately EMPTY: menuAnchor consumes the gesture in the Initial pass, so a
+        // real onClick would toggle again and the menu would open and shut in one tap.
+        // Two things ARE added, because the accessibility guideline requires them of a dropdown
+        // (owner, 2026-09-30: "accessibility ki guideline padhakar hi karna chahie tha"): the NAME
+        // (INVARIANTS #7), and the EXPANDED/COLLAPSED state - material3 states it only on its
+        // SecondaryEditable anchor, so the library's own line is written here with its own words.
+        // Removing that state on 2026-09-29 was wrong: a component that does not supply a required
+        // state is not a reason to leave it out. The W3C quote, the aar's private strings and the
+        // rest: CODE_NOTES, "the dropdown".
         val menuScroll = rememberScrollState()
         var selectedTop by remember(options, selectedIndex) { mutableIntStateOf(-1) }
         ExposedDropdownMenuBox(

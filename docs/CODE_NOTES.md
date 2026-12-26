@@ -2065,3 +2065,29 @@ touched.
   consistent with AbsSeekbar.java: return false if no change from current." That is the library doing what the owner
   asked for.
 - Do not reintroduce a step size of ours here without the owner saying so.
+
+TWENTY-NINTH SLICE (2026-12-26): the dropdown block in `VoiceScreen.kt`, 42 comment lines out, 14 in, no code line
+touched.
+- THE MENU IS MATERIAL'S OWN NOW, not a Button plus a DropdownMenu wired together here. ExposedDropdownMenuBox owns
+  everything that used to be hand-written on this control: role = Role.DropdownList and the accessibility click action,
+  from Modifier.expandable inside menuAnchor; opening on touch, in the Initial pointer pass; Enter / space / arrow key
+  handling; BackHandler(enabled = expanded), so back closes the menu; focus, and exposedDropdownSize, which measures
+  the menu against the anchor instead of leaving it to size itself; and a scrollState on the menu, which a
+  137-language list needs. The two expand/collapse ACTIONS added on 2026-09-03 are GONE with it: TalkBack announced
+  the state twice, once from stateDescription and once from the action it was offering, which is what the owner heard.
+- onClick is deliberately EMPTY. menuAnchor consumes the gesture in the Initial pass and toggles the menu itself, so a
+  real onClick here would toggle a second time and the menu would open and shut in one tap.
+- Two things are added, and both are what the accessibility guideline REQUIRES of a dropdown (owner, 2026-09-30:
+  "accessibility ki guideline padhakar hi karna chahie tha"): the NAME (INVARIANTS #7), because this node merges its
+  children and carries no name of its own; and the EXPANDED / COLLAPSED state. W3C's combobox pattern: "When the
+  combobox popup is not visible, the element with role combobox has aria-expanded set to false. When the popup element
+  is visible, aria-expanded is set to true." Compose has no expanded property, and material3 1.4.0's own
+  Modifier.expandable answers this with `stateDescription = if (expanded) expandedDescription else
+  collapsedDescription` - the words "Expanded" / "Collapsed" - but only on its SecondaryEditable branch; for this
+  PrimaryNotEditable anchor it sets the DropdownList role and the click and states nothing. So the library's own line
+  is written here, with the library's own words. (Its string resources are private to the aar - public.txt is empty -
+  so the words are spelled out.)
+- The 2026-09-29 removal of this state was wrong: a component that does not supply a state the guideline requires is
+  not a reason to leave the state out. What made TalkBack say it twice on 2026-09-03 was the expand/collapse ACTIONS
+  beside it, and those stay gone.
+- Held here rather than inside the menu so the measured position survives the menu closing and reopening.
