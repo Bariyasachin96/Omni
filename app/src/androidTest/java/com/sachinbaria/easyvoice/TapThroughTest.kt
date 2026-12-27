@@ -36,6 +36,9 @@ import org.junit.runner.RunWith
 //   * the group size: each of the three buttons is tapped, and after each tap BOTH the value the screen holds
 //     (EasyVoiceTtsService.smartNumberGroupSize, which is what the service reads when it groups digits) and the
 //     drawn selection have moved to that button.
+//   * the sheet's own mark on the row: opened again after the tap, the row that was chosen is the SELECTED one and
+//     the other is not. That is a state a reader hears, not a node count - the ATF sweep owns how many nodes a row
+//     is, this owns what the row says.
 //   * NOT the node tree. The ATF sweep owns that, and a second opinion here would be two tests disagreeing about
 //     the same property.
 //
@@ -126,6 +129,15 @@ class TapThroughTest {
         rule.waitForIdle()
         rule.onNodeWithContentDescription(to).assertExists()
 
+        // THE SHEET MARKS THE LANGUAGE THAT IS CURRENTLY CHOSEN, which is the one thing this sheet has to get right
+        // for someone who cannot see it. The row's clearing node does NOT wipe the role and the selected state:
+        // the modifier walk in LayoutNode.calculateSemanticsConfiguration is tailToHead (compose-ui 1.13.1), so
+        // clearAndSetSemantics reaches an EMPTY config first, sets isClearingSemantics and adds the name, and
+        // selectable then adds role, selected and click on top. The row announces "English, United States,
+        // selected, radio button".
+        rule.onNodeWithContentDescription(from).assertIsSelected()
+        rule.onNodeWithContentDescription(to).assertIsNotSelected()
+
         // TAP: choose the other language.
         rule.onNodeWithContentDescription(to).performClick()
         rule.waitForIdle()
@@ -138,6 +150,14 @@ class TapThroughTest {
         // AND THE SHEET CLOSED BEHIND IT: the row is not in the tree any more. The button's name is a different
         // string ("Language, Hindi, India"), so this counts the ROW and nothing else.
         rule.onAllNodesWithContentDescription(to).assertCountEquals(0)
+
+        // AND IT STUCK IN THE SHEET TOO, not only on the closed control: opened again, the row that was tapped is
+        // the selected one and the other is not. Asserting the button alone would pass on a sheet that marks every
+        // row selected, which is the one state a reader cannot recover from by trial.
+        rule.onNodeWithContentDescription(buttonName(to)).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription(to).assertIsSelected()
+        rule.onNodeWithContentDescription(from).assertIsNotSelected()
     }
 
     @Test
