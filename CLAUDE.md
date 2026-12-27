@@ -1,3 +1,43 @@
+# THE COLD LOAD'S OPTIMISATION LEVEL, RE-MEASURED ON THE HALVES THE APP ACTUALLY LOADS (2026-12-27)
+
+The tree has decided this once, on 2026-12-23, from a whole-model emulator run: BASIC_OPT opens 96 ms faster and infers
+18 ms slower, so the app stays on ALL_OPT. That figure's subject was the WHOLE 63 MB model. The app does not load the
+whole model: it streams from the two halves `PiperSplit` cuts, and the halves are what a cold load opens.
+
+**Measured on the halves** (`en_US-amy-low` fp16, the file the catalogue installs; ONNX Runtime 1.23, one thread, the
+app's session options, median of 11 runs with 3 warmups, min in brackets):
+
+| subject | ALL_OPT | BASIC_OPT | BASIC - ALL |
+| --- | --- | --- | --- |
+| encoder, 10 ids | 11.4 (10.1) ms | 11.0 (9.5) ms | -0.4 ms |
+| encoder, 40 ids | 22.7 (20.9) ms | 23.1 (22.0) ms | +0.4 ms |
+| encoder, 120 ids | 38.2 (36.6) ms | 38.1 (35.7) ms | -0.1 ms |
+| decoder, 8 frames | 11.9 (11.6) ms | 11.8 (11.2) ms | -0.1 ms |
+| decoder, 32 frames | 24.5 (23.8) ms | 24.3 (23.5) ms | -0.2 ms |
+| decoder, 128 frames | 87.8 (81.7) ms | 89.1 (78.6) ms | +1.3 ms |
+| decoder, 256 frames | 177.8 (159.4) ms | 170.7 (159.9) ms | -7.1 ms |
+| whole model, 40 ids | 77.0 (67.1) ms | 74.7 (67.5) ms | -2.3 ms |
+
+and the session creation the cold load pays:
+
+| session | ALL_OPT | BASIC_OPT |
+| --- | --- | --- |
+| encoder (28.6 MB, 3,007 nodes) | 452.8 ms | **372.5 ms** |
+| decoder (4.0 MB, 113 nodes) | **11.5 ms** | 25.0 ms |
+| whole model (32.5 MB) | 608.8 ms | 552.7 ms |
+
+**What that says.** On the halves, BASIC_OPT's inference penalty is inside the noise: -0.4 to +1.3 ms, and the one
+place it is largest (a 256-frame decoder chunk) favours BASIC by 7 ms. So the 18 ms that decided this in December is
+not a property of the halves the app loads; it was the whole model's. The lever is the ENCODER's session, worth
+**80 ms** of a ~420 ms cold load (fp16; 641 ms was the fp32 file), and the DECODER must stay on ALL_OPT, where BASIC
+costs 13.5 ms more to open.
+
+**Why it is not in the code.** The tree's own rule on this switch: ALL and BASIC are not bit-identical (the 2026-12-23
+run: 297 of 17,664 samples differ, worst by 1 LSB), and "any change here also needs the owner's ear before it ships".
+That is his call, not a measurement's, so it is written down rather than landed. What would settle it: the same table
+on a phone, because NCHWc's layout transforms - most of what ALL_OPT adds over BASIC on x86 - are not what a phone's
+ARM kernels use, so the penalty there is likelier to be smaller, not larger.
+
 # THE ENGINE SAYS WHERE AN UTTERANCE'S TIME WENT, AND A DEVICE RUN CAN NOW READ IT (2026-12-27)
 
 The latency lane could say from a desktop that the decoder is 79-80% of what the producer does (measured on
