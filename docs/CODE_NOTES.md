@@ -3175,6 +3175,20 @@ code line touched.
 - NO LATENCY IS ADDED. Nothing new waits. The 30 s per-engine and 180 s overall timeouts are AutoTTS's own numbers and
   are untouched; this only stops abandoned work from continuing, so it does strictly less than before.
 
+SERVICE SLICE V (2026-12-28): EasyVoiceTtsService.kt, the recovery a failed load defers. 2 comment blocks, 9 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a failure
+found while its own engine is speaking, and where the fix waits.
+
+- A FAILED LOAD DOES NOT GET TO STOP THE SENTENCE HE IS HEARING (owner via main, 2026-12-24). A load that fails while
+  its own engine is speaking used to recover that engine on the spot - stop and shut - which cut the chunk in the
+  listener's ear in order to fix a load for the NEXT chunk. tools/verify/prefetch seed 4227 is the case: the prefetch
+  for chunk 4 failed while chunk 3 spoke, and chunk 3 was the one lost. The failure is recorded (recoverAfterSentence)
+  and the recovery waits for the end of the sentence, so the switch happens where the next chunk is spoken
+  (switchToAlternative) - one switch path, not a second one invented here. The record is NOT swallowed: endSynthesis
+  performs the recovery it deferred.
+- THE SAME RULE FOR AN ENGINE A FAILED LOAD DECIDED TO LET GO OF: the teardown waits for the end of the sentence that is
+  speaking on it (stuckAfterSentence), and endSynthesis performs it.
+
 FORTY-FIFTH SLICE (2026-12-26): the `EngineSample` header in `VoiceRows.kt`, 37 comment lines out, 14 in, no code
 line touched.
 - THE SAMPLE SENTENCE COMES FROM THE ENGINE NOW (owner, 2026-09-16): "har TTS ke paas vah sample text rahata hi hai ...

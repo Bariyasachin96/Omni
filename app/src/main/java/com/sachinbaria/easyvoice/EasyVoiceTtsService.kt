@@ -1788,16 +1788,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // asks restoreEngine, an engine missing from the pool is added once the walk has finished, and 0/1/2 do
     // nothing; the utterance is still released unspoken, nothing runs on the healthy path, and the callers are the
     // synthesis and binder threads (CODE_NOTES: SERVICE SLICE U).
-    // A FAILED LOAD DOES NOT GET TO STOP THE SENTENCE HE IS HEARING (owner via main, 2026-12-24). A load that
-    // fails while its own engine is speaking used to recover that engine on the spot -- stop and shut -- which
-    // cut the chunk in the listener's ear in order to fix a load for the NEXT chunk. tools/verify/prefetch seed
-    // 4227 is the case: the prefetch for chunk 4 failed while chunk 3 spoke, and chunk 3 was the one lost. The
-    // failure is recorded and the recovery waits for the end of the sentence, so the switch happens where the
-    // next chunk is spoken (switchToAlternative, :2958) - one switch path, not a second one invented here.
-    // The record is NOT swallowed: endSynthesis performs the recovery it deferred.
+    // A FAILED LOAD DOES NOT GET TO STOP THE SENTENCE HE IS HEARING (owner via main, 2026-12-24): the recovery
+    // waits for the end of the sentence and endSynthesis performs it (CODE_NOTES: SERVICE SLICE V).
     @Volatile private var recoverAfterSentence: String? = null
-    // the same rule for the engine a failed load decided to let go of: the teardown waits for the end of the
-    // sentence that is speaking on it, and endSynthesis performs it.
+    // The same rule for an engine a failed load let go of: the teardown waits for the end of that sentence too.
     @Volatile private var stuckAfterSentence: EngineWrapper? = null
     private fun recoverEngineNotReady(rawPkg: String) {
         val speakingNow = speakingPkgField
