@@ -246,6 +246,13 @@ fun AdvancedScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         notificationsAllowed = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
+    // WHAT THIS SWITCH SHOWS IS THE SERVICE, NOT THE NOTIFICATION (2026-12-27). Its subject used to include
+    // notificationsAllowed, so a person who had turned notifications off for Easy Voice saw it OFF while the
+    // foreground service was running and speech was protected - the reverse of P1, and a control that cannot fix
+    // what it displays, because turning it cannot change a permission. The permission decides whether a
+    // notification is DRAWN; it does not decide whether the service runs (the platform starts it either way, and
+    // on Android 13+ a denied permission hides the notification rather than stopping the service). So the drawn
+    // value is the stored choice and the refusal, and the description carries the notification's absence.
     // THE FOREGROUND SERVICE CAN BE REFUSED, AND THE SWITCH SAYS SO (2026-12-24).
     // foregroundStarted is only ever set by a start that succeeded, and a refused
     // start used to be a log line: with the logging gone, the switch drew ON from the
@@ -476,7 +483,7 @@ fun AdvancedScreen(
             SettingOption(
                 stringResource(R.string.persistent_notification),
                 stringResource(R.string.persistent_notification_description),
-                showNotification && notificationsAllowed && !foregroundRefused
+                showNotification && !foregroundRefused
             ) { picked ->
                 showNotification = picked
                 EasyVoiceTtsService.showNotificationFlag = picked

@@ -1857,7 +1857,9 @@ EOF
 # THE NOTIFICATION SWITCH TELLS THE TRUTH, AND ITS DEFAULT HAS ONE SOURCE (2026-12-24). It used to be drawn
 # from the stored setting alone, and a refused startForeground() was a log line: with the logging gone, the
 # one screen that could have said the foreground service was not up drew ON while none existed. What is
-# drawn is the stored choice AND the notification permission AND the refusal the service publishes, and the
+# drawn is the stored choice AND the refusal the service publishes. The notification permission is NOT in it since
+# 2026-12-27: it decides whether a notification is DRAWN, not whether the service runs, so a switch drawn OFF for a
+# missing permission would be a control that cannot fix what it displays. And the
 # default the setting is read with comes from notificationDefaultOn() -- ON from Android 17 (API 37), OFF
 # below it -- so no second literal can disagree with it.
 fail64=$(python3 - <<'EOF'
@@ -1872,9 +1874,11 @@ if not m:
     fails.append("the persistent-notification switch is not in the shape this gate reads")
 else:
     drawn = m.group(1)
-    for part in ("showNotification", "notificationsAllowed", "foregroundRefused"):
+    for part in ("showNotification", "foregroundRefused"):
         if part not in drawn:
             fails.append("drawn as [" + drawn.strip() + "] without " + part)
+    if "notificationsAllowed" in drawn:
+        fails.append("drawn as [" + drawn.strip() + "]: the notification permission is back, and the service does not depend on it")
 if "EasyVoiceTtsService.foregroundRefusedState.collectAsStateWithLifecycle()" not in adv:
     fails.append("the screen does not read the published refusal")
 if "notificationDefaultOn()" not in ls:
@@ -1887,7 +1891,7 @@ print("; ".join(fails))
 EOF
 ) || fail64="the check itself did not run (python exited non-zero)"
 [ -z "$fail64" ] \
-  && ok "#64 the notification switch is drawn from the choice, the permission and the refusal" \
+  && ok "#64 the notification switch is drawn from the choice and the refusal, and the permission is not its subject" \
   || bad "#64 the notification switch can claim ON without a foreground service: $fail64"
 
 # THE BASELINES ARE PART OF THE GATE, SO THEY ARE CHECKED (2026-12-24). A baseline row is what lets a red stay red

@@ -112,7 +112,7 @@
     <string name="voice_downloads_channel">Voice downloads</string>
     <string name="voice_downloads_channel_description">Progress while a voice is downloading and being prepared</string>
     <string name="persistent_notification">Show persistent notification</string>
-    <string name="persistent_notification_description">Keeps <xliff:g id="app_name">Easy Voice</xliff:g> running in the foreground, so it carries on working under battery optimization and when the screen is off. On Android 17 and later it also keeps the built-in voices audible, because the system silences them when no foreground service is running.</string>
+    <string name="persistent_notification_description">Keeps <xliff:g id="app_name">Easy Voice</xliff:g> running in the foreground, so it carries on working under battery optimization and when the screen is off. On Android 17 and later it also keeps the built-in voices audible, because the system silences them when no foreground service is running. If notifications are turned off for <xliff:g id="app_name">Easy Voice</xliff:g>, this switch still keeps that protection, and the notification itself will not appear.</string>
     <string name="notification_title"><xliff:g id="app_name">Easy Voice</xliff:g> active</string>
     <string name="notification_channel_description">Shows while <xliff:g id="app_name">Easy Voice</xliff:g> is running as the text-to-speech engine on your phone</string>
     <string name="notification_rationale">Notifications are off, so announcements and the running indicator cannot be shown. Turn them on in Settings, Apps, <xliff:g id="app_name">Easy Voice</xliff:g>, Notifications.</string>

@@ -3165,10 +3165,18 @@ of CLAUDE.md records.
 (what an utterance checks before retrying) and `noteForegroundRefused(true)`, which publishes
 `foregroundRefusedState` for a screen. A start that succeeds publishes `false`, and so does the clear that a screen's
 own start performs first (`onStartCommand` for a `fromScreen` start, and `screenInFront`). The Advanced screen draws the
-switch as the stored choice AND `notificationsAllowed` AND NOT the published refusal, the same shape the announcements
-switch uses for its own capability, and reads it with `collectAsStateWithLifecycle` rather than on resume, because this
-refusal happens on this process's main thread while that screen is in front. The stored choice is kept: the user's
-answer is not overwritten by a refusal, and turning the switch on again is what asks the platform again.
+switch as the stored choice AND NOT the published refusal, and reads it with `collectAsStateWithLifecycle` rather than
+on resume, because this refusal happens on this process's main thread while that screen is in front. The stored choice
+is kept: the user's answer is not overwritten by a refusal, and turning the switch on again is what asks the platform
+again.
+
+**The notification permission is NOT part of that drawn value, and that is deliberate (2026-12-27).** It used to be,
+the same shape the announcements switch uses for its own capability, and it made the switch lie the other way: on
+Android 13+ with `POST_NOTIFICATIONS` denied, `startForeground` still runs - the platform hides the notification rather
+than stopping the service - so the service was up and speech was protected while the switch read OFF. That is a control
+that cannot fix what it displays, because turning it cannot change a permission. The switch's subject is the SERVICE;
+the permission decides whether a notification is DRAWN, and the description says so in one sentence ("If notifications
+are turned off for Easy Voice, this switch still keeps that protection, and the notification itself will not appear").
 
 **What this does not do.** It does not make a refused start succeed, and it does not measure the sound. A refused start
 on a version below 37 is still refused; what changes is that the screen says so instead of saying ON. The audible
