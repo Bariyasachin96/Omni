@@ -16,16 +16,23 @@ Reports, per call site:
   * more arguments than the function accepts
   * a required (no-default) parameter left unsupplied
 
-WHAT THIS DOES NOT CHECK, AND WHY IT IS WRITTEN HERE (2026-12-27). It does not check constructor calls. That was
-always its scope - it indexes our own top-level functions - and this morning it still reported 22 mismatches on a
-tree that compiles, because `@Composable private fun ReadingSettings(codes, labels)` at ModesScreen.kt:227 and
-`internal class ReadingSettings(` at EngineSettings.kt:21 share a name and a call site cannot be told apart by
-this tool. A name declared BOTH as a function and as a type is now checked against both (see collect()); a type
-with no function of the same name is not checked at all. Widening that needs parse_params to parse every primary
-constructor faithfully first: indexing all constructors was tried and put three false positives on the clean tree,
-which are the test cases for whoever widens it - ScanYield.kt:22 (passes 6 args, takes 5), ScriptHints.kt:20
-(passes 4 args, takes 3), Spans.kt:20 (passes 5 args, takes 4). A coverage boundary nobody can see is how this
-tool came to be believed while it was wrong.
+CONSTRUCTOR CALLS ARE CHECKED TOO (2026-12-27). A class or object with a primary constructor is a callable at the
+same name, so every call site is checked against every declaration of that name -- functions AND types -- and a call
+that matches none of them is reported. The first attempt at this indexed all constructors and reported three
+mismatches on a tree that compiles: ScanYield.kt:22, ScriptHints.kt:20 and Spans.kt:20. All three are the
+DECLARATIONS themselves, not calls, and a declaration's own parameter list was being read as an argument list --
+Spans.kt's `MutableList<MutableList<Pair<Int, String>>>` is one parameter and three commas, so its own declaration
+"passed 5 args" against its own 4 parameters. Two things fix that: a `fun`/`class`/`object`/`interface` keyword
+before the name means a declaration and never a call site, and the selftest holds a negative that reproduces the
+defect if that exclusion is ever removed. The earlier note here said widening "needs parse_params to parse every
+primary constructor faithfully first" -- it did not; the parser was fine and the CALL SITE was wrong.
+
+WHAT IS STILL OUT OF SCOPE, said plainly so nobody reads more into a green run: a call written with an explicit type
+argument that contains a comma splits as two arguments (arguments are not split with the generic rule, because a
+lambda body's `a > b` would drive the depth negative and collapse the whole list -- measured, four false positives on
+EngineFinder.kt:1124). Names declared outside this source set -- the JDK, androidx, the platform -- are not indexed and
+never checked; this tool's subject stays our own code.
+
 """
 import os
 import re
@@ -125,12 +132,10 @@ def collect(codes, with_types=True):
         # honest fix: a call site passes if it matches ANY declaration with that name, and a call that matches none
         # is still reported. Skipping the name would have been decidable too, but it throws the coverage away.
         for m in TYPE_RE.finditer(code):
-            if m.group(1) not in sigs:
-                continue                      # a type with no function of the same name was never checked here
             inner, _ = balanced(code, m.end() - 1)
             if inner is None:
                 continue
-            sigs[m.group(1)].append(parse_params(inner))
+            sigs.setdefault(m.group(1), []).append(parse_params(inner))
     return sigs
 
 
@@ -153,7 +158,7 @@ def check_call(args, params, trailing):
     return problems
 
 
-def check(codes, with_types=True):
+def check(codes, with_types=True, skip_decls=True):
     sigs = collect(codes, with_types)
     problems = []
     for f in sorted(codes):
@@ -161,11 +166,17 @@ def check(codes, with_types=True):
         for name, decls in sigs.items():
             for m in re.finditer(r'(?<![\w.])' + re.escape(name) + r'\s*\(', code):
                 before = code[:m.start()].rstrip()
-                if before.endswith('fun'):
-                    continue                  # this is the declaration itself
+                if skip_decls and re.search(r'(?:^|[^\w])(?:fun|class|object|interface)\s*$', before):
+                    continue                  # this is a declaration, not a call site
                 inner, after = balanced(code, m.end() - 1)
                 if inner is None:
                     continue
+                # ARGUMENTS ARE SPLIT WITHOUT THE GENERIC RULE, DELIBERATELY (2026-12-27). With '<'/'>' counted as
+                # nesting, a lambda body's `applied > 0` drives the depth negative and the whole argument list
+                # collapses -- that version reported four "required parameter not supplied" on the clean
+                # EngineFinder.kt:1124, whose ScanYield(...) call passes all five. The cost of not doing it is the
+                # opposite case, a call written with an explicit type argument holding a comma, which is rare and
+                # reads as a mismatch rather than as silence; the parameters have always been split the other way.
                 args = split_top(inner)
                 trailing = 1 if re.match(r'\s*\{', code[after:]) else 0
                 line = code[:m.start()].count('\n') + 1
@@ -204,13 +215,33 @@ def selftest():
     if not any(n == 'Widget' for _, _, n, _ in old):
         fails.append('with classes left out of the index the false positive did not reproduce, so this selftest '
                      'would not catch the defect it exists for')
+    # THE CONSTRUCTOR CASES (2026-12-27). A class with NO function of the same name is checked now, and a
+    # DECLARATION must never be read as a call: the first version of this widening reported the three declarations
+    # ScanYield.kt:22, ScriptHints.kt:20 and Spans.kt:20 as arity mismatches on a tree that compiles.
+    ctor = {
+        'D.kt': 'internal class SpanText(\n    val text: CharSequence,\n    var named: Boolean = false,\n'
+                '    val runs: MutableList<Pair<Int, String>> = ArrayList(),\n)\n',
+        'E.kt': 'fun good() {\n    SpanText("x", true)\n}\n\n'
+                'fun tooMany() {\n    SpanText("x", true, ArrayList(), ArrayList(), 42)\n}\n',
+        'F.kt': 'internal class ScanYield(\n    private val yieldToSpeech: () -> Boolean,\n'
+                '    private val armWatchdog: (Long) -> Unit,\n)\n',
+    }
+    got = check(ctor)
+    if len(got) != 1 or got[0][0] != 'E.kt' or got[0][1] != 6:
+        fails.append('the constructor call with one arg too many is not the only problem reported: %r' % (got,))
+    # AND WITH DECLARATIONS READ AS CALLS the two class declarations above must be reported - that is what makes
+    # the exclusion a fix rather than a silence.
+    naive = check(ctor, skip_decls=False)
+    if not any(f in ('D.kt', 'F.kt') for f, _, _, _ in naive):
+        fails.append('with declarations read as call sites the false positive did not reproduce, so this selftest '
+                     'would not catch the defect it exists for')
     if fails:
         for f in fails:
             print('   FAIL  ' + f)
         print('ktresolve selftest: FAILED')
         return 1
     print('ktresolve selftest: OK (collision not reported, call matching neither still reported, '
-          'old behaviour reproduces the false positive)')
+          'old behaviour reproduces the false positive, constructor call checked, declarations not read as calls)')
     return 0
 
 
