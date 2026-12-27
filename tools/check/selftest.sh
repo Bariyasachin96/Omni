@@ -481,5 +481,22 @@ run "#75 a failed commit is left with no answer" "#75" \
     "perl -0pi -e 's/if \(!ownCommitted\) \{ answerDropped\(\"stopped before the in-app voice committed the chunk\"\); return \}/if (!ownCommitted) return/' $K/EasyVoiceTtsService.kt"
 
 echo
-[ "$fail" = 0 ] && echo "EVERY CHECK FIRES" || echo "AT LEAST ONE CHECK IS ASLEEP"
-exit $fail
+if [ "$fail" = 0 ]; then
+  echo "EVERY CHECK FIRES"
+  exit 0
+fi
+# A NOT CAUGHT LINE IS A BROKEN CASE UNTIL PROVED OTHERWISE (2026-12-27). Six of six NOT CAUGHT lines found
+# by hand that day were cases whose break no longer applied - an anchor a later commit deleted, a line that
+# needed /g once it appeared twice, a guard that became a block, two whose inner quotes truncated the third
+# argument run() was given. Every one of them reported "the check does not fire" about a rule that was fine.
+# The failure message says so, because a job that fails without saying it teaches the next reader to delete
+# the rule - which is the one outcome this suite exists to prevent.
+cat <<'ASLEEP'
+AT LEAST ONE CHECK IS ASLEEP
+
+A NOT CAUGHT line above means THE CASE IS BROKEN UNTIL PROVED OTHERWISE - not that its rule is dead.
+Six of six on 2026-12-27 were stale cases, not sleeping rules.
+
+So: fix the case, then re-break the rule to prove it is alive. Do not delete the rule to make this green.
+ASLEEP
+exit 1
