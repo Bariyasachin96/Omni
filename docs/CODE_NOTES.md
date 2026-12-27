@@ -2304,6 +2304,19 @@ all five are here in full.
   role, state and click again by hand. That was shipped as `evControl` on 2026-09-04 and removed on 2026-09-29,
   because the owner wants those three from the components, not written by us.
 
+SERVICE SLICE AI (2026-12-28): EasyVoiceTtsService.kt, what an engine package update does. 2 comment blocks, 13 comment
+lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the two
+package actions that reach the pool, and why only one of them does the work.
+
+- ONE REBIND PER UPDATE (2026-09-30, "koi chijen double double nahin honi chahie"). An update sends ADDED(replacing) and
+  then REPLACED; both used to unbind and bind the keep-alive and ask for the restore, the second while the first bind was
+  still connecting. The ADDED half is skipped here, as EngineFinder's receiver skips it; REPLACED does the work.
+- AN ENGINE'S PACKAGE WAS INSTALLED, REPLACED OR CHANGED (the install is over: the system sends these after it, AOSP
+  InstallPackageHelper's post-install step). The restore it gives back goes through the system at once (rearmRestore):
+  before 2026-11-11 it waited for our own binding to connect, and a binding that never did - parked while the package was
+  frozen, or refused by the phone maker - left the engine silent until this process died. That binding was deleted on
+  2026-12-24, so the broadcast is now the only report there is.
+
 TWENTY-SIXTH SLICE (2026-12-26): the EvButton block in `ComposeTheme.kt`, 27 comment lines out, 12 in, no code line
 touched.
 - EvButton: ONE button type, used everywhere there is a button. Owner, 2026-09-04: "jo action button diye gaye hain ...

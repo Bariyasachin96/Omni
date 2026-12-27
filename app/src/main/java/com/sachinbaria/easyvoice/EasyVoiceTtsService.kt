@@ -2703,24 +2703,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // 2026-11-19); this half makes the pool's engine ready again.
         val replacing = intent.getBooleanExtra(android.content.Intent.EXTRA_REPLACING, false)
         if (intent.action == android.content.Intent.ACTION_PACKAGE_REMOVED) return
-        // ONE REBIND PER UPDATE (2026-09-30, "koi chijen double double nahin honi
-        // chahie"). An update sends ADDED(replacing) and then REPLACED; both used to
-        // unbind and bind the keep-alive and ask for the restore, the second while the
-        // first bind was still connecting. The ADDED half is skipped here, as
-        // EngineFinder's receiver skips it; REPLACED does the work.
+        // ONE REBIND PER UPDATE (2026-09-30): an update sends ADDED(replacing) and then REPLACED, so the ADDED
+        // half is skipped here and REPLACED does the work, as EngineFinder's receiver does (CODE_NOTES: SLICE AI).
         if (intent.action == android.content.Intent.ACTION_PACKAGE_ADDED && replacing) return
         val wrapper = wrapperFor(changed) ?: return
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Package " + changed + ": " + intent.action)
         enginePackageChanged(wrapper, intent.action?.substringAfterLast('_')?.lowercase() ?: "changed")
     }
-    // An engine's package was installed, replaced or changed (the install is
-    // over: the system sends these after it, AOSP InstallPackageHelper's post-
-    // install step). The restore it gives back goes through the system at once
-    // (rearmRestore): before 2026-11-11 it waited for our own binding to connect,
-    // and a binding that never did -- parked while the package was frozen, or
-    // refused by the phone maker -- left the engine silent until this process
-    // died. That binding was deleted on 2026-12-24, so the broadcast is now the
-    // only report there is.
+    // An engine's package was installed, replaced or changed: the restore it gives back goes through the system
+    // at once, because the binding that used to report the return was deleted on 2026-12-24 (SLICE AI).
     // AN ENGINE'S VOICE DATA WAS INSTALLED, SO EVERY CLIENT'S ANSWER MAY HAVE CHANGED (2026-12-23): the broadcast
     // carries no package, so it is every wrapper, and the restore budget is handed back (SLICE AH).
     private fun voiceDataInstalled() {
