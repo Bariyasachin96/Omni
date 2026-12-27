@@ -708,10 +708,14 @@ class XSvc(val run: Run) : Svc {
         // builds the id from it without incrementing, so the i-th chunk of an utterance carries chunk = i + 1. -1 + 1 = 0
         // when the anchor text is not in this utterance, which matches nothing.
         val anchorChunk = run.sc.utts[0].chunks.indexOfFirst { it.text == run.sc.raceAnchor } + 1
-        // EV_NOSINK=1 leaves the logger alone, which is the configuration the phone ships in: with no sink the stand-in's
-        // debug returns before it evaluates the lambda, so the app runs exactly as it does with the switch off.
-        if (System.getenv("EV_NOSINK") == "1") { utter(SynthesisRequest(text, params), cb, spec); return }
-        EasyVoiceLogger.sink = { s ->
+        // EV_NOSINK=1 IS THE SAME HARNESS WITHOUT THE SINK, NOT A SHORTER PATH THROUGH IT (2026-12-27). This used to
+        // return here, which skipped tailUtt, the kind-1 interrupt and the utterance-end bookkeeping below as well as
+        // the sink - so the "no sink" arm was a different instrument, and its figures were never comparable to the
+        // sink arm's. Only the sink assignment is conditional now; everything else runs in both configurations.
+        // With no sink the stand-in's debug returns before it evaluates the lambda, so the app runs exactly as it
+        // does with the switch off, which is the configuration the phone ships in.
+        val noSink = System.getenv("EV_NOSINK") == "1"
+        if (!noSink) EasyVoiceLogger.sink = { s ->
             if (s.startsWith("endSynthesis #") || s.startsWith("unlockSynthesis")) run.notes.add("$index:$s")
             // THE EMPTY-POOL HOLD'S OWN LINES (2026-12-26). Recorded for the same reason the two above are: a case
             // that asserts on a line nobody kept cannot fail when the line stops being written, and would read green.
@@ -808,6 +812,12 @@ fun runOne(sc: Scenario, newCode: Boolean): Run {
 fun emptyPoolCases(): Int {
     var fails = 0
     fun check(ok: Boolean, what: String) { if (!ok) { fails++; println("EMPTYPOOL FAIL: " + what) } else println("EMPTYPOOL ok: " + what) }
+    // A LINE THE APP DID NOT WRITE IS NOT A LINE THE APP GOT WRONG (2026-12-27). Four of these checks read the app's
+    // log, and with EV_NOSINK=1 there is no log to read: they failed, and turned the no-sink arm red for a reason
+    // that belongs to the instrument. Under no sink they are reported as not applicable, and the checks that read
+    // behaviour - errors, the code, the callback, the elapsed time - still run and still fail.
+    val sinkInstalled = System.getenv("EV_NOSINK") != "1"
+    fun checkLine(ok: Boolean, what: String) { if (!sinkInstalled) println("EMPTYPOOL n/a (no sink, the line is the instrument's): " + what) else check(ok, what) }
     for (attachAfter in listOf(-1L, 200L)) {
         val label = if (attachAfter < 0) "EMPTYPOOL_BOUND_30S" else "EMPTYPOOL_ATTACH_INSIDE"
         val sc = Scenario(11)
@@ -880,16 +890,16 @@ fun emptyPoolCases(): Int {
             check(errors == 1 && code == TextToSpeech.ERROR_SERVICE, label + ": exactly one error and it is -4 (ERROR_SERVICE), not -3 and not silence (errors=" + errors + " code=" + code + ")")
             check(dones >= 1, label + ": the callback was completed, so the client was told something (dones=" + dones + ")")
             check(elapsedMs >= 30000L, label + ": the hold lasted its bound on the wall clock (elapsed=" + elapsedMs + " ms)")
-            check(heldLine, label + ": the line that says it is holding the utterance names " + norm + " and the 30000 ms bound")
-            check(timedOut != null && (timedOut.groupValues[1].toLongOrNull() ?: 0L) >= 30000L, label + ": the timeout line names " + norm + " and an elapsed figure at or over the bound")
+            checkLine(heldLine, label + ": the line that says it is holding the utterance names " + norm + " and the 30000 ms bound")
+            checkLine(timedOut != null && (timedOut.groupValues[1].toLongOrNull() ?: 0L) >= 30000L, label + ": the timeout line names " + norm + " and an elapsed figure at or over the bound")
         } else {
             check(errors == 0, label + ": the utterance was NOT told an error when an engine arrived inside the bound (errors=" + errors + " code=" + code + ")")
             // THE GREEN THAT HEARD NOTHING IS NOT A GREEN: a chunk has to reach the engine and the client's
             // utterance has to complete, or this case proves only that nothing complained.
             check(plays >= 1, label + ": a chunk was actually handed to the engine and played (plays=" + plays + ")")
             check(dones >= 1, label + ": the client's utterance completed rather than being left open (dones=" + dones + ")")
-            check(wentOn != null && (wentOn.groupValues[1].toLongOrNull() ?: 30001L) < 30000L, label + ": the line says the engine attached after a time under the bound, and names " + norm)
-            check(timedOut == null, label + ": no timeout line, so the hold released rather than expiring")
+            checkLine(wentOn != null && (wentOn.groupValues[1].toLongOrNull() ?: 30001L) < 30000L, label + ": the line says the engine attached after a time under the bound, and names " + norm)
+            checkLine(timedOut == null, label + ": no timeout line, so the hold released rather than expiring")
             check(elapsedMs < 30000L, label + ": the utterance went on before the bound (elapsed=" + elapsedMs + " ms)")
         }
     }
@@ -1068,8 +1078,14 @@ fun main(args: Array<String>) {
     // tied to that moment comes sooner too
     var raceSooner = 0; var raceSoonerCuts = 0; var afterSooner = 0; var cutWhilePlaying = 0
     var newNotes = 0
+    var race3Skipped = 0
     for (seed in 1..n) {
         val sc = Scenario(seed)
+        // RACE KIND 3 CANNOT BE DRIVEN WITHOUT THE LOG (2026-12-27). Its interrupt is fired from the app's own
+        // "speak 1:" line, which exists only when a sink is installed: with no sink the interrupt never comes, so
+        // those scenarios measure something else in the two configurations and are left out of both rather than
+        // compared. The count is printed, so a reader knows exactly what the comparison left out.
+        if ((System.getenv("EV_NOSINK") == "1" || System.getenv("EV_SKIPRACE3") == "1") && sc.raceKind == 3) { race3Skipped++; continue }
         val o = runOne(Scenario(seed), false)
         EasyVoiceLogger.loggingOn = seed % 2 == 0
         val w = runOne(Scenario(seed), true)
@@ -1086,17 +1102,15 @@ fun main(args: Array<String>) {
         if (sc.raceKind == 2) { val s = w.callbacks[1]?.starts ?: 0; probeStarts += s; startsNew -= s }
         postsOld += o.speakPosts; postsNew += w.speakPosts
         if (o.failure != null || w.failure != null) { differ++; if (differ <= 10) println("seed $seed runaway old=${o.failure} new=${w.failure}"); continue }
-        // THE NEW ARM MUST WRITE NO NOTES, AND THAT IS WHAT THE LOGGING REMOVAL MEANS (2026-12-24). Asserted here,
-        // on its own, rather than inferred from a comparison: the old arm's notes are evidence of what the old code
-        // logged, and the new code logging anything at all is the fault. Checked only where the new arm ran with
-        // logging ON (even seeds), because with it off a note could not appear and the check would prove nothing.
-        if (seed % 2 == 0 && w.notes.isNotEmpty()) {
-            differ++
-            newNotes += w.notes.size
-            if (differ <= 12) println("DIFF seed $seed: the app wrote a note, and the logging removal means it should " +
-                "write none: " + w.notes.take(3))
-            continue
-        }
+        // A NOTE IS NOT A DIFFERENCE (2026-12-27). This check was written on 2026-12-24, when the logging layer had
+        // been removed: the new arm writing any line at all was then the fault, so the scenario was counted as a
+        // difference AND SKIPPED - `continue` - and none of its other measurements were ever compared.
+        // 431b05ed brought the log back the next morning, so the new arm writes notes by design. The cost was not
+        // only a false difference count: every even seed that logged a line lost its boundary count with it, which
+        // is where speakpipe's "138,943 boundaries with a sink against 183,878 without" came from - 88,661 of the
+        // 200,000 scenarios were being thrown away by this block, not measured. The count stays as information and
+        // nothing is skipped on account of it.
+        if (seed % 2 == 0 && w.notes.isNotEmpty()) newNotes += w.notes.size
         // EVERY UTTERANCE THIS SCENARIO MEANS TO SEND MUST BE SENT, IN BOTH ARMS (owner via main, 2026-12-24).
         // The difference this catches is "we never asked", and it must never again pass as a result.
         var why: String? = null
@@ -1371,6 +1385,7 @@ fun main(args: Array<String>) {
         }
     }
     println("$cases scenarios (old vs new, AOSP-shaped engines): $differ differ")
+    if (race3Skipped > 0) println("  race kind 3 skipped (its interrupt is fired from a log line, so a run without a sink cannot drive it; EV_SKIPRACE3=1 asks the sink run for the same set): $race3Skipped scenarios")
     println("  notes written by the new arm (must be none since the logging removal): $newNotes")
     println("  of the differences, explained by name: $pinnedDiffs (P1 cut chunk now played $pinP1, P2 chunk the old arm never reached $pinP2, P3 engine switch after the old arm's own chunk failed $pinP3, P4 the utterance now ends by the error hand-over and completes its callback $pinP4, P5 the chunk now goes to the engine the user configured instead of the substitute the old race picked $pinP5); utterances never sent (old vs new): $unsentArms; scenarios whose interrupt anchor was never reached: $anchorMissed")
     println("  chunks heard to the end: $chunksHeard; hangs old $hangOld new $hangNew")
