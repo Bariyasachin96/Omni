@@ -6210,33 +6210,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
             return
         }
         speakChunk(true)
-        // NO TIMING IN THE KEEP-ALIVE (owner, 2026-12-23: "timing wala jo hai wo
-        // nahi rehna chahiye, timing se delay aata hai, mujhe delay nahi chahiye aur
-        // kaam sahi chahiye"). This used to feed 32 bytes of silence every 100 ms to
-        // keep the client's utterance open, and it is gone: nothing in the framework
-        // needs it. Read at android-14.0.0_r1 and at main (frameworks/base,
-        // core/java/android/speech/tts), PlaybackSynthesisCallback.audioAvailable
-        // answers non-SUCCESS only when the queue item is gone (mItem == null, :179)
-        // or the utterance was stopped (mStatusCode != SUCCESS, :183) -- there is no
-        // "you have not fed me recently" condition and no timer -- and
-        // SynthesisPlaybackQueueItem's playback thread waits on mReadReady while its
-        // list is empty and !mStopped && !mDone (:293) with no timeout. mDone is set
-        // by done() alone (:193), so an utterance ends when the service says so or
-        // the client stops it: an event, never a silence.
-        // So the keep-alive holds the utterance the way the path beside it already
-        // holds it -- woken by the utterance listener, by onStop and by
-        // onEngineProcessGone -- and nothing is polled, paced or delayed. One fewer
-        // thread waking ten times a second for the length of every utterance, no
-        // queue of silence in front of the first word, and the buffer and the write
-        // path untouched.
+        // NO TIMING IN THE KEEP-ALIVE (owner, 2026-12-23): nothing in the framework needs the 32 bytes of silence
+        // that used to be fed every 100 ms - an utterance ends on an event, never a silence (CODE_NOTES: SERVICE SLICE K).
         if (keepAliveFlag && !callbackDirect) {
-            // AutoTTS logs this immediately before k0(callback), and spells it
-            // "Keep-live", not "Keep-alive".
+            // AutoTTS logs this immediately before k0(callback), and spells it "Keep-live", not "Keep-alive".
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Keep-live activated" }
             synchronized(syncLock) { if (!isStopped && !isFlushed && callback?.hasFinished() == false) startCallback(callback) }
         }
-        // Byte for byte AutoTtsService:2165. It is woken by the utterance listener,
-        // by onStop, or by onEngineProcessGone -- never by a clock.
+        // Byte for byte AutoTtsService:2165; woken by the listener, onStop or onEngineProcessGone, never by a clock.
         synchronized(syncLock) {
             while (!isStopped && !isFlushed) {
                 try { syncLock.wait() } catch (ex: InterruptedException) { break }

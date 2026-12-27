@@ -3947,6 +3947,25 @@ no code line touched.
   seen at once. Each lookup keeps its own rule (the first entry of the code, or the first with a usable engine);
   tools/verify/langstore checks every one against the walks it replaced.
 
+SERVICE SLICE K (2026-12-28): EasyVoiceTtsService.kt, the keep-alive. 3 comment blocks, 23 comment lines out, 4 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - the tail that holds the
+client's utterance open, and the silence it no longer feeds.
+
+- NO TIMING IN THE KEEP-ALIVE (owner, 2026-12-23: "timing wala jo hai wo nahi rehna chahiye, timing se delay aata hai,
+  mujhe delay nahi chahiye aur kaam sahi chahiye"). It used to feed 32 bytes of silence every 100 ms to keep the
+  client's utterance open, and it is gone: nothing in the framework needs it. Read at android-14.0.0_r1 and at main
+  (frameworks/base, core/java/android/speech/tts), PlaybackSynthesisCallback.audioAvailable answers non-SUCCESS only
+  when the queue item is gone (mItem == null, :179) or the utterance was stopped (mStatusCode != SUCCESS, :183) -
+  there is no "you have not fed me recently" condition and no timer - and SynthesisPlaybackQueueItem's playback thread
+  waits on mReadReady while its list is empty and !mStopped && !mDone (:293) with no timeout. mDone is set by done()
+  alone (:193), so an utterance ends when the service says so or the client stops it: an event, never a silence.
+- SO THE KEEP-ALIVE HOLDS THE UTTERANCE THE WAY THE PATH BESIDE IT ALREADY DOES - woken by the utterance listener, by
+  onStop and by onEngineProcessGone - and nothing is polled, paced or delayed: one fewer thread waking ten times a
+  second for the length of every utterance, no queue of silence in front of the first word, and the buffer and the
+  write path untouched. The conditions on its start() are in "Only the keep-alive starts the callback" above.
+- THE LOG LINE IS AUTOTTS'S OWN, SPELLED "Keep-live" AND NOT "Keep-alive": it is emitted immediately before
+  k0(callback), at the same point AutoTTS emits it. The wait itself is byte for byte AutoTtsService:2165.
+
 FIFTY-SEVENTH SLICE (2026-12-26): the list, the names and the settings loaders in LangStore.kt, 144 comment lines out,
 72 in, no code line touched.
 - THE DISK WRITE HAPPENS OUTSIDE THE LIST MONITOR (owner, 2026-10-01). `languages` is the leaf lock the service's
