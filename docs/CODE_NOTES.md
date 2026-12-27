@@ -4747,13 +4747,14 @@ width, with Download voices and Advanced moving too.
 AND THE MARGIN IS ONE AUTO-SIZE STEP, WHICH AT THE FLOOR IS A QUARTER OF A POINT. `stepSize` is 0.25sp (MainActivity's
 WholeWordsAutoSize), and the search returns a point on a grid of that step anchored at `minFontSize`: at 360dp/1.3x the
 grid is 34.125px - the 10sp floor - plus 0.853125px a step, and the decisive pick, 34.978127px, is the first point on
-it. So the next step down is the floor itself, 10.0sp, which still fits; the label is CUT only when it needs a size the
-floor will not allow, which is the next step of growth. What a step is worth in sp is not constant across the range -
-10.250001 -> 12.0 is exactly 0.25sp over eight steps, while 13.625001 -> 13.828125 is 0.203125sp - because the
-platform's font scaling is not linear in sp, the same effect the paragraph below describes. Configuration is one step
-from the floor and one step from being CUT instead of shrunk, which is the trade the bullet above calls worse. A wider
-word, a narrower tab, or a scale past 1.3 takes it there. The floor is safe as measured today and not as a promise about
-tomorrow: if that step ever goes, the floor comes down with it or comes out.
+it. So the next step down is the floor itself, 10.0sp, and it still fits, because smaller text in the same box does;
+the label is CUT only when the floor itself stops fitting, one step beyond that. What a step is worth in sp is not
+constant across the range - 10.250001 -> 12.0 is exactly 0.25sp a step over SEVEN steps (40.95 - 34.978127 = 5.971873px,
+seven of 0.853125px), while 13.625001 -> 13.828125 is 0.203125sp - because the platform's font scaling is not linear in
+sp, the same effect the paragraph below describes. So Configuration is one step from the floor and TWO from being CUT
+instead of shrunk, which is the trade the bullet above calls worse. A wider word, a narrower tab, or a scale past 1.3
+takes it there. The floor is safe as measured today and not as a promise about tomorrow: if that step ever goes, the
+floor comes down with it or comes out.
 
 AND THE INSTRUMENT'S TWO COLUMNS ARE NOT A STRAIGHT DIVISION AT 1.3x, WHICH IS THE SAME LESSON ONE LAYER DOWN (seen
 2026-12-27 in build #1302's own log). On four of the six 1.3x lines the sp and the px printed on the same line disagree:
