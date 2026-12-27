@@ -4649,6 +4649,114 @@ THE SELFTEST COMMITTED TO THE BRANCH IT WAS TESTING, 2026-12-26 - AND WHAT STOPS
 - THE HISTORY IS NOT REWRITTEN. A pushed tip is never rewritten here, and the content was right, so the log keeps one
   commit with a message that says nothing and this note says what it is.
 
+MAIN SCREEN SLICE (2026-12-27): MainActivity.kt, 51 comment blocks, 253 comment lines out, 32 in, no code line
+touched. Stripped of comments the file is identical to the tip: every removed line was a comment, and every kept
+one replaces comments in place. This is the file the 2026-12-26 slices already trimmed; the merge that carried the
+branch to 57526f63 brought the long versions back, so most of what came out here is reasoning that is recorded
+below already - the line keeps at most a pointer to it.
+
+ALREADY HERE, NOW ONLY HERE (the code keeps one short line where a reader needs the way in):
+- The swipe distance: 48dp, stated in dp because a draggable reports raw pixels, restored 2026-09-17 at the owner's
+  request, Voice setup's swipe the same distance. The long version, with the owner's words, is the MAIN ACTIVITY
+  SLICE bullet below.
+- The mode button: in the corner rather than on the selected radio's row, the WCAG 2.5.3 name, and the modes that
+  get no button (owner, 2026-09-09). "The mode button" below.
+- The app's name as the accent: headlineSmall + Bold in `primary`, 12.32:1 against the page, `fontWeight` passed as
+  its own argument rather than through style.copy. The MAIN ACTIVITY SLICE bullet below.
+- The overflow menu: the two items that navigate, the Configuration row's shape copied (INVARIANTS #7), and no
+  `listItem` because nothing there publishes a CollectionInfo. The same slice.
+- A Box, not a pager: "a Box, not a pager" below.
+- One tab: the auto-size, the name as a clearing node, PrimaryTabRow rather than the deprecated TabRow. "One tab"
+  below.
+- The bar always composed: dropping it on a short window took About and TTS settings with it. "The bar is always
+  composed" below.
+- ensureLoaded reads the file once per process: THE ONE SETTINGS LOAD in the LangStore slices below.
+
+WHAT ONLY LIVED IN THE CODE UNTIL NOW, AND LIVES HERE NOW:
+- THIS SCREEN SCANS NOTHING (owner, 2026-11-19: "jitni bhi double double scanning Jagah Jagah per ho rahi na vah Sab
+  Hata Dena sirf ek hi Jagah per scanning honi chahie vah bhi Ram Ke Andar"). Every onCreate started a scan of its
+  own - a rotation and every return to the app included - although the process already held one. There is one scan,
+  in the background, in EngineFinder, and this screen shows what it left in memory (EngineFinder.scanState); only a
+  process with no finished scan shows the scanning page, and that page waits too.
+- THE NOTIFICATION PERMISSION IS ASKED ONCE PER INSTALLATION, the first time the main screen opens, only when
+  Firebase is configured and the announcements switch is on, and never again after an answer (Advanced's switch
+  asks again when it is turned on). Below Android 13 the launcher shows nothing: androidx removes the permission
+  from the request.
+- A REFUSAL IS NOT THE SAME AS A PERMANENT NO (2026-12-27, audit item 13). The refusal branch wrote a debug line and
+  nothing else, so the announcements switch read OFF with nothing on screen saying where to fix it, and nothing told
+  the person whether they had declined once or turned it off for good. shouldShowRequestPermissionRationale is the
+  framework's own answer to which one it was, and it is LOGGED rather than branched on: the message shown is true in
+  both cases, and a second string for the other one is the owner's decision rather than a convenience at the
+  keyboard.
+- THE REFRESH KEY IS A SUM (modeRefresh + scan.applied): both only ever grow, so their sum changes exactly when
+  either does, and that is what re-reads everything the screen lists - on a return to the screen and on a scan
+  result landing while it shows.
+- THE MODE IS RE-READ ON THAT KEY, not only on the tab's own state: the Modes tab changes the mode by writing the
+  store directly, without bumping modeRefresh, and both floating buttons depend on the answer, so a mode captured
+  once left each of them one mode behind.
+- CONFIGURATION'S OWN TAB IS 0 = System voice, 1 = App voice, saved with rememberSaveable like the page itself, so
+  coming back to Configuration shows the tab that was left.
+- THE LAUNCHER ICON IS DRAWN ONCE PER PROCESS, keyed by density (owner, 2026-11-19: "Ram mein le jaane layak"): the
+  adaptive icon was loaded and drawn into a bitmap on every open of this screen, a rotation included, and it depends
+  only on the density.
+- core-ktx's Drawable.toBitmap, NOT a hand-rolled Bitmap + Canvas: it restores the drawable's own bounds afterwards
+  instead of leaving it resized, and it returns a BitmapDrawable's bitmap directly when the size already matches
+  (which is the API 24-25 launcher icon, where ours allocated and redrew for nothing). Its explicit width and height
+  keep our fallback for a drawable with no intrinsic size, and are toBitmap's own defaults.
+- DELETE VERSUS DISABLE. "Delete configuration" wipes what was configured AND drops the language, but a language the
+  current mode requires cannot leave the list - the same guard onRowToggled has - so its settings go and the message
+  says why it stays. "Disable" drops the language and keeps everything configured for it, so adding it back later
+  restores the voice and the sliders.
+- THAT CLEAR IS NOT WAITED FOR (clearConfiguration, later = true): the list this tab rebuilds next is read after its
+  own waiting write, and the one write queue runs these first.
+- THE TOP BAR IS TRANSPARENT, not the background colour, so it cannot disagree with whatever is painted behind it if
+  the scheme moves. The title states its own colour, so titleContentColor is not set here as well: one place decides
+  it.
+- THE TABS ARE ALL ON SCREEN AND FIXED (owner, 2026-12-03): explore by touch finds a tab only where it is drawn, so a
+  scrollable row (the last tab off the screen until scrolled to) was rejected. PrimaryTabRow, not TabRow (deprecated
+  since material3 1.4.0), and FIXED: every tab gets an equal share of the window's width on any screen, and each
+  label takes the size that fits its share by Compose's auto-size.
+- THE SCANNING PAGE SCROLLS so its headline is still reachable at the largest font scales, and Arrangement.Center
+  survives it because verticalScroll passes minHeight through, so the column still fills the viewport. Its headline
+  is marked heading(): it was the only title in the app styled as a headline and never marked as one.
+- ONE PANE TITLE FOR FOUR PAGES (2026-12-27, audit item 15): every page announced "Easy Voice settings", so a reader
+  swiping between Modes, Configuration, Download voices and Advanced heard the same boundary each time and nothing
+  named the page it had arrived on. The page's own tab label is that name and is already a resource, so no string was
+  added; settingsPane stays in the title because it is what says these are settings.
+- THE SWIPE MOVES BETWEEN THE FOUR MAIN TABS ONLY (owner, 2026-12-10: "configuration Mein Jaate Hain FIR Jo donon
+  system voice Mein bich mein jo swiping Hoti Hai vah swiping nahin rakhni hai"). Configuration's own two tabs are
+  chosen on its own tab row, and the one last chosen is kept, so a swipe into Configuration shows it again.
+- CONFIGURATION'S OWN TABS ARE A SECONDARY ROW at its top (owner, 2026-12-09): Material's tab row for the parts of
+  one destination, under the primary row's destinations, fixed as the main row is - both tabs on screen, each half
+  the width - and the row applies selectableGroup(), so a reader says "1 of 2".
+- ONE remember FOR THE LIST AND THE ENGINES: voiceLanguageLabels rebuilds LangStore.languages as a side effect and
+  the engines are read from it, so splitting the pair apart would read the engines of a list that had just been
+  replaced.
+- THE FAB USES THE CONTENT OVERLOAD (owner, 2026-09-30): the icon + text overload wraps its label in its own
+  clearAndSetSemantics Row, which is a semantics CHILD of the button, so the button's role and name went to fake
+  child nodes instead of the node a reader focuses. Here the icon has no description and the label is only drawn, so
+  the FAB is ONE node. The 12dp between them is Material's ExtendedFabEndIconPadding, private in material3.
+- THE TAB LABEL'S SIZE IS CAPPED BY FIT (2026-12-27, build 1300): StepBased's own search, plus one test taken from
+  the library's measurement of the longest word - minIntrinsicWidth must fit the line - because StepBased alone
+  splits a word over two lines and calls that a fit ("Advance" / "d"). The 10sp floor is a guarantee rather than a
+  fix: at 320dp and at every wider shape the size the auto-size picks sits at or above it, so it changes nothing on
+  a real device and only cuts where a label would have shrunk to 6sp. It does NOT help the label whose word is
+  already as wide as its tab: a floor gives no width.
+- THE LOG LINE THAT SAYS WHICH SIZE WAS PICKED (EVTABS): three attempts to read the choice out of Compose failed
+  (layoutInput.style.fontSize is the CEILING handed in, TextLayoutResult does not expose the choice, and a
+  test-side derivation off the line box measured the line height), so it prints the number and whether it landed ON
+  the floor. Its tag is EasyVoiceLogger.TAG with the prefix in the message because INVARIANTS #14 allows one tag - a
+  tag of its own failed the build in ten seconds - and it is behind BuildConfig.DEBUG, so it is quiet in release.
+- A label cut short at its last line counts as not fitting, the way StepBased counts TextOverflow.Ellipsize.
+
+WHAT STAYS ON THE LINE, AND WHY EACH ONE IS A WARNING RATHER THAN NARRATION: the 48dp-not-px rule, the splash's
+ordering, the permission's version behaviour, the icon cache's key, the two vars a reader would otherwise simplify
+away (the re-read mode, and plain state instead of a PagerState), the meaning of 0 and 1, the container-colour
+measurement, the transparent bar, the tab row's two rules, the pane title, the Box-not-pager rule, the four-tab
+swipe, the secondary row, the one-remember trap, the FAB's single node, the clearing node, the 10sp floor, the
+auto-size test, and the log line's tag and release behaviour. Each is at most three lines and names the thing that
+breaks if it is undone.
+
 ## THE DECIDED CHARACTER SETS: A RANGE THAT LOOKS LIKE A CATEGORY (2026-12-27)
 
 The owner's instruction is that every character is identified by the table and every range test in the code is
