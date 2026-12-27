@@ -1,3 +1,41 @@
+# A LATIN WORD INSIDE A HEBREW SENTENCE WAS SILENT, AND NOW IT IS SPOKEN (2026-12-27)
+
+The Hebrew voice's frontend is Piper's, and Piper's frontend says Hebrew and nothing else: `hebrew_to_ipa("שָׁלוֹם
+iPhone")` returns `"ʃˈalom "`. So the English word was not mispronounced, it was absent -- and on a phone an absent
+word is silence, which is the one thing this app may not do. With the Hebrew voice selected under an English app
+label it was silence for the whole utterance: the branch has no phonemes to make a piece from, so the request ended
+with `done()` and nothing before it.
+
+**What the app actually did, measured before the change** (the four Hebrew files compiled unmodified, the real
+Nakdimon model, the real `he_IL-saspeech-medium`): "iPhone" produced **0 phonemes**; "שָׁלוֹם iPhone" produced 7, of
+which the only thing after the Hebrew was a space; "Wi-Fi" produced 0. The model, asked for those phonemes, made
+**0.62 s of sound for the Hebrew sentence and nothing at all for the word** -- which is why the fix is measured in
+samples and not in branches.
+
+**Where it lives.** `HebrewFrontend.runs` cuts the text where the script changes, and a run leaves the Hebrew side
+only if it holds a **letter** of its own: spaces, punctuation and digits stay where they sit, so "יש לי 3 תפוחים"
+still spells its number as the Hebrew word and a leading comma still travels with the sentence it belongs to. The
+four-argument `sentences()` hands each Latin run to its caller and puts the phonemes back in the order the text was
+read. The caller is `PiperEngine.espeakRun`, which says the run with eSpeak's **English** voice: a Latin word gets
+the same phonemes from "en" as from this voice's own "he" (measured: "iPhone" is `ˈ a ɪ f ˈ ə ʊ n` under both), and
+English's data is the set every voice's setup already brings -- a Hebrew voice deliberately never fetched Hebrew's,
+so `PiperVoices.finishInstall` now asks for "en" for a hebrew voice instead of asking for nothing. An eSpeak that
+will not answer costs the Latin word and not the Hebrew one: the run is dropped, not thrown.
+
+**What proves it, and it is the sound** (`tools/verify/hebrewlatin`, the app's four files unmodified, the real voice
+model through ONNX Runtime at noise 0 -- `noise_w` too, or two runs of one stream differ by 256 samples): the new
+stream carries **11,008 samples (0.50 s) of audio at RMS 0.0103 after the Hebrew side ends** for "שָׁלוֹם iPhone",
+7,168 samples at 0.0040 for a mixed sentence, 16,896 at 0.0229 for one with a number, and "iPhone" alone goes from
+0 phonemes and no sound to 13,056 samples at 0.0118. Every Hebrew-only case is unchanged **sample for sample**
+(20,224 against 20,224), which is the other half of the claim: the fix does not move a Hebrew sentence. The harness
+carries its own fault: `EV_NEG=drop`, the Latin side answered by nothing, fails on all three mixed cases by name.
+
+**What it does not prove.** The app's call into eSpeak is Android and cannot be compiled on a host, so the phonemes
+the harness feeds a Latin run are recorded from piper-tts 1.8.0's own `EspeakPhonemizer` into `latin.tsv`;
+`tools/verify/piper` is what ties the app's eSpeak path to Piper's for the voices it serves. And no device has run
+it: the fetch, the install's new English data and the eSpeak call are code with no host test, so a phone is still
+the gate.
+
 # THE FIRST SOUND WAITS FOR 512 ms OF AUDIO IT DOES NOT NEED, AND NOW IT DOES NOT (2026-12-26)
 
 Piper's first decoder chunk is 32 latent frames -- 8,192 samples, **512 ms of sound at 16 kHz** -- and nothing is

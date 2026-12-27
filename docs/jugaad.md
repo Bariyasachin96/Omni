@@ -518,6 +518,21 @@ record rather than re-propose it.
 **State** NOT A JUGAAD (2026-12-23; two sources of truth, deliberately kept apart,
 with the precedence above).
 
+### J-66 — The Hebrew voice calls eSpeak from a second place
+**Where** `PiperEngine.kt` — `espeakRun`, called from the Hebrew branch of `phonemize`, and the eSpeak path
+below it in the same function.
+**The workaround** a Latin run inside a Hebrew text gets its phonemes from its own short call — `ensureEspeak`,
+the voice set to `en`, `PiperText.prepare`, `espeakPhonemes`, the fields split on 0x1F — rather than going
+through `phonemize`'s eSpeak path.
+**Why it is there** that path splits a text into sentences (0x1E), applies the voice's `vowel_clusters` and
+Lithuanian's substitution, and merges pieces against `MAX_IDS`. A Latin run is a few words inside one sentence
+of a voice that declares no clusters, and sending it through the sentence machinery would put a sentence
+boundary inside the utterance's own and could merge clusters the Hebrew voice does not have. The two calls
+share what is shared: the same bridge, the same language flag, the same field split, the same NFD.
+**If it stays** there are two call sites to keep in step: a change to the eSpeak field format or to the language
+flag has to be made in both, and only the one below is covered by `tools/verify/piper`. The Hebrew side is
+covered by `tools/verify/hebrewlatin`, which measures the sound.
+
 ---
 
 ## Still open

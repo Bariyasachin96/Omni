@@ -1216,13 +1216,15 @@ object PiperVoices {
         // language file and dictionary come from eSpeak NG's own repository and are checked here, so "Downloaded" is
         // never said of a voice that cannot speak yet (PiperEngine.ensureLanguage). English comes with every language,
         // because eSpeak speaks an English word inside another language only while English's dictionary is there.
-        // THE HEBREW VOICE IS NOT ONE OF THEM (2026-12-26): its phonemes never reach eSpeak, so asking for Hebrew's
-        // eSpeak dictionary would be a download that changes nothing - and, if it failed, an install that failed for
-        // a voice that did not need it.
+        // THE HEBREW VOICE IS ONE OF THEM, WITH ENGLISH RATHER THAN HEBREW (2026-12-27). Until today it was left
+        // out entirely, because its phonemes never reach eSpeak - true, and no longer the whole story: a Latin word
+        // inside its text is said by eSpeak's English voice (PiperEngine.espeakRun), so English's data is what this
+        // voice needs, and Hebrew's dictionary is still the download that would change nothing.
         val espeak = JSONObject(configFile(ctx, voice.key).readText())
             .optJSONObject("espeak")?.optString("voice", "").orEmpty()
-        if (type != "text" && type != "hebrew") {
-            val why = PiperEngine.awaitLanguage(ctx, espeak.ifEmpty { voice.code.substringBefore('_').lowercase() })
+        if (type != "text") {
+            val wanted = if (type == "hebrew") "en" else espeak.ifEmpty { voice.code.substringBefore('_').lowercase() }
+            val why = PiperEngine.awaitLanguage(ctx, wanted)
             if (why != null) {
                 failuresFlow.update { it + (voice.key to R.string.piper_failed_setup) }
                 // The same sentence on the screen, and the half that failed on the record ("COMPILE:8");

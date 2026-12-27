@@ -2988,8 +2988,21 @@ FIFTY-FIRST SLICE (2026-12-26): the top of `PiperVoices.kt` - the header, the ca
   Piper's own algorithm, one sequence of the text's own length - NOT upstream Nakdimon's 80-character padded rows,
   which pointed the same sentence differently (tools/verify/hebrew caught "בישראל" as bejisʁaˈel against
   bejisʁeelˈe). A DIGIT is spelled as the Hebrew word before the model sees it (HebrewNumbers.kt), because Piper's
-  frontend drops it; a Latin word is still dropped, as Piper drops it, because HebrewLatin.kt spells a letter at a
-  time and reading a word needs a transliteration this tree does not have.
+  frontend drops it; a Latin word is still dropped by the THREE-ARGUMENT frontend, as Piper drops it, because
+  HebrewLatin.kt spells a letter at a time and reading a word needs a transliteration this tree does not have.
+- A LATIN WORD IN A HEBREW UTTERANCE IS SPOKEN BY eSPEAK, NOT DROPPED (2026-12-27). Piper's frontend answers
+  "שָׁלוֹם iPhone" with "ʃˈalom ", which is not a mispronunciation but an absence, and an absence is silence - the
+  one thing this app may not do, and for a text with no Hebrew in it at all (an English app label under the Hebrew
+  voice) it was silence for the whole utterance. HebrewFrontend.runs cuts the text where the script changes, a run
+  leaves the Hebrew side only if it holds a letter of its own (spaces, punctuation and digits stay where they sit, so
+  a number is still spelled as the Hebrew word), and the four-argument sentences() hands each Latin run to its caller:
+  PiperEngine.espeakRun, which says it with eSpeak's ENGLISH voice. English rather than this voice's own "he" because
+  the phonemes are identical for a Latin word (measured: "iPhone" is ˈ a ɪ f ˈ ə ʊ n under both) and because
+  English's data is the set every voice's setup already brings, while a Hebrew voice deliberately never fetched
+  Hebrew's - which is why PiperVoices.finishInstall now asks for "en" for a hebrew voice instead of asking for
+  nothing. tools/verify/hebrewlatin measures the SOUND: the app's four files unmodified, the real voice model through
+  ONNX Runtime at noise 0, and every Latin run must have at least 50 ms of audio above an RMS floor after the Hebrew
+  side ends, while every Hebrew-only case must be unchanged sample for sample.
 - LITHUANIAN IS NOT ONE OF THEM. Piper's Lithuanian phonemizer keeps eSpeak NG as its phoneme source - "espeak-ng's
   Lithuanian voice produces good phonemes", it says, and it moves the stress mark and swaps eSpeak's ʂ for s. With that
   one swap (PiperEngine.phonemize, where the phonemes are made) the two Lithuanian voices speak: measured on the host

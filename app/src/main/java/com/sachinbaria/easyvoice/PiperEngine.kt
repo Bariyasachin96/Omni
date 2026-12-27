@@ -1150,7 +1150,11 @@ object PiperEngine {
         if (config.phonemeType == "hebrew") {
             val session = nakdimon(ctx)
                 ?: throw IllegalStateException("Nakdimon is not on the phone (" + Nakdimon.file(ctx).absolutePath + ")")
-            val sentences = HebrewFrontend.sentences(text, session, environment())
+            // LATIN WORDS INSIDE A HEBREW UTTERANCE ARE SPOKEN, NOT DROPPED (2026-12-27). Piper's Hebrew frontend
+            // has no phonemes for a Latin word and drops it, which was silence for that word and, for a text with
+            // no Hebrew in it at all, silence for the whole utterance. eSpeak says the run instead, and its
+            // phonemes are merged into the Hebrew stream in the order the text was read.
+            val sentences = HebrewFrontend.sentences(text, session, environment()) { run -> espeakRun(ctx, run) }
             // THE PHONEME COUNT, SO A SILENT UTTERANCE SAYS WHICH HALF WAS EMPTY (2026-12-27). The harness proves
             // the frontend on a host; what it cannot prove is what a phone did with one text. From outside, "the
             // frontend made nothing" and "synthesis made no sound" are the same silence, so this line carries the
@@ -1210,6 +1214,47 @@ object PiperEngine {
         if (sentence.isNotEmpty()) all.add(mergeClusters(sentence, config))
         if (all.isNotEmpty() && all.last().isEmpty()) all.removeAt(all.size - 1)
         return all
+    }
+
+    // ONE RUN OF NON-HEBREW TEXT, IN eSPEAK'S ENGLISH (2026-12-27). The Hebrew voice's frontend says Hebrew and
+    // nothing else, so a Latin word inside its text was silence, and silence is the one thing this app may not do.
+    // eSpeak says the run instead, with the ENGLISH voice: a Latin word gets the same phonemes from "en" as from
+    // this voice's own "he" (measured 2026-12-27, "iPhone" is ˈ a ɪ f ˈ ə ʊ n under both), and English's data is
+    // the one set a voice's setup already brings, while this voice deliberately never asks for Hebrew's
+    // (PiperVoices.finishInstall). The voice is put back by the eSpeak path's own check before it speaks again.
+    //
+    // WHY THIS IS NOT THE eSPEAK PATH ABOVE, VERBATIM: that path splits a text into sentences and applies the
+    // voice's vowel clusters and Lithuanian's substitution. A Latin run is a few words inside one sentence of a
+    // voice that declares no clusters, and a second copy of the sentence logic would be a second place to keep
+    // right. What it does share is the call, the language flag and the field split, which is where the format is.
+    // An eSpeak that will not answer costs the Latin word and not the Hebrew one: this returns nothing rather than
+    // throwing, so the rest of the utterance still speaks.
+    private fun espeakRun(ctx: Context, text: String): List<String> {
+        if (!ensureEspeak(ctx)) return emptyList()
+        if (espeakVoiceSet != "en") {
+            val set = PiperNative.espeakVoice("en".toByteArray(Charsets.UTF_8))
+            if (set != 0) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                    "eSpeak NG has no voice en (" + set + "), so a Latin word in a Hebrew text is not spoken")
+                return emptyList()
+            }
+            espeakVoiceSet = "en"
+        }
+        val prepared = PiperText.prepare(text.replace('\u0000', ' '), java.util.Locale.ENGLISH)
+        val bytes = PiperNative.espeakPhonemes(prepared.toByteArray(Charsets.UTF_8)) ?: return emptyList()
+        val out = ArrayList<String>()
+        var start = 0
+        for (end in bytes.indices) {
+            if (bytes[end] != 0x1E.toByte()) continue
+            val fields = String(bytes, start, end - start, Charsets.UTF_8).split('\u001F')
+            start = end + 1
+            if (fields.size < 3) continue
+            val terminator = fields[1]
+            var phonemes = languageFlag.replace(fields[0], "") + terminator
+            if (terminator == "," || terminator == ":" || terminator == ";") phonemes += " "
+            out.addAll(codePoints(Normalizer.normalize(phonemes, Normalizer.Form.NFD)))
+        }
+        return out
     }
 
     private fun ids(config: Config, phonemes: List<String>): LongArray {

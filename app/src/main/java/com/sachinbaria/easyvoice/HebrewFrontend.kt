@@ -154,12 +154,69 @@ object HebrewFrontend {
     // speaker says, and it then goes through Nakdimon like any other word, so the
     // phonemes stay the voice's own.
     //
-    // LATIN LETTERS ARE STILL DROPPED, AS PIPER DROPS THEM, and HebrewLatin.kt is
+    // LATIN LETTERS ARE STILL DROPPED HERE, AS PIPER DROPS THEM, and HebrewLatin.kt is
     // NOT wired here: it spells a letter at a time by its name ("iPhone" ->
     // איי-פי-איי-או-אן-איי), which is how an acronym is read and not how a word is,
     // and its own header says otherwise. Reading a Latin word properly is a
     // transliteration this tree does not have; wiring the letter-by-letter one
     // would put six Hebrew letter names where one word belongs.
+    //
+    // WHAT CHANGED ON 2026-12-27: dropping them is still what THIS call does, and it
+    // is no longer the end of the story, because a dropped word is a silent word.
+    // The four-argument overload below cuts the text at the script change and hands
+    // each Latin run to the caller (eSpeak, in PiperEngine), which is the app's own
+    // English voice saying the word instead of nobody saying it.
+    // WHERE THE SCRIPT CHANGES, AND WHAT LEAVES THE HEBREW SIDE (2026-12-27). The Hebrew voice's frontend says
+    // Hebrew and nothing else -- Piper's own hebrew_to_ipa turns "שָׁלוֹם iPhone" into "ʃˈalom " -- so a Latin word
+    // inside a Hebrew utterance was not mispronounced, it was absent, and the sentence was read with a hole in it.
+    // This cuts the text where the script changes, so a run of Latin words can be handed to the caller's own eSpeak
+    // and its phonemes merged back in order (PiperEngine's Hebrew branch).
+    //
+    // WHAT LEAVES THE HEBREW SIDE IS A WORD AND ONLY A WORD: a run is the caller's business only if it holds a
+    // letter of its own. Spaces, commas, digits and a lone dash belong to the side they sit in, so "שלום, iPhone!"
+    // keeps its comma with the Hebrew and its exclamation with the Latin, and a text that is only digits stays on
+    // the Hebrew side, where HebrewNumbers spells it as the Hebrew word this voice was trained to say.
+    class Run(val hebrew: Boolean, val text: String)
+
+    private fun isHebrew(cp: Int) = cp in 0x0590..0x05FF
+
+    private fun hasLetter(text: String) = text.any { Character.isLetter(it) }
+
+    fun runs(text: String): List<Run> {
+        val raw = ArrayList<Run>()
+        var at = 0
+        while (at < text.length) {
+            val hebrew = isHebrew(text.codePointAt(at))
+            var end = at
+            while (end < text.length && isHebrew(text.codePointAt(end)) == hebrew) end += Character.charCount(text.codePointAt(end))
+            raw.add(Run(hebrew, text.substring(at, end)))
+            at = end
+        }
+        val out = ArrayList<Run>(raw.size)
+        val pending = StringBuilder()
+        for (one in raw) {
+            if (!one.hebrew && !hasLetter(one.text)) {
+                // A SPACE OR A MARK STAYS WITH THE WORD BEFORE IT ("שלום, iPhone!" keeps its comma in the Hebrew
+                // sentence and its exclamation in the Latin one); at the very start of the text there is no word
+                // before it yet, so it waits for the first one.
+                val last = out.lastOrNull()
+                if (last != null) out[out.size - 1] = Run(last.hebrew, last.text + one.text) else pending.append(one.text)
+                continue
+            }
+            val joined = pending.toString() + one.text
+            pending.setLength(0)
+            val last = out.lastOrNull()
+            if (last != null && last.hebrew == one.hebrew) out[out.size - 1] = Run(one.hebrew, last.text + joined)
+            else out.add(Run(one.hebrew, joined))
+        }
+        if (pending.isNotEmpty()) {
+            val last = out.lastOrNull()
+            if (last != null) out[out.size - 1] = Run(last.hebrew, last.text + pending.toString())
+            else out.add(Run(true, pending.toString()))
+        }
+        return out
+    }
+
     fun sentences(text: String, session: OrtSession, env: OrtEnvironment): List<List<String>> {
         val spelled = HebrewNumbers.spell(text)
         // PIPER'S OWN TEST for "already pointed" (its _NIQQUD_PATTERN), with one
@@ -171,6 +228,25 @@ object HebrewFrontend {
         val ipa = HebrewRules.toIpa(pointed)
         if (ipa.isEmpty()) return emptyList()
         return listOf(codePoints(ipa))
+    }
+
+    // THE SAME FRONTEND, WITH EVERYTHING THAT IS NOT HEBREW SPOKEN BY [latin] (2026-12-27). Piper's frontend has
+    // no phonemes for a Latin word and drops it; this app's rule is that nothing goes silent, so each Latin run is
+    // handed to [latin] (eSpeak, in PiperEngine) and its phonemes are put back in the order the text was read. A run
+    // whose phonemes come back empty is left out rather than kept as a gap, and a frontend that throws for one run
+    // does not take the Hebrew down with it. A text with no Latin word in it is exactly the three-argument call, so
+    // a Hebrew sentence is pointed and read whole, as before.
+    fun sentences(text: String, session: OrtSession, env: OrtEnvironment, latin: (String) -> List<String>): List<List<String>> {
+        val out = ArrayList<List<String>>()
+        for (run in runs(text)) {
+            if (run.hebrew) {
+                for (one in sentences(run.text, session, env)) if (one.isNotEmpty()) out.add(one)
+            } else {
+                val phonemes = try { latin(run.text) } catch (_: Throwable) { emptyList() }
+                if (phonemes.isNotEmpty()) out.add(phonemes)
+            }
+        }
+        return out
     }
 
     // A niqqud mark, the rafe, the two shin dots or the qamats qatan: the marks
