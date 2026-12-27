@@ -575,6 +575,14 @@ class PiperSpeakTest {
         // written, and the client is told nothing - which reads exactly like the app being silent. Seven of twelve
         // levels failed on that window. So ask the store the question the guard asks, and fail naming the routing
         // rather than with a client that waited and heard nothing.
+        // THE RESTORE ABOVE IS SYNCHRONOUS IN MEMORY AND ASYNCHRONOUS IN EFFECT (2026-12-27, run 52099680415). The
+        // test before this one points eng at the app's own voice and puts it back in its finally, but the rebuild
+        // that LangStore.persistLanguages schedules is asynchronous and OVERWRITES the list - t4c's own comment
+        // records the same race against run#78. t4c and t4d wait for the app's record of a rebuild; this test did
+        // not, so whether it saw the restored routing depended on timing, which is why the failing levels moved
+        // between run #86 and #87 with no platform boundary to explain it. Bounded and non-fatal, exactly as there.
+        val rebuildsBefore = rebuildsLogged()
+        awaitRebuildAfter(rebuildsBefore)
         val routedTo = LangStore.engineFor("eng", EasyVoiceTtsService.modeInt)
         assertTrue("eng routes to '" + routedTo + "' at mode " + EasyVoiceTtsService.modeInt + ": this test's " +
             "premise is that no voice of ours speaks this utterance, so it cannot ask its question while the " +
