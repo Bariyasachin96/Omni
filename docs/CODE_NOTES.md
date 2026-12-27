@@ -2870,6 +2870,82 @@ touched.
   next playback change: a voice session then is waited out, anything else (the screen reader's next sentence) makes
   the request again. Every step is in the log when logging is on.
 
+VOICE ROWS SLICE (2026-12-28): VoiceRows.kt, 23 comment blocks, 125 comment lines out, 76 in, no code line touched.
+Stripped of comments the file is identical to the tip. These blocks carried the bugs that shaped the rows, and they
+were recorded nowhere else.
+
+- THE CONFIGURED VOICE IS ALWAYS THE FIRST ROW (2026-09-23, owner: "Google ... uska voice sab ko chala jata hai ...
+  aisa kuchh karo ki vah jaaye hi na"). The first row IS the selection: the screen shows it as the chosen voice and
+  LangStore.persistVoiceSetup writes it back as "<iso3> = <pkg>#<locale>" on every save - its onPause and before EVERY
+  Previous/Next. The rows were built only from what the last scan could read and ordered only by the stored weights,
+  so whenever the configured engine was not read (Google failing a scan, a process restored straight onto this screen
+  with no scan) or its weight was missing, some other row came first and was written over the configuration - walking
+  the languages with Next did that to every one of them in a row. So the stored configuration decides the first row:
+  the matching row is moved up, and a configured voice the scan did not return is shown anyway, marked as not found.
+  Persisting then writes back exactly what was stored; only picking a different voice changes it.
+- "*DISABLED" IS A CHOICE TOO (2026-11-21): the stored key becomes "Disable#<locale>" (voiceRowKey), but the entry in
+  memory kept the voice it had, so the language went on speaking with it - and the Configuration tab showed it - until
+  the process started again and read the file. Now memory says what the file says.
+- A VARIANT IS ONE ENGINE'S VOICE NAME (2026-11-11): picking another voice left the variant of the one before it in
+  place, so the new voice's list opened on a name that voice does not have, the engine was asked for a voice it does
+  not know and fell back to its default. False when the first row is a voice that does not offer `variant`, so the
+  caller goes back to *Default; a variant the new voice does offer stays.
+- THE VARIANT ORDER (2026-11-21): the saved variant first, then every other in order. The sort used to stop one short
+  (Arrays.sort(ordered, 1, slotCount - 1) - its end is exclusive, AutoTTS's b3() off-by-one), so the last name stayed
+  unsorted at the bottom; and a saved variant the voice no longer offers took a slot of its own, so the voice's LAST
+  variant was left out and could not be picked.
+- THE SENTENCE IS THE ENGINE'S OWN, AND ONLY THE ENGINE'S (owner, 2026-11-20): the table of sentences of our own
+  (AutoTTS's c3.f0, SampleTexts.kt) is gone. `sampleProvider` answers three ways and the middle one is what makes the
+  window change happen at most once per language: a non-empty string is the engine's own sentence; "" means asked
+  already and the engine gave none (or one in another language's script), so nothing is spoken and onNoSample says so;
+  null means it has gone to ASK, nothing is spoken, and `retry` runs the same call when the answer lands. It cannot
+  loop because the provider always writes the key before replaying, even when the engine answered nothing.
+- THE WAIT FOR A STARTING ENGINE IS THE SCREEN'S (2026-12-11): `whenReady` answers true when it has kept the Test to say
+  once that engine has answered (VoiceSetupActivity's testWhenReady), false to speak now, null to speak at once.
+  `onSpoken` is called with the text immediately before the client is asked for it, which is where the voice screen
+  takes the audio (AudioFocus); the retry carries it too, so a Test held for a starting engine asks at the moment it is
+  really said.
+- THE SAMPLE SENTENCE COMES FROM THE ENGINE (owner, 2026-09-16: "har TTS ke paas vah sample text rahata hi hai ...
+  hamen alag se likhne ki jarurat nahin hai"). It is the PLATFORM'S OWN PATTERN: Settings'
+  TextToSpeechSettings.getSampleText() fires ACTION_GET_SAMPLE_TEXT and reads EXTRA_SAMPLE_TEXT. It is an ACTIVITY
+  intent (@SdkConstant ACTIVITY_INTENT_ACTION), so startActivityForResult is the only way to read it - no background
+  API, no TextToSpeech method, checked in AOSP rather than assumed. The answer is OPTIONAL (the Javadoc says the result
+  may carry it, and Settings catches ActivityNotFoundException) and nothing of ours stands in.
+- WHY THE SAMPLE IS CACHED, an accessibility decision rather than a performance one: an activity round trip is a
+  WINDOW CHANGE, and a reader speaks a window's title when it appears - this app has spent three sessions making each
+  screen introduce itself once. Per engine+locale, the round trip happens on the FIRST Test for a language and never
+  again in the process. An EMPTY string is cached deliberately ("asked, the engine had nothing"), so a declining engine
+  is not re-asked on every press; only a failure to launch leaves the key absent. The three extras are
+  ACTION_GET_SAMPLE_TEXT's own Javadoc - language, country, variant - and setPackage aims the intent at the engine that
+  will actually speak rather than at whichever one the system would resolve. Both are copied from Settings.
+- TWO-LETTER CODES, as Settings sends (2026-09-24, owner: "Vocalizer ... Hindi ke liye configure ... test button ...
+  English ke liye bol raha hai"). Settings passes the voice's Locale.getLanguage()/getCountry(), which for the locales
+  Android builds are "hi" / "IN". Some engines name their voices with three-letter locales ("hin" / "IND"), and passing
+  those back unchanged asked the engine for a language it does not recognise under that spelling - and an engine that
+  does not recognise the request answers with its default sentence, which is English. So the codes are turned into the
+  two-letter form first; a code with no two-letter form is sent as it is. A country whose three-letter form could not
+  be read, ahead of this one in the system's list, ended the old walk early; the map keeps that answer exactly. The
+  whole country map is built once when Test first asks (owner, 2026-11-20: "Ram mein ..."), where the walk asked ICU
+  about every country on every press.
+- THE ENGINE'S SENTENCE IS USED ONLY WHEN IT IS WRITTEN IN THE LANGUAGE'S OWN SCRIPT. An engine that does not know the
+  language it was asked for can still answer LANG_AVAILABLE with its default sentence, and the owner then heard the
+  Hindi voice read English. Which script to expect comes from the SYSTEM (ICU's UScript.getCode for the language - the
+  voice's own script when its locale names one, as sr-Latn does - turned into the app's own Unicode 18 script through
+  the first letter the system lists for it, UnicodeTables.scriptOf). The engine's text must be mostly in one of them,
+  counted with the same table, whose Han, kana and Hangul are one script. A language the system knows no script for
+  gives nothing to compare against and the sentence is taken as it is. NOT CAUGHT: an English sentence for another
+  Latin-script language - the script cannot tell those apart.
+- THE ROWS' OTHER RULES, kept as one sentence each on their lines: the engine's WHOLE name, because Compose's Text wraps
+  by itself and a reader should not hear "..."; an engine the phone will not connect to stays listed and choosable with
+  the sentence on its row (owner via main, 2026-12-23), because dropping it is what made Google vanish before; an app's
+  voice is the same rows with the same filter and order, where "*Disabled" means no voice of the app's own, and nothing
+  there touches the weights, which describe the language's MAIN setup; the stored weight is read with toIntOrNull and a
+  try because it comes from storage, where `.toInt()` threw on a non-number and a string read threw ClassCastException,
+  both inside this screen's composition, and 1000 is what a missing key answers so a corrupt entry sorts last instead of
+  taking the screen down; rows of one weight are sorted by the phone language's Collator over the name they SHOW, and
+  each row's weight and tie-break key are computed once rather than per comparison, in a stable sort so the scan's
+  order survives within a weight.
+
 FORTIETH SLICE (2026-12-26): the header of `AudioFocus.kt`, 55 comment lines out, 23 in, no code line touched.
 - THE AUDIO FOCUS THIS APP TAKES FOR THE SOUND IT MAKES ITSELF (owner, 2026-12-22: the Piper engine must behave
   like a proper Android engine - audio focus, interruption and ducking when a call or another app takes the audio,
