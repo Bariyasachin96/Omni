@@ -47,6 +47,8 @@ class PortWiringTest {
 
     // One client for the whole test: binding our engine per case would cost a service
     // start each time, and the mode is read per utterance, not per client.
+    private val LATE_STOP = "a late stop of the utterance before: this one is spoken"
+
     private fun client(): TextToSpeech {
         val ready = CountDownLatch(1)
         val tts = TextToSpeech(context, { status -> if (status == TextToSpeech.SUCCESS) ready.countDown() else ready.countDown() },
@@ -173,6 +175,60 @@ class PortWiringTest {
     // spoken and a red one says it was swallowed. A test that re-runs until a race appears proves nothing.
     // How many times the port's records entry point has been called, from the app's own log. The per-call
     // line carries no "answered" suffix, so it counts reads rather than processes.
+    // MEASUREMENT, NOT A TEST (2026-12-27). The late-stop line this class asserts on needs an utterance that is still
+    // RUNNING when the stop lands, and nothing in this file knows which texts this device keeps running. Two attempts
+    // have now guessed: #119/#122/#125/#128 all stopped a text that had already been answered, AOSP dropped the stop
+    // because nothing was current, and the assertion was red for a reason no assertion could show. So this method
+    // measures instead - which of these texts reaches the app's "Speak:" line quickly, and which is still running when
+    // a stop is issued the moment that line appears. It asserts nothing and always shuts the client down, so it cannot
+    // wedge the tests behind it; it is deleted once the list is measured and its answer is written into case 1.
+    @Test
+    fun zzProbeWhichTextsAreStillRunningWhenAStopLands() {
+        EasyVoiceLogger.init(context)
+        LangStore.ensureLoaded(context)
+        EasyVoiceTtsService.modeInt = 4      // mixed, the mode PortWiringTest speaks in
+        EasyVoiceLogger.setLoggingEnabled(true)
+        val tts = client()
+        val texts = listOf(
+            "Hello 12345 world",
+            "The quick brown fox jumps over the lazy dog and keeps on running through the field.",
+            "A longer sentence, read out in full, so that the engine has something to be in the middle of when a " +
+                "stop arrives: it should still be speaking this one several seconds after it begins."
+        )
+        try {
+            for ((i, text) in texts.withIndex()) {
+                val speaksBefore = countOf("Speak:")
+                val lateBefore = countOf(LATE_STOP)
+                val stopsBefore = countOf("onStop calling")
+                val began = System.currentTimeMillis()
+                tts.speak(text, TextToSpeech.QUEUE_ADD, null, "port-probe-" + i)
+                var speakAt = -1L
+                while (System.currentTimeMillis() - began < 20_000) {
+                    if (countOf("Speak:") > speaksBefore) { speakAt = System.currentTimeMillis() - began; break }
+                    Thread.sleep(5)
+                }
+                tts.stop()
+                var lateSeen = false
+                val lateDeadline = System.currentTimeMillis() + 5_000
+                while (System.currentTimeMillis() < lateDeadline) {
+                    if (countOf(LATE_STOP) > lateBefore) { lateSeen = true; break }
+                    Thread.sleep(25)
+                }
+                val stopsAfter = countOf("onStop calling")
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "PORT PROBE " + i + ": len=" + text.length +
+                    ", Speak line at +" + speakAt + " ms, stop issued then, late-stop line=" +
+                    (if (lateSeen) "yes" else "no") + ", onStop calling lines +" + (stopsAfter - stopsBefore))
+                Thread.sleep(1500)      // let the stopped utterance settle before the next one
+            }
+        } finally {
+            tts.shutdown()
+        }
+        dumpLogForTheArtifact()
+    }
+
+    private fun countOf(needle: String): Int =
+        EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty().split(needle).size - 1
+
     private fun portCalls(): Int =
         Regex("PORT processDirect call ").findAll(EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty()).count()
 
