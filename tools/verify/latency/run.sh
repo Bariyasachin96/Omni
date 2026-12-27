@@ -120,7 +120,22 @@ fi
 # NOTHING MAY BE COMMENTED INSIDE THIS LIST: a '#' line inside a backslash-continued
 # command ends the command, and every file after it is silently dropped
 # (docs/harness-review.md, "A note about a list must never live inside the list").
-"$KOTLINC" -cp "${EV_APP_CP:-.}" -jdk-home "$JH" -include-runtime -d "$WORK/latency.jar" \
+# THE STAND-IN IS FOR A MISSING JAR, NOT A MISSING CLASS (2026-12-27). androidx.collection.lruCache is a
+# FUNCTION in the real library and a CLASS here, written so a JVM build without the AAR still compiles. With
+# the staged app classpath on -cp BOTH declarations exist and every call site in IsoCodes.kt becomes an
+# overload-resolution ambiguity between a constructor and a function -- measured, not guessed. So the stand-in
+# is dropped exactly when the real jar is present and stays exactly when it is not: a hand run has no Gradle
+# build, and there it is the only thing that makes this compile. A stand-in that outlives the jar it stands in
+# for is a second declaration that disagrees with the real one, which is the defect this whole layer exists for.
+# AND THE TARGET IS 17, BECAUSE THE REAL LIBRARY'S lruCache IS AN inline FUNCTION (2026-12-27). Kotlin refuses to
+# inline bytecode built for a newer JVM into an older target -- "cannot inline bytecode built with JVM target 11
+# into bytecode that is being built with JVM target 1.8" -- and the default target is 1.8 whatever -jdk-home says.
+# With the stand-in in place there is no inline function to call, so this never showed; with the real jar it does.
+# 17 is what the other harnesses that compile app sources already ask for, and the jobs run 17.
+LRUCACHE_SHIM="$ROOT/tools/verify/oldnewreplay/shim/androidx/collection/lruCache.kt"
+if [ -n "${EV_APP_CP:-}" ]; then LRUCACHE_SHIM=""; fi
+
+"$KOTLINC" -cp "${EV_APP_CP:-.}" -jdk-home "$JH" -jvm-target 17 -include-runtime -d "$WORK/latency.jar" \
     "$ROOT/tools/verify/androidstub/SuppressLint.kt" \
     "$APP/UnicodeTables.kt" "$APP/UnicodeData.kt" "$APP/MixChunker.kt" "$APP/Segmenter.kt" "$APP/DecisionSets.kt" "$APP/SegmenterRules.kt" \
     "$APP/SmartNumberKeywords.kt" "$APP/FancyFold.kt" "$APP/Families.kt" "$APP/FamiliesData.kt" \
@@ -129,7 +144,7 @@ fi
     "$APP/Wtf8.kt" "$SPANNAMER" "$APP/SharedTables.kt" "$APP/SharedSentences.kt" \
     "$APP/WindowedDetector.kt" "$APP/Detection.kt" "$APP/FamilySelection.kt" "$APP/IsoCodes.kt" \
     "$APP/EngineSettings.kt" "$APP/JavaUtf8.kt" "$APP/PortDirect.kt" \
-    "$ROOT/tools/verify/oldnewreplay/shim/androidx/collection/lruCache.kt" \
+    ${LRUCACHE_SHIM:+"$LRUCACHE_SHIM"} \
     "$ROOT/tools/verify/oldnewreplay/shim/android/os/Build.kt" \
     "$ROOT/tools/verify/oldnewreplay/stub/EasyVoiceLogger.kt" \
     "$ROOT/tools/verify/oldnewreplay/stub/EasyVoiceTtsService.kt" \
