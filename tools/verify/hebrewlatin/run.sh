@@ -86,6 +86,12 @@ rm -f "$WORK/hebrewlatin.jar"
   grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/hebrewlatin.jar" ] || { echo "did not compile"; exit 1; }
 
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh). IT SITS AFTER THE BUILD AND NOT BEFORE
+# IT, which is the whole contract: the gate's premise is that this harness's own recipe compiles the app's files,
+# so a guard placed earlier would make the gate green without compiling anything. The model, the voice and the
+# jars it needs are already in tools/.cache, so a compile-only run costs the kotlinc and nothing else.
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 java -cp "$WORK/hebrewlatin.jar:$ORT:$JSON" DriverKt "$NAKDIMON" "$MODEL" "$CONFIG" \
   "$HERE/texts.tsv" "$HERE/latin.tsv" "$WORK/out.tsv" 2>&1 |
   grep -v -e JAVA_TOOL -e _JAVA_OPTIONS
