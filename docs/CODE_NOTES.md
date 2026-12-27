@@ -5770,3 +5770,73 @@ uid. Still silent, and expected to be: after a reboot or a kill with no screen s
 OFF. An emulator can show the `dumpsys` state, the notification, and the presence or absence of the `AudioHardening`
 line; it cannot show that a person hears the speech, and the TalkBack-in-another-app case needs a screen reader
 installed on the image, so the audible half is a phone pass.
+
+SERVICE SLICE A (2026-12-28): EasyVoiceTtsService.kt, the foreground service and the notification. 26 comment blocks,
+152 comment lines out, 87 in, no code line touched: stripped of comments the file is identical to the tip, and every
+removed line was a comment. One behaviour, as the owner's rule for this file asks, and the decisions it was holding are
+below. Where the reasoning already had a home it stays there and the line carries a pointer: the four
+`stopForegroundNow()` callers, `START_STICKY`, IMPORTANCE_LOW with no badge and no sound, and the denial path are all in
+"Android 17, the foreground service, and the notification" above; the four callers are enumerated there by line.
+
+- AUDIT ITEM 9, THE CHANNEL'S NAME (:327). The foreground channel carried a name and nothing else, where the downloads
+  channel next door has carried a description since it was written - so the one channel every user sees said only
+  "Easy Voice" in the system's own notification settings and left the person guessing what it was for. AUDIT ITEM 8,
+  THE ONE WORD OUTSIDE A SCREEN (:652): the notification's title was a literal, the only string in the app that no
+  resource held, so nothing could reach it; it is strings.xml now, the same words. The icon half of that item is NOT in
+  that patch - a monochrome drawable and how it reads in the shade are a device check, not a string.
+- NO BADGE, AND NOT YET A DESCRIPTION (:320). A badge is the platform's "something new here" mark and a service that is
+  running is not news: it would put a dot on the launcher for as long as Easy Voice is in the foreground. The
+  description is the half of the channel that needs a sentence nobody has written, and it is not written in code
+  because the strings are the owner's (2026-12-27: "kuchh bhi strings ko kuchh bhi chhedna nahi hai"). It stays in the
+  audit ledger rather than being dropped or done quietly.
+- THE FLAG, NEVER `activeNotifications()` (:666 and :4572). That binder call ran on EVERY utterance while the switch was
+  on and the start had been refused, which is the owner's "bulane mein der" (2026-09-30). `foregroundStarted` is exact
+  because only this service ever sets it and a new instance starts without it, and a refused start is not retried from
+  an utterance at all: from the background Android 12+ refuses it every time. The stop is
+  `ServiceCompat.stopForeground` with STOP_FOREGROUND_REMOVE, the value 1 this once passed by hand.
+- THE THREE KINDS OF START (:801), which is behaviour rather than narration. Three arrive at `onStartCommand`: a
+  screen's, ours (ACTION_KEEP_STARTED), and Android's restart after a kill (intent == null). ONLY a screen's clears an
+  earlier foreground refusal. And switching the notification off drops the FOREGROUND only, never the start: the start
+  is what Android restarts us on. `applyForegroundSetting` follows the same rule from the other side - ON sends a start
+  while the screen shows so the foreground begins now rather than at the next utterance in the background, OFF tells
+  only a running service, so switching it off never creates one just to stop it again. OFF ended the STARTED state too
+  from 2026-11-06 to 2026-11-11 (stopSelf) and no longer does.
+- onCreate'S STEPS ARE GUARDED SEPARATELY ON PURPOSE (:716), because a device where one fails must still run the others
+  and a throw anywhere there leaves the phone with no voice. NO AUDIO FOCUS IS REQUESTED AT START any more: the reader
+  takes it for its own speech, and taking it at service start stopped the music. The foreground raise comes AFTER
+  loadAllSettings (:723), because showNotificationFlag is a static that loadAllSettings fills and in a fresh process it
+  was still false at that point, and it is asked again in every process because Android drops the request with the
+  process that made it. The catch keeps the message and never `message!!`: many exceptions carry a null message, and
+  this is the reporting path.
+- THE DETECTOR'S LIBRARY LOADS AT START (:732), not on first use: dlopen and the table warm used to land on the first
+  utterance while the core loaded at start, and the answer is logged because it is the one line that says, in a real
+  build's log, whether the phone's CLD2 is there at all. THE THREE CHECKS GO IN THE LOG (:741), not only behind the
+  dialog: they are the only thing that measures the DEVICE's CLD2 against recorded numbers, so one line puts that
+  measurement in the log of the build he runs, before he opens anything, and a check that could not run says so.
+- onDestroy: EACH STEP ON ITS OWN (:6603), for the same reason onCreate's are - shutting the clients down and releasing
+  the bindings is what stops this process leaking a connection into every TTS engine on the phone, and until 2026-09-11
+  a throw from stopForeground skipped the pool walk that follows. Every client the pool still holds is shut down, not
+  only the ready ones (a wrapper at -1 can still hold the client that failed), a client still connecting is in no
+  wrapper yet and its init callback is dropped with the main handler's messages, and the parked background scan step
+  goes on now rather than waiting for an utterance end.
+- HOW A FOREGROUND START BECOMES LEGAL (:6759, the 50-line AOSP block, now a pointer plus the facts that are not in the
+  entry): the service is started again whenever one of the app's screens shows, from EvActivity.onResume; from Android
+  15 for targetSdk 35+ `startForeground()` from the background is allowed only by the reasons
+  `getFgsAllowStart_new()` combines - [no-binding] and [by-bindings], NOT [in-bind-service] - and TalkBack's
+  TextToSpeech binds us THROUGH the system, so the binder is system_server and its REASON_SYSTEM_UID lands only in
+  [in-bind-service]. Every cold start by TalkBack had its foreground start refused unless battery optimization is off,
+  which is the owner's 2026-09-17 report, and Android 12-14 counted [in-bind-service] so it worked there. A screen in
+  front is the documented exemption (REASON_PROC_STATE_TOP), and it also makes the service STARTED, which is what
+  START_STICKY restarts. THE PLATFORM LIMIT ITSELF - Android 12+ refusing a foreground start from the background, and
+  the in-bind-service exemption gone from 15 for targetSdk 35+, so the first utterance after a reboot is silent until a
+  screen has been shown once - lives in the Android 17 entry above, where the platform facts belong, not in this file.
+- THE START AT THE VISIBLE MOMENT (:6867, owner 2026-12-23 via main: "for foreground services there are already APIs
+  ... use them") is the same start made at a moment the platform counts, and it is ADDITIVE: nothing is removed,
+  because the started state is what makes the system restart us after a kill. Whether it can be the only start is a
+  measurement (open the app, leave it, kill it, see whether the service comes back), not an opinion.
+- THE ONE PLACE A SCREEN'S RESUME IS HANDLED (:6913). A cold open made three onStartCommands for one moment -
+  MainActivity's recallWhenBound, EngineFinder.mainScreen's visible-moment start, and restoreForegroundFromScreen - and
+  every later return made two. Now one function: with the switch ON, one visible-moment start per resume and the
+  foreground put up on the instance already there instead of a second start; with it OFF, no start from here, because
+  that stays with the main screen's own visible moment. A screen in front is allowed to start it, so an earlier refusal
+  is cleared here as onStartCommand clears it for a screen's start.

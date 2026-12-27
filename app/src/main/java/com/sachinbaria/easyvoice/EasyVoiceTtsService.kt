@@ -320,13 +320,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // NO BADGE, AND NOT YET A DESCRIPTION (2026-12-27). A badge is the platform's "something new here" mark, and a
         // service that is running is not news: it would put a dot on the launcher for as long as Easy Voice is in the
         // foreground. The description is the half of this channel that needs a sentence nobody has written, and it is not
-        // written here because the strings are the owner's to leave alone (his word, 2026-12-27: "kuchh bhi strings ko
-        // kuchh bhi chhedna nahi hai"). It stays in the audit ledger rather than being dropped or done quietly.
+        // written here because the strings are the owner's (2026-12-27: "kuchh bhi strings ko kuchh bhi chhedna nahi hai");
+        // it stays in the audit ledger rather than being dropped or done quietly.
         val channel = NotificationChannelCompat.Builder(FOREGROUND_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
             .setName(getString(R.string.app_name))
-            // A CHANNEL WITH A NAME AND NOTHING ELSE (2026-12-27, audit item 9). The downloads channel next door has
-            // carried a description since it was written; this one, the one every user sees, said only "Easy Voice" in
-            // the system's own notification settings and left the person guessing what it was for.
+            // A CHANNEL WITH A NAME AND NOTHING ELSE (2026-12-27, audit item 9). The downloads channel next door has carried a
+            // description since it was written; this one, the one every user sees, said only "Easy Voice" in the system's own
+            // notification settings and left the person guessing what it was for.
             .setDescription(getString(R.string.notification_channel_description))
             .setShowBadge(false)
             .build()
@@ -649,10 +649,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val tap = android.app.PendingIntent.getActivity(this, 0, open,
             android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
         return NotificationCompat.Builder(this, FOREGROUND_CHANNEL_ID)
-            // THE ONE WORD THE APP SAYS OUTSIDE A SCREEN, NOW A RESOURCE (2026-12-27, audit item 8). It was a literal
-            // here and the only string in the app that no resource held, so nothing could reach it. The words are
-            // unchanged: this is the same title, in strings.xml. The ICON half of that item is NOT in this patch - a
-            // monochrome drawable and how it reads in the shade are a device check, not a string.
+            // THE ONE WORD THE APP SAYS OUTSIDE A SCREEN, NOW A RESOURCE (2026-12-27, audit item 8). It was a literal here and
+            // the only string in the app that no resource held, so nothing could reach it. The words are unchanged: the same
+            // title, in strings.xml. The ICON half of that item is not in this patch - a monochrome drawable and how it reads in
+            // the shade are a device check, not a string.
             .setContentTitle(getString(R.string.notification_title))
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setOngoing(true)
@@ -663,18 +663,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     private fun notificationsShown(): Boolean = NotificationManagerCompat.from(this).areNotificationsEnabled()
     @Volatile private var foregroundStarted = false
-    // The flag alone, never activeNotifications(): that binder call ran on every
-    // utterance while the switch was on and the start had been refused.
+    // The flag alone, never activeNotifications(): that binder call ran on every utterance while the switch was on and the
+    // start had been refused (owner, 2026-09-30: "bulane mein der").
     private fun isForegroundActive(): Boolean = foregroundStarted
-    // A refused start is not retried from an utterance: from the background
-    // Android 12+ refuses it every time.
+    // A refused start is not retried from an utterance: from the background Android 12+ refuses it every time.
     @Volatile private var foregroundRefused = false
     private fun stopForegroundNow() {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         foregroundStarted = false
     }
-    // InlinedApi, with a reason: the type is an int constant compiled into the
-    // call, and ServiceCompat passes it on only at 29+, so 24-28 never see it.
+    // InlinedApi, with a reason: the type is an int constant compiled into the call, and ServiceCompat passes it on only at
+    // 29+, so 24-28 never see it.
     @android.annotation.SuppressLint("InlinedApi")
     private fun startForegroundIfPossible() {
         try {
@@ -688,19 +687,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
             foregroundStarted = true
             noteForegroundRefused(false)
         } catch (ex: Exception) {
-            // THE REFUSAL IS RECORDED IN BOTH PLACES (2026-12-25): the flag a screen can see
-            // (foregroundRefusedState, which the Advanced tab's switch reads) and the log line, so a
-            // shared log names the refusal too. toString(), not message: it carries the class and is
-            // never empty.
+            // THE REFUSAL IS RECORDED IN BOTH PLACES (2026-12-25): the flag a screen can see (foregroundRefusedState, which the
+            // Advanced tab's switch reads) and the log line, so a shared log names the refusal too. toString(), not message: it
+            // carries the class and is never empty.
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "foreground service refused: " + ex.toString())
             foregroundRefused = true
             noteForegroundRefused(true)
         }
     }
 
-    // Ordering matters: context, logger and the logging flag come before
-    // super.onCreate(), and the language sets are pushed only after
-    // loadAllSettings has filled them. See docs/CODE_NOTES.md.
+    // Ordering matters: context, logger and the logging flag come before super.onCreate(), and the language sets are pushed
+    // only after loadAllSettings has filled them.
     override fun onCreate() {
         EasyVoiceLogger.init(this)
         try { EngineFinder.attach(this) } catch (_: Throwable) {}
@@ -713,35 +710,28 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onCreate Version Name: " + BuildConfig.VERSION_NAME + " Version Code: " + BuildConfig.VERSION_CODE }
         super.onCreate()
-        // Each step below is guarded separately on purpose: on a device where
-        // one fails, the others still run. One try/catch around the block
-        // loses that, and a throw anywhere here leaves the phone with no voice.
-        // No audio focus is requested here any more: the reader takes it for
-        // its own speech, and taking it at service start stopped the music.
+        // Each step below is guarded separately on purpose: on a device where one fails, the others still run. One try/catch
+        // around the block loses that, and a throw anywhere here leaves the phone with no voice. No audio focus is requested
+        // here any more: the reader takes it for its own speech, and taking it at service start stopped the music.
         try { initIsoMaps() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "initIsoMaps failed: " + ex.toString()) }
         try { loadAllSettings(settings) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "loadAllSettings failed: " + ex.toString()) }
-        // AFTER loadAllSettings: showNotificationFlag is a static that
-        // loadAllSettings fills, and in a fresh process it was still false here.
-        // The catch keeps the message, never `message!!`: many exceptions carry
-        // a null message, and this is the reporting path.
+        // AFTER loadAllSettings: showNotificationFlag is a static that loadAllSettings fills, and in a fresh process it was
+        // still false here. The catch keeps the message, never `message!!`: many exceptions carry a null message, and this is
+        // the reporting path.
         try { if (showNotificationFlag) startForegroundIfPossible() } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: ex.toString()) }
-        // Asked again in every process: Android drops the request with the
-        // process that made it.
+        // Asked again in every process: Android drops the request with the process that made it.
         try { PhoneSpeakerRoute.sync(applicationContext) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker route failed: " + ex.toString()) }
         try { pushLanguageSets() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "pushLanguageSets failed: " + ex.toString()) }
-        // THE DETECTOR'S LIBRARY LOADS AT START, NOT ON FIRST USE (2026-12-25).
-        // Cld2Bridge.ensureLoaded() used to run on first use, so dlopen and the
-        // table warm landed on the first utterance; the core loaded at start. The
-        // answer is logged because it is the one line that says, in the log of a
-        // real build, whether the phone's CLD2 is there at all.
+        // THE DETECTOR'S LIBRARY LOADS AT START, NOT ON FIRST USE (2026-12-25). Cld2Bridge.ensureLoaded() used to run on first
+        // use, so dlopen and the table warm landed on the first utterance; the core loaded at start. The answer is logged
+        // because it is the one line that says, in the log of a real build, whether the phone's CLD2 is there at all.
         try {
             val cld2Loaded = Cld2Bridge.ensureLoaded()
             EasyVoiceLogger.info(EasyVoiceLogger.TAG, "CLD2 " + (if (cld2Loaded) "loaded" else "NOT loaded") + " at start")
         } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "CLD2 load failed: " + ex.toString()) }
-        // THE THREE CHECKS IN THE LOG, not only behind the dialog (2026-12-25). They
-        // are the only thing that measures the DEVICE's CLD2 against recorded
-        // numbers, so one line here puts that measurement in the log of the build he
-        // runs, before he opens anything. A check that could not run says so.
+        // THE THREE CHECKS IN THE LOG, not only behind the dialog (2026-12-25). They are the only thing that measures the
+        // DEVICE's CLD2 against recorded numbers, so one line here puts that measurement in the log of the build he runs,
+        // before he opens anything. A check that could not run says so.
         try {
             EasyVoiceLogger.info(EasyVoiceLogger.TAG,
                 "detector checks: " + DetectorChecks.run(Detectors.cld2) { iso3OfCode(it) }.summary())
@@ -798,9 +788,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // Cancelled in onDestroy: structured concurrency, not a GlobalScope launch.
     private val backgroundWork = kotlinx.coroutines.CoroutineScope(
         kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
-    // Three kinds of start arrive here: a screen's, ours (ACTION_KEEP_STARTED),
-    // and Android's restart after a kill (intent == null). Only a screen's clears
-    // an earlier foreground refusal. Switching the notification off drops the
+    // THREE KINDS OF START ARRIVE HERE: a screen's, ours (ACTION_KEEP_STARTED), and Android's restart after a kill
+    // (intent == null). Only a screen's clears an earlier foreground refusal. Switching the notification off drops the
     // foreground only, never the start: the start is what Android restarts us on.
     override fun onStartCommand(intent: android.content.Intent?, flags: Int, startId: Int): Int {
         keptStarted = true
@@ -4562,20 +4551,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // install nothing has scanned yet, so the list above loaded nothing and the plan below would find no language
         // and end this utterance with no engine. The stored list wins when it exists, which is why this comes after it.
         awaitFirstScan()
-        // The start onCreate asked for, once more if it has not arrived (a
-        // volatile read once it has): a screen reader speaking through us means
-        // our uid is active, which is when Android allows it.
+        // The start onCreate asked for, once more if it has not arrived (a volatile read once it has): a screen reader
+        // speaking through us means our uid is active, which is when Android allows it.
         if (!keptStarted) keepStarted("utterance")
         if (showNotificationFlag && !isForegroundActive()) {
             if (!foregroundRefused) startForegroundIfPossible()
         } else if (!showNotificationFlag && foregroundStarted) {
-            // The flag, not isForegroundActive(): with the switch OFF (the
-            // default) that asked the notification service over binder on EVERY
-            // utterance (owner, 2026-09-30: "bulane mein der"). Only this service
-            // starts its foreground state and a new instance starts without it,
-            // so the flag alone is exact.
-            // ServiceCompat.stopForeground with STOP_FOREGROUND_REMOVE, the value
-            // 1 this once passed by hand.
+            // The flag, not isForegroundActive(): with the switch OFF (the default) that asked the notification service over binder
+            // on EVERY utterance (owner, 2026-09-30: "bulane mein der"). Only this service starts its foreground state and a new
+            // instance starts without it, so the flag alone is exact. ServiceCompat.stopForeground with STOP_FOREGROUND_REMOVE,
+            // the value 1 this once passed by hand.
             stopForegroundNow()
         }
         // THIS utterance's identity, for the rest of this method and for every
@@ -6600,29 +6585,24 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     override fun onDestroy() {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onDestroy" }
-        // Each step on its own, for the same reason onCreate's steps are: they are
-        // independent, and a failure in one must not skip the others. Shutting the
-        // engine clients down and releasing the bindings is what stops this
-        // process leaking a connection into every TTS engine on the phone, and
-        // until 2026-09-11 a throw from stopForeground (or the audio focus
-        // release, gone with the request on 2026-10-15) skipped the pool walk
-        // that follows.
+        // Each step on its own, for the same reason onCreate's steps are: they are independent, and a failure in one must not
+        // skip the others. Shutting the engine clients down and releasing the bindings is what stops this process leaking a
+        // connection into every TTS engine on the phone, and until 2026-09-11 a throw from stopForeground skipped the pool
+        // walk that follows.
         try { stopForegroundNow() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "stopForeground: " + ex.toString()) }
-        // Every client the pool still holds, not only the ready ones: a wrapper
-        // at -1 can still hold the client that failed, and shutdown() is what
-        // releases its session with the system's TTS manager.
+        // Every client the pool still holds, not only the ready ones: a wrapper at -1 can still hold the client that failed,
+        // and shutdown() is what releases its session with the system's TTS manager.
         destroyed = true
         try { engineSettled() } catch (_: Throwable) {}
-        // Nothing will be spoken by this instance any more: a parked background
-        // scan step goes on now instead of waiting for an utterance end.
+        // Nothing will be spoken by this instance any more: a parked background scan step goes on now instead of waiting for
+        // an utterance end.
         try { synthesizingNow = false; ScanYield.speechInFlight = { false }; ScanYield.speechEnded() } catch (_: Throwable) {}
         try { (hintSession as? java.io.Closeable)?.close() } catch (_: Throwable) {}
         hintSession = null
         try { for (wrapper in enginePool) wrapper.release() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "engine shutdown: " + ex.toString()) }
         try { PiperEngine.release(orderOf(-1)) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper release: " + ex.toString()) }
-        // A client still connecting is in no wrapper yet: its init has not
-        // arrived. Its init callback, posted or not yet sent, is dropped with the
-        // main handler's messages below, and nothing else would ever release it.
+        // A client still connecting is in no wrapper yet: its init has not arrived, and its init callback is dropped with the
+        // main handler's messages below. Nothing else would ever release it.
         try { for (client in pendingClients) try { client.shutdown() } catch (_: Throwable) {} } catch (_: Throwable) {}
         pendingClients.clear()
         try { if (defaultEngineWatched) { defaultEngineWatched = false; contentResolver.unregisterContentObserver(defaultEngineObserver) } } catch (_: Throwable) {}
@@ -6695,16 +6675,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @JvmStatic fun liveClientFailed(rawPkg: String, client: TextToSpeech) {
             try { running?.get()?.onLiveClientFailed(rawPkg, client) } catch (_: Throwable) {}
         }
-        // "Show persistent notification" was switched, on one of the app's own
-        // screen (the Advanced tab). ON: a start is sent while the
-        // screen shows, so the foreground service begins now rather than on the
-        // next utterance in the background (see onStartCommand). OFF: only a
-        // running service is told, so switching it off never creates one just to
-        // stop it again.
-        // OFF ended the STARTED state too from 2026-11-06 to 2026-11-11 (stopSelf).
-        // It no longer does: the service keeps itself started while it is in use,
-        // so that Android restarts it after a kill (keepStarted), and OFF only
-        // drops the foreground state and its notification.
+        // "Show persistent notification" was switched, on one of the app's own screens (the Advanced tab). ON: a start is sent
+        // while the screen shows, so the foreground service begins now rather than on the next utterance in the background.
+        // OFF: only a running service is told, so switching it off never creates one just to stop it again.
+        // OFF ended the STARTED state too from 2026-11-06 to 2026-11-11 (stopSelf). It no longer does: the service keeps
+        // itself started while it is in use, so that Android restarts it after a kill (keepStarted), and OFF only drops the
+        // foreground state and its notification.
         @JvmStatic fun applyForegroundSetting(ctx: android.content.Context) {
             try {
                 if (showNotificationFlag) ctx.startService(android.content.Intent(ctx, EasyVoiceTtsService::class.java))
@@ -6718,8 +6694,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
 
         // OUR OWN START (keepStarted); onStartCommand tells it from a screen's.
         private const val ACTION_KEEP_STARTED = "com.sachinbaria.easyvoice.action.KEEP_STARTED"
-        // Carried by that start when the screen reader is to be recalled once the
-        // service holds its engines (recallWhenBound); the value says why.
+        // Carried by that start when the screen reader is to be recalled once the service holds its engines (recallWhenBound);
+        // the value says why.
         private const val EXTRA_RECALL = "com.sachinbaria.easyvoice.extra.RECALL"
 
         // TALKBACK COMES BACK TO EASY VOICE BY ITSELF (2026-11-11). Read in
@@ -6756,56 +6732,21 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "recallScreenReader: " + ex.toString())
             }
         }
-        // THE FOREGROUND SERVICE IS STARTED AGAIN WHENEVER ONE OF THE APP'S SCREENS
-        // SHOWS (owner, 2026-11-06), from EvActivity.onResume.
-        //
-        // Read in AOSP main (ActiveServices, ServiceRecord), not assumed: from
-        // Android 15, for an app targeting 35+ (USE_NEW_BFSL_LOGIC, ours is 37),
-        // startForeground() from the background is allowed only by the reasons
-        // getFgsAllowStart_new() combines -- [no-binding] and [by-bindings], NOT
-        // [in-bind-service]. TalkBack's TextToSpeech binds us THROUGH the system
-        // (TextToSpeech's isSystem = true -> TextToSpeechManagerPerUserService,
-        // BIND_AUTO_CREATE | BIND_SCHEDULE_LIKE_TOP_APP), so the binder is
-        // system_server: its REASON_SYSTEM_UID lands only in [in-bind-service],
-        // and canBindingClientStartFgsLocked() skips a persistent client. So every
-        // cold start by TalkBack -- reboot, update, a kill -- had its foreground
-        // start refused, unless battery optimization is off
-        // (isAllowlistedForFgsStartLOSP: the device-idle except-idle allowlist) --
-        // exactly what the owner saw on 2026-09-17. On Android 12-14 the legacy
-        // logic counted [in-bind-service], so it worked there.
-        //
-        // A screen in front is the documented exemption (REASON_PROC_STATE_TOP):
-        // startService() -> onStartCommand -> startForeground() is allowed. It
-        // also makes the service STARTED, which is what START_STICKY restarts.
-        // Nothing is sent when the service already runs in the foreground.
-        // EASY VOICE WAS UPDATED (owner, 2026-11-21: "application update hone ke
-        // time per Kuchh TTS fail ho Jaate Hain"). Read in AOSP main, not assumed:
-        //   * InstallPackageHelper.commitInstallPackages freezes the package
-        //     (freezePackageForInstall, REASON_PACKAGE_UPDATED); PackageFreezer
-        //     calls killApplication, whose KILL_APPLICATION_MSG is
-        //     forceStopPackageLocked. Our process dies, our started service is
-        //     brought down WITHOUT a restart, so keepStarted cannot help, and
-        //     nothing of ours runs until something binds us again.
-        //   * TalkBack's FailoverTextToSpeech (master): every speak on the dead
-        //     client is ERROR -> attemptTtsFailover; the first two re-create the
-        //     client to us (setTtsEngine shuts the one still connecting down),
-        //     the third moves to the next engine (Google) with the failures
-        //     reset, and it stays there until TTS_DEFAULT_SYNTH changes
-        //     (updateDefaultEngine) or TalkBack restarts. A package installer's
-        //     own screens are read out during the install, so three failures
-        //     come at once: after the update every language was read by Google
-        //     until Easy Voice was opened.
-        //   * BroadcastHelper sends ACTION_MY_PACKAGE_REPLACED to this package
-        //     alone (targetPackage) once the install is done, with a temporary
-        //     allowlist (getTemporaryAppAllowlistBroadcastOptions(
-        //     REASON_PACKAGE_REPLACED)), so a manifest receiver gets it and may
-        //     start the service.
-        // So the update itself is the event (AppUpdatedReceiver): the reader is
-        // recalled (a reader that already failed over comes back). CORRECTED 2026-12-27: this said the service
-        // was started here too. It is not - recallWhenBound starts nothing when no instance exists, it leaves the
-        // reason for the next start - so what brings the process back is the reader's own connection, and the
-        // recall at the end of the startup walk (initFinished) is what tells it to look. Only when Easy Voice is
-        // the default engine.
+        // THE FOREGROUND SERVICE IS STARTED AGAIN WHENEVER ONE OF THE APP'S SCREENS SHOWS (owner, 2026-11-06), from
+        // EvActivity.onResume. Read in AOSP main, not assumed: from Android 15, for an app targeting 35+, startForeground()
+        // from the background is allowed only by the reasons getFgsAllowStart_new() combines - [no-binding] and
+        // [by-bindings], NOT [in-bind-service] - and TalkBack's TextToSpeech binds us THROUGH the system, so the binder is
+        // system_server and its REASON_SYSTEM_UID lands only in [in-bind-service]. So every cold start by TalkBack - reboot,
+        // update, a kill - had its foreground start refused unless battery optimization is off, which is exactly what the
+        // owner saw on 2026-09-17; on Android 12-14 the legacy logic counted [in-bind-service] and it worked there.
+        // A screen in front is the documented exemption (REASON_PROC_STATE_TOP): startService() -> onStartCommand ->
+        // startForeground() is allowed, and it also makes the service STARTED, which is what START_STICKY restarts. Nothing
+        // is sent when the service already runs in the foreground.
+        // THE UPDATE PATH - PackageFreezer's forceStop on install, TalkBack's three-failure failover to Google, and
+        // ACTION_MY_PACKAGE_REPLACED - and the platform limit that makes all of this necessary are in CODE_NOTES under the
+        // Android 17 entry, with the AOSP lines. The correction recorded there and repeated here: the update does NOT start
+        // this service (recallWhenBound starts nothing when no instance exists); what brings the process back is the
+        // reader's own connection, and the recall at the end of the startup walk is what tells it to look.
         @JvmStatic fun afterAppUpdated(ctx: android.content.Context) {
             val app = ctx.applicationContext
             val default = try {
@@ -6864,13 +6805,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "logStateNow: " + ex.toString())
             }
         }
-        // THE START THAT HAPPENS WHILE THE APP IS VISIBLE (owner, 2026-12-23, via main: "for foreground services
-        // there are already APIs ... use them"). While-in-use capability is conferred by starting the service
-        // while the app is on screen, and today every start is a background one: from onCreate after TalkBack
-        // binds us, and from recallWhenBound. This is the same start made at a moment the platform counts, and
-        // it is ADDITIVE - nothing is removed, because the started state is what makes the system restart us
-        // after a kill, which is the recovery path the owner relies on. Whether it can be the only start is a
-        // measurement (open the app, leave it, kill it, see whether the service comes back), not an opinion.
+        // THE START THAT HAPPENS WHILE THE APP IS VISIBLE (owner, 2026-12-23, via main: "for foreground services there are
+        // already APIs ... use them"). While-in-use capability is conferred by starting the service while the app is on
+        // screen, and today every other start is a background one: from onCreate after TalkBack binds us, and from
+        // recallWhenBound. This is the same start made at a moment the platform counts, and it is ADDITIVE - nothing is
+        // removed, because the started state is what makes the system restart us after a kill. Whether it can be the only
+        // start is a measurement (open the app, leave it, kill it, see whether the service comes back), not an opinion.
         @JvmStatic fun startFromVisibleMoment(ctx: android.content.Context) {
             try {
                 val app = ctx.applicationContext
@@ -6910,25 +6850,20 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "recallWhenBound: " + ex.toString())
             }
         }
-        // THE ONE PLACE A SCREEN'S RESUME IS HANDLED (2026-12-23). A cold open made three onStartCommands
-        // for one moment - MainActivity's recallWhenBound, EngineFinder.mainScreen's visible-moment start,
-        // and restoreForegroundFromScreen - and every later return made two. Now there is one function, and
-        // what it does is exactly what happened before, not more:
-        //   * notification switch ON: one visible-moment start per resume (that is the start that confers
-        //     while-in-use), and the foreground is put up on the instance already there instead of asking
-        //     for a second start;
-        //   * notification switch OFF: NO start from here. That start stays where it already was - the main
-        //     screen's own visible moment (EngineFinder.mainScreen) - so a screen that never started the
-        //     service still does not. Widening it to every screen would be a behaviour change nobody asked
-        //     for, and this function is named for where it is called, not for how wide it reaches.
+        // THE ONE PLACE A SCREEN'S RESUME IS HANDLED (2026-12-23). A cold open made three onStartCommands for one moment -
+        // MainActivity's recallWhenBound, EngineFinder.mainScreen's visible-moment start, and restoreForegroundFromScreen -
+        // and every later return made two. Now there is one function, and what it does is exactly what happened before, not
+        // more: with the switch ON, one visible-moment start per resume (that is the start that confers while-in-use) and
+        // the foreground put up on the instance already there instead of a second start; with it OFF, NO start from here -
+        // that stays with the main screen's own visible moment, so a screen that never started the service still does not.
         @JvmStatic fun screenInFront(ctx: android.content.Context) {
             if (!showNotificationFlag) return
             startFromVisibleMoment(ctx)
             val service = running?.get() ?: return
             if (service.destroyed || service.isForegroundActive()) return
             service.onMainThread {
-                // A screen in front is allowed to start it, so an earlier refusal
-                // is cleared here, as onStartCommand clears it for a screen's start.
+                // A screen in front is allowed to start it, so an earlier refusal is cleared here, as onStartCommand clears it for a
+                // screen's start.
                 service.foregroundRefused = false
                 noteForegroundRefused(false)
                 if (!service.isForegroundActive()) service.startForegroundIfPossible()
