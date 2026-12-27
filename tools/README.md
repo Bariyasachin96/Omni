@@ -77,6 +77,26 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
 
 ## Proving behaviour, not just compilation
 
+### What a new harness comes with (2026-12-27)
+
+Three things. CI checks all three structurally, in `tools/ci/harness-run.sh`, before a single harness runs - but the
+check is the backstop, not the design. Two harnesses arrived orphaned in one morning (`chars`, `icuwords`) and each
+one cost a build before anyone noticed.
+
+1. **A list entry.** `PUSH_SET` (every push), `NIGHTLY_SET` (the slow ones) or `HELD_OUT` (no job runs it, and a
+   comment says why and what would move it). A directory in no list is compiled on every push and run by nothing.
+2. **The `EV_COMPILE_ONLY` guard**, after the compile and before anything runs:
+
+       [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
+   Without it the compile gate RUNS the harness it was only supposed to build.
+3. **A `HARNESS VERDICT` line with figures**, printed by the last thing that runs:
+
+       HARNESS VERDICT: PASS|FAIL <name> <figure>=<value> ...
+
+   or an entry in `tools/ci/harness-verdict-exemptions.tsv` while it is being migrated. A green that cannot state a
+   figure and a green that measured nothing read the same in an annotation.
+
     tools/verify/segmenter/run.sh        # ~1 min,  163,296 cases
     tools/verify/scriptfamily/run.sh     # ~3 min,  15 language sets x 1,114,112 code points
     tools/verify/normalizer/run.sh       # ~10 s,   1,114,112 code points, 1,062 mappings
