@@ -3200,6 +3200,30 @@ line touched.
 - An empty string is cached deliberately and means "asked, the engine had nothing" - so a language whose engine
   declines is not re-asked on every press. Only a genuine failure to launch leaves the key absent.
 
+SERVICE SLICE U (2026-12-28): EasyVoiceTtsService.kt, asking for a configured engine that is not ready. 1 comment block,
+28 comment lines out, 5 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+what happens when a language asks for an engine that is not ready, and what the ask itself is.
+
+- THE CONFIGURED ENGINE IS NOT READY: ASK FOR IT BACK (2026-09-23, owner: "Google ... uska voice sab ko chala jata hai
+  ... aisa kuchh karo ki vah jaaye hi na"). "TTS is not ready" used to be the end of it: the utterance was released
+  unspoken and nothing tried again. A wrapper that reached -1 could only come back through onEngineProcessBack, which
+  needed the keep-alive binding to connect - and when that bindService itself failed (engine mid-update, the one case the
+  owner keeps hitting) no callback is ever delivered. An engine the scan found AFTER this service started was never in
+  the pool at all. Either way every language configured on it stayed silent until the process died.
+- A LANGUAGE ASKING FOR ITS ENGINE IS THE EVENT. So:
+      state -1      -> restoreEngine is ASKED, and the constructor it builds is itself the ask: the platform starts an
+                       engine for a TextToSpeech and for nothing else. It runs only if this episode's one restore is
+                       unused and the engine is not known to be gone;
+      not in pool   -> added (only once the init walk has finished, so the walk's indices cannot move) and handled the
+                       same way;
+      state 0, 1, 2 -> nothing: not reached yet, restoring, or fine.
+- SINCE 2026-09-23 THIS NO LONGER RESTORES ON EVERY UTTERANCE (owner: "restore wala baar-baar try mat karaya karo, is
+  vajah se hi problem ho rahi hai"). A language on a dead engine asks here once per chunk; the first ask spends the
+  restore and every later one is a log line. The flags that decide it are listed in "One restore per episode" above.
+- THIS UTTERANCE IS STILL RELEASED UNSPOKEN, as before; the next one finds the engine back. No clock, and nothing on the
+  healthy path runs. It runs on the main looper, which is where the pool is grown and the walk runs; the callers are the
+  synthesis and binder threads.
+
 FORTY-SIXTH SLICE (2026-12-26): the header of `ScanYield.kt`, 36 comment lines out, 19 in, no code line touched.
 - A BACKGROUND SCAN READS AN ENGINE ONLY WHILE NOTHING IS BEING SPOKEN (owner, 2026-10-07: "logically ... performance
   bahut hi fast"). The scan the service runs on its own - once per process start, on a TTS package change, when the

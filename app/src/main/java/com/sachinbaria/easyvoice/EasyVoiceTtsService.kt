@@ -1783,34 +1783,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
             wrapper.locale = locale; wrapper.voiceName = effectiveVariant
         } else { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "TTS is not ready"); engineIndex = -1; voiceLoadFailed = true; recoverEngineNotReady(if (pkg.isEmpty()) lastEnginePkg else pkg) }
     }
-    // THE CONFIGURED ENGINE IS NOT READY: ASK FOR IT BACK (2026-09-23, owner:
-    // "Google ... uska voice sab ko chala jata hai ... aisa kuchh karo ki vah
-    // jaaye hi na"). "TTS is not ready" used to be the end of it: the utterance
-    // was released unspoken and nothing tried again. A wrapper that reached -1
-    // could only come back through onEngineProcessBack, which needed the
-    // keep-alive binding to connect -- and when that bindService itself failed
-    // (engine mid-update, the one case the owner keeps hitting) no callback is
-    // ever delivered. An engine the scan found AFTER this service started was
-    // never in the pool at all. Either way every language configured on it
-    // stayed silent until the process died.
-    //
-    // A language asking for its engine IS the event. So:
-    //   state -1      -> restoreEngine is ASKED, and the constructor it builds is
-    //                    itself the ask: the platform starts an engine for a
-    //                    TextToSpeech and for nothing else. It runs only if this
-    //                    episode's one restore is unused and the engine is not
-    //                    known to be gone;
-    //   not in pool   -> added (only once the init walk has finished, so the
-    //                    walk's indices cannot move) and handled the same way;
-    //   state 0, 1, 2 -> nothing: not reached yet, restoring, or fine.
-    // SINCE 2026-09-23 THIS NO LONGER RESTORES ON EVERY UTTERANCE (owner:
-    // "restore wala baar-baar try mat karaya karo, is vajah se hi problem ho
-    // rahi hai"). A language on a dead engine asks here once per chunk; the
-    // first ask spends the restore and every later one is a log line.
-    // This utterance is still released unspoken, as before; the next one finds
-    // the engine back. No clock, and nothing on the healthy path runs.
-    // It runs on the main looper, which is where the pool is grown and the walk
-    // runs; the callers are the synthesis and binder threads.
+    // THE CONFIGURED ENGINE IS NOT READY: ASK FOR IT BACK (2026-09-23, owner: "Google ... uska voice sab ko chala
+    // jata hai ... aisa kuchh karo ki vah jaaye hi na"). A language asking for its engine IS the event - state -1
+    // asks restoreEngine, an engine missing from the pool is added once the walk has finished, and 0/1/2 do
+    // nothing; the utterance is still released unspoken, nothing runs on the healthy path, and the callers are the
+    // synthesis and binder threads (CODE_NOTES: SERVICE SLICE U).
     // A FAILED LOAD DOES NOT GET TO STOP THE SENTENCE HE IS HEARING (owner via main, 2026-12-24). A load that
     // fails while its own engine is speaking used to recover that engine on the spot -- stop and shut -- which
     // cut the chunk in the listener's ear in order to fix a load for the NEXT chunk. tools/verify/prefetch seed
