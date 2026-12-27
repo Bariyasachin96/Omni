@@ -1150,7 +1150,20 @@ object PiperEngine {
         if (config.phonemeType == "hebrew") {
             val session = nakdimon(ctx)
                 ?: throw IllegalStateException("Nakdimon is not on the phone (" + Nakdimon.file(ctx).absolutePath + ")")
-            return HebrewFrontend.sentences(text, session, environment())
+            val sentences = HebrewFrontend.sentences(text, session, environment())
+            // THE PHONEME COUNT, SO A SILENT UTTERANCE SAYS WHICH HALF WAS EMPTY (2026-12-27). The harness proves
+            // the frontend on a host; what it cannot prove is what a phone did with one text. From outside, "the
+            // frontend made nothing" and "synthesis made no sound" are the same silence, so this line carries the
+            // fact that decides between them, plus the one that says whether the text could have been Hebrew at
+            // all: phonemes=0 with hebrewLetters=0 is a Latin word handed to a Hebrew voice, which this frontend
+            // drops as Piper drops it (a routing question, not a frontend fault); phonemes=0 with hebrewLetters>0
+            // is the frontend or the model. Debug, and the lambda is not run unless the log is on.
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
+                "hebrew phonemes=" + sentences.fold(0) { n, one -> n + one.size } +
+                    " sentences=" + sentences.size + " chars=" + text.length +
+                    " hebrewLetters=" + text.count { it in '\u0590'..'\u05FF' }
+            }
+            return sentences
         }
         if (!ensureEspeak(ctx)) throw IllegalStateException("eSpeak NG is not ready")
         if (espeakVoiceSet != config.espeakVoice) {
