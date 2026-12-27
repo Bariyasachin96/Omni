@@ -1145,7 +1145,22 @@ jobs:
             # LINE in a fresh shell - port-wiring.yml says the same thing at its own script - so a trailing
             # backslash is not a continuation, it is a literal argument: gradle answered "Task '\' not found
             # in root project 'EasyVoice'" and no test ran at all. The filter and the task go on one line.
-            bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=com.sachinbaria.easyvoice.PortWiringTest
+            # THE FIGURES DIE WITH THE EMULATOR UNLESS THEY ARE READ HERE (2026-12-27). AccessibilityChecksTest logs
+            # the size each settings tab label was ACTUALLY laid out at, six labels at six shapes, under the EVTABS
+            # tag - and that is the only way to answer in numbers whether the phone's font scale changes those sizes
+            # at all, or whether the auto-size is already at its floor and the setting does nothing for this label.
+            # None of it survives the job on its own: this workflow never read logcat, and the artifact is JUnit XML
+            # with testcase and failure elements and no system-out, so even a println would not have made it.
+            #
+            # ONE LINE, NOT A CONTINUATION (the same rule the gradle call above already carries): this action runs
+            # the block LINE BY LINE in a fresh shell, so shell state does not survive a line. The status is kept in
+            # `ev` and re-exited, which is what makes the read happen even when the tests FAIL - the run where the
+            # sizes are most worth having. `|| true` and 2>/dev/null keep the read from ever reddening a build: an
+            # empty result means the tag never fired, which is worth seeing rather than worth crashing on.
+            #
+            # ONE TAG, NOT A DUMP: this log is where every other diagnosis in the repo lands, and a general logcat
+            # would bury it. EVTABS is the only tag this reads.
+            bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=com.sachinbaria.easyvoice.PortWiringTest ; ev=$?; echo "### EVTABS: the size each settings tab label was laid out at"; adb logcat -d -s 'EVTABS:*' 2>/dev/null || true; exit $ev
 
       # Uploaded on failure too -- the HTML report names the exact node and the
       # exact check, which is the only way to fix a failure you cannot reproduce
