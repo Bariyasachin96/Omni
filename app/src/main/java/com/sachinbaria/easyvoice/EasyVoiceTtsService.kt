@@ -2624,12 +2624,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val watchdog = Runnable {
                 if (!done.compareAndSet(false, true)) return@Runnable
                 cell[0]?.let { pendingClients.remove(it) }
-                // whenUnknown = true: a query that cannot answer is not evidence
-                // that the engine is gone, and this must not throw a restore away.
+                // whenUnknown = true: a query that cannot answer is not evidence that the engine is gone.
                 val installed = EngineFinder.isTtsEngine(applicationContext, wrapper.rawPkg, whenUnknown = true)
-                // An event that arrived while this restore was in flight already
-                // says the engine is reachable (restoreWanted), and that event is
-                // answered below -- so it is not overruled by this query.
+                // An event that arrived while this restore was in flight (restoreWanted) is answered below, not overruled here.
                 if (!installed && !wrapper.restoreWanted) wrapper.notInstalled = true
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restore init never arrived for " + wrapper.pkg +
                     " in " + RESTORE_INIT_BOUND_MS + " ms -- " + (if (installed)
@@ -2653,11 +2650,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 if (!done.get()) cell[0]?.let { pendingClients.add(it) }
                 mainHandler.postDelayed(watchdog, RESTORE_INIT_BOUND_MS)
             } catch (ex: Throwable) {
-                // The constructor reads Settings.Secure, resolves the engine and
-                // calls bindService, so it can throw exactly when the engine is
-                // mid-update. The wrapper goes to -1, where an event finds it.
-                // Throwable, not Exception: an Error escaping here would leave
-                // `restoring` set, and this engine could never be restored again.
+                // The constructor can throw exactly when the engine is mid-update; Throwable, not Exception, so `restoring`
+                // cannot stick and the engine can still be restored (CODE_NOTES: SERVICE SLICE AE).
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Error when restoring " + wrapper.pkg + ": " + ex.message)
                 done.set(true)
                 wrapper.state = -1

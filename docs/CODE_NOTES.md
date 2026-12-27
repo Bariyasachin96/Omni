@@ -2779,6 +2779,20 @@ code line touched.
   the Text does NOT remove it from replacedChildren - any child with a semantics node counts - it is there to stop the
   label being announced twice. The visible text is untouched.
 
+SERVICE SLICE AE (2026-12-28): EasyVoiceTtsService.kt, the guards around the constructor. 3 comment blocks, 10 comment
+lines out, 3 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
+restoreEngineMain does around the TextToSpeech constructor: the query that decides whether to ask at all, and what a
+throw from it leaves behind.
+
+- whenUnknown = TRUE, because a query that cannot answer is not evidence that the engine is gone: it must not throw a
+  restore away.
+- AN EVENT THAT ARRIVED WHILE THIS RESTORE WAS IN FLIGHT ALREADY SAYS THE ENGINE IS REACHABLE (restoreWanted), and that
+  event is answered below - so it is not overruled by this query.
+- THE CONSTRUCTOR CAN THROW, and it throws exactly when the engine is mid-update: it reads Settings.Secure, resolves the
+  engine and calls bindService. The wrapper goes to -1, where an event finds it - the state, and why -1 rather than 0,
+  is in "state = -1, NOT the 0 it was left at". The catch is Throwable, not Exception: an Error escaping here would
+  leave `restoring` set, and this engine could never be restored again.
+
 THIRTY-FIFTH SLICE (2026-12-26): the header of `InAppPlayer.kt`, 77 comment lines out, 17 in, no code line touched. The
 whole of it is here.
 - THE SOUND OF A VOICE EASY VOICE SPEAKS ITSELF (Piper's, since 2026-11-25): played here, on our own AudioTrack. Every
