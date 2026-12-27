@@ -24,9 +24,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -450,7 +451,17 @@ private fun PiperChooser(
 @Composable
 private fun LanguagePicker(label: String, options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // HIDDEN OR EXPANDED, NEVER HALF (2026-12-27). rememberModalBottomSheetState's skipPartiallyExpanded is deprecated
+    // in material3 1.5.0 and -Werror makes that fatal, and the replacement is not a rename: SheetState no longer has a
+    // skipPartiallyExpanded flag at all - it decides which rest positions EXIST by the set of enabled values, so leaving
+    // PartiallyExpanded out of that set is how the same choice is said now. It matters here rather than being a
+    // formality: this sheet is 137 rows and taller than the screen, so with PartiallyExpanded enabled it would open at
+    // half height and the list would stay in a half sheet until the reader dragged or double-tapped it open - a
+    // different surface and an extra gesture, for a blind user first.
+    val sheet = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val labelName = label.trimEnd(' ', ':')
