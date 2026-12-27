@@ -1386,7 +1386,15 @@ fun main(args: Array<String>) {
     }
     println("$cases scenarios (old vs new, AOSP-shaped engines): $differ differ")
     if (race3Skipped > 0) println("  race kind 3 skipped (its interrupt is fired from a log line, so a run without a sink cannot drive it; EV_SKIPRACE3=1 asks the sink run for the same set): $race3Skipped scenarios")
-    println("  notes written by the new arm (must be none since the logging removal): $newNotes")
+    // THE LABEL NAMES THE TREE IT IS TRUE ON (2026-12-27). It read "must be none since the logging removal" - a
+    // sentence about a tree where that removal has landed. On landing/fixedSlots it has not (EasyVoiceTtsService.kt
+    // still carries 120 EasyVoiceLogger.debug sites), so 97,946 notes is the CORRECT number judged by a label from a
+    // different world: the same defect as the note assertion this harness just stopped discarding scenarios on, a
+    // sentence whose truth depends on a state of the tree that nobody tied it to.
+    // IT IS NOT ASSERTED HERE, DELIBERATELY. The assertion belongs in the commit that lands the logging removal,
+    // together with this label, so the two cannot drift apart again - and until then a number that is printed and
+    // read beats an assertion that reds every push for a state the tree is not in.
+    println("  notes written by the new arm (0 once the logging removal has landed, non-zero before it): $newNotes")
     println("  of the differences, explained by name: $pinnedDiffs (P1 cut chunk now played $pinP1, P2 chunk the old arm never reached $pinP2, P3 engine switch after the old arm's own chunk failed $pinP3, P4 the utterance now ends by the error hand-over and completes its callback $pinP4, P5 the chunk now goes to the engine the user configured instead of the substitute the old race picked $pinP5); utterances never sent (old vs new): $unsentArms; scenarios whose interrupt anchor was never reached: $anchorMissed")
     println("  chunks heard to the end: $chunksHeard; hangs old $hangOld new $hangNew")
     println("  chunks handed to an engine in a language they do not need: old $wrongOld, new $wrongNew; utterances old got wrong and new gets right: $fixedWrong (what followed from them in the same scenario: $afterFix)")
