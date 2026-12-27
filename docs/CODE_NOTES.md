@@ -2394,6 +2394,58 @@ touched.
   beside it, and those stay gone.
 - Held here rather than inside the menu so the measured position survives the menu closing and reopening.
 
+THEME SLICE (2026-12-27): ComposeTheme.kt, 20 comment blocks, 194 comment lines out, 48 in, no code line touched.
+Stripped of comments the file is identical to the tip. This file's arguments were already recorded - the palette
+(EIGHTEENTH and NINETEENTH SLICES), the window insets (TWENTIETH), and the named entries "the palette", "the app
+follows the phone again", "window insets", "remove animations", "role, state and click", "the system's own haptic
+tick", "the role and the non-TalkBack reader", "SilentText" and "EvButton". The banner blocks here were the largest
+single source of narration in the file: eleven of them restated an argument this document already holds, so they
+are now one to three lines each, carrying the rule and the pointer.
+
+WHAT THE SHORT LINES KEEP, because each is a warning rather than a description:
+- One scheme, not the phone's, with every colour a Material TONE read out of the pinned jar's bytecode with javap
+  rather than a recalled hex; and the later decision that the pitch-black palette is the DARK half of two schemes
+  that share the same six overrides.
+- Both roles for the page colour: `background` is what Surface paints, `surface` is what Scaffold, ListItem and every
+  Material container default to, and leaving one at Neutral6 puts a #141218 rectangle on a #000000 page.
+- The button pair is `primaryContainer`, which is also what the top app bar draws, so the bar follows that one line.
+- The filter chip's fill is its only boundary, because FilterChip sets selectedBorderColor to Transparent: the pair
+  gives 3.26:1 with a 6.44:1 label where the baseline's #4A4458 measured 2.26:1.
+- isSystemInDarkTheme is the same predicate SystemBarStyle.auto uses for the bar icons, so the window and the colours
+  cannot disagree, and the parameter stays explicit so AccessibilityChecksTest renders both schemes.
+- The Surface fills the whole window so the colour paints behind both bars, and only the content is inset.
+- Window insets: targetSdk 37 and Android 15+ draw every app edge to edge, so content starts under the status bar;
+  this is the only place the app pads, because windowInsetsPadding CONSUMES what it pads and Material3's Scaffold
+  SUBTRACTS what an ancestor consumed. safeDrawing rather than systemBars: it also clears the notch and moves content
+  off the keyboard.
+- Window size classes: read currentWindowAdaptiveInfoV2(), not the deprecated currentWindowAdaptiveInfo - androidx's
+  own api/current.txt lists V2 as the replacement - and it is the WINDOW, never the device, so it is read per
+  composition rather than cached. A short window is Google's own worked example: medium width, compact height.
+- The content measure is capped at the expanded breakpoint and centred, because Material's answer to a wider window is
+  a second PANE, not a wider line; and it is nullable rather than Dp.Unspecified on purpose, because Dp.Unspecified is
+  Dp(NaN), NaN never equals NaN, so `x == Dp.Unspecified` is ALWAYS false.
+- Remove animations: the startup spinner is the only animation the app owns; the value comes from Compose, so reading
+  it SUBSCRIBES and the spinner goes the moment the setting is switched, which a one-shot read of Settings.Global
+  could not do; hiding it is more than the library does, because at a scale of 0 Compose FREEZES the ring.
+- Role, state and click come from the components, never from us; what is still ours is the NAME (INVARIANTS #7),
+  collectionItemInfo and the slider's "100 of 500".
+- The haptic: LocalHapticFeedback, not a vibrator, so the feel is the phone's, the user's touch-feedback setting is
+  obeyed and no VIBRATE permission is needed; only a toggle and a dropdown item tick.
+- Never put accessibilityClassName on a node that also has a role: it states the role twice, which is the "button
+  button" the owner heard on 2026-09-03.
+- SilentText, and the rule that keeps it honest: use it only inside a control that carries the same words as its name,
+  because text nothing else speaks must stay a Text.
+- EvButton: one button type, `outlined = true` as the Material emphasis ladder rather than decoration, the icon leading
+  through the icon slot with no description of its own, and a longer name where several buttons share one label - it
+  must still contain the label (WCAG 2.5.3, Label in Name).
+- The filled button reads the CONTAINER pair rather than primary/onPrimary, and that is why the theme overrides
+  `primaryContainer`: making primary the dark purple would repaint the OutlinedButton's label, which is `primary`
+  too, and #6750A4 on a black page is 3.26:1 - fine for a fill, a failure for text, and ATF's TextContrastCheck
+  fails the build on it. Only the two enabled colours are named, so a greyed-out button keeps ButtonDefaults' own
+  onSurface-at-12%/38% treatment instead of a dark purple that still looks pressable.
+- The colour tokens on the three palette constants are inline comments on the constants themselves and stay: they name
+  the Material tone each hex came from, which is the only thing that makes a hex auditable.
+
 THIRTIETH SLICE (2026-12-26): the dropdown's file-header block in `VoiceScreen.kt`, 31 comment lines out, 11 in, no
 code line touched.
 - Material's own exposed dropdown menu, with an OutlinedButton as the anchor. This WAS a hand-wired OutlinedButton plus

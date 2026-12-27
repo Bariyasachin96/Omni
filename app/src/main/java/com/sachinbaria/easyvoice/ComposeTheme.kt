@@ -51,60 +51,28 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 
-// THE APP IS PITCH BLACK, AND THE PALETTE IS STILL THE LIBRARY'S (owner, 2026-09-17): a pure
-// black background on every screen, a small regular-weight light purple for option labels, a dark
-// purple button with white text. THIS REVERSES THE 2026-09-08 DECISION that followed the phone -
-// a light purple label means nothing on white, so the request only means one thing with ONE
-// scheme. Do not "restore" the system-following version without the owner asking.
-// Every colour below is a MATERIAL TONE read out of the pinned jar's bytecode with javap, not a
-// recalled hex, and two of them already sit where they are needed - which is why six roles are
-// overridden rather than fourteen.
-// PRIMARY STAYS THE LIGHT PURPLE ON PURPOSE: making it the dark purple would break the OUTLINED
-// button, whose label is also primary (3.26:1 is a fill ratio, not a text one, and ATF would
-// catch it). The filled button states its own colours instead, through the library's own hook.
-// Dynamic colour is still deliberately not used. The contrast table, the library search that
-// found no AMOLED scheme, and the two decorative fills below 3.0: CODE_NOTES, "the palette".
+// THE APP IS PITCH BLACK, AND THE PALETTE IS STILL THE LIBRARY'S (owner, 2026-09-17): one scheme, not the phone's.
+// Every colour below is a MATERIAL TONE read out of the pinned jar's bytecode with javap, not a recalled hex.
+// CODE_NOTES, "the palette".
 private val EvBlack = Color(0xFF000000)       // PaletteTokens.Neutral0
 private val EvDarkPurple = Color(0xFF6750A4)  // PaletteTokens.Primary40
 private val EvWhite = Color(0xFFFFFFFF)       // PaletteTokens.Primary100
 
-// THE APP FOLLOWS THE PHONE AGAIN (owner, 2026-09-22): "jab ham system se light mode karte hain to
-// app light mode mein nahin jaati hai, to uska sab kuchh sahi tarike se complete kar do." The
-// pitch-black request is not reversed - it is now the DARK HALF. The two schemes are the SAME SIX
-// OVERRIDES over Material's own light and dark baselines, which keeps this one decision rather than
-// two palettes; what was missing before is that there was no light half at all.
-// THE BUTTON DELIBERATELY DOES NOT FLIP: #6750A4 + #FFFFFF is Material's own light-baseline
-// primary/onPrimary pair, asked for as the button and not as a dark-mode button.
-// THE OPTION LABELS POINT AT THE ROLE, NOT A HEX, and that is the point: primary IS the light
-// purple in dark and the dark purple in light, so the intent survives both schemes.
-// Both-scheme contrast figures, and the ATF test that re-measures them on every CI run:
-// CODE_NOTES, "the app follows the phone again".
+// THE APP FOLLOWS THE PHONE AGAIN (owner, 2026-09-22): the pitch-black request is now the DARK HALF, and both schemes
+// are the same SIX overrides over Material's own baselines. CODE_NOTES, "the app follows the phone again".
 private val EvDarkColorScheme = darkColorScheme(
-    // The request, literally. Both roles, because `background` is what the
-    // Surface below paints and `surface` is what Scaffold, ListItem and every
-    // Material container default to -- leaving one of them at Neutral6 would
-    // put a #141218 rectangle on a #000000 page.
+    // Both roles: `background` is what Surface paints and `surface` is what Scaffold, ListItem and every container default to.
     background = EvBlack,
     surface = EvBlack,
-    // The button pair. `primaryContainer` is already what the top app bar draws
-    // (MainActivity), so the bar becomes dark purple with a white title from
-    // this one line, and EvButton reads the same pair.
+    // The button pair: `primaryContainer` is also what the top app bar draws, so the bar follows this one line.
     primaryContainer = EvDarkPurple,
     onPrimaryContainer = EvWhite,
-    // The selected filter chip on the Languages screen is the one other filled
-    // container the app draws, and Material gives it `secondaryContainer` /
-    // `onSecondaryContainer`. Left at the baseline it would be #4A4458 at
-    // 2.26:1 against a black page -- and a SELECTED chip's fill is its only
-    // boundary, because FilterChip sets selectedBorderColor to Transparent.
-    // Pointing it at the same pair makes it 3.26:1 with a 6.44:1 label, and
-    // keeps one purple in the app instead of two.
+    // The filter chip's fill is its ONLY boundary (FilterChip sets selectedBorderColor to Transparent), so this pair is
+    // 3.26:1 where the baseline's #4A4458 was 2.26:1.
     secondaryContainer = EvDarkPurple,
     onSecondaryContainer = EvWhite,
 )
 
-// The light half. Same six roles, same reasoning, Neutral100 where the dark one
-// takes Neutral0 -- a pure white page is the light-mode counterpart of a pure
-// black one, and like #000000 it is a Material TOKEN rather than a chosen hex.
 private val EvLightColorScheme = lightColorScheme(
     background = EvWhite,
     surface = EvWhite,
@@ -116,14 +84,8 @@ private val EvLightColorScheme = lightColorScheme(
 
 @Composable
 fun EasyVoiceTheme(
-    // isSystemInDarkTheme() is the whole of "follow the phone", and it is the
-    // SAME predicate SystemBarStyle.auto uses for the bar icons --
-    // (uiMode and UI_MODE_NIGHT_MASK) == UI_MODE_NIGHT_YES -- so the window's
-    // icons and the app's colours can never disagree about which mode this is.
-    // The parameter stays explicit because AccessibilityChecksTest states the
-    // scheme instead of inheriting the emulator's: an emulator image is in
-    // exactly one mode, so without it one of the two schemes would never be
-    // rendered under ATF and nothing would say which.
+    // isSystemInDarkTheme is the same predicate SystemBarStyle.auto uses for the bar icons, so the window and the colours
+    // cannot disagree; the parameter stays explicit so ATF renders both schemes.
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
@@ -131,21 +93,12 @@ fun EasyVoiceTheme(
         Surface(
             color = MaterialTheme.colorScheme.background,
             contentColor = MaterialTheme.colorScheme.onBackground,
-            // The Surface fills the WHOLE window on purpose, so the background
-            // colour paints behind the status and navigation bars and there is
-            // no unpainted strip. Only the content inside is inset.
+            // The Surface fills the WHOLE window so the colour paints behind both bars; only the content is inset.
             modifier = Modifier.fillMaxSize()
         ) {
-            // WINDOW INSETS, ONE PLACE, EVERY SCREEN. targetSdk is 37, and from Android 15 the
-            // system draws every app edge to edge and ignores the bar colours values/styles.xml
-            // still sets, so content starts under the status bar - the owner's screenshot of
-            // "English (eng) voices" on top of the clock.
-            // This is the ONLY place the app pads, and that is enough for every screen because two
-            // library guarantees hold: windowInsetsPadding CONSUMES what it pads, and Material3's
-            // Scaffold SUBTRACTS what an ancestor consumed, so nothing pads twice.
-            // safeDrawing, not systemBars: it also clears the notch and moves content off the
-            // keyboard. The window is edge to edge in EvActivity on every API level, so this path is
-            // exercised everywhere. The library lines and the quotes: CODE_NOTES, "window insets".
+            // WINDOW INSETS, ONE PLACE, EVERY SCREEN: targetSdk 37 and Android 15+ draw every app edge to edge, so content starts
+            // under the status bar. This is the ONLY place the app pads. safeDrawing, not systemBars: it clears the notch and
+            // moves content off the keyboard. CODE_NOTES, "window insets".
             Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 content()
                 // THE APP'S MESSAGES, ONE HOST, EVERY SCREEN (2026-12-26): see InAppMessage.kt.
@@ -155,47 +108,20 @@ fun EasyVoiceTheme(
     }
 }
 
-// ==========================================================================
-//  WINDOW SIZE CLASSES
-//  The one place the app asks how much room it has. Everything else takes the
-//  answer as ordinary state, which is what the guidance asks for: "a layered
-//  approach confines display size logic to a single location instead of
-//  scattering it across your app in many places that need to be kept in sync."
-//
-//  Read `currentWindowAdaptiveInfoV2()`, NOT `currentWindowAdaptiveInfo(...)`.
-//  The doc page still shows the latter with a `supportLargeAndXLargeWidth`
-//  flag, but androidx's own api/current.txt marks that one @Deprecated and
-//  lists V2 as the replacement; it landed in adaptive 1.3.0-alpha10 and is in
-//  1.3.0 stable, which is what we depend on.
-//
-//  It is the WINDOW, never the device. Split-screen, desktop windowing and a
-//  folded inner display all give the app less than the physical screen, and
-//  the class changes while the app is running, so this is read per composition
-//  rather than cached.
-// ==========================================================================
+// WINDOW SIZE CLASSES: read currentWindowAdaptiveInfoV2(), NOT the deprecated currentWindowAdaptiveInfo (androidx's own
+// api/current.txt). It is the WINDOW, never the device - split-screen, desktop windowing and a folded inner display
+// all give less than the screen - so it is read per composition rather than cached.
 @Composable
 fun evWindowSizeClass(): WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 
-// A short window is the case Google's own worked example calls out: a phone or
-// an open flippable in landscape is medium WIDTH but compact HEIGHT, where a
-// top app bar costs more than it gives.
+// A short window is Google's own worked example: medium WIDTH, compact HEIGHT, where a top app bar costs more than it gives.
 @Composable
 fun evIsCompactHeight(): Boolean =
     !evWindowSizeClass().isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
 
-// The content measure. Below the expanded breakpoint the single pane fills the
-// window, which is right for every phone and for a tablet in portrait. At and
-// above it the column is capped and centred, so a 1600dp desktop window does
-// not stretch one settings row edge to edge.
-//
-// The cap stays at the expanded breakpoint rather than growing with the window:
-// this is a single-column reading measure, and Material's answer to a wider
-// window is a second PANE, not a wider line. Widening the column is the thing
-// the large-screen guidance actually warns about.
-// Nullable rather than Dp.Unspecified on purpose: Dp.Unspecified is Dp(Float.NaN)
-// and Dp is a value class whose equals compares the floats, so `x == Dp.Unspecified`
-// is ALWAYS false -- NaN never equals NaN. The idiomatic test is `isUnspecified`,
-// and a null is plainer still.
+// The content measure: capped at the expanded breakpoint and centred, because Material's answer to a wider window is a
+// second PANE, not a wider line. Nullable rather than Dp.Unspecified on purpose: Dp.Unspecified is Dp(NaN) and NaN
+// never equals NaN, so `x == Dp.Unspecified` is ALWAYS false.
 @Composable
 private fun evContentMaxWidth(): Dp? =
     if (evWindowSizeClass().isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND))
@@ -220,16 +146,9 @@ fun ResponsiveContent(
     }
 }
 
-// Colour and motion -> "Remove animations", the accessibility setting for people with motion
-// sickness, photosensitivity or seizure triggers. The startup spinner is the only animation the
-// app owns, and it is hidden outright when the setting is on.
-// THE VALUE COMES FROM COMPOSE, not a hand-read of Settings.Global, and that is a real difference:
-// androidx already watches this setting, so reading it here SUBSCRIBES and the spinner goes the
-// moment it is switched - a one-shot read could not.
-// The try/catch is the documented contract (the scale throws if asked before the recomposer's
-// ON_CREATE launch), and hiding the spinner is deliberately more than the library does: at a scale
-// of 0 Compose FREEZES it rather than spinning, and a frozen ring says nothing. The androidx lines
-// and the owner's setting: CODE_NOTES, "remove animations".
+// Colour and motion -> "Remove animations": the startup spinner is the only animation the app owns. The value comes from
+// Compose, so reading it SUBSCRIBES and the spinner goes the moment the setting is switched; hiding it is more than
+// the library does, because at a scale of 0 Compose FREEZES the ring. CODE_NOTES, "remove animations".
 @Composable
 fun animationsEnabled(): Boolean {
     val scope = rememberCoroutineScope()
@@ -239,60 +158,22 @@ fun animationsEnabled(): Boolean {
     return scale != 0f
 }
 
-// ==========================================================================
-//  ROLE, STATE AND CLICK COME FROM THE COMPONENTS, NEVER FROM US (owner, 2026-09-29: "manually
-//  kyon karna hai jab components available hai ... vah components use karo"): each control takes
-//  those three from toggleable / selectable / Button / Tab / FilterChip / menuAnchor, and `evControl`
-//  - which declared them a second time by hand - is gone.
-//  THE WORDS A READER SPEAKS for those states are androidx's own string resources, which is why they
-//  show up in a resource viewer of the APK; strings.xml holds one string, app_name.
-//  WHAT IS STILL OURS, and none of it is a state: the NAME (contentDescription with the visible
-//  Text silenced, INVARIANTS #7 - it ADDS without clearing), collectionItemInfo on a list row, and
-//  the slider's "100 of 500".
-//  WHAT THIS GIVES BACK: a reader that looks only at the focused node may again not say "button" or
-//  "switch". If the owner's other screen reader goes quiet on roles, that is why. The component
-//  table, the string resources and the dropdown's lost Expanded/Collapsed: CODE_NOTES, "role, state
-//  and click".
-// ==========================================================================
+// ROLE, STATE AND CLICK COME FROM THE COMPONENTS, NEVER FROM US (owner, 2026-09-29): toggleable, selectable, Button,
+// Tab, FilterChip, menuAnchor. The words a reader speaks are androidx's own strings. What is still ours is the NAME
+// (INVARIANTS #7), collectionItemInfo, and the slider's "100 of 500". CODE_NOTES, "role, state and click".
 
-// ==========================================================================
-//  THE SYSTEM'S OWN HAPTIC TICK WHEN SOMETHING TURNS ON OR OFF (owner, 2026-09-29):
-//  "halka sa haptic hota hai ... jo system mein set ho vaisa hi."
-//  Compose's own LocalHapticFeedback, NOT a vibrator of ours: it goes out through the
-//  platform's HapticFeedbackConstants with no flags, so the feel is the phone's own, the
-//  user's touch-feedback setting is obeyed, and no VIBRATE permission is needed. Below
-//  Android 14 androidx falls back to CONTEXT_CLICK / CLOCK_TICK, which is its choice.
-//  Only two things tick - a toggle (ToggleOn/ToggleOff) and a dropdown item (SegmentTick);
-//  not plain buttons, not tabs, not the sliders, which would buzz through a drag.
-//  The platform lines and the fallback: CODE_NOTES, "the system's own haptic tick".
-// ==========================================================================
+// THE SYSTEM'S OWN HAPTIC TICK (owner, 2026-09-29): LocalHapticFeedback, not a vibrator, so the feel is the phone's, the
+// user's touch-feedback setting is obeyed and no VIBRATE permission is needed. Only a toggle and a dropdown item
+// tick - not buttons, tabs or sliders. CODE_NOTES, "the system's own haptic tick".
 fun HapticFeedback.toggled(on: Boolean) =
     performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
 
-// ==========================================================================
-//  THE ROLE AND THE NON-TALKBACK READER: THE RECORD. EvRoleClass used to live here; it and the last
-//  accessibilityClassName in the app are GONE (owner: "apne haath se kuchh bhi nahin"), and a list row
-//  is a list item now, saying so through collectionItemInfo.
-//  NEVER PUT accessibilityClassName ON A NODE THAT ALSO HAS A ROLE: it states the role TWICE, which is
-//  the "button button" the owner heard on 2026-09-03.
-//  The five findings - the delegate's isFake gate and the fake role child, why IconButton already
-//  works, the three things not reachable at this BOM's version, and the one shape that would fix it
-//  and was removed on purpose: CODE_NOTES, "the role and the non-TalkBack reader".
-// ==========================================================================
+// NEVER PUT accessibilityClassName ON A NODE THAT ALSO HAS A ROLE: it states the role TWICE, the "button button" the
+// owner heard on 2026-09-03. CODE_NOTES, "the role and the non-TalkBack reader".
 
-// ==========================================================================
-//  SilentText: a label that is DRAWN and adds nothing to the semantics tree (owner, 2026-09-30:
-//  "components use karo ... but properly accessible karo Sabhi screen reader ke sath").
-//  Every Text - clearAndSetSemantics included - is a layout node WITH a semantics node, so a merging
-//  control that holds one has children: the role and our contentDescription go to FAKE child nodes,
-//  and the focused node carries neither. TalkBack walks the fakes and sometimes read one instead of
-//  the whole control; another reader said the role twice; one that looks only at the focused node
-//  heard nothing.
-//  So the label is drawn with Compose's own TextMeasurer and drawText: no semantics children, and the
-//  component's own role, state and click land on the ONE focused node with the caller's name.
-//  USE IT ONLY INSIDE A CONTROL THAT CARRIES THE SAME WORDS AS ITS NAME; text that nothing else speaks
-//  must stay a Text. The measured-and-drawn detail and the delegate's gate: CODE_NOTES, "SilentText".
-// ==========================================================================
+// SilentText: a label that is DRAWN and adds nothing to the semantics tree, so the component's own role, state and
+// click land on the ONE focused node with the caller's name. USE IT ONLY INSIDE A CONTROL THAT CARRIES THE SAME
+// WORDS AS ITS NAME. CODE_NOTES, "SilentText".
 @Composable
 fun SilentText(
     text: String,
@@ -331,18 +212,9 @@ fun SilentText(
     }
 }
 
-// ==========================================================================
-//  EvButton: ONE button type, used everywhere there is a button (owner, 2026-09-04: "jahan par bhi
-//  buttons hai to us type ke buttons laga dene chahie taki har screen reader achhe se read kare").
-//  Every button in the app goes through this function, so the name, the role, the disabled state and
-//  the icon placement are decided in ONE place and cannot drift screen by screen - eleven call sites
-//  used to repeat their own semantics and silence their own labels.
-//  It is a Material3 Button or OutlinedButton and nothing else: the component declares the role, the
-//  click and the disabled state, and the only thing added here is the NAME on the focused node
-//  (INVARIANTS #7) with the label silenced so it is not read twice.
-//  `outlined = true` is the Material emphasis ladder, not decoration, and the icon is LEADING through
-//  the icon slot with no description of its own. The owner's words in full: CODE_NOTES, "EvButton".
-// ==========================================================================
+// EvButton: ONE button type, so the name, the role, the disabled state and the icon placement are decided in one place
+// (owner, 2026-09-04). `outlined = true` is the Material emphasis ladder, not decoration, and the icon is LEADING
+// with no description of its own. CODE_NOTES, "EvButton".
 @Composable
 fun EvButton(
     label: String,
@@ -350,19 +222,15 @@ fun EvButton(
     iconRes: Int = 0,
     enabled: Boolean = true,
     outlined: Boolean = false,
-    // A longer name for a screen reader where several buttons share one label
-    // (a list of Delete buttons): it must still contain the label (WCAG 2.5.3,
-    // Label in Name).
+    // A longer name for a reader where several buttons share one label (a list of Delete buttons): it must still contain
+    // the label (WCAG 2.5.3, Label in Name).
     name: String? = null,
     onClick: () -> Unit,
 ) {
     val spoken = name ?: label
     val described = modifier.semantics { contentDescription = spoken }
-    // MATERIAL'S OWN RECIPE FOR A BUTTON WITH AN ICON (owner, 2026-09-29: the
-    // library's values, not numbers of ours): the icon at ButtonDefaults.IconSize,
-    // ButtonDefaults.IconSpacing between it and the label, and the button's
-    // ButtonWithIconContentPadding. It used to be a 24dp icon with an 8dp end
-    // padding written here by hand.
+    // Material's own recipe for a button with an icon (owner, 2026-09-29): ButtonDefaults.IconSize, IconSpacing and
+    // ButtonWithIconContentPadding, not numbers of ours.
     val padding = if (iconRes != 0) ButtonDefaults.ButtonWithIconContentPadding else ButtonDefaults.ContentPadding
     val body: @Composable RowScope.() -> Unit = {
         if (iconRes != 0) {
@@ -373,30 +241,16 @@ fun EvButton(
             )
             Spacer(Modifier.size(ButtonDefaults.IconSpacing))
         }
-        // Drawn only: the name is on the button itself, and a Text here would
-        // give the button a semantics child -- see SilentText.
+        // Drawn only: a Text here would give the button a semantics child - see SilentText.
         SilentText(label)
     }
     if (outlined) {
         OutlinedButton(onClick = onClick, modifier = described, enabled = enabled, contentPadding = padding, content = body)
     } else {
-        // "For buttons, use a dark purple background with white text" (owner,
-        // 2026-09-17), through `ButtonDefaults.buttonColors` -- the library's
-        // own hook -- rather than a background drawn by hand.
-        //
-        // IT READS THE CONTAINER PAIR, NOT `primary`/`onPrimary`, and that is
-        // the whole reason the theme overrides `primaryContainer` instead of
-        // `primary`. Material's `Button` defaults to primary/onPrimary; making
-        // THOSE the dark purple would also repaint the OutlinedButton's label,
-        // which is `primary` too, and #6750A4 on a black page is 3.26:1 --
-        // fine for a fill, a failure for text, and ATF's TextContrastCheck
-        // fails the build on it. Here the pair is #6750A4 with #FFFFFF at
-        // 6.44:1, which is Material's own light-scheme primary/onPrimary.
-        //
-        // Only the two enabled colours are named: the disabled pair is left at
-        // ButtonDefaults' own onSurface-at-12%/38%, so a greyed-out button
-        // keeps Material's treatment instead of a dark purple that still looks
-        // pressable.
+        // It reads the CONTAINER pair, NOT primary/onPrimary, and that is why the theme overrides primaryContainer: making those
+        // the dark purple would repaint the OutlinedButton's label, which is `primary` too, and #6750A4 on black is 3.26:1 -
+        // fine for a fill, a failure for text. Only the two enabled colours are named: the disabled pair stays ButtonDefaults'
+        // own, so a greyed-out button does not still look pressable.
         Button(
             onClick = onClick,
             modifier = described,
