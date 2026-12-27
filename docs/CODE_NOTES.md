@@ -3473,6 +3473,20 @@ CLOSED THEM.
   can be measured. That is the parked fresh-install default-language item, and it comes before any further work on
   the stop path.
 
+SERVICE SLICE Q (2026-12-28): EasyVoiceTtsService.kt, the current voice's locale without a voice-set marshal. 2 comment
+blocks, 19 comment lines out, 3 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - how loadVoiceImpl learns what voice the client already holds without marshalling the engine's voice set.
+
+- THE PLACEHOLDER IS NOT A LOCALE (2026-12-23): `zxx` is a value nothing ever reports. It stands for "no voice was read
+  from this client", and getVoice() answers null exactly when setLanguage returned before it wrote the voice name into
+  the client's params (AOSP TextToSpeech.java 1630, 1774-1783). A real Locale there would be a claim about the engine;
+  this one cannot be mistaken for one.
+- THE REASONING FOR READING THE LOCALE FROM THE CLIENT'S PARAMS INSTEAD OF getVoice() IS ALREADY RECORDED IN FULL in
+  the FIFTIETH SLICE entry above ("the current voice's locale without a voice-set marshal"): the *Default case, the
+  named-voice-in-another-language case, and logging on taking the same path. The code comment used to cite it as
+  "CODE_NOTES, 'no voice-set marshal'", a label no entry in this file carries; the pointer kept at the line now names
+  the entry that exists.
+
 FIFTY-FIRST SLICE (2026-12-26): the top of `PiperVoices.kt` - the header, the catalogue's shape and the voice model,
 97 comment lines out, 36 in, no code line touched.
 - THE INBUILT PIPER VOICES (owner, 2026-11-25: "inbuild hi Rakhna Hai ... ek hi app Mein Sab Kuchh"). THE CATALOGUE

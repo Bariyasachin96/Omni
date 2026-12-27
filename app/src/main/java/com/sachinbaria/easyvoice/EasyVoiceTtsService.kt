@@ -1629,27 +1629,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // A NEW LOAD, A NEW ANSWER (see voicesOf): nothing read for the last one is used.
             wrapper.loadVoicesRead = false; wrapper.loadVoices = null
             if (variant.isEmpty() && wrapper.voiceName.isNotEmpty()) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Load voice original" }; loadVoiceOriginal(normPkg, locale); return }
-            // A PLACEHOLDER, NOT A LOCALE (2026-12-23): nothing ever reports zxx. It stands for "no voice was
-            // read from this client", and getVoice() answers null exactly when setLanguage returned before it
-            // wrote the voice name into the client's params (AOSP TextToSpeech.java 1630, 1774-1783).
+            // A PLACEHOLDER, NOT A LOCALE (2026-12-23): zxx stands for "no voice was read from this client"
+            // (CODE_NOTES: SERVICE SLICE Q).
             var curLocale = localeOf("zxx")
             var curVoiceName = ""
-            // THE CURRENT VOICE'S LOCALE WITHOUT A VOICE-SET MARSHAL (owner, 2026-10-06: "performance top
-            // notch ... koi jugaad nahin"). After a successful setLanguage the voice name in the client's params
-            // is one we were never told, so voiceNow() asks getVoice() - AOSP's marshal of the engine's whole
-            // voice set - and on a *Default language the only thing used from it is the LOCALE. setLanguage
-            // writes that locale into the same params (KEY_PARAM_LANGUAGE/COUNTRY/VARIANT, the chosen voice's
-            // ISO3 values) and getLanguage() reads them back with "No service call", so when the name cannot
-            // matter the locale comes from there: *Default names no engine voice, so the "Do nothing!" test
-            // below cannot fire. A NAMED VOICE IN ANOTHER LANGUAGE is the same (owner, 2026-10-15): the params'
-            // voice is of the params' language, so "Do nothing!" cannot fire and it goes to setVoice whatever
-            // the current name is - switching *Default Hindi to a named Gujarati voice on Google no longer
-            // marshals ~470 voices first. Same language: the name can matter, the old read stays.
-            // LOGGING ON TAKES THE SAME PATH (owner, 2026-12-17: "language switching ... voice switching ...
-            // usmein bhi thodi deri hai"): it used to keep the old read only to print the voice's name, which
-            // made every switch in the state the owner's delay reports are taken in read the whole voice set.
-            // The log now prints the params' locale; what is loaded is decided exactly as with logging off
-            // (tools/verify/voicenow compares both modes). The account: CODE_NOTES, "no voice-set marshal".
+            // THE CURRENT VOICE'S LOCALE WITHOUT A VOICE-SET MARSHAL (owner, 2026-10-06), the named-voice case
+            // (2026-10-15) and logging on taking the same path (2026-12-17): CODE_NOTES, FIFTIETH SLICE.
             var nameOwed = false
             var paramsLocale: Array<String>? = null
             if (wrapper.voiceName.isNotEmpty() && !wrapper.currentVoiceKnown) {
