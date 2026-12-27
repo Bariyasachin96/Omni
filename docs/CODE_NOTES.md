@@ -4045,6 +4045,34 @@ FIFTY-SEVENTH SLICE (2026-12-26): the list, the names and the settings loaders i
   comma-separated key and read into EasyVoiceTtsService.backupLangs, the static every reader uses (the
   settings-live-in-statics rule). Nothing stored means off for every language.
 
+SERVICE SLICE J (2026-12-28): EasyVoiceTtsService.kt, the bounded first wait. 3 comment blocks, 23 comment lines out, 6
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the hold the first
+utterance of a fresh install does before it is spoken, and what it does not hold for.
+
+- THE FIRST UTTERANCE WAITS FOR THE ENGINE IT IS MEANT FOR, BOUNDED (2026-12-26, piper run#67). On a fresh install the
+  first client can arrive before any engine has been attached, and both existing waits are blind to exactly that shape:
+  awaitEngineSettled waits only while a wrapper for the package is in the pool (no wrapper, no wait) and
+  awaitEngineStarting returns when nothing is starting. So the utterance went on with an empty pool and ended with the
+  tail's -3, which says "the synthesis produced nothing" when the truth is "nothing was attached yet". Held here, where
+  the engine for this utterance is known, and bounded by the same RESTORE_INIT_BOUND_MS every engine start already
+  gets. It waits for NOTHING when the language has no engine at all: that is the -9 family, and it must answer at once
+  rather than wait for an engine that will not come.
+- THE WAIT ITSELF IS INLINE, AND THE NUMBER IS WRITTEN OUT (30000L) because this function is lifted into a JVM harness
+  that carries none of this file's constants: 30000L is RESTORE_INIT_BOUND_MS. It polls under syncLock.wait(50), which
+  engineSettled() notifies, so a client that arrives wakes it immediately instead of at the next tick.
+- THE CONDITION IS "NOTHING ATTACHED AT ALL", NOT "NOT THIS PACKAGE" (2026-12-26; the first version was the second one).
+  A named package that is missing is an ordinary -4 through the engine lookup below, and holding every such utterance
+  for the full bound would put 30 s in front of a fault the next line already reports. What has no other path is the
+  fresh install, where the pool is empty and the utterance ended with -3 instead.
+- AN ENGINE THAT ARRIVED INSIDE THE BOUND HAS TO BE PICKED UP, NOT JUST WAITED FOR (2026-12-26, patch 301 case B). The
+  language was loaded BEFORE this hold, with the pool empty, so that load left engineIndex at -1 and voiceLoadFailed
+  set - and the engine lookup answers null for every chunk while engineIndex is negative, so waiting alone only delays
+  the same -4 by the length of the scan. The load is redone here, once, only when it failed and an engine is now
+  attached. No log line here on purpose: the exit line already names the branch it took, and a note the harness has to
+  tolerate is a note nobody asked for.
+- A TIMEOUT IS AN ENGINE FAULT, NEVER SILENCE AND NEVER -3: the client is told -4 and the utterance ends here. (That
+  line was already one line and stays untouched.)
+
 FIFTY-EIGHTH SLICE (2026-12-26): the rest of LangStore.kt: the per-app keys, the list writers and the one ON path, 170
 comment lines out, 95 in, no code line touched.
 - ANNOUNCEMENTS FROM THE DEVELOPER (owner, 2026-12-16; Announcements.kt). The switch (on by default) is a static like

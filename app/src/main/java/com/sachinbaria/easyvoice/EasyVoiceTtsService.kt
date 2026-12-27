@@ -6165,25 +6165,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
             speakRunnable.run()
         }
         speakChunkRef = { isFirst -> speakChunk(isFirst) }
-        // THE FIRST UTTERANCE WAITS FOR THE ENGINE IT IS MEANT FOR, BOUNDED (2026-12-26, piper run#67). On a fresh
-        // install the first client can arrive before any engine has been attached: both existing waits are blind to
-        // exactly that shape - awaitEngineSettled waits only while a wrapper for the package is in the pool (no wrapper,
-        // no wait) and awaitEngineStarting returns when nothing is starting - so the utterance went on with an empty pool
-        // and ended with the tail's -3, which says "the synthesis produced nothing" when the truth is "nothing was
-        // attached yet". Held here, where the engine for this utterance is known, and bounded by the same
-        // RESTORE_INIT_BOUND_MS every engine start already gets. It waits for NOTHING when the language has no engine at
-        // all: that is the -9 family, and it must answer at once rather than wait for an engine that will not come.
+        // THE FIRST UTTERANCE WAITS FOR THE ENGINE IT IS MEANT FOR, BOUNDED (2026-12-26, piper run#67): on a fresh
+        // install the first client can arrive before any engine is attached, and both existing waits are blind to it
+        // (CODE_NOTES: SERVICE SLICE J).
         val firstChunkLang = try { chunks[0].lang } catch (_: Throwable) { "" }
         val wantedPkg = try { if (firstChunkLang.isEmpty()) "" else LangStore.engineFor(iso3OfCode(firstChunkLang.lowercase()), modeInt) } catch (_: Throwable) { "" }
-        // THE WAIT ITSELF, inline, and the number is written out because this function is lifted into a JVM harness that
-        // carries none of this file's constants: 30000L is RESTORE_INIT_BOUND_MS, the same bound every engine start gets.
-        // It holds only while nothing is attached for that package - an empty or "disable" package waits for nothing (the
-        // language gates answer -9 at once) - and it polls under syncLock.wait(50), which engineSettled() notifies, so a
-        // client that arrives wakes it immediately instead of at the next tick.
-        // THE CONDITION IS "NOTHING ATTACHED AT ALL", NOT "NOT THIS PACKAGE" (2026-12-26, and the first version was the
-        // second one): a named package that is missing is an ordinary -4 through the engine lookup below, and holding every
-        // such utterance for the full bound would put 30 s in front of a fault the next line already reports. What has no
-        // other path is the fresh install, where the pool is empty and the utterance ended with -3 instead.
+        // The wait itself: 30000L is RESTORE_INIT_BOUND_MS, written out because this function is lifted into a JVM
+        // harness that carries none of this file's constants; it holds only while NOTHING is attached, and polls
+        // under syncLock.wait(50), which engineSettled() notifies (CODE_NOTES: SERVICE SLICE J).
         val normWanted = normPkg(wantedPkg)
         var engineReady = wantedPkg.isEmpty() || wantedPkg.equals("disable", true) || !enginePool.isEmpty()
         if (!engineReady) {
@@ -6211,12 +6200,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
         }
         if (engineReady && engineIndex < 0 && firstChunkLang.isNotEmpty() && !enginePool.isEmpty()) {
-            // AN ENGINE THAT ARRIVED INSIDE THE BOUND HAS TO BE PICKED UP, NOT JUST WAITED FOR (2026-12-26, patch 301 case B).
-            // The language was loaded BEFORE this hold, with the pool empty, so that load left engineIndex at -1 and voiceLoadFailed
-            // set - and the engine lookup answers null for every chunk while engineIndex is negative, so waiting alone only delays
-            // the same -4 by the length of the scan. The load is redone here, once, only when it failed and an engine is now attached.
-            // No line here: the exit line already names the branch it took, and a note the harness has to tolerate is a note
-            // nobody asked for (2026-12-26).
+            // An engine that arrived inside the bound has to be picked up, not just waited for (2026-12-26, patch 301
+            // case B): the load that failed with an empty pool is redone here, once (CODE_NOTES: SERVICE SLICE J).
             try { onLoadLanguage(firstChunkLang, "", "") } catch (_: Throwable) { }
         }
         if (!engineReady) {
