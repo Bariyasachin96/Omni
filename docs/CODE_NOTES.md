@@ -3205,6 +3205,87 @@ no code line touched.
   keeps its one meaning for its readers (walkPending, recoverEngineNotReady): "the startup walk is still running"
   while it is below walkList.size. All of it runs on the main looper.
 
+LOGGER SLICE (2026-12-28): EasyVoiceLogger.kt, 18 comment blocks, 127 comment lines out, 63 in, no code line
+touched. Stripped of comments the file is identical to the tip. Every block here carried a measurement or a bug, so the
+default was MOVE: one to four sentences stay on the line with the numbers, and the argument is here.
+
+- THE TIMESTAMP IS THE PLATFORM'S OWN ICU (owner, 2026-11-06: "APK ki size aur kam"). It was java.time (2026-10-07),
+  which is API 26, so minSdk 24 carried core-library desugaring for it: a 175 KB dex of j$.time, 72 KB of the APK, for
+  one line. R8's L8 keep rules prove it was the only use in the app and every library - LocalDateTime.now and
+  DateTimeFormatter ofPattern/format, nothing else. android.icu.text.SimpleDateFormat is ICU4J inside the framework
+  since API 24, which is minSdk: the same pattern letters, ASCII digits under Locale.US. writeLine is @Synchronized, so
+  one instance is safe. The zone is set per line because LocalDateTime.now() read ZoneId.systemDefault() per call, and
+  Android's ICU default follows java.util.TimeZone's (AOSP libcore's TimeZone.setDefault notifies ICU4J and ICU's
+  getDefault() rebuilds from the JVM default), so a time-zone change still shows in the next line. Same text:
+  tools/verify/logger compares the files with ICU4J against the java.time logger.
+- THE WRITER IS HELD OPEN, a deliberate departure (owner request 2026-09-02: "latency bilkul aani hi nahin chahie").
+  AutoTTS's c3.p.h opens the file, writes one line and closes it again for EVERY line, with exists() + length() before
+  each: five syscalls per line, on a path that is not idle - one language switch writes 32 lines between onDone and the
+  next speak(), on the main thread, so it costs about 160 syscalls exactly when the next word is waiting. The owner's
+  own logs measured that whole step at 15-44 ms. Measured on this container's NVMe, 32 lines: 1.177 ms for
+  open/write/close per line against 0.170 ms for one held writer plus flush (7x), and a phone's flash is slower and
+  busier, so the real saving is larger, not smaller. THE FILE IS BYTE-IDENTICAL: same lines, same order, flush() after
+  every one, nothing buffered across calls, so a crash or a kill loses no line a caller had already logged. What goes is
+  the open and the close, not the durability. The size is tracked in memory instead of asking the filesystem twice per
+  line, seeded from the real length when the writer opens.
+- THE HELD HANDLE IS CLOSED on every path that makes it wrong: logging switched off, the file cleared, or the file
+  rotated out from under it. Writing to an unlinked inode after clear() is exactly the bug that guards.
+- THE COMMON LOCK, AND WHY A THROW HERE WAS FATAL. open() is @Synchronized and it is the same monitor writeLine takes:
+  `logFile` is a plain field written on the MAIN thread and read by writeLine on the synthesis and binder threads, so
+  without a common lock there is no happens-before edge and a reader could see null for ever - the log silently never
+  written, on exactly the device whose owner is trying to report a bug. It costs one uncontended lock, once per process.
+  (`appContext` was assigned beside logFile and read by nothing; gone.) GUARDED 2026-09-11: this is the FIRST line of
+  the TTS service's onCreate, before super.onCreate(), so a throw out of it leaves the service dead and the phone with
+  no voice at all - and it does real filesystem work: getFilesDir() can fail on a device whose storage is not ready
+  (direct boot, an encrypted profile, a full or read-only data partition) and mkdirs() can throw SecurityException.
+  Logging is a diagnostic; it must never be the reason the app cannot speak. ONCE PER PROCESS (2026-12-11): the process
+  start sets it (SettingsPreload) and the service's onCreate asks again; a file already set is kept, and a start that
+  could not set it is tried again by the next caller.
+- EVERY LINE USED TO ASK THE FILESYSTEM TWICE (owner, 2026-10-01: "extra process"). rotate() ran before each line and
+  called exists() + length(), two stat calls, although the size is already counted here - and the count was in
+  CHARACTERS, so for Hindi or Gujarati it was too small and only the stat could see the file pass the cap. It counts
+  BYTES now, exactly as UTF-8 writes them, so rotate() is asked only when the writer is opened or the count says the cap
+  is reached: the same moments the old stat answered yes. The line is joined with + instead of String.format, which
+  built a Formatter per line for the same four %s. The file is byte-identical (tools/verify/logger: old against new,
+  random lines with Hindi, emoji and lone surrogates, rotation and clear()).
+- INFO REACHES LOGCAT TOO (2026-12-23). The recall that runs on the update path is the one event a field report of
+  "engines stop binding after an update" turns on, and it was written at debug - which this logger never sends to
+  logcat - so a person reading a phone's log could not see whether it happened. One line at INFO is the whole addition;
+  nothing per-engine, no state dump.
+- THE FILE EXPLAINS ITSELF (2026-12-24, kept 2026-12-25): written when the file is created and again after every
+  rotation, so no part of a log can be read without knowing what it is. It is a log the owner reads himself, on a
+  phone, and then sends to someone else; two lines of orientation stop the file being misread. NO TIME IN THE HEADER
+  (2026-12-25): it is written as the first line is appended, and that line's own time was taken a moment earlier, so a
+  header carrying a time reads as a clock that went backwards on the file's first two lines. The first data line is the
+  time the log started, and it is the honest one.
+- THE SHAPE OF A PIECE OF TEXT, NEVER THE TEXT ITSELF (owner, 2026-12-25). He is blind: the text this app is handed is
+  his messages, his mail, his screen read aloud, and the log is a file he sends to someone else. So a line that used to
+  print the words prints what a reader needs to tell one bug from another instead - how many characters, how many
+  words, and which script the first letter is in. The words stay on his phone.
+- THE BYTE COUNT IS OKIO'S, not a counter of ours (owner, 2026-11-19: "manual code likhane ki jarurat nahin hai").
+  String.utf8Size() is the count Okio itself encodes by, and DataStore already ships Okio in this APK. Read in Okio
+  3.18.2's Utf8.kt: a surrogate pair is four bytes, and a surrogate with no partner is one ("A malformed surrogate,
+  which yields '?'"), the '?' the writer puts in its place - what the hand-written utf8Length counted.
+  tools/verify/logger: the files are byte-identical.
+- THE MESSAGE IS BUILT ONLY WHEN IT WILL BE WRITTEN (owner, 2026-10-01). debug(tag, "x " + y) built its string at every
+  call site - about 150 of them on the speaking path - and only then found logging switched off. Inline with a lambda,
+  the text is not joined when logging is off and no lambda object is allocated either. Every message expression was
+  checked when the call sites moved: none has a side effect (the one call inside, LangStore.engineFor in the "engine: "
+  line, only logs).
+- COPY TAKES THE NEWEST PART, AND SAYS SO (owner, 2026-12-25: "share it, or copy it, or clear it"). Share sends a file;
+  Copy puts the same words on the clipboard so he can paste them into a message. The joined log can reach about 8 MB,
+  and a clip that size is slow to paste and can fail outright, so Copy takes the last 512 KB - the newest lines, which
+  is what a report needs - and its first line says that is what it is, rather than passing a piece off as the whole
+  file. Share sends everything. THE FILES ARE SENT OLDEST FIRST - the rotated ones, then the current one - under the
+  writer's own monitor so no rotation moves a file in the middle of the read.
+- THE WHOLE LOG, OLDEST FIRST (2026-11-21). The file rotates at 2 MB into .1, .2 and .3, and Share sent only the current
+  one: once it had rotated, the part that held the problem stayed behind. Now the rotated files and the current one are
+  joined, oldest first, into one file beside them (the folder FileProvider serves). With nothing rotated it is the
+  current file itself, as before. The screen calls this off the main thread.
+- CLEARING TRUNCATES THE FILE THE WRITER HOLDS, so the writer is closed first: it has its own offset, and writing
+  through it after the file is emptied would leave a hole of NUL bytes where the old content was. The rotated files and
+  the joined copy go too (2026-11-21): Share sends them, and "Clear logs" used to leave them behind.
+
 FIFTIETH SLICE (2026-12-26): the voice-locale header in `EasyVoiceTtsService.kt`, 36 comment lines out, 16 in, no
 code line touched.
 - THE CURRENT VOICE'S LOCALE WITHOUT A VOICE-SET MARSHAL (owner, 2026-10-06: "performance top notch ... koi jugaad
