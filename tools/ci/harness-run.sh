@@ -437,7 +437,13 @@ for h in $LIST; do
       # expected: a missing artifact is a missing verdict, not a pass" is the same rule on the other side of the
       # gate, and the two must not drift apart.
       if [ "$build_rc" -ne 0 ]; then
-        fails+=("$h: DID NOT RUN (its own build failed, so nothing was measured): $why")
+        # THE CAUSE, NOT THE INSTRUMENT (2026-12-27). This line used to append `$why`, which for a harness that never
+        # measured anything is the BASELINE reader's verdict - "cases has no baseline" - so the annotation named a
+        # missing row instead of the compile error that produced it, one layer along from UNCLASSIFIED. The build's own
+        # line is the cause, and it is the only thing a person reading the annotation can act on; the harness's verdict
+        # line is still in the log for anyone who wants the instrument.
+        cause=$(printf '%s\n' "$build_out" | grep -m1 -E 'error:|^e: |cannot|not compile|FAIL' || true)
+        fails+=("$h: DID NOT RUN (its own build failed, so nothing was measured): ${cause:-its build printed no error line; the last lines are in the log}")
         echo "NOT RUN      $h after $((SECONDS - started))s: its build failed"
         printf '%s\n' "$build_out" | tail -5
       else
