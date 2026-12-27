@@ -1,3 +1,33 @@
+# HIS OWN VOICES' DECODERS ARE 30-44x FASTER THAN REAL TIME, SO NO PROVIDER CHANGE IS OWED (2026-12-27)
+
+The lane's last open lever was a faster execution provider (onnxruntime-android ships XNNPACK; the app runs the default
+CPU EP), and the question it turned on was whether any of the owner's voices decodes near real time on a phone. It does
+not. Measured on the exact files the catalogue installs (fp16), through ONNX Runtime with the app's session options,
+ONE thread of a desktop x86_64, a 32-frame chunk with its 16-frame context on each side, median of 5:
+
+| voice | rate | one latent frame | 32-frame chunk | ms a frame-unit | faster than real time |
+| --- | --- | --- | --- | --- | --- |
+| en_US-amy-low | 16,000 | 16.0 ms | 17.5 ms | 0.36 | 44x |
+| hi_IN-pratham-medium | 22,050 | 11.6 ms | 17.2 ms | 0.36 | 32x |
+| hi_IN-priyamvada-medium | 22,050 | 11.6 ms | 17.0 ms | 0.35 | 33x |
+| hi_IN-rohan-medium | 22,050 | 11.6 ms | 17.1 ms | 0.36 | 32x |
+| gu_IN-google-medium | 22,050 | 11.6 ms | 18.7 ms | 0.39 | 30x |
+
+A 256-frame chunk is the same per frame (0.38-0.39 ms a unit), so the chunk size does not change the picture. A phone's
+ARM core is several times slower than this one, and the app asks ONNX Runtime for up to four intra-op threads, so the
+phone's figure is within the same order: nothing here is within 10x of real time, and the band where the provider would
+be the whole question - 11.6-16 ms a frame, i.e. at real time - is 30-40x away from what any of these voices costs.
+
+**What that settles.** For his voices, a slow utterance cannot be the decoder falling behind the sound: at 30x real time
+a 20 s paragraph is ~0.7 s of decoding on this box. What is left to be slow is the COLD LOAD (the encoder's session
+open, 92% of it) and the first chunk, which is what this lane's other entries measure and fix. XNNPACK stays a device
+question only in the sense that no claim may be made about it at all: it is not needed by any voice in this table.
+
+**The encoder's session, same run, BASIC_OPT against ALL_OPT:** 235.2 vs 289.9 ms (amy-low), 322.5 vs 400.5
+(pratham), 343.2 vs 416.9 (priyamvada), 266.9 vs 328.0 (rohan), 246.3 vs 321.0 (google) - 55 to 78 ms off every one of
+them, so the lever in the entry above is not amy-low's alone. `gu_IN-google-medium` is the catalogue's multi-speaker
+voice (35 speakers, `sid`); its decoder needs that input and `PiperSplit` keeps it.
+
 # THE FIRST CHUNK'S SPEED IS THIS REQUEST'S, NOT THE SLOWEST EVER SEEN (2026-12-27)
 
 The first-chunk rule sizes itself from `Loaded.secondsPerFrame`. As landed on 2026-12-26 that was a running maximum
