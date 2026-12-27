@@ -4,7 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -177,9 +177,17 @@ class TapThroughTest {
             // inside the tab's verticalScroll Column to scroll ITSELF into view is the call that broke, not the tap.
             // performScrollToNode asks the SCROLLABLE to bring the node into view, which is the call that exists for
             // a plain (non-lazy) scrolling column.
+            //
+            // AND IT MATCHES ON THE NAME, NOT ON THE TEXT (2026-12-27, run 52074224545). The matcher here was
+            // hasText("2"), which found nothing: since 05bcdb0f the button's label is drawn by SilentText and its
+            // name is the contentDescription, so the button publishes NO text at all - the accessibility fix took
+            // the node the old matcher was reading. "No node found that matches (Text ... contains '2') && (Selected
+            // is defined) in scrollable container" is the app being right and the test asking the wrong question.
+            // hasContentDescription asks for the name the control actually carries, and isSelectable is kept so the
+            // matcher cannot land on anything else that happens to be called "2".
             rule.onNode(hasScrollAction())
-                .performScrollToNode(hasText(option.toString()) and isSelectable())
-            val button = rule.onNode(hasText(option.toString()) and isSelectable())
+                .performScrollToNode(hasContentDescription(option.toString()) and isSelectable())
+            val button = rule.onNode(hasContentDescription(option.toString()) and isSelectable())
             // SAID OUT LOUD, so a scroll that did not reach it is its own failure rather than a tap that silently
             // landed nowhere and a value assertion that reads like the app ignoring the tap.
             button.assertIsDisplayed()
@@ -195,10 +203,10 @@ class TapThroughTest {
             )
 
             // AND WHAT IS DRAWN agrees with it: the tapped button is the selected one and the other two are not.
-            rule.onNode(hasText(option.toString()) and isSelectable()).assertIsSelected()
+            rule.onNode(hasContentDescription(option.toString()) and isSelectable()).assertIsSelected()
             for (other in 1..3) {
                 if (other != option) {
-                    rule.onNode(hasText(other.toString()) and isSelectable()).assertIsNotSelected()
+                    rule.onNode(hasContentDescription(other.toString()) and isSelectable()).assertIsNotSelected()
                 }
             }
         }
