@@ -11,8 +11,10 @@
          content. If one of them ever moves, move both.
 
          Neither value is invented: #FFFFFF is PaletteTokens.Neutral100 and
-         #000000 is Neutral0, both read out of the pinned material3-android-1.4.0
-         jar's own bytecode.
+         #000000 is Neutral0, both read out of the pinned material3-android-1.5.0
+         jar's own bytecode (re-read 2026-12-27: 1.5.0 still has no AMOLED scheme
+         and no contrast-level class, so the sentence was the only thing out of
+         date, not the conclusion).
 
          values-night/ IS BACK, and this is the third time it has come and gone.
          It existed from 2026-09-08 when the app followed the system, went on
