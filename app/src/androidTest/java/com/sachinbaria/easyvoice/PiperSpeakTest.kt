@@ -381,6 +381,14 @@ class PiperSpeakTest {
     fun t4c_aFileClientIsServedByAnInAppVoice() {
         awaitTheEngineScan()
         installVoice()
+        // THE MODE DECIDES WHETHER THE LIST IS ASKED AT ALL (2026-12-27, run #80). This process ran in mode 3, and
+        // LangStore.engineFor returns EngineFinder.builtInEngine for mode 3 before it ever looks at the list, so the
+        // assignment could be perfect and the utterance would still route to com.google.android.tts. #80 says it in
+        // one line each way: "rebuild: ... mode 3" at 03:24:45, the list holding piper at 03:25:16, and the exit at
+        // 03:25:18 still "pkg com.google.android.tts, piper false". Mixed (4) is the mode where the list is the
+        // answer, and it is the mode PortWiringTest speaks in. Restored in the finally below.
+        val savedMode = EasyVoiceTtsService.modeInt
+        EasyVoiceTtsService.modeInt = 4
         // THE ROWS DO NOT APPEAR BY THEMSELVES (2026-12-27, run #76/#77: "the app's own Piper engine has no voice row
         // after t2 installed one"). PiperVoices.installed() caches its list in a flow the first time anything reads
         // it, and only the app's own downloader, its delete path and adoptSherpaVoices refresh that cache - a test
@@ -431,6 +439,8 @@ class PiperSpeakTest {
             val survived = after.isNotEmpty() && after.all { it.enginePkg == PiperVoices.ENGINE }
             results.put("inapp_routing", if (survived) "eng -> " + PiperVoices.ENGINE else "eng -> " +
                 after.joinToString(",") { it.enginePkg.ifEmpty { "(none)" } })
+            note("mode " + savedMode + " -> 4 for this utterance (mode 3 answers with the built-in engine before it " +
+                "reads the list)")
             note("eng pointed at the app's own voice: engine=" + PiperVoices.ENGINE + ", locale=" + row.locale +
                 ", entries=" + english.size + ", rebuild waited for=" + rebuilt + " (rebuild lines " + rebuildsBefore +
                 " -> " + rebuildsLogged() + "), assignment survived the list=" + survived)
@@ -439,6 +449,7 @@ class PiperSpeakTest {
                 "store, so this means a rebuild is writing something else over it", survived)
             run = askAClient(ctx.packageName, SHORT, 180)
         } finally {
+            EasyVoiceTtsService.modeInt = savedMode
             for ((i, entry) in english.withIndex()) {
                 val (pkg, tag, variant) = saved[i]
                 entry.enginePkg = pkg; entry.localeTag = tag; entry.variant = variant
