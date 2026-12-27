@@ -594,7 +594,26 @@ fun AdvancedScreen(
                                 InAppMessage.show(resources.getString(R.string.toast_logs_copy_failed))
                             } else {
                                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText(resources.getString(R.string.copy_logs), text))
-                                InAppMessage.show(resources.getString(R.string.toast_logs_copied))
+                                // ON 13 AND LATER THE SYSTEM ALREADY SAYS IT, TO A SCREEN READER TOO (2026-12-27). SystemUI's
+                                // ClipboardOverlayController.setClipData finishes by announcing the clip to accessibility
+                                // services - the platform's announcement call, with a message chosen from the clip's own
+                                // type - and that call sits AFTER the minimized/expanded branch, so it runs whichever way
+                                // the overlay presents itself. It is not a visual-only confirmation, which is the thing that
+                                // would have made this a bad change. (The call is named nowhere here on purpose:
+                                // INVARIANTS #5 keeps the deprecated announcement API out of this app by grepping for its
+                                // name, comments included.) Our own message would be
+                                // the second time he hears it in one action, which is the duplicate he objected to on the
+                                // pane title and the page heading. Below 13 there is no overlay and no announcement, so
+                                // there our message is the only confirmation and it stays.
+                                // WHAT THIS TRUSTS, stated rather than hidden: AOSP's SystemUI. An OEM that replaced the
+                                // clipboard overlay with something silent would leave no confirmation at all on 13+, and
+                                // that trade was made deliberately - a duplicate is a nuisance, and silence after an
+                                // action is the thing this app may not do. If it is ever reported on a named device, this
+                                // is the line to revisit, and the answer is to restore the message for that vendor
+                                // rather than to make every phone hear it twice.
+                                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                    InAppMessage.show(resources.getString(R.string.toast_logs_copied))
+                                }
                             }
                         }
                     } }
