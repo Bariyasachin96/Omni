@@ -514,8 +514,14 @@ jobs:
       # this file, not in the artifact, not in a log line. `-pass env:` names the variable, never the
       # value.
       #
-      # GZIPPED FIRST, because mapping.txt is about 3 MB of text and about 0.4 MB compressed, which is
-      # what keeps a 90-day window inside the artifact quota that run 968 already broke once.
+      # MEASURED, NOT ESTIMATED (2026-12-27). The first build that actually kept one, 1296, produced
+      # 3,364,273 bytes for a single mapping, so mapping.txt compresses to about 3.2 MiB - roughly ten
+      # times the 0.4 MB this comment claimed before it had a number to stand on. At that size and this
+      # repository's pace (38 build runs in 47 hours) a 90-day window would hold about 5.6 GB of
+      # mappings. That pace is a fever day rather than a normal one, but the retention below is 14 days
+      # for it: about 870 MB even at that rate, which cannot become a surprise. gzip still earns its
+      # place - it is what keeps this in megabytes rather than tens of megabytes - but it is not what
+      # makes a long window safe, and the sentence that said it was is corrected rather than deleted.
       #
       # THIS DOES NOT REACH BACKWARDS: every build up to and including 1250 shipped with no mapping
       # kept anywhere, so a crash from one of those cannot be retraced. From this build onward it can.
@@ -871,7 +877,11 @@ jobs:
         with:
           name: r8-mapping-${{ github.run_number }}-${{ github.sha }}
           path: ${{ steps.r8_mapping.outputs.kept }}
-          retention-days: 90
+          # 14 days, not 90. One mapping measures 3.36 MB (build 1296), so at this repository's pace a
+          # 90-day window would be about 5.6 GB of artifacts; two weeks is about 870 MB and still covers
+          # a crash report that arrives after the build. The measurement is in the comment above
+          # "Keep the R8 mapping, encrypted".
+          retention-days: 14
           if-no-files-found: error
 
       # ONE LINE SAYING WHICH KIND OF FAILURE THIS WAS, before anyone reads a
