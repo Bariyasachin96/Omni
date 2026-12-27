@@ -6180,53 +6180,27 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             val speakRunnable = Runnable {
                 try {
-                    // THE COMMIT (owner, 2026-11-04: "stop wala sahi tarike se
-                    // nahin hai"). Under syncLock, the monitor onStop releases in,
-                    // so the two are ordered: an interrupt first and this chunk is
-                    // not spoken; this first and onStop reads speakingPkg = this
-                    // engine and stops it. The check above (and the two at the top)
-                    // left a window where onStop could read speakingPkg before it
-                    // was set, stop nothing, and the chunk played on.
-                    // speakingPkg also names whose death would strand this
-                    // utterance; set before the call, so a process that dies during
-                    // it is still matched.
+                    // THE COMMIT (owner, 2026-11-04): under syncLock, the monitor onStop releases in, so the two are ordered,
+                    // and speakingPkg is set before the call (CODE_NOTES: SERVICE SLICE F).
                     val committed = synchronized(syncLock) {
                         if (myGeneration != synthesisGeneration || isStopped || isFlushed) false
                         else { speakingPkg = pkg; true }
                     }
                     if (!committed) { answerDropped("stopped before the engine committed the chunk"); return@Runnable }
-                    // Under the wrapper's speak lock, with the generation that
-                    // flushed it: a late stop for an older utterance sees it and
-                    // leaves this one alone (EngineWrapper.stop).
+                    // Under the wrapper's speak lock, stamped with the generation that flushed it (EngineWrapper.stop).
                     val speakResult = synchronized(wrapper.speakLock) {
                         wrapper.flushedGeneration = myGeneration
                         tts.speak(chunkText, TextToSpeech.QUEUE_FLUSH, params, expectedId)
                     }
-                    // WHOEVER COMES SECOND STOPS IT. An interrupt after the commit
-                    // queued a stop of this engine, and the stop thread can take
-                    // speakLock before this speak does: that stop then found
-                    // nothing and the chunk would play on. isFlushed is set by an
-                    // interrupt (onStop, or the reader's empty utterance after
-                    // it); seen now, the engine is stopped again, after the speak.
-                    // Stamped like onStop's, so it cannot cut a newer utterance.
+                    // WHOEVER COMES SECOND STOPS IT: an interrupt after the commit queued a stop, and the stop thread can take
+                    // speakLock first, so isFlushed is read here and the engine stopped again, stamped like onStop's (SERVICE SLICE F).
                     if (isFlushed) { wrapper.stop(myGeneration); return@Runnable }
                     if (speakResult == 0) {
                         if (first) reportSynthesisWork(System.nanoTime() - workStart)
-                        // The engine has the chunk. Everything until its last word is
-                        // free time to load the next chunk's language and, on this same
-                        // engine, to hand it over with QUEUE_ADD -- so it starts now,
-                        // not at onStart. Posted: the speak thread is the one thread
-                        // that owns the prefetch slot and the ahead chunk.
-                        //
-                        // ONLY WHEN A CHUNK IS WAITING (owner, 2026-10-14: "aur bhi aisi
-                        // chijen ... faltu mein time badhati hogi ... usi jagah per").
-                        // prefetchNextLanguage and queueNextAhead both return at once on
-                        // an empty queue, so for the last (or only) chunk -- every swipe
-                        // over a one-language label -- the post woke the speak thread to
-                        // do nothing, at the moment the engine starts speaking. Nothing
-                        // can refill the queue behind this check without posting itself:
-                        // retryChunkElsewhere speaks (and so posts) the chunk it puts
-                        // back, and a chunk queued ahead exists only when one was waiting.
+                        // The engine has the chunk: everything until its last word is free time to load the next chunk's language and
+                        // hand it over with QUEUE_ADD, so it starts now. Posted, because the speak thread owns the prefetch slot and
+                        // the ahead chunk; and only when a chunk is waiting (owner, 2026-10-14), since both return at once on an
+                        // empty queue.
                         if (synchronized(chunkQueue) { chunkQueue.isNotEmpty() }) {
                             speakHandler.post { prefetchNextLanguage(); queueNextAheadRef() }
                         }

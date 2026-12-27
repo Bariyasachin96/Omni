@@ -4950,6 +4950,31 @@ no code line touched.
   larger size -- a large font setting on a narrow phone -- and the label is then ellipsized; the size picked is
   otherwise always the biggest that fits. ==========================================================================
 
+SERVICE SLICE F (2026-12-28): EasyVoiceTtsService.kt, the engine's commit and whoever comes second. 4 comment blocks,
+35 comment lines out, 9 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - the order between this chunk's speak and an interrupt of it, and what is done once the speak returns.
+
+- THE COMMIT (owner, 2026-11-04: "stop wala sahi tarike se nahin hai"). The speak is issued under syncLock, the
+  monitor onStop releases in, so the two are ordered: an interrupt first and this chunk is not spoken; this first and
+  onStop reads speakingPkg = this engine and stops it. The checks above it (and the two at the top of speakChunk) left
+  a window where onStop could read speakingPkg before it was set, stop nothing, and the chunk played on. speakingPkg
+  also names whose death would strand this utterance, so it is set BEFORE the call: a process that dies during
+  speak() is still matched by onEngineProcessGone.
+- THE SPEAK ITSELF IS UNDER THE WRAPPER'S SPEAK LOCK, stamped with the generation that flushed it
+  (EngineWrapper.flushedGeneration): a late stop for an older utterance sees the stamp and leaves this one alone.
+- WHOEVER COMES SECOND STOPS IT. An interrupt after the commit queued a stop of this engine, and the stop thread can
+  take speakLock before this speak does - that stop then found nothing and the chunk would play on. isFlushed is set
+  by an interrupt (onStop, or the reader's empty utterance after it); seen after the speak, the engine is stopped
+  again. The stamp is onStop's own, so it cannot cut a newer utterance.
+- THE POST AFTER A TAKEN CHUNK IS MADE ONLY WHEN A CHUNK IS WAITING (owner, 2026-10-14: "aur bhi aisi chijen ...
+  faltu mein time badhati hogi ... usi jagah per"). The engine has the chunk, and everything until its last word is
+  free time to load the next chunk's language and, on this same engine, to hand it over with QUEUE_ADD - so it starts
+  now, not at onStart. Posted, because the speak thread is the one thread that owns the prefetch slot and the ahead
+  chunk. prefetchNextLanguage and queueNextAhead both return at once on an empty queue, so for the last (or only)
+  chunk - every swipe over a one-language label - the post woke the speak thread to do nothing at the moment the
+  engine starts speaking. Nothing can refill the queue behind this check without posting itself: retryChunkElsewhere
+  speaks (and so posts) the chunk it puts back, and a chunk queued ahead exists only when one was waiting.
+
 SIXTY-SEVENTH SLICE (2026-12-26): VoiceRows.kt: the rows, the configured voice first and the sample, 91 comment lines
 out, 47 in, no code line touched.
 - THE ENGINE'S WHOLE NAME (owner, 2026-09-29: the component's way, not a hand-made one). This used to be
