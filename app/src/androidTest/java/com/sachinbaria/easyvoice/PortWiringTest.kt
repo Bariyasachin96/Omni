@@ -328,7 +328,6 @@ class PortWiringTest {
         // lines). So it is issued inside the client's own onDone, which runs on the answer's dispatch while the app is
         // still inside onSynthesizeText: the one window where a stop is both delivered to us and not this utterance's.
         val spokeAtOnce = speakThenStopOnDone(tts, PROBE_TEXT, "port-wiring-gap-1")
-        val callsBefore = portCalls()
         // THE STOP AND THE NEXT SPEAK ARE ONE CLIENT, ONE AFTER THE OTHER (2026-12-25, run 51797512512). This
         // used to shut the client down, sleep 14 ms and bind a NEW client - and binding is a service
         // connection, tens to hundreds of milliseconds, so the stop was delivered and cleared long before the
