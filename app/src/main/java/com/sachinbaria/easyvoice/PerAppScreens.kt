@@ -1,20 +1,13 @@
 package com.sachinbaria.easyvoice
 
-// ==========================================================================
-//  PER-APP VOICE: ITS OWN TAB AND ITS OWN SCREENS (owner, 2026-11-10: "per app voice iske liye Hamen Ek alag sa hi
-//  tab Rakhna chahie aur alag Sahi setup ... add application ka button ... jaise ki language ki list khulati Hai
-//  vaise ki vaise Hi Ek application ki list ... chuni Hui app ke andar Jaenge to add language iska Ek button ...
-//  more action button ke sath ... TTS select karo ... variant select karo ... slider").
-//  The same shape as the main setup, one level down - and since the second pass the same SCREENS:
-//    Per-app voice tab      the switch, usage access, the chosen apps, Add app
-//    Add app (AppsActivity) every launchable app, ticked like Languages
-//    an app (AppConfig...)  its languages with their voices, the same More actions, Add language
-//    its Add language       LanguagesActivity with the app
-//    a language             VoiceSetupActivity with the app
-//  The speaking side is EasyVoiceTtsService.onSynthesizeTextImpl (appSetup, appChunkVoices); the storage is
-//  LangStore's per-app block. Which app is in front is read on the phone only (UsageStatsManager, the user's own
-//  grant), and only while the switch is on.
-// ==========================================================================
+// PER-APP VOICE: ITS OWN TAB AND ITS OWN SCREENS (owner, 2026-11-10: "per app voice iske liye Hamen Ek alag sa hi
+// tab Rakhna chahie aur alag Sahi setup ... add application ka button ... jaise ki language ki list khulati Hai ...").
+// The same shape as the main setup, one level down, and the same SCREENS: the per-app voice tab; Add app
+// (AppsActivity) with every launchable app ticked like Languages; an app's own languages and their voices, with the
+// same More actions and Add language; LanguagesActivity with the app; VoiceSetupActivity with the app.
+// The speaking side is EasyVoiceTtsService.onSynthesizeTextImpl (appSetup, appChunkVoices); the storage is
+// LangStore's per-app block. Which app is in front is read on the phone only (UsageStatsManager, the user's own
+// grant), and only while the switch is on.
 
 import android.content.Context
 import android.content.Intent
@@ -77,12 +70,10 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// The user's launchable apps for the Add app list, as (package, label), sorted by label. Made visible by the
-// manifest's MAIN/LAUNCHER <queries>, the documented alternative to QUERY_ALL_PACKAGES. Easy Voice itself is left out.
-// It reads every app's label, i.e. every app's resources: on a slow phone that takes seconds, so AppsScreen runs it
-// OFF the main thread (2026-11-11; it ran in composition and the screen stood still). KEPT IN MEMORY (owner,
-// 2026-11-19): read once per process for the phone language they were read in, and forgotten when any app is
-// installed, updated or removed (AppNames.forget, from EngineFinder's package receiver).
+// The user's launchable apps for the Add app list, made visible by the manifest's MAIN/LAUNCHER <queries> - the
+// documented alternative to QUERY_ALL_PACKAGES. Easy Voice itself is left out. It reads every app's label, i.e.
+// every app's resources, which takes seconds on a slow phone, so it runs OFF the main thread (2026-11-11) and is
+// KEPT IN MEMORY per phone language (owner, 2026-11-19), forgotten when any app is installed, updated or removed.
 object AppNames {
     @Volatile private var apps: Pair<String, List<Pair<String, String>>>? = null
     private val labels = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
@@ -112,16 +103,14 @@ object AppNames {
 private fun readLauncherApps(ctx: Context): List<Pair<String, String>> {
     val pm = ctx.packageManager
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    // ONE CALL, THE ONE THAT EXISTS ON EVERY LEVEL THIS APP INSTALLS ON (2026-12-23). This used to branch at API 33
-    // for the ResolveInfoFlags form, on the belief that the int form was deprecated there. It is not: read in AOSP's
-    // PackageManager.java, neither queryIntentActivities(Intent, int) nor getApplicationInfo(String, int) carries
-    // @Deprecated, and the flags form's javadoc says it is for long flags. Flags 0 is not one, and the same int call
-    // already compiled in this module (EngineFinder.isInstalled). So the branch and its two helpers are gone.
+    // ONE CALL, THE ONE THAT EXISTS ON EVERY LEVEL THIS APP INSTALLS ON (2026-12-23). This used to branch at API 33 for
+    // the ResolveInfoFlags form, on the belief that the int form was deprecated there. It is not: neither
+    // queryIntentActivities(Intent, int) nor getApplicationInfo(String, int) carries @Deprecated in AOSP's
+    // PackageManager.java, and the flags form's javadoc says it is for long flags. So the branch and its two helpers
+    // are gone.
     val found = try { pm.queryIntentActivities(intent, 0) } catch (_: Throwable) { emptyList() }
-    // In the phone language's alphabetical order: java.text.Collator, as the
-    // language list is sorted (LangStore.sortedByName), not lowercased text
-    // compared character by character, which put every accented or non-Latin
-    // name after "z" (owner, 2026-11-19: the library's way, not a hand-made one).
+    // In the phone language's alphabetical order: java.text.Collator, as the language list is sorted (LangStore.sortedByName),
+    // not lowercased text compared character by character, which put every accented or non-Latin name after "z"
     val collator = java.text.Collator.getInstance(Locale.getDefault())
     return found.asSequence()
         .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
@@ -131,14 +120,13 @@ private fun readLauncherApps(ctx: Context): List<Pair<String, String>> {
         .toList()
 }
 
-// An app's name, or its package when it is not installed any more (kept in
-// memory, see AppNames).
+// An app's name, or its package when it is not installed any more (kept in memory, see AppNames).
 fun appLabel(pm: PackageManager, pkg: String): String = AppNames.label(pm, pkg)
 private fun readAppLabel(pm: PackageManager, pkg: String): String =
     try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (_: Throwable) { pkg }
 
-// A language's name: the row's (the language index), else the language's own
-// (kept per phone language), both from memory (2026-11-19); its code at worst.
+// A language's name: the row's (the language index), else the language's own (kept per phone language), both from
+// memory (2026-11-19); its code at worst.
 fun appLanguageName(iso3: String): String = (LangStore.nameOf(iso3) ?: "").ifEmpty {
     try { LangStore.languageNames(localeOf(iso3)).listName } catch (_: Exception) { "" }
 }.ifEmpty { iso3 }
@@ -146,10 +134,9 @@ fun appLanguageName(iso3: String): String = (LangStore.nameOf(iso3) ?: "").ifEmp
 // "Hindi (hin)": the name the Configuration tab gives a language.
 fun appLanguageLabel(iso3: String): String = "${appLanguageName(iso3)} ($iso3)"
 
-// NAMES AS A LIST, IN THE PHONE LANGUAGE'S OWN WAY (owner, 2026-11-20): "Hindi,
-// Marathi and Nepali"; in Hindi "हिन्दी, मराठी और नेपाली" -- android.icu's
-// ListFormatter, which is what a screen reader then says. It is Android 8's (API
-// 26); below it the names are joined with commas, as before.
+// NAMES AS A LIST, IN THE PHONE LANGUAGE'S OWN WAY (owner, 2026-11-20): "Hindi, Marathi and Nepali", in Hindi
+// "हिन्दी, मराठी और नेपाली" - android.icu's ListFormatter, which is what a screen reader then says. It is Android 8's
+// (API 26); below it the names are joined with commas, as before.
 fun namesAsList(names: List<String>, locale: Locale): String =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) listFormat26(names, locale) else names.joinToString(", ")
 
@@ -157,18 +144,13 @@ fun namesAsList(names: List<String>, locale: Locale): String =
 private fun listFormat26(names: List<String>, locale: Locale): String =
     android.icu.text.ListFormatter.getInstance(locale).format(names)
 
-// ---------------------------------------------------------------------------
-//  THE TAB
-// ---------------------------------------------------------------------------
-// The switch, usage access while it is missing, and the chosen apps - the Configuration tab's own list, one row per
-// app, its languages under its name. Tapping an app opens its setup; More actions deletes it or takes it off.
+// The switch, usage access while it is missing, and the chosen apps - one row per app, its languages under its name.
 // USAGE ACCESS OPENS EASY VOICE'S OWN PAGE, NOT THE LIST (owner, 2026-11-12: "Puri app ki list khulati hai ... mujhe
 // aisa Nahin chahie Direct Access"). Read in AOSP's Settings: its manifest has TWO activities for
-// android.settings.USAGE_ACCESS_SETTINGS - the list, and, since Android 10, Settings$AppUsageAccessSettingsActivity
-// with <data android:scheme="package"/>, whose fragment is UsageAccessDetails: that one app's switch. An intent with
-// data cannot match a filter with no <data> (IntentFilter.matchData), so on Android 7-9, or a maker's Settings
-// without that page, the first start throws ActivityNotFoundException and the list opens as before. Starting an
-// activity is not limited by package visibility. False when neither page could be opened.
+// android.settings.USAGE_ACCESS_SETTINGS - the list, and, since Android 10, one with <data android:scheme="package"/>
+// whose fragment is that one app's switch. An intent with data cannot match a filter with no <data>, so on Android
+// 7-9, or a maker's Settings without that page, the first start throws ActivityNotFoundException and the list opens
+// as before. False when neither page could be opened.
 private fun openUsageAccess(context: Context): Boolean {
     try {
         context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
@@ -186,21 +168,18 @@ fun PerAppScreen(modeRefresh: Int, onOpenApp: (String) -> Unit) {
     val resources = LocalResources.current
     // THE SWITCH ASKS FOR USAGE ACCESS ITSELF (owner, 2026-11-19: "switch chalu karne ke time per hi a Jana chahie ...
     // alag se button aur alag se yah thoda time kharab karta hai"). Android has no dialog for this permission:
-    // PACKAGE_USAGE_STATS is signature|privileged|development|appop|retailDemo, so its page IS the request - turning
-    // the switch on without access opens Easy Voice's own page at once. When the screen comes back (ON_RESUME) with
-    // the switch on and no access, the switch is turned off and a short message says why: a switch that says On while
+    // PACKAGE_USAGE_STATS is signature|privileged|development|appop|retailDemo, so its page IS the request - turning the
+    // switch on without access opens Easy Voice's own page at once. When the screen comes back (ON_RESUME) with the
+    // switch on and no access, the switch is turned off and a short message says why: a switch that says On while
     // nothing can work would tell a screen reader the wrong thing. ON_RESUME, not modeRefresh: a scan can finish while
     // the page is in front, and that must not turn the switch off under the user.
     var accessOff by remember { mutableIntStateOf(0) }
     var on by remember(modeRefresh, accessOff) { mutableStateOf(EasyVoiceTtsService.perAppVoiceFlag) }
-    // lifecycle-runtime-compose's own effect (owner, 2026-11-19: "manual code
-    // likhane ki jarurat nahin hai"): it runs the block at every ON_RESUME of
-    // the screen's LocalLifecycleOwner, which is what a hand-written walk to the
-    // activity behind LocalContext + DisposableEffect + LifecycleEventObserver
-    // did. Read in the library: an observer added to a resumed lifecycle is
-    // handed ON_RESUME at once, so the check also runs when the tab first
-    // shows, as before; and the block is held with rememberUpdatedState, so the
-    // newest one runs without registering again.
+    // lifecycle-runtime-compose's own effect (owner, 2026-11-19: "manual code likhane ki jarurat nahin hai"), where a
+    // hand-written walk to the activity plus DisposableEffect and a LifecycleEventObserver used to be. Read in the
+    // library: an observer added to a resumed lifecycle is handed ON_RESUME at once, so the check also runs when the
+    // tab first shows; and the block is held with rememberUpdatedState, so the newest one runs without registering
+    // again.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         if (EasyVoiceTtsService.perAppVoiceFlag && !EasyVoiceTtsService.hasUsageAccess(context)) {
             LangStore.persistPerAppFlag(context, false)
@@ -263,14 +242,10 @@ fun PerAppScreen(modeRefresh: Int, onOpenApp: (String) -> Unit) {
     )
 }
 
-// ---------------------------------------------------------------------------
-//  A TICK LIST, THE LANGUAGES SCREEN'S OWN SHAPE
-// ---------------------------------------------------------------------------
-// Heading, a line of help, Select all / Clear all / the filter chip, the search
-// field, then one checkbox row per item -- the Add language screen's pieces
-// (LanguageCheckRow, the capped header, the same empty messages), for a list
-// that is not the main language list. `onChanged` runs after every change and
-// reads `checked` itself.
+// A TICK LIST, THE LANGUAGES SCREEN'S OWN SHAPE: heading, a line of help, Select all / Clear all / the filter chip,
+// the search field, then one checkbox row per item - the Add language screen's pieces (LanguageCheckRow, the capped
+// header, the same empty messages), for a list that is not the main language list. `onChanged` runs after every
+// change and reads `checked` itself.
 @Composable
 fun CheckListScreen(
     header: String,
@@ -328,8 +303,7 @@ fun CheckListScreen(
                             onChanged()
                         }
                     )
-                    // The Languages screen's "My languages" chip, for this list:
-                    // the check in the label slot keeps the chip one node.
+                    // The Languages screen's "My languages" chip, for this list: the check in the label slot keeps the chip one node.
                     FilterChip(
                         selected = showSelectedOnly,
                         onClick = {
@@ -355,8 +329,8 @@ fun CheckListScreen(
                     onValueChange = { query = it },
                     label = { Text(searchLabel) },
                     singleLine = true,
-                    // The same IME action the Languages screen's field carries, for the same reason: the search key is
-                    // the field's own way out, and without it the key did nothing at all.
+                    // The same IME action the Languages screen's field carries, for the same reason: the search key is the field's own
+                    // way out, and without it the key did nothing at all.
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                     leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
@@ -374,8 +348,8 @@ fun CheckListScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
-            // Never a screen with nothing to perceive: an empty list, a filter
-            // with nothing ticked and a search that matches nothing each say so.
+            // Never a screen with nothing to perceive: an empty list, a filter with nothing ticked and a search that matches
+            // nothing each say so.
             if (labels.isEmpty() || visibleIdx.isEmpty()) {
                 Text(
                     text = if (labels.isEmpty()) nothingToList else if (showSelectedOnly) noneSelected else noMatch,
@@ -383,12 +357,9 @@ fun CheckListScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
-            // Only rows in the list, so the LazyColumn's own count is the
-            // number of items.
-            // A ROW IS ITS LANGUAGE, NOT ITS POSITION (2026-12-26): the same key the
-            // configuration list uses (rowKeysOf, ConfigurationScreen.kt), so a tick
-            // does not move to another language when the filter or the search changes
-            // what is above it.
+            // Only rows in the list, so the LazyColumn's own count is the number of items. A ROW IS ITS LANGUAGE, NOT ITS
+            // POSITION (2026-12-26): the same key the configuration list uses (rowKeysOf, ConfigurationScreen.kt), so a tick
+            // does not move to another language when the filter or the search changes what is above it.
             val rowKeys = remember(visibleIdx, labels) { rowKeysOf(visibleIdx.map { labels.getOrElse(it) { "" } }) }
             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 items(visibleIdx.size, key = { position -> rowKeys[position] }) { position ->
@@ -416,9 +387,8 @@ class AppsActivity : EvActivity() {
 @Composable
 fun AppsScreen() {
     val context = LocalContext.current
-    // Read on Dispatchers.IO (see launcherApps); null until it is done, and the
-    // list's own empty-state line says so meanwhile.
-    // A list memory already holds is shown at once, with no reading line.
+    // Read on Dispatchers.IO (see launcherApps); null until it is done, and the list's own empty-state line says so
+    // meanwhile. A list memory already holds is shown at once, with no reading line.
     val loaded by produceState(initialValue = AppNames.cachedLauncherApps(), context) {
         if (value == null) value = withContext(Dispatchers.IO) { AppNames.launcherApps(context) }
     }
@@ -443,8 +413,8 @@ fun AppsScreen() {
         nothingToList = stringResource(if (loaded == null) R.string.loading_apps else R.string.no_apps_found)
     ) {
         if (loaded == null) return@CheckListScreen   // nothing read yet: nothing to save
-        // The chosen apps in the order they were chosen. One that is not on
-        // this list any more (uninstalled) stays until it is removed on the tab.
+        // The chosen apps in the order they were chosen. One that is not on this list any more (uninstalled) stays until it
+        // is removed on the tab.
         val ticked = apps.indices.filter { it < checked.size && checked[it] }.map { apps[it].first }
         val tickedSet = ticked.toHashSet()
         val kept = EasyVoiceTtsService.perAppSetups.keys.filter { it !in listed || it in tickedSet }
@@ -479,14 +449,13 @@ fun AppConfigScreen(pkg: String, appName: String, refresh: Int) {
     var changed by remember { mutableIntStateOf(0) }
     val voices = remember(refresh, changed) { EasyVoiceTtsService.perAppSetups[pkg]?.langs ?: emptyList() }
     val labels = remember(voices) { voices.map { appLanguageLabel(it.iso3) } }
-    // The engine of a language's voice in this app; "" -> "Not set up", as on
-    // the Configuration tab (such a language keeps its main voice here).
+    // The engine of a language's voice in this app; "" -> "Not set up", as on the Configuration tab (such a language
+    // keeps its main voice here).
     val engines = voices.map { if (it.configured()) it.enginePkg else "" }
     val addLanguage = stringResource(R.string.add_language)
     Scaffold(
         floatingActionButton = {
-            // The Configuration tab's Add language button, opening the same
-            // screen for this app.
+            // The Configuration tab's Add language button, opening the same screen for this app.
             ExtendedFloatingActionButton(
                 onClick = {
                     // Where the app went next: this app's own language list.
@@ -506,10 +475,8 @@ fun AppConfigScreen(pkg: String, appName: String, refresh: Int) {
                     context.startActivity(Intent(context, VoiceSetupActivity::class.java)
                         .putExtra(IntentExtras.APP_PKG, pkg).putExtra(IntentExtras.LANG_INDEX, index))
                 },
-                // The Configuration tab's two actions, for this app: Delete
-                // configuration wipes the language's voice here AND drops it from
-                // the app's list; Disable language drops it and keeps its voice,
-                // so ticking it again brings that back.
+                // The Configuration tab's two actions, for this app: Delete configuration wipes the language's voice here AND drops
+                // it from the app's list; Disable language drops it and keeps its voice, so ticking it again brings that back.
                 onDeleteConfiguration = { index ->
                     voices.getOrNull(index)?.let { voice ->
                         LangStore.clearAppLangVoice(context, pkg, voice.iso3)

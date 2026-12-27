@@ -4118,6 +4118,59 @@ in, no code line touched.
   where the user left them: accessibility speech follows STREAM_ACCESSIBILITY, the level they set for their screen
   reader, rather than STREAM_MUSIC.
 
+PER-APP SCREENS SLICE (2026-12-28): PerAppScreens.kt, 28 comment blocks, 92 comment lines out, 59 in, no code line
+touched. Stripped of comments the file is identical to the tip. The SEVENTIETH SLICE of 2026-12-26 already recorded the
+per-app tab, the app list and the usage-access page, so those keep their sentences; the rest was only in the code.
+
+- THE SHAPE OF THE WHOLE FEATURE (owner, 2026-11-10: "per app voice iske liye Hamen Ek alag sa hi tab Rakhna chahie aur
+  alag Sahi setup ... add application ka button ... jaise ki language ki list khulati Hai vaise ki vaise Hi Ek
+  application ki list ... chuni Hui app ke andar Jaenge to add language iska Ek button ... more action button ke sath
+  ... TTS select karo ... variant select karo ... slider"). One level down from the main setup, and since the second
+  pass the same SCREENS: the per-app voice tab; Add app (AppsActivity) with every launchable app ticked like Languages;
+  an app's own languages with their voices, the same More actions and Add language; LanguagesActivity with the app;
+  VoiceSetupActivity with the app. The speaking side is EasyVoiceTtsService.onSynthesizeTextImpl (appSetup,
+  appChunkVoices), the storage is LangStore's per-app block, and which app is in front is read on the phone only
+  (UsageStatsManager, the user's own grant) and only while the switch is on.
+- THE APP LIST IS EXPENSIVE AND IS KEPT. Visibility comes from the manifest's MAIN/LAUNCHER <queries>, the documented
+  alternative to QUERY_ALL_PACKAGES, and Easy Voice itself is left out. Reading every app's label reads every app's
+  resources, which takes seconds on a slow phone, so AppsScreen runs it OFF the main thread (2026-11-11: it ran in
+  composition and the screen stood still). It is KEPT IN MEMORY per phone language (owner, 2026-11-19) and forgotten
+  when any app is installed, updated or removed (AppNames.forget, from EngineFinder's package receiver), and a list
+  memory already holds is shown at once with no reading line.
+- ONE CALL, THE ONE THAT EXISTS ON EVERY LEVEL THIS APP INSTALLS ON (2026-12-23). This used to branch at API 33 for the
+  ResolveInfoFlags form, on the belief that the int form was deprecated there. It is not: read in AOSP's
+  PackageManager.java, neither queryIntentActivities(Intent, int) nor getApplicationInfo(String, int) carries
+  @Deprecated, and the flags form's javadoc says it is for long flags - which 0 is not. The same int call already
+  compiled in this module (EngineFinder.isInstalled), so the branch and its two helpers are gone.
+- THE ORDER IS THE PHONE LANGUAGE'S, through java.text.Collator as the language list is sorted (LangStore.sortedByName),
+  not lowercased text compared character by character, which put every accented or non-Latin name after "z" (owner,
+  2026-11-19: the library's way, not a hand-made one).
+- NAMES AS A LIST IN THE PHONE LANGUAGE'S OWN WAY (owner, 2026-11-20): "Hindi, Marathi and Nepali", in Hindi "हिन्दी,
+  मराठी और नेपाली" - android.icu's ListFormatter, which is what a screen reader then says. It is Android 8's (API 26);
+  below it the names are joined with commas, as before.
+- THE SWITCH ASKS FOR USAGE ACCESS ITSELF (owner, 2026-11-19: "switch chalu karne ke time per hi a Jana chahie ...
+  alag se button aur alag se yah thoda time kharab karta hai"). Android has no dialog for this permission -
+  PACKAGE_USAGE_STATS is signature|privileged|development|appop|retailDemo - so its page IS the request, and turning the
+  switch on without access opens Easy Voice's own page at once. When the screen comes back (ON_RESUME) with the switch
+  on and no access, the switch is turned off and a short message says why: a switch that says On while nothing can work
+  would tell a screen reader the wrong thing. ON_RESUME, not modeRefresh, because a scan can finish while the page is in
+  front and that must not turn the switch off under the user.
+- THE EFFECT IS THE LIBRARY'S (owner, 2026-11-19: "manual code likhane ki jarurat nahin hai"): lifecycle-runtime-compose's
+  ON_RESUME effect replaced a hand-written walk to the activity plus DisposableEffect and a LifecycleEventObserver. Read
+  in the library: an observer added to a resumed lifecycle is handed ON_RESUME at once, so the check also runs when the
+  tab first shows, and the block is held with rememberUpdatedState so the newest one runs without registering again.
+- THE TICK LISTS ARE THE LANGUAGES SCREEN'S OWN SHAPE - heading, a line of help, Select all / Clear all / the filter
+  chip, the search field, then one checkbox row per item (LanguageCheckRow, the capped header, the same empty
+  messages) - for a list that is not the main language list. A row is its LANGUAGE, not its position (2026-12-26), with
+  the same key the configuration list uses (rowKeysOf), so a tick does not move when the filter or the search changes
+  what is above it. The search is NameSearch's, the chip is "My languages" with its check in the label slot so the chip
+  stays one node, the field carries the same IME action (the search key is the field's own way out), and an empty list,
+  a filter with nothing ticked and a search that matches nothing each say so: never a screen with nothing to perceive.
+- AN APP'S OWN SCREEN: Delete configuration wipes the language's voice here AND drops it from the app's list, while
+  Disable language drops it and keeps its voice, so ticking it again brings that back. A language whose voice is not
+  set up reads "Not set up" and keeps its main voice. The chosen apps are saved in the order they were chosen, and one
+  that is not on the list any more (uninstalled) stays until it is removed on the tab.
+
 SIXTIETH SLICE (2026-12-26): PiperText.kt: the text a Piper voice is handed before eSpeak, 73 comment lines out, 39
 in, no code line touched.
 - THE TEXT A PIPER VOICE IS HANDED, BEFORE eSPEAK NG SEES IT (owner, 2026-12-22: "Hindi aur English theek se bole";
