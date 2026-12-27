@@ -43,6 +43,12 @@
 #   added 2026-12-25  awaitlang, 9 s, green: the one re-fetch and one retry in PiperEngine.awaitLanguage, which
 #            espeakunpack could not lift (a suspend function that posts to eSpeak's Handler). It is on this list in
 #            the commit that adds it, for the reason the scanblob line below gives.
+#   added 2026-12-27  endsynth, 11 s at its default 600 cases (200 rounds of each of its three), green: the answer
+#            before the release in endSynthesis, over a real FileChannel. It is here in the commit that adds it for
+#            the reason scanblob is - a harness no list names is compiled and never run. Measured on this box's
+#            Temurin 17 with kotlinc 2.5.0 from tools/.cache; EV_NEG=releasefirst is the control and is not run here
+#            (it takes ~10 s per failing case, because each one waits out the close that the wrong order never
+#            lets land).
 #   added 2026-12-25  scanblob, finding 42's own harness, and it is here in the commit that adds it because a
 #            harness no list names is compiled and never run - the same shape as a check that cannot see its
 #            subject. 8 s of work, and the CONDITIONS matter as much as the number: measured by hand on this
@@ -198,7 +204,7 @@ export EV_APP_CP
 #            line, Clear, shape() never carrying the words. It was in NO list before this commit, so its
 #            eleven seconds of assertions ran only when someone remembered to run them by hand - and it
 #            printed no HARNESS VERDICT line either, so the one job that could have run it called it red.
-PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chars chunkiso3 cld2tables coldstart devanagari enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick hebrew hebrewlatin inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modegold modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter selfcheck sender setters settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
+PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chars chunkiso3 cld2tables coldstart devanagari endsynth enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick hebrew hebrewlatin inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modegold modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter selfcheck sender setters settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
 HELD_OUT="allscripts autottslog icuwords oldnewreplay registernatives ttslatency voicecatalogue"
 # icuwords IS HELD OUT, NOT FORGOTTEN (2026-12-27, harness compile on 1521dd17). It was in no list at all, and it

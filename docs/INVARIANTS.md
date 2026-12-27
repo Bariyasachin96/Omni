@@ -3224,9 +3224,16 @@ thread reached `close()`. It passed on trees whose ordering code was byte-identi
 framework or emulator fault for a week.
 
 **Gated by:** `tools/check/invariants.sh` #73 (the order of the two statements inside `endSynthesis`, with comments
-stripped so a comment cannot satisfy it) and `tools/check/selftest.sh` (a release inserted before the answer must be
-caught). It is not gated by a proof run: no harness in `tools/verify` covers `EasyVoiceTtsService`, so the device test
-above is the only other check. The lifted harness that would cover it is todo-01MATXM1R155GYZZHECJM3RK1Y.
+stripped so a comment cannot satisfy it), `tools/check/selftest.sh` (a release inserted before the answer must be
+caught) and `tools/verify/endsynth/run.sh` (the lifted `endSynthesis`/`finishCallback`/tail over a real
+`FileChannel`: the answer completes before the close on every run, and `EV_NEG=releasefirst` - the swap back - fails
+every file-client case with the framework's own `ClosedChannelException`).
+
+**What each of those three can and cannot see.** The harness protects the ORDER and its consequence in this tree. It
+does not protect the ASSUMPTION underneath it - that AOSP's `SynthesisToFileOutputStreamSpeechItem` closes the stream
+as the last statement of `playImpl` - because the harness *is* that assumption, written down in its `FakeSpeechItem`.
+`PiperSpeakTest:t4c` on an emulator is the only check of it. So "endsynth green" means "this tree answers before it
+releases"; it does not mean "the device path is covered", and a green harness is not a substitute for t4c.
 
 ---
 

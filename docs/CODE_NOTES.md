@@ -226,6 +226,19 @@ notify. That was before #118 moved the boundary into `finishCallback`; at the ti
 `onSynthesizeText`'s finally, so answering first moved it. It is not this order, and port wiring is the check that
 says so.
 
+**The split between the harness and the device test, written down so neither is read as the other (2026-12-27).**
+`tools/verify/endsynth` lifts `endSynthesis`, `finishCallback`, `unlockSynthesis` and the tail of `onSynthesizeText`
+and drives them over a REAL `FileChannel` with AOSP's two callback classes, by their own names, so
+`position(0)` on a closed channel really throws. What it protects is the ORDER: the answer finishes before the
+release, therefore no schedule can land the close under it, and the harness takes the worst schedule the device can
+produce - a released synthesis thread runs to its close before the answering thread's next statement - so the pass
+is not a lucky interleaving and `EV_NEG=releasefirst` (the two statements swapped back) fails every file-client case
+with `ClosedChannelException`. What it cannot protect is the ASSUMPTION: that AOSP closes the stream when
+`onSynthesizeText` returns. The harness *is* that assumption, written in its fake `SpeechItem`. `PiperSpeakTest:t4c`
+is the only thing that checks it against the platform. So a green `endsynth` means "this tree answers before it
+releases"; it does not mean the device path is covered, and it does not make t4c redundant. If AOSP ever changed,
+`endsynth` would stay green and t4c would go red - which is the shape of the evidence, not a gap in it.
+
 ### The word iterator's locale changes nothing (2026-12-27, item withdrawn)
 
 The audit item: `PiperText.expandAbbreviations` asks for `BreakIterator.getWordInstance()` with no argument, which is
