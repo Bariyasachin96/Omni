@@ -2687,19 +2687,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (wrapper.restoring) { wrapper.restoreWanted = true; return }
         if (wrapper.state == -1) restoreEngine(wrapper.pkg, why, viaSystem)
     }
-    // THE ENGINE'S PACKAGE WAS INSTALLED, UPDATED OR CHANGED. An update kills
-    // the engine's process and the keep-alive's re-bind in onBindingDied can
-    // fail while the package is being replaced -- after which no binding exists
-    // to report the return, and the engine used to stay dead until something
-    // restored it on speculation. The system's own package broadcast IS that
-    // report. Registered at runtime (a manifest receiver cannot get these since
-    // API 26), not exported: AOSP delivers a system broadcast to a non-exported
-    // receiver anyway -- ActivityManager.checkComponentPermission, "Root, system
-    // server get to do everything".
-    // AN ENGINE'S PACKAGE CHANGED, OR ITS VOICES WERE INSTALLED. EngineFinder's own
-    // receiver -- one for the process -- hands both here (see the statics below), on the
-    // main thread. This class registered a second receiver for the same broadcasts until
-    // 2026-12-24: one broadcast delivered twice, to do one rearm and one change number.
+    // THE ENGINE'S PACKAGE WAS INSTALLED, UPDATED OR CHANGED: an update kills the process and the keep-alive's
+    // re-bind can fail, so the system's own broadcast is the report - runtime-registered, not exported, because
+    // AOSP delivers a system broadcast to a non-exported receiver anyway (CODE_NOTES: SERVICE SLICE AG).
+    // EngineFinder's own receiver, one for the process, hands both here on the main thread.
     private fun handlePackageIntent(intent: android.content.Intent) {
         // THE DOCUMENTED EVENT FOR "THIS ENGINE'S VOICES CHANGED" (owner, 2026-12-23, via main:
         // "for detection too ... remove that too"). A package event says an ENGINE was installed or

@@ -2414,6 +2414,20 @@ touched.
   asked for.
 - Do not reintroduce a step size of ours here without the owner saying so.
 
+SERVICE SLICE AG (2026-12-28): EasyVoiceTtsService.kt, the package broadcast as the report. 2 comment blocks, 13 comment
+lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what tells
+this service that an engine's package changed, and who listens for it.
+
+- THE ENGINE'S PACKAGE WAS INSTALLED, UPDATED OR CHANGED. An update kills the engine's process and the keep-alive's
+  re-bind in onBindingDied can fail while the package is being replaced - after which no binding exists to report the
+  return, and the engine used to stay dead until something restored it on speculation. The system's own package
+  broadcast IS that report. Registered at runtime (a manifest receiver cannot get these since API 26), not exported:
+  AOSP delivers a system broadcast to a non-exported receiver anyway - ActivityManager.checkComponentPermission, "Root,
+  system server get to do everything".
+- AN ENGINE'S PACKAGE CHANGED, OR ITS VOICES WERE INSTALLED: EngineFinder's own receiver - one for the process - hands
+  both here (see the statics below), on the main thread. This class registered a second receiver for the same broadcasts
+  until 2026-12-24: one broadcast delivered twice, to do one rearm and one change number.
+
 TWENTY-NINTH SLICE (2026-12-26): the dropdown block in `VoiceScreen.kt`, 42 comment lines out, 14 in, no code line
 touched.
 - THE MENU IS MATERIAL'S OWN NOW, not a Button plus a DropdownMenu wired together here. ExposedDropdownMenuBox owns
