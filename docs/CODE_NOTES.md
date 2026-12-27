@@ -2177,6 +2177,16 @@ touched.
   Android 15 and up; that file's note covers the two SystemBarStyles and why the defaults were wrong for a
   permanently dark app.
 
+SERVICE SLICE AN (2026-12-28): EasyVoiceTtsService.kt, the log line that says whether the list is the list the store
+describes. 1 comment block, 6 comment lines out, 2 in, no code line touched: stripped of comments the file is identical
+to the tip. One behaviour - the second of the two lines logged when a language is refused.
+
+- WHICH ENTRIES DISAGREE WITH THE STORE (2026-12-26). The line above says what the asked language's entry holds; this says
+  whether the LIST is the list the store describes. Two candidates remain: the entry the client is asked about is not the
+  entry that made the count, or `disabled` moved on an attached entry without the setter. A mismatch names the second; a
+  list whose entries all agree names the first. A missing flag reads as ENABLED here, exactly as LangStore.kt:341 reads
+  it, so this compares the same two values the loader does.
+
 TWENTY-FIRST SLICE (2026-12-26): the haptics block in `ComposeTheme.kt`, 31 comment lines out, 11 in, no code line
 touched.
 - THE SYSTEM'S OWN HAPTIC TICK WHEN SOMETHING TURNS ON OR OFF (owner, 2026-09-29): "Android mein koi switch on off

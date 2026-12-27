@@ -2858,12 +2858,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         try { LangStore.prefs(applicationContext)[
                             androidx.datastore.preferences.core.booleanPreferencesKey(asked + "_disabled")]?.toString() ?: "absent" }
                         catch (_: Throwable) { "unreadable" }))
-                // WHICH ENTRIES DISAGREE WITH THE STORE (2026-12-26). The line above says what the asked
-                // language's entry holds; this says whether the LIST is the list the store describes. Two
-                // candidates remain: the entry the client is asked about is not the entry that made the count,
-                // or `disabled` moved on an attached entry without the setter. A mismatch names the second; a
-                // list whose entries all agree names the first. A missing flag reads as ENABLED here, exactly
-                // as LangStore.kt:341 reads it, so this compares the same two values the loader does.
+                // WHICH ENTRIES DISAGREE WITH THE STORE (2026-12-26): a mismatch names a `disabled` that moved without the
+                // setter, and a list whose entries all agree names the asked entry as the odd one (CODE_NOTES: SLICE AN).
                 try {
                     val storedFlags = LangStore.prefs(applicationContext)
                     val bad = StringBuilder()
