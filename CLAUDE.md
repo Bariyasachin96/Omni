@@ -1,3 +1,32 @@
+# THE THREE THAT ARE LEFT: WHAT EACH ONE COSTS, MEASURED RATHER THAN ESTIMATED (2026-12-27)
+
+Hebrew landed (e656df8a) and its Latin-run follow-up (cbf614a5), so 225 of 228 voices speak. The three that do not are
+named in `tools/verify/voicecatalogue/Driver.kt` and confirmed on this tip by the app's own parser:
+`228 entries parsed, 225 offered, 4121 checks` -- `ja_JP-hi_fi_captain-medium`, `ja_JP-kokoro-medium`,
+`th_TH-tsync2-medium`. Their configs say `phoneme_type` "japanese" and "thai", and their id maps carry symbols no
+frontend in this tree can produce: OpenJTalk's prosody marks (`#`, `↑`, `↓`, `ʲ`, `ɴ`, `ɯ`) and TLTK's tone digits
+`1`-`5` with `ʰ`.
+
+**Thai: TLTK cannot be ported, and that is now measured, not guessed.** Piper's `phonemize_thai.py` is a thin wrapper
+over TLTK's `th2ipa`, so the question was whether TLTK could become Kotlin. Its wheel is `tltk-1.16-py3-none-any`,
+45.0 MB, and what is inside it is the answer: `sylseg.3g` 15.8 MB (a trigram word-segmentation model), `thdict` 2.4 MB,
+`pos_tagger.pklz` 1.9 MB, `chklevel_rf.npz` 5.5 MB and `chkgenre_rf.npz` 17.9 MB (pickled scikit-learn random
+forests), plus 4,151 lines of Python in `nlp.py`. That is not a rule set to translate; it is a Python program with
+pickled models, and shipping 45 MB of it inside an APK to phonemise one voice is not a trade this app should make. So
+Thai's shippable shape stays what the 24 Dec note said -- a neural G2P on the ONNX Runtime the app already has
+(PyThaiNLP's ThaiG2P, `pythainlp/thaig2p-v2.0`, is the published one) plus a segmenter, with its licence to be settled
+before anything is downloaded. NOT STARTED, and no code was written towards it tonight.
+
+**Japanese: OpenJTalk and its dictionary, and the size is now known.** `pyopenjtalk-plus` 0.4.1 ships 25-32 MB per
+platform, which is OpenJTalk, MeCab and the dictionary together; on Android that is an NDK build of OpenJTalk and
+MeCab plus a dictionary the app would have to download beside the voice, and Piper's `phonemize_japanese.py` on top of
+it (it parses OpenJTalk's full-context labels into ESPnet's prosody form and then to IPA). The earlier "~0.7 MB .so per
+ABI" was the library alone and understates the dictionary by an order of magnitude. NOT STARTED.
+
+**The order is unchanged and the reason is now measured:** Japanese first (one native library, one dictionary, a
+frontend already proven on the host on 23 Dec), Thai second (a model whose licence is unresolved). Neither is a
+night's work, and neither is a description away from being done -- the point of this entry is that the next lane
+starts from these numbers instead of re-deriving them.
 # HIS OWN VOICES' DECODERS ARE 30-44x FASTER THAN REAL TIME, SO NO PROVIDER CHANGE IS OWED (2026-12-27)
 
 The lane's last open lever was a faster execution provider (onnxruntime-android ships XNNPACK; the app runs the default

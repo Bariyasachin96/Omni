@@ -3410,6 +3410,12 @@ FIFTY-FIRST SLICE (2026-12-26): the top of `PiperVoices.kt` - the header, the ca
   Nakdimon.kt and which is downloaded with the voice). A voice whose config names one of the remaining two - Japanese
   or Thai - is not offered; a download also reads the config itself, before the model is fetched, for a voice added to
   the catalogue later.
+- THAI AND JAPANESE ARE NOT PORTABLE THE WAY HEBREW WAS, MEASURED 2026-12-27. TLTK, which Piper's
+  phonemize_thai.py wraps, is a 45.0 MB pure-Python wheel whose data is a trigram segmentation model (sylseg.3g,
+  15.8 MB), a dictionary (thdict, 2.4 MB) and pickled scikit-learn forests (chklevel_rf.npz 5.5 MB, chkgenre_rf.npz
+  17.9 MB) - a program with models, not a rule table to translate - so Thai waits for a neural G2P on the ORT the app
+  already has. Japanese's pyopenjtalk-plus wheel is 25-32 MB per platform: OpenJTalk, MeCab and the dictionary
+  together, which is an NDK build plus a dictionary download, not the 0.7 MB library alone the earlier note named.
 - HEBREW IS THE ONE THAT COST NO NEW NATIVE CODE. Its phonemiser was already in the tree (667 lines, unit-tested
   against Piper's hebrew_ipa.py) and only the model and the wiring were missing: Piper's repository ships the ONNX
   export beside the frontend that uses it, so the phone fetches those exact bytes and checks them. The pointing is
