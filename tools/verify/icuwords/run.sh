@@ -28,4 +28,8 @@ esac
 if [ -n "${EV_NEG:-}" ] && cmp -s "$WORK/Driver.kt" "$WORK/Driver.orig"; then echo "EV_NEG=$EV_NEG changed nothing"; exit 1; fi
 "$KOTLINC" -nowarn -cp "$JAR" "$WORK/Driver.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh). Without this the compile gate RAN this
+# harness - "no EV_COMPILE_ONLY guard, so the gate would RUN it" (harness compile, 2026-12-27) - which makes the gate
+# that is supposed to build everything and run nothing into one that runs whatever forgot the line.
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 java -cp "$WORK/check.jar:$JAR" DriverKt "${1:-$HERE/cases.tsv}" 2>&1 | grep -v -e JAVA_TOOL -e '^Picked up'

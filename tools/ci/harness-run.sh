@@ -179,7 +179,13 @@ cd "$ROOT" || exit 2
 #            printed no HARNESS VERDICT line either, so the one job that could have run it called it red.
 PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chars chunkiso3 cld2tables coldstart devanagari enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick hebrew inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modegold modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter selfcheck sender setters settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
-HELD_OUT="allscripts autottslog oldnewreplay registernatives ttslatency voicecatalogue"
+HELD_OUT="allscripts autottslog icuwords oldnewreplay registernatives ttslatency voicecatalogue"
+# icuwords IS HELD OUT, NOT FORGOTTEN (2026-12-27, harness compile on 1521dd17). It was in no list at all, and it
+# also printed no HARNESS VERDICT line and had no EV_COMPILE_ONLY guard, so the gate built it, would have RUN it,
+# and the run job called it a set error. The guard is added above; the list entry says out loud what was true
+# silently. TO MOVE IT INTO PUSH_SET: it needs a HARNESS VERDICT line of its own (figures, not "ok"), a baseline
+# row if it can legitimately FAIL, and then its name moves from here to PUSH_SET. Holding it out is a statement;
+# leaving it in no list was not.
 case "${EV_HARNESS_SET:-push}" in
   nightly) LIST=${EV_HARNESS_LIST:-$NIGHTLY_SET} ;;
   *)       LIST=${EV_HARNESS_LIST:-$PUSH_SET} ;;
