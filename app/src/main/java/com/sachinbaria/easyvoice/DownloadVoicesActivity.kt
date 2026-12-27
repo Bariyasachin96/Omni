@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -128,14 +130,19 @@ class DownloadedVoiceRow(val key: String, val title: String, val detail: String)
 @Composable
 fun DownloadedVoicesScreen(piper: List<DownloadedVoiceRow>?, onDelete: (DownloadedVoiceRow) -> Unit) {
     ResponsiveContent {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-            SettingDescription(stringResource(R.string.downloaded_voices_intro))
+        // A LAZY LIST, BECAUSE THIS IS THE ONE SCREEN THAT GROWS WITHOUT LIMIT (2026-12-27). Every downloaded voice is a
+        // row and the catalogue offers up to 228 of them, so a Column composes all of them before the first frame on a
+        // cheap phone. A LazyColumn also carries its own collection info, which is the half a blind user notices: the
+        // Column announced no position at all, so "row 12 of 40" was never available. The keys are the voice keys, the
+        // same rule the other lists in the app follow -- deleting a voice must not move another row's identity.
+        LazyColumn(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+            item { SettingDescription(stringResource(R.string.downloaded_voices_intro)) }
             when {
-                piper == null -> SettingDescription(stringResource(R.string.piper_loading))
-                piper.isEmpty() -> SettingDescription(stringResource(R.string.downloaded_voices_none))
+                piper == null -> item { SettingDescription(stringResource(R.string.piper_loading)) }
+                piper.isEmpty() -> item { SettingDescription(stringResource(R.string.downloaded_voices_none)) }
                 else -> {
-                    SectionHeader(stringResource(R.string.piper_header))
-                    for (row in piper) DownloadedVoiceItem(row, onDelete)
+                    item { SectionHeader(stringResource(R.string.piper_header)) }
+                    items(piper, key = { row -> row.key }) { row -> DownloadedVoiceItem(row, onDelete) }
                 }
             }
         }
