@@ -5,6 +5,7 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
+import androidx.core.content.ContextCompat
 import android.media.AudioAttributes
 import android.os.Handler
 import android.os.HandlerThread
@@ -1721,7 +1722,8 @@ object PiperEngine {
         var classMb = 0
         var largeMb = 0
         try {
-            val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            val am = ContextCompat.getSystemService(ctx, android.app.ActivityManager::class.java)
+                ?: throw IllegalStateException("no ActivityManager")
             classMb = am.memoryClass
             largeMb = am.largeMemoryClass
             val info = android.app.ActivityManager.MemoryInfo()

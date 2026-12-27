@@ -719,7 +719,7 @@ object PiperVoices {
     }
 
     private fun meteredNow(ctx: Context): Boolean {
-        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return false
+        val cm = ContextCompat.getSystemService(ctx, android.net.ConnectivityManager::class.java) ?: return false
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
         return !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
@@ -750,7 +750,7 @@ object PiperVoices {
     // downloaderRows, NOT rows: this class already has rows(ctx), the scan's voice rows, which callers outside this
     // file use, and Kotlin does not disambiguate two functions on their return type.
     private fun downloaderRows(ctx: Context): Map<String, List<Row>> {
-        val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager ?: return emptyMap()
+        val dm = ContextCompat.getSystemService(ctx, android.app.DownloadManager::class.java) ?: return emptyMap()
         val out = HashMap<String, MutableList<Row>>()
         try {
             dm.query(android.app.DownloadManager.Query()).use { c ->
@@ -953,7 +953,7 @@ object PiperVoices {
     // download that stopped.
     private fun bytesOf(ctx: Context, ids: Collection<Long>): Long? {
         if (ids.isEmpty()) return null
-        val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager ?: return null
+        val dm = ContextCompat.getSystemService(ctx, android.app.DownloadManager::class.java) ?: return null
         return try {
             dm.query(android.app.DownloadManager.Query().setFilterById(*ids.toLongArray())).use { c ->
                 if (c == null || !c.moveToFirst()) return null
@@ -1127,7 +1127,7 @@ object PiperVoices {
         scope.launch {
             val voice = catalogFlow.value?.firstOrNull { it.key == key } ?: catalogue(ctx)?.firstOrNull { it.key == key }
             val urls = voice?.let { urlsOf(it) }
-            val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager
+            val dm = ContextCompat.getSystemService(ctx, android.app.DownloadManager::class.java)
             if (urls != null && dm != null) {
                 val rows = downloaderRows(ctx)
                 for (url in urls) for (row in rows[url].orEmpty()) {
@@ -1165,7 +1165,7 @@ object PiperVoices {
         val model = voice.model ?: return false
         if (stagingDir(ctx) == null) return false
         if (!roomFor(ctx, voice.downloadSize * 2)) return false
-        val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager ?: return false
+        val dm = ContextCompat.getSystemService(ctx, android.app.DownloadManager::class.java) ?: return false
         return try {
             // ONE VOICE, ONE DOWNLOAD, ONE NOTIFICATION (owner, 2026-12-24): a voice is two files, so it is two requests,
             // and both are hidden - the notification is Easy Voice's own, drawn from this voice's single map entry.
