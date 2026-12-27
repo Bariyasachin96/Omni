@@ -3214,3 +3214,28 @@ framework or emulator fault for a week.
 stripped so a comment cannot satisfy it) and `tools/check/selftest.sh` (a release inserted before the answer must be
 caught). It is not gated by a proof run: no harness in `tools/verify` covers `EasyVoiceTtsService`, so the device test
 above is the only other check. The lifted harness that would cover it is todo-01MATXM1R155GYZZHECJM3RK1Y.
+
+---
+
+## 74. A clearing node is the LAST semantics modifier in its chain
+
+**Rule.** In a modifier chain, `clearAndSetSemantics { }` comes after every other modifier that contributes semantics to
+the same node - `selectable`, `toggleable`, `clickable`, `combinedClickable`, `triStateToggleable`, `selectableGroup`,
+`semantics`. Nothing semantics-carrying may follow it.
+
+**Why.** `LayoutNode.calculateSemanticsConfiguration` (compose-ui 1.13.1) folds the chain **tail-to-head** and does
+`if (it.shouldClearDescendantSemantics) { config = SemanticsConfiguration(); config.isClearingSemantics = true }` at the
+moment it reaches the clearing node. So a clearing node at the END of the chain is reached FIRST: it resets an empty
+config and everything applied after it in the walk - `selectable`'s role, its `selected` state, its click - lands on top
+and survives. A clearing node at the START is reached LAST and resets all of it. The control then keeps its name and
+loses its state: a row that reads correctly and says nothing about being chosen, which is worse than the defect the
+clearing node was added to fix, because nothing red catches it.
+
+**What it looked like when it was broken.** Not yet in this tree, and that is the point of writing it down: the pattern
+was in use in `ModesScreen.kt` (LabeledRadioGroup) and in the voice picker's sheet, both correct, with no record of why
+the order mattered. The question "does the row still announce selected after that clearing node?" was asked on
+2026-12-27 and answered by reading the fold, not by a test - the answer was yes, and the reason was this order.
+
+**Gated by:** `tools/check/invariants.sh` #74 (a `clearAndSetSemantics` followed by any semantics-carrying modifier in
+the same chain, naming the file, the line and the modifier that came after), and `tools/check/selftest.sh` (a `.clickable`
+inserted after a clearing node must be caught).

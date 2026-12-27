@@ -433,6 +433,24 @@ run "#60 a keep/release decision reads the scan's saved list" "#60" \
     "sed -i 's/^        wrapper.answered = answered\$/        wrapper.answered = answered; if (EngineFinder.knownVoices.isEmpty()) return false/' $K/EasyVoiceTtsService.kt"
 run "#73 the synthesis thread is released before the client is answered" "#73" \
     "sed -i 's|^        finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS, spoken = true)\$|        synchronized(syncLock) { endedByEngine = callback; isStopped = true; syncLock.notifyAll() }\\n&|' $K/EasyVoiceTtsService.kt"
+run "#74 a clearing node is followed by a clickable" "#74" \
+    "sed -i 's|^\( *\)\.clearAndSetSemantics { contentDescription = options\[index\] }$|\1.clearAndSetSemantics { contentDescription = options[index] }\n\1.clickable { }|' $K/ModesScreen.kt"
+# AND WITH A COMMENT IN BETWEEN, which is how this code is actually written: a note between two links of a chain must
+# not end the chain for the check, and a note that merely NAMES a modifier must not start a violation. Both directions
+# are one case each, because the first version of #74 got both wrong.
+run "#74 a comment between the clearing node and a selectable" "#74" \
+    "perl -0pi -e 's{(\n(\s+)\.clearAndSetSemantics \{ contentDescription = options\[index\] \})}{\$1\n\$2// a note\n\$2.selectable(selected = true, role = Role.RadioButton) { }}' $K/ModesScreen.kt"
+# THE OTHER DIRECTION, and it needs its own shape: a case that must NOT fire cannot go through run(), which asserts
+# that it did. A comment naming a modifier is how this code explains itself, and it must stay legal.
+printf '  %-52s ' "#74 a comment that only names a clickable is not a violation"
+perl -0pi -e 's{(\n(\s+)\.clearAndSetSemantics \{ contentDescription = options\[index\] \})}{$1\n$2// .clickable would erase this, which is why it is not here}' $K/ModesScreen.kt
+if [ "$(bash tools/check/invariants.sh 2>&1 | grep -c 'FAIL  #74')" = 0 ]; then
+  echo "ok"
+else
+  echo "FIRED -- a comment alone is not a violation, and this check says it is"
+  fail=1
+fi
+git checkout -q -- .
 echo
 [ "$fail" = 0 ] && echo "EVERY CHECK FIRES" || echo "AT LEAST ONE CHECK IS ASLEEP"
 exit $fail

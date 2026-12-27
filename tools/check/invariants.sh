@@ -1949,6 +1949,64 @@ EOF
   && ok "#73 the client is answered before the synthesis thread is released" \
   || bad "#73 the order in endSynthesis is reversed: $fail73"
 
+# --- 74. a clearing node is the LAST semantics modifier in its chain ----------
+# WHY THE ORDER IS LOAD-BEARING (2026-12-27, read in compose-ui 1.13.1). LayoutNode.calculateSemanticsConfiguration walks
+# the modifier chain tail-to-head and does `if (it.shouldClearDescendantSemantics) { config = SemanticsConfiguration();
+# config.isClearingSemantics = true }` at the moment it reaches the clearing node. So a clearing node placed FIRST in the
+# chain is reached LAST, and it resets the config that selectable/toggleable/clickable have already filled: the control
+# keeps its name and loses its role, its selected state and, worse, its click action for a screen reader. Placed LAST it
+# is reached FIRST, resets an empty config, and everything applied after it in the walk survives - which is why the
+# app's rows announce "English, United States, selected, radio button" and why they pass the one-node check.
+# A CONTROL THAT READS CORRECTLY AND SAYS NOTHING ABOUT BEING CHOSEN IS THE FAILURE THIS CATCHES.
+fail74=$(python3 - <<'EOF'
+import pathlib, re
+# Modifiers that contribute semantics to the SAME node. Matched WITHOUT requiring a parenthesis: a trailing-lambda call
+# (`.clickable { }`) has none, and the first version of this check missed exactly that - the selftest case caught it.
+# \b keeps `selectable` from matching `selectableGroup`, which is matched in its own right because it writes collection
+# info onto the node it is applied to.
+AFTER = re.compile(r"\.(selectableGroup|selectable|triStateToggleable|toggleable|combinedClickable|clickable|semantics)\b")
+bad = []
+for root in ("app/src/main/java", "sender/src/main/java"):
+    for path in sorted(pathlib.Path(root).rglob("*.kt")):
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        for i, line in enumerate(lines):
+            if "clearAndSetSemantics" not in line:
+                continue
+            # The chain's tail: what follows the clearing node on its own line, then every following line that
+            # continues the chain (starts with a dot).
+            tail = [(i + 1, line.split("clearAndSetSemantics", 1)[1])]
+            j = i + 1
+            while j < len(lines):
+                nxt = lines[j].strip()
+                # A COMMENT BETWEEN TWO LINKS OF THE CHAIN NEITHER CONTINUES IT NOR ENDS IT. Skipping it matters both
+                # ways: stopping at one would switch the check off for that chain (the style here does put a note
+                # between modifiers), and scanning one would fire on a comment that merely names `.clickable`.
+                if nxt.startswith("//") or nxt.startswith("/*") or nxt.startswith("*"):
+                    j += 1
+                    continue
+                if not nxt.startswith("."):
+                    break
+                tail.append((j + 1, nxt))
+                j += 1
+            for lineno, text in tail:
+                hit = AFTER.search(text)
+                if hit:
+                    bad.append(path.as_posix() + ":" + str(i + 1) + ": clearAndSetSemantics is followed by ." +
+                               hit.group(1) + " at :" + str(lineno) +
+                               " - MOVE THE CLEARING NODE TO THE END OF THE CHAIN: it resets the node's config when "
+                               "the chain is folded, so anything after it is erased (role, selected, and the click "
+                               "action a screen reader needs)")
+                    break
+print("; ".join(bad))
+EOF
+) || fail74="the check itself did not run (python exited non-zero)"
+[ -z "$fail74" ] \
+  && ok "#74 a clearing node is the last semantics modifier in its chain" \
+  || bad "#74 a clearing node erases what comes after it: $fail74"
+
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"
