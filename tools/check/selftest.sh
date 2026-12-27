@@ -431,6 +431,8 @@ run "put a CLD3 source back in CMakeLists" "a CLD3/protobuf build input" \
     "sed -i 's|    \${CLD2_DIR}/cldutil.cc|    \${CLD3_DIR}/nnet_language_identifier.cc\\n    \${CLD2_DIR}/cldutil.cc|' app/src/main/cpp/CMakeLists.txt"
 run "#60 a keep/release decision reads the scan's saved list" "#60" \
     "sed -i 's/^        wrapper.answered = answered\$/        wrapper.answered = answered; if (EngineFinder.knownVoices.isEmpty()) return false/' $K/EasyVoiceTtsService.kt"
+run "#73 the synthesis thread is released before the client is answered" "#73" \
+    "sed -i 's|^        finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS, spoken = true)\$|        synchronized(syncLock) { endedByEngine = callback; isStopped = true; syncLock.notifyAll() }\\n&|' $K/EasyVoiceTtsService.kt"
 echo
 [ "$fail" = 0 ] && echo "EVERY CHECK FIRES" || echo "AT LEAST ONE CHECK IS ASLEEP"
 exit $fail

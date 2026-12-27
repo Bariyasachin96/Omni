@@ -1905,6 +1905,43 @@ else
   bad "#65 the baseline file tools/ci/harness-baselines.tsv is gone, and harness-run.sh reads it"
 fi
 
+# --- 73. the client is answered before the synthesis thread is released ----
+# THE ORDER IS THE FIX (2026-12-27, piper #82). For a file client, AOSP's SynthesisToFileOutputStreamSpeechItem
+# closes its FileOutputStream as the last statement of playImpl, i.e. the moment onSynthesizeText returns, and
+# FileSynthesisCallback.closeFile only drops its own reference. done() writes the WAV header AFTER it sets mDone, so
+# a channel closed first makes that write throw ClosedChannelException: the framework returns ERROR without
+# dispatchOnSuccess and the client waits for an onDone that never comes. endSynthesis therefore answers first and
+# releases second. Comments are stripped before the two are compared, so a comment cannot satisfy this check -- the
+# one thing a comment cannot do is run in the other order.
+fail73=$(python3 - <<'EOF'
+import sys
+svc = open("app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt", encoding="utf-8").read()
+i = svc.find("private fun endSynthesis(")
+if i < 0:
+    print("endSynthesis is gone or renamed; point this gate at wherever it moved")
+    sys.exit(0)
+j = svc.find("private fun unlockSynthesis(", i)
+body = svc[i:(j if j > 0 else len(svc))]
+code = "\n".join(line.split("//")[0] for line in body.splitlines())
+ans = code.find("finishCallback(")
+rel = code.find("endedByEngine =")
+if ans < 0:
+    print("endSynthesis no longer calls finishCallback( itself; if the answer moved into a helper, this gate must read"
+          " the helper, or it is checking nothing")
+elif rel < 0:
+    print("endSynthesis no longer releases the synthesis thread with `endedByEngine =`; if the release moved, this"
+          " gate must follow it, or it is checking nothing")
+elif rel < ans:
+    print("the synthesis thread is released BEFORE the client is answered -- finishCallback( must come first, because"
+          " the framework closes the file channel the moment onSynthesizeText returns and done() writes the WAV header"
+          " after it sets mDone (piper #82: ClosedChannelException, no dispatchOnSuccess, a client that waits forever)"
+          ". Answer first, release second: the synthesis thread cannot return while the answer is still running on it")
+EOF
+) || fail73="the check itself did not run (python exited non-zero)"
+[ -z "$fail73" ] \
+  && ok "#73 the client is answered before the synthesis thread is released" \
+  || bad "#73 the order in endSynthesis is reversed: $fail73"
+
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"

@@ -3174,3 +3174,37 @@ with frames presented (`AudioTrack.getTimestamp`) or a capture, never with `onDo
 default and the absence of a literal `false`), and `tools/verify/fgswitch/run.sh` (the default at 34/35/36/37/38, a
 refused start recording both facts, a successful start clearing both, a screen's start clearing before it asks, and
 `EV_NEG=nodefault` failing exactly the two SDK 37/38 cases).
+
+---
+
+## 73. The client is answered before the synthesis thread is released
+
+**Rule.** In `endSynthesis` the `finishCallback(...)` call comes before the `synchronized(syncLock) { endedByEngine =
+... }` that wakes the synthesis thread. Reversed, a file client's `done()` runs against a channel the framework has
+already closed.
+
+**Why.** A `synthesizeToFile` request is served by AOSP's `SynthesisToFileOutputStreamSpeechItem`, whose `playImpl`
+closes its `FileOutputStream` as its last statement -- the moment `onSynthesizeText` returns -- and
+`FileSynthesisCallback.closeFile()` only drops its own reference, so the channel belongs to the SpeechItem. `done()`
+sets `mDone` under `mStateLock` and then, outside that lock, does `fileChannel.position(0)` and writes the WAV header.
+Notified first, the synthesis thread returns while the listener thread is still inside `finishCallback`, the stream
+closes underneath it, and the header write throws `ClosedChannelException`: the framework logs "Failed to write to
+output file descriptor", calls `cleanUp()` and returns ERROR without `dispatchOnSuccess`, so the client waits for an
+`onDone` that never comes while our own log says `done-audio-carried`. Answering first makes that close impossible
+until the answer has finished, because the SpeechItem's thread cannot return while `finishCallback` is still running
+on it.
+
+**What this does not change.** The boundary (`stopsAtLastEnd`) is still written inside `finishCallback`, before the
+release. The tail of `onSynthesizeText` still answers -3 for an utterance that never reached `endSynthesis`. Playback
+clients are untouched: `PlaybackSynthesisCallback.done()` only enqueues.
+
+**What it looked like when it was broken.** piper #82's t4c (`t4c_aFileClientIsServedByAnInAppVoice`,
+`PiperSpeakTest.kt:468`): one API-36 job, one failure, "the client got onDone but no audio was written: absent", and
+intermittent -- the outcome depended on whether the listener thread reached `position(0)` before the SpeechItem's
+thread reached `close()`. It passed on trees whose ordering code was byte-identical, which is why it read as a
+framework or emulator fault for a week.
+
+**Gated by:** `tools/check/invariants.sh` #73 (the order of the two statements inside `endSynthesis`, with comments
+stripped so a comment cannot satisfy it) and `tools/check/selftest.sh` (a release inserted before the answer must be
+caught). It is not gated by a proof run: no harness in `tools/verify` covers `EasyVoiceTtsService`, so the device test
+above is the only other check. The lifted harness that would cover it is todo-01MATXM1R155GYZZHECJM3RK1Y.
