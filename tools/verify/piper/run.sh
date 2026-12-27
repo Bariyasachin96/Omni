@@ -118,6 +118,19 @@ if [ ! -s "$JSON" ]; then
   curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 300 -o "$JSON" https://repo1.maven.org/maven2/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar \
     || { rm -f "$JSON"; echo "could not fetch AOSP's org.json"; exit 1; }
 fi
+# OKIO, BECAUSE THE APP FILE THIS HARNESS COMPILES NOW IMPORTS IT (2026-12-27, run 52056905141). 00e7319b
+# replaced File.renameTo with okio's atomicMove in PiperSplit.kt, so the app file compiled below carries
+# "import okio.Path.Companion.toOkioPath" and calls okio.FileSystem.SYSTEM.atomicMove. The Gradle build gets okio
+# from app/build.gradle.kts (libs.squareup.okio); this harness builds its classpath by hand, so the whole
+# harness-compile gate went red on "unresolved reference: 'okio'" while App compiles was GREEN on the same sha -
+# two compiles of the same file, one of them missing a dependency the app declares. The version is the app's own
+# (gradle/libs.versions.toml:71, okio = "3.18.2"), and it is the JVM artifact: com.squareup.okio:okio is a
+# multiplatform metadata jar, com.squareup.okio:okio-jvm is the one with the classes on a JVM classpath.
+OKIO="$CACHE/okio-jvm-3.18.2.jar"
+if [ ! -s "$OKIO" ]; then
+  curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 300 -o "$OKIO" https://repo1.maven.org/maven2/com/squareup/okio/okio-jvm/3.18.2/okio-jvm-3.18.2.jar \
+    || { rm -f "$OKIO"; echo "could not fetch okio-jvm 3.18.2"; exit 1; }
+fi
 # THE APP'S OWN SynthTrace IS COMPILED IN, NOT FAKED (2026-12-23). The producer's change gives
 # PiperEngine and the service a SynthTrace that records where a request's time goes; the lifted code
 # calls SynthTrace.at/span/note, so this harness needs the object to exist. It is plain Kotlin -- its only
@@ -133,10 +146,10 @@ fi
 # gen.py strips the same line from IsoCodes for the same reason.
 # AND THE LOGGER IT CALLS, IN THE SAME (DEFAULT) PACKAGE (2026-12-23). Main.kt carries the app's
 # logger stand-in, but Main.kt is in com.sachinbaria.easyvoice -- the app's own package, because it is
-"$CACHE/kotlinc/bin/kotlinc" -nowarn -cp "$ORT:$JSON" "$WORK/Harness.kt" "$APP/PiperSplit.kt" "$HERE/Main.kt" -d "$WORK/harness.jar" 2> "$WORK/kotlinc.log" ||
+"$CACHE/kotlinc/bin/kotlinc" -nowarn -cp "$ORT:$JSON:$OKIO" "$WORK/Harness.kt" "$APP/PiperSplit.kt" "$HERE/Main.kt" -d "$WORK/harness.jar" 2> "$WORK/kotlinc.log" ||
   { cat "$WORK/kotlinc.log"; exit 1; }
 KRT="$CACHE/kotlinc/lib/kotlin-stdlib.jar"
-run_app() { LC_ALL=C.UTF-8 java -Dsun.jnu.encoding=UTF-8 -Dfile.encoding=UTF-8 -Dpiper.lib="$HOSTLIB" ${EV_ORT_NATIVE:+-Donnxruntime.native.path=$EV_ORT_NATIVE} -cp "$WORK/harness.jar:$ORT:$JSON:$KRT" com.sachinbaria.easyvoice.MainKt "$@"; }
+run_app() { LC_ALL=C.UTF-8 java -Dsun.jnu.encoding=UTF-8 -Dfile.encoding=UTF-8 -Dpiper.lib="$HOSTLIB" ${EV_ORT_NATIVE:+-Donnxruntime.native.path=$EV_ORT_NATIVE} -cp "$WORK/harness.jar:$ORT:$JSON:$KRT:$OKIO" com.sachinbaria.easyvoice.MainKt "$@"; }
 
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
