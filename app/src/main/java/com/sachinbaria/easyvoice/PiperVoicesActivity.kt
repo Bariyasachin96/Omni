@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -400,6 +401,17 @@ private fun PiperChooser(
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite }
+        )
+    }
+    // A DETERMINATE BAR IS THE NUMBER A READER CAN ASK FOR (2026-12-27). The line above steps in tens and speaks when it
+    // changes, which is right for a live region and no use to anyone who wants the figure now; a LinearProgressIndicator
+    // carries ProgressBarRangeInfo, so the value is on the node whenever a screen reader asks. No liveRegion on the bar,
+    // or the same percentage would be announced twice, once by each. Drawn only where a real fraction exists: the system
+    // downloader's row says so in words and has no number of its own to draw.
+    if (progress != null && !progress.system && progress.total > 0) {
+        LinearProgressIndicator(
+            progress = { (progress.done.toFloat() / progress.total).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
         )
     }
 }
