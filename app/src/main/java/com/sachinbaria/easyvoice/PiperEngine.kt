@@ -1476,6 +1476,9 @@ object PiperEngine {
         var audioSeconds = 0.0
         var secondsPerFrame = 0.0
         var frameSeconds = 0.0
+        // The slowest chunk of THIS request: what the voice is left remembering for the next one
+        // (synthesize), so a phone that had one bad moment is not made conservative for good.
+        var slowest = 0.0
         // `remaining`: the frames of the piece not made yet.
         fun nextFrames(remaining: Int): Int {
             if (!started) return firstFrames(remaining)
@@ -1658,8 +1661,8 @@ object PiperEngine {
             val decodeEnd = System.nanoTime()
             val contextFrames = minOf(z.frames, end + STREAM_CONTEXT_FRAMES) - maxOf(0, pos - STREAM_CONTEXT_FRAMES)
             clock.secondsPerFrame = (decodeEnd - decodeStart) / 1e9 / contextFrames.coerceAtLeast(1)
-            // The slowest this voice has been, kept for the next request's first chunk (firstFrames).
-            if (clock.secondsPerFrame > voice.secondsPerFrame) voice.secondsPerFrame = clock.secondsPerFrame
+            // The slowest chunk of this request, kept for the next request's first chunk (firstFrames).
+            if (clock.secondsPerFrame > clock.slowest) clock.slowest = clock.secondsPerFrame
             if (!clock.started) { clock.started = true; clock.startNanos = decodeEnd; stage.firstChunkNs = decodeEnd - decodeStart }
             stage.decodeNs += decodeEnd - decodeStart
             stage.chunks++
@@ -1946,6 +1949,12 @@ object PiperEngine {
                 stage.chunks++
                 if (!playPiece(request, voice.config.sampleRate, pcm)) { stopRequest(request); return }
             }
+            // THE VOICE REMEMBERS THIS REQUEST'S SPEED, NOT THE SLOWEST IT HAS EVER BEEN (2026-12-27). A running
+            // maximum is a ratchet: one throttled paragraph would keep the first chunk at libpiper's 32 for the
+            // life of the process, and the first chunk is the one thing a fast decoder can have smaller. Each
+            // request replaces it with its own slowest chunk, which is what tools/verify/streamsched's driver has
+            // always assumed the engine keeps.
+            if (voice.decoder != null && clock.slowest > 0.0) voice.secondsPerFrame = clock.slowest
             stage.frameMs = voice.secondsPerFrame * 1000.0
             endRequest(request)
         } catch (ex: InterruptedException) {

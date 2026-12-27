@@ -1,3 +1,21 @@
+# THE FIRST CHUNK'S SPEED IS THIS REQUEST'S, NOT THE SLOWEST EVER SEEN (2026-12-27)
+
+The first-chunk rule sizes itself from `Loaded.secondsPerFrame`. As landed on 2026-12-26 that was a running maximum
+over every request since the voice was loaded, and a running maximum is a ratchet: one paragraph decoded while the
+phone was throttled would hold the first chunk at libpiper's 32 for the life of the process, and the first chunk is
+the one thing a fast decoder can have smaller. Measured on the real voice, 32 frames cost 24.7 ms of decoding before
+any sound against 11.5 for 8, so the ratchet is worth about 13 ms of every later utterance until the process dies.
+
+`StreamClock.slowest` now carries this request's slowest chunk and `synthesize` replaces the voice's memory with it at
+the request's end, so a phone that had one bad moment is conservative for one utterance and then measures itself
+again. That is what `tools/verify/streamsched`'s driver has always assumed the engine keeps ("the slowest chunk of
+this request, which is what the app keeps on the voice"), so the app and its proof now say the same thing.
+
+Gates, each unpiped with its exit code read: `tools/verify/streamsched/run.sh 200` exit 0 (ALL PASS, cold pass 0 of
+1,100 fast-decoder requests different from libpiper's rule, warm: 0 first sounds later); `tools/check/invariants.sh`
+exit 0. `tools/verify/piper` lifts `streamPiece` by anchor, so it was checked in the same breath: gen.py + kotlinc on
+the tree's own sources, exit 0 (with CI health's stage-record fix to its gen.py, which this branch does not carry).
+
 # THE COLD LOAD'S OPTIMISATION LEVEL, RE-MEASURED ON THE HALVES THE APP ACTUALLY LOADS (2026-12-27)
 
 The tree has decided this once, on 2026-12-23, from a whole-model emulator run: BASIC_OPT opens 96 ms faster and infers

@@ -2012,7 +2012,10 @@ and the two ways are the same, so every fast voice -- every Piper voice measured
 first chunk is libpiper's 32 frames until the voice's own decoder has been measured, and then the smallest of 8, 16
 and 24 whose piece plays through on paper with no more gaps and no more silence than 32's would at that speed
 (`StreamClock.firstFrames`, 2026-12-26): 32 frames is 8,192 samples, 512 ms of sound at 16 kHz, and the first sound
-waits for all of it, while a fast decoder makes 8 frames' worth in half the time. A fixed smaller first chunk is NOT
+waits for all of it, while a fast decoder makes 8 frames' worth in half the time. The speed it is sized from is the
+slowest chunk of the request BEFORE it, not the slowest ever measured (`synthesize` replaces
+`Loaded.secondsPerFrame` at each request's end): a running maximum is a ratchet, and one throttled paragraph would
+keep the first chunk at 32 for the life of the process. A fixed smaller first chunk is NOT
 free: with 8 frames the simulation leaves a gap in 38 of 40 requests at r = 0.2 and in every one at r = 0.3, so the
 size is chosen from the measurement and never from a constant. `keepUpFrames` works its size out as a Double
 and compares it before it becomes an Int: near r = 0.8 it grows without bound, and an Int of it overflowed (found by
