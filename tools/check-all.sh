@@ -29,6 +29,11 @@ step() {
 step "kotlin structure"        python3 tools/check/ktcheck.py
 step "kotlin structure selftest" python3 tools/check/ktcheck.py --selftest
 step "kotlin call signatures"  python3 tools/check/ktresolve.py
+# ITS OWN FALSIFIER, NEXT TO THE OTHER TWO (2026-12-27). ktresolve had none, which is why it could report 22
+# mismatches on a clean tree (the ReadingSettings class/function collision) and be believed. The selftest
+# requires that false positive to REAPPEAR when types are left out of the index, so it cannot pass against
+# the code that was wrong.
+step "kotlin call signatures selftest" python3 tools/check/ktresolve.py --selftest
 step "kotlin imports"          python3 tools/check/ktimports.py
 step "kotlin imports selftest" python3 tools/check/ktimports.py --selftest
 step "xml resources"           python3 tools/check/xmlcheck.py
