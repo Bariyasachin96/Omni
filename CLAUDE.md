@@ -83,6 +83,16 @@ different branch, and a shipped build fills the record exactly as a measured one
 JSON, and `tools/verify/ttslatency/report.py` prints it as a second table (load, phonemes, pieces, encoder, first
 chunk, chunks, decode, own, ctx, deliver, frame). The rows above it are unchanged, so `baseline.json` still compares.
 
+**WHICH HARNESS LIFTS WHICH FILE, so the next change here is checked before it is cut rather than after CI finds it.**
+These harnesses lift app code BY ANCHOR, so a change to the lifted declaration moves them in the same patch:
+- `PiperEngine.kt` -> `tools/verify/awaitlang`, `espeakunpack`, `piper` (streamPiece, StreamClock, the STREAM_*
+  constants, Loaded, Config, phonemize, ids, pieces, Tensors, infer, decodeRange, decodeChunk, level), `pipersplitload`,
+  `streamsched` (StreamClock and the STREAM_* constants, via gen.py).
+- `InAppPlayer.kt` -> `tools/verify/audioemit`, `inappplayer`, `playerstress`.
+`tools/ci/harness-compile.sh` compiles the lot and is the gate that catches a lift left behind. This is not a
+convention anybody has to remember: the two harnesses that lift `streamPiece` both went red on the stage record
+before their drivers were updated, which is the check working.
+
 **What it is for.** One emulator run of `tools/verify/ttslatency/run.sh` now answers, on that device and build: how
 much of an utterance is the voice's load, how much the first chunk, how much the rest of the decoder, and how much of
 the decoder is context rather than sound. That is the measurement the execution-provider question needs, and until it
