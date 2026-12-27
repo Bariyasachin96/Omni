@@ -46,6 +46,12 @@ step "native PGO profile fresh" bash   tools/check/pgo-fresh.sh
 step "minSdk API usage"        bash    tools/check/minsdk-api.sh
 step "workflow shell"          bash    tools/check/workflow-shell.sh
 step "harness work directories" bash   tools/check/harness-workdirs.sh
+# THE HARNESSES WHOSE NAMED LISTS THE CHANGE TOUCHED COMPILE HERE, BEFORE THE PUSH (2026-12-27). A harness lifts a
+# NAMED list of app files, so a file the subject starts calling has to be added by hand -- and until now the only
+# thing that said so was harness-compile.yml, twenty-two minutes later, naming the subject rather than the list.
+# Same compile, run locally, on the harnesses the change actually touched; no app file changed means nothing to
+# compile, which it says.
+step "harness lists lift what they use" bash tools/check/lift-compile.sh
 step "gradle compile (app + androidTest)" bash tools/check/gradle-compile.sh
 step "android lint (Android + AndroidX rules)" bash tools/check/lint.sh
 

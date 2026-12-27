@@ -54,34 +54,42 @@ cannot_measure() {
 rm -rf "$WORK"
 mkdir -p "$WORK"
 
-echo "1/4  the reference: eSpeak NG at the commit the APK carries"
 # THE PIN IS READ OUT OF THE REPOSITORY, NOT REMEMBERED HERE. tools/ci/espeak.sh
 # is the one committed place that names the eSpeak NG commit, and it is the script
 # that fetches it, so the harness and the fetch cannot drift apart: a pin written
 # in this file instead would be a second copy of a number nobody updates.
-PIN=$(sed -n 's/^COMMIT=\([0-9a-f]\{40\}\)$/\1/p' "$ROOT/tools/ci/espeak.sh" 2>/dev/null | head -1)
-[ -n "$PIN" ] || cannot_measure "the reference is not pinned in the repo: tools/ci/espeak.sh has no COMMIT=<40 hex> line"
-# The pin the APK carries, when the app has been built here: it must be the same
-# commit, or the phonemes this harness measures are not the phonemes the phone has.
-APK_PIN_FILE="$ROOT/app/espeak/assets/piper/espeak-ng-data.version"
-if [ -f "$APK_PIN_FILE" ]; then
-  APK_PIN=$(tr -d '[:space:]' < "$APK_PIN_FILE")
-  [ "$APK_PIN" = "$PIN" ] || cannot_measure "the APK's eSpeak NG data is at $APK_PIN and tools/ci/espeak.sh pins $PIN, so the two are not the same phonemiser"
-fi
-[ -f "$ESRC/CMakeLists.txt" ] || cannot_measure "the reference is not here: no eSpeak NG sources at $ESRC (tools/ci/espeak.sh fetches them, at $PIN). This is a FAILURE and not a skip: the harness would otherwise measure nothing and say nothing."
-HAVE=$(git -C "$ESRC" rev-parse HEAD 2>/dev/null || echo "(not a git checkout)")
-[ "$HAVE" = "$PIN" ] || cannot_measure "the reference is at $HAVE and the repo pins $PIN (tools/ci/espeak.sh), so this is not the eSpeak NG the APK carries"
-echo "     eSpeak NG $PIN"
+# COMPILE ONLY DOES NOT PAY FOR THE REFERENCE (2026-12-27). The EV_COMPILE_ONLY exit below sits AFTER the compile,
+# which is right -- but it used to sit after the eSpeak NG reference build as well, so tools/ci/harness-compile.sh
+# built eSpeak (sources, cmake, three targets) for a pass whose only question is whether the Kotlin compiles, and
+# tools/check/lift-compile.sh would have paid it too. The reference is what the harness MEASURES against, not
+# something the subject needs to compile, so it is skipped when the run is compile-only.
+if [ "${EV_COMPILE_ONLY:-0}" != 1 ]; then
+  echo "1/4  the reference: eSpeak NG at the commit the APK carries"
+  PIN=$(sed -n 's/^COMMIT=\([0-9a-f]\{40\}\)$/\1/p' "$ROOT/tools/ci/espeak.sh" 2>/dev/null | head -1)
+  [ -n "$PIN" ] || cannot_measure "the reference is not pinned in the repo: tools/ci/espeak.sh has no COMMIT=<40 hex> line"
+  # The pin the APK carries, when the app has been built here: it must be the same
+  # commit, or the phonemes this harness measures are not the phonemes the phone has.
+  APK_PIN_FILE="$ROOT/app/espeak/assets/piper/espeak-ng-data.version"
+  if [ -f "$APK_PIN_FILE" ]; then
+    APK_PIN=$(tr -d '[:space:]' < "$APK_PIN_FILE")
+    [ "$APK_PIN" = "$PIN" ] || cannot_measure "the APK's eSpeak NG data is at $APK_PIN and tools/ci/espeak.sh pins $PIN, so the two are not the same phonemiser"
+  fi
+  [ -f "$ESRC/CMakeLists.txt" ] || cannot_measure "the reference is not here: no eSpeak NG sources at $ESRC (tools/ci/espeak.sh fetches them, at $PIN). This is a FAILURE and not a skip: the harness would otherwise measure nothing and say nothing."
+  HAVE=$(git -C "$ESRC" rev-parse HEAD 2>/dev/null || echo "(not a git checkout)")
+  [ "$HAVE" = "$PIN" ] || cannot_measure "the reference is at $HAVE and the repo pins $PIN (tools/ci/espeak.sh), so this is not the eSpeak NG the APK carries"
+  echo "     eSpeak NG $PIN"
 
-ESB="$WORK/esb"
-cmake -S "$ESRC" -B "$ESB" -DCMAKE_BUILD_TYPE=Release \
-      -DUSE_ASYNC=OFF -DUSE_MBROLA=OFF -DUSE_LIBSONIC=OFF -DUSE_LIBPCAUDIO=OFF \
-      -DUSE_KLATT=OFF -DUSE_SPEECHPLAYER=OFF -DENABLE_TESTS=OFF \
-      -DSONIC_LIB=unused -DSONIC_INC=unused > "$WORK/configure.log" 2>&1 || {
-  tail -20 "$WORK/configure.log"; cannot_measure "eSpeak NG configure failed"; }
-cmake --build "$ESB" --target data -j "$(nproc 2>/dev/null || echo 2)" > "$WORK/espeak.log" 2>&1 || {
-  tail -20 "$WORK/espeak.log"; cannot_measure "eSpeak NG data build failed"; }
-[ -f "$ESB/espeak-ng-data/phondata" ] || cannot_measure "eSpeak NG built no phondata"
+  ESB="$WORK/esb"
+  cmake -S "$ESRC" -B "$ESB" -DCMAKE_BUILD_TYPE=Release \
+        -DUSE_ASYNC=OFF -DUSE_MBROLA=OFF -DUSE_LIBSONIC=OFF -DUSE_LIBPCAUDIO=OFF \
+        -DUSE_KLATT=OFF -DUSE_SPEECHPLAYER=OFF -DENABLE_TESTS=OFF \
+        -DSONIC_LIB=unused -DSONIC_INC=unused > "$WORK/configure.log" 2>&1 || {
+    tail -20 "$WORK/configure.log"; cannot_measure "eSpeak NG configure failed"; }
+  cmake --build "$ESB" --target data -j "$(nproc 2>/dev/null || echo 2)" > "$WORK/espeak.log" 2>&1 || {
+    tail -20 "$WORK/espeak.log"; cannot_measure "eSpeak NG data build failed"; }
+  [ -f "$ESB/espeak-ng-data/phondata" ] || cannot_measure "eSpeak NG built no phondata"
+fi
+
 
 echo "2/4  the subject: our chunker (kotlinc), from the current tree"
 [ -x "$KOTLINC" ] || cannot_measure "kotlinc is not at $KOTLINC (tools/bootstrap.sh --harness-tools puts it there). Nothing was measured."
@@ -130,6 +138,11 @@ esac
   cat "$WORK/kotlinc.log"; cannot_measure "our chunker did not compile: the Kotlin side of this harness is what ran, so this is the subject or the lift, not eSpeak"; }
 grep -vE "^(warning:|Picked up)" "$WORK/kotlinc.log" || true
 [ -f "$WORK/chunker.jar" ] || cannot_measure "kotlinc produced no jar"
+
+# COMPILE ONLY STOPS HERE (2026-12-27). The subject has compiled, which is the entire question
+# tools/ci/harness-compile.sh and tools/check/lift-compile.sh ask of this harness; steps 3 and 4 measure against the
+# reference and are the run, not the compile.
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 
 echo "3/4  the phoneme path (g++): piper_bridge.c's three calls, against that eSpeak NG"
 (cd "$WORK" && g++ ${EV_CXXFLAGS:--O2} -std=c++17 -I"$ESRC/src/include" -o probe "$HERE/probe.cpp" \
