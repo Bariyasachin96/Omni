@@ -385,28 +385,14 @@ fun main() {
         expect("S31 and counts it as a failed build", w.failedBuilds == 1, "failed=${w.failedBuilds}")
         expect("S31 the engine is NOT restored", s.restores.isEmpty(), "restores=${s.restores}")
     }
-    run {   // S31b: the rebuild after a release is permitted, and a second ask is refused once the engine ANSWERS
-        val s = fresh(); val w = s.wrap(A, voices = mutableSetOf())
-        s.refused(w, -2)
-        expect("S31b the rebuild after a release is permitted", !s.releasedEngineRefusesRebuild(A))
-        w.newClientAfterRelease = true
-        // THE PREMISE, TESTED (owner, 2026-12-24): a client built on an engine that has NOT answered is not a
-        // reason to refuse the ask - that is the 21 refusals in his log, on an engine listing 0 voices.
-        expect("S31b a client built on a COLD instance does not refuse the next ask",
-            !s.releasedEngineRefusesRebuild(A), "answered=${w.answered}")
-        w.answered = true
-        expect("S31b a second ask on the same engine is refused once it has ANSWERED", s.releasedEngineRefusesRebuild(A))
-    }
-    run {   // S31c: a new release re-opens the question
-        val s = fresh(); val w = s.wrap(A, voices = mutableSetOf())
-        s.refused(w, -2)
-        w.newClientAfterRelease = true
-        w.tts = TextToSpeech(A); w.tts!!.voices = mutableSetOf(); w.state = 2
-        s.refused(w, -2)
-        expect("S31c a second release re-opens the question",
-            !s.releasedEngineRefusesRebuild(A) && !w.newClientAfterRelease && w.failedBuilds == 2,
-            "flag=${w.newClientAfterRelease} failed=${w.failedBuilds}")
-    }
+    // S31b AND S31c RETIRED WITH THE GUARD (2026-12-27, out loud). What they covered: that the rebuild after a
+    // release was permitted on a cold engine and refused once the engine had ANSWERED, and that a second release
+    // re-opened that question. All of it described a guard that could not answer: its marker, `releasedInstance`,
+    // was written nowhere, so `releasedEngineRefusesRebuild` returned false on every call and these three
+    // expectations were passing over a decision the app never made. What replaces them: S31 and S31d below, which
+    // drive the RELEASE itself (the client let go, counted, and the restore that follows), and S32, which is what
+    // happens when three of those have piled up. What bounds the hazard the guard was written for is the count,
+    // not the guard: FAILED_BUILDS_MAX, the wedged mark, and the language moving.
     run {   // S31d: a list that could not be read is not evidence, so nothing is released
         val s = fresh(); val w = s.wrap(A, voices = null)
         s.refused(w, -2)
@@ -442,9 +428,9 @@ fun main() {
         expect("S32 three failed clients wedge the engine", w.wedged && w.failedBuilds == 3,
             "failed=${w.failedBuilds} wedged=${w.wedged}")
         // A WEDGED ENGINE IS A COLD ONE (owner, 2026-12-24: "being left open must not mean never restored"), so
-        // the rebuild is asked for rather than never.
-        expect("S32 a wedged engine is asked again: it has not answered",
-            !s.releasedEngineRefusesRebuild(A), "answered=${w.answered}")
+        // the rebuild is asked for rather than never. The assertion that used to sit here asked the guard whether
+        // it would refuse; the guard is gone (2026-12-27), and what is left to assert is the thing that replaced
+        // it: the count stopped at three and the engine is marked, which the two checks around this one do.
         // THE REPORT MOVED FROM THE LOG TO THE ENGINE'S ROW (2026-12-24). This asserted the log line "the engine
         // itself is wedged"; the logging is gone, and the report now happens where a user hears it - the engine is
         // marked unavailable with its own reason, and VoiceRows turns that mark into the sentence. The assertion is

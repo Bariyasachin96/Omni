@@ -988,11 +988,16 @@ printf '%s\n' "$svc" | sed -n '/private fun onEngineProcessGone/,/^    }/p' | ha
 # the backstop: three clients that cannot answer is a wedged engine, said in the log
 printf '%s\n' "$code" | hasp 'private const val FAILED_BUILDS_MAX = 3' || f39="$f39 no-failed-build-limit;"
 printf '%s\n' "$code" | hasp 'w.failedBuilds++' || f39="$f39 a-failed-client-is-not-counted;"
-# A COLD ENGINE IS STILL ASKED FOR A CLIENT (owner, 2026-12-24, his 1227 log: 21 restores refused on an engine
-# that had listed 0 voices and refused every setLanguage for forty minutes). The guard may refuse only an engine
-# that has ANSWERED - a voice list, or a setLanguage SUCCESS - so the mechanical rule is that its answer is
-# `wrapper.answered`, and that `wedged` no longer refuses on its own.
-printf '%s\n' "$code" | hasp 'return wrapper.answered' || f39="$f39 the-guard-does-not-ask-whether-the-engine-answered;"
+# THE GUARD IS GONE (2026-12-27), and this pins its absence. `releasedEngineRefusesRebuild` was to refuse a rebuild
+# only for an engine that had ANSWERED since a release - a voice list, or a setLanguage SUCCESS, recorded as
+# `wrapper.answered` - because a cold engine is exactly when the rebuild is the ask (owner, 2026-12-24, his 1227
+# log: 21 restores refused on an engine that had listed 0 voices for forty minutes). It could never do even that:
+# its only marker, `releasedInstance`, was written nowhere in the tree, so it returned false on every call and its
+# `answered` clause never ran in a build. Deleted rather than re-armed, because a writer would re-arm the refusal
+# path above with a replacement clause nobody has ever seen work. What is pinned instead is the protection that
+# actually exists, three lines up: FAILED_BUILDS_MAX and `w.failedBuilds++`, i.e. three releases, then the wedged
+# mark and the language moved. Bounded, not prevented.
+printf '%s\n' "$code" | hasp 'releasedEngineRefusesRebuild' && f39="$f39 the-refusing-guard-is-back;"
 printf '%s\n' "$code" | hasp 'if (wrapper.wedged) return true' && f39="$f39 a-cold-engine-is-refused-on-its-failed-builds;"
 printf '%s\n' "$code" | hasp 'the engine itself is wedged' || f39="$f39 the-wedged-engine-is-not-reported;"
 [ -z "$f39" ] \
@@ -1811,8 +1816,10 @@ fi
 # RELEASE or RESTORE a client are a closed set, so the rule is mechanical: not one of them may mention any of the
 # scan's lists. What those lists are for is elsewhere and is allowed - which voice NAME to try (loadVoiceImpl,
 # loadVoiceDedicated), which engine a language was set up on (LangStore.engineFor), the language list and every
-# screen - because each of those ends in a call the engine itself answers. EngineWrapper.answered is the only
-# thing in this file that counts as an answer: a voice list, or a setLanguage SUCCESS.
+# screen - because each of those ends in a call the engine itself answers. The engine's own two proofs are a voice
+# list and a setLanguage SUCCESS, and EngineWrapper.answered is where they are recorded; since 2026-12-27 nothing
+# in this file READS that field (its one reader was the guard deleted that day), so the decisions above act on the
+# answers directly rather than on the record.
 fail60=$(python3 - <<'EOF'
 import re
 svc = open("app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt", encoding="utf-8").read()
@@ -1830,7 +1837,7 @@ def body(name):
         j += 1
 LISTS = ("lastScanVoices", "lastScanEngines", "knownVoices", "knownVoice(", "knownDefaultVoice(",
          "defaultVoiceNames", "voiceList", "ScanMemory")
-DECIDERS = ("restoreEngineMain", "releaseHeldEngine", "releasedEngineRefusesRebuild", "clientIsDead",
+DECIDERS = ("restoreEngineMain", "releaseHeldEngine", "clientIsDead",
             "setLanguageFailed", "setVoiceFailed", "clientListsNoVoices", "speakRefused", "onEngineProcessGone",
             "recoverEngineNotReadyMain", "afterStartupFailure")
 fails = []

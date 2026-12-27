@@ -494,25 +494,22 @@ fun main() {
         }
         check("S26 three failed clients mark the engine wedged", w.wedged && w.failedBuilds == 3,
             "failed=${w.failedBuilds} wedged=${w.wedged}")
-        check("S26 a wedged engine is still asked for a client: it has not answered",
-            !s.releasedEngineRefusesRebuild(w.rawPkg), "answered=${w.answered}")
+        // THE GUARD'S THREE CHECKS RETIRED WITH IT (2026-12-27, out loud). What they covered: whether a rebuild
+        // was permitted or refused after a release - permitted on a cold engine, refused on one that had ANSWERED
+        // since. The guard is gone because its only marker had no writer, so all three of these passed over a
+        // function that returned false on every call; they proved the SHAPE of a decision the app never made.
+        // What replaces them: the wedged assertions below, which are the protection that actually exists (three
+        // releases, the wedged mark, the language moved), and S31/S31d/S31e in tools/verify/invert, which drive
+        // the release itself. The hazard the guard described is bounded, not prevented - see the note at its
+        // former site in EasyVoiceTtsService.kt.
         // THE REPORT MOVED FROM THE LOG TO THE ENGINE'S ROW (2026-12-24): the wedged engine is marked unavailable
         // with its own reason, and the row speaks it. Asserted on the mark the app writes.
         check("S26 the wedged engine is marked unavailable, with its own reason",
             EngineFinder.unavailable[w.rawPkg]?.reason == EngineFinder.WHY_WEDGED,
             "mark=${EngineFinder.unavailable[w.rawPkg]}")
-        // A CLIENT BUILT ON A COLD INSTANCE IS NOT A REASON TO STOP ASKING (owner, 2026-12-24)
-        w.newClientAfterRelease = true
-        check("S26 a client built since the release, on an engine that has not answered, does not refuse the ask",
-            !s.releasedEngineRefusesRebuild(w.rawPkg), "answered=${w.answered}")
-        // AN ENGINE THAT ANSWERED IS NOT CYCLED AGAIN
-        w.answered = true
-        check("S26 an engine that answered since the release is not cycled again",
-            s.releasedEngineRefusesRebuild(w.rawPkg), "answered=${w.answered}")
         // and a sound is an answer: the failed builds are history
         w.failedBuilds = 0; w.wedged = false
-        check("S26 a sound clears the failed builds, and the engine is still refused while it answers",
-            s.releasedEngineRefusesRebuild(w.rawPkg) && !w.wedged)
+        check("S26 a sound clears the failed builds and the wedged mark", !w.wedged && w.failedBuilds == 0)
     }
     println(if (bad == 0) "ALL RESTORE SCENARIOS PASS" else "$bad FAILED")
     kotlin.system.exitProcess(if (bad == 0) 0 else 1)

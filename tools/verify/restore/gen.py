@@ -46,7 +46,7 @@ FUNS = ["restoreEngine", "wrapperFor", "restoreEngineMain", "restoreFailed",
         "rearmRestore", "recoverEngineNotReady", "recoverEngineNotReadyMain",
         "afterStartupFailure", "startNextInitEngine", "firstWaveOf", "startEngineClient", "initFinished", "normPkg", "isSameEnginePkg",
         "onMainThread", "enginePackageChanged", "clientIsDead",
-        "releasedEngineRefusesRebuild", "releaseHeldEngine", "onEngineProcessGone",
+        "releaseHeldEngine", "onEngineProcessGone",
         "clientListsNoVoices",
         "speakRefused", "onLiveClientFailed", "onDefaultEngineChanged", "easyVoiceChosen",
         "recallWhenEveryEngineIsHeld"]
@@ -59,7 +59,7 @@ FUNS = ["restoreEngine", "wrapperFor", "restoreEngineMain", "restoreFailed",
 # where the real function returns Set<Voice>?, and the lift carries the real type with the real body. Conditional
 # so this file works on a tree that has not taken patch 08 yet.
 if "fun voicesOf(" in text: FUNS.append("voicesOf")
-body = "\n".join(fun(n) for n in FUNS) + "\n" + 'private val releasedInstance = java.util.concurrent.ConcurrentHashMap<String, Any>()' + "\n" + cls("EngineInitListener") + "\n" + cls("RestoreInitListener") + "\n" + cls("EngineWrapper")
+body = "\n".join(fun(n) for n in FUNS) + "\n" + cls("EngineInitListener") + "\n" + cls("RestoreInitListener") + "\n" + cls("EngineWrapper")
 body = body.replace("private fun", "fun").replace("android.os.Looper", "Looper")
 # the lifted EngineWrapper records a Voice (2026-12-23, CI health); the harness declares that type itself
 body = body.replace("android.speech.tts.Voice", "Voice")

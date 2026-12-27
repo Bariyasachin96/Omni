@@ -880,11 +880,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile var restoreWanted: Boolean = false
         @Volatile var needRetryUsed: Boolean = false
         @Volatile var notInstalled: Boolean = false
-        //   newClientAfterRelease  a client has been BUILT on the engine instance the release let go of (see
-        //                 releasedEngineRefusesRebuild). The release's own answer, spent by that one construction
-        //                 and cleared by the next release. It is not a count and not a clock: it says which of the
-        //                 two states this engine is in, and the state changes on the two events that change it.
-        @Volatile var newClientAfterRelease: Boolean = false
         //   failedBuilds  how many clients have been built and then found unable to answer since this engine last
         //                 SPOKE (onStart). At FAILED_BUILDS_MAX the engine is marked `wedged` and the language is
         //                 spoken on another engine instead, which is TalkBack's own answer (MAX_TTS_FAILURES, then
@@ -894,7 +889,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //                 `wedged` IS A DESCRIPTION NOW, NOT A REFUSAL (owner, 2026-12-24). Three clients that could
         //                 not answer is evidence that the engine is COLD, and cold is the one state where the rebuild
         //                 has to keep being asked for, so it no longer refuses anything (see
-        //                 releasedEngineRefusesRebuild). It is still counted, still logged, and still cleared by a
+        //                 the guard that once read it, since deleted). It is still counted, still logged, and cleared by a
         //                 sound (onStart).
         @Volatile var wedged: Boolean = false
         //   answered      THE ENGINE'S LAST ANSWER, as EVIDENCE rather than as a connection (owner, 2026-12-24, his
@@ -907,6 +902,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //                 onStart), and NOT cleared by forgetClientState: the question is about the engine INSTANCE
         //                 the release let go of, and a new client on that instance does not change what the engine
         //                 last answered.
+        // NOBODY IN THIS FILE READS `answered` ANY MORE (2026-12-27): its one reader was
+        // releasedEngineRefusesRebuild, which is gone. It is kept because the proofs read it
+        // (tools/verify/restore, tools/verify/invert) and because invariant #60's reasoning names it, and it is
+        // still the right record of the engine's own two proofs. Deleting it means editing those proofs' stubs in
+        // the same change; that is a follow-up, and until then this field is a record with no reader here.
         @Volatile var answered: Boolean = false
         // THE REFUSAL CACHE. Describes this client, so forgetClientState clears it;
         // a load of the same language ends it (loadSucceeded). Set by
@@ -1253,38 +1253,25 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // declared here and read in exactly one place, restoreEngineMain, and nothing in the tree ever wrote it:
     // the "is this the same service instance we let go of" question was never actually asked, because there
     // was never anything to compare against. The reasoning it was added for (a timing-based guard is not a
-    // guard; the engine, not the clock) is kept where it is still true, in releasedEngineRefusesRebuild's own
-    // note, and the fact that makes it unnecessary is there too: a rebuild is only ever asked for at state -1,
-    // which is a state the release itself creates.
-    // THE RELEASE REFUSES ONE REBUILD, NOT EVERY REBUILD (2026-12-24, his 1216 log). The release is only half of
-    // the cure: it drops the client, the started service and our binding so the system can build the engine
-    // fresh, and the system builds an engine ONLY when somebody constructs a TextToSpeech and asks. So the
-    // rebuild that follows a release is the other half, and refusing it is what left Google dead behind a
-    // correct release - his log has "not ready" at startup, three refusals, and not one construction.
+    // guard; the engine, not the clock) is kept in the note below, where the guard itself used to be, together
+    // with the fact that makes it unnecessary: a rebuild is only ever asked for at state -1, which is a state the
+    // release itself creates.
+    // THE GUARD IS GONE (2026-12-27), and this note is what it was for. `releasedEngineRefusesRebuild` was meant
+    // to cover one hazard: a second release-and-rebuild cycle on an engine that has already ANSWERED, which would
+    // tear down a connection that works. It could never cover it, because its only marker had no writer -
+    // `releasedInstance` was read here and written nowhere in the tree, so `newClientAfterRelease` was never set
+    // and the function returned false on every call. Its `answered` clause, the correction written on 2026-12-24
+    // to stop it refusing a cold engine, has therefore never run in a build.
     //
-    // What made the old refusal permanent: it asked whether the engine's SERVICE BINDER was the instance we let go
-    // of, and our own keep-alive binding hands that same binder back for an engine whose process never died
-    // (recoverEngineNotReadyMain binds before it restores). The binder is therefore not evidence that the release
-    // failed - it is the same engine, and a new client on the same engine is a new question, which is what the
-    // release exists to ask. The release's own answer is the flag on the wrapper: a client has been built since.
-    private fun releasedEngineRefusesRebuild(pkg: String): Boolean {
-        val wrapper = wrapperFor(pkg) ?: return false
-        // THE GUARD ASKS THE QUESTION IT ALWAYS MEANT TO ASK (owner, 2026-12-24, his 1227 log). Its premise was that
-        // "the same instance is still answering", and it never tested the answer: a client that exists and is bound
-        // was taken for an engine that answers. On his phone that client listed 0 voices and refused setLanguage for
-        // forty minutes, and this guard refused the restore that asks again 21 times, each refusal repeating the
-        // claim that the engine was answering. A connection is not an answer; EngineWrapper.answered is, and it is
-        // the engine's own two proofs - a voice list, or a setLanguage SUCCESS. So the guard refuses only when a
-        // client has been built since the release AND the engine has answered since: cycling a connection that
-        // answers is the thing worth avoiding, and cycling one that does not answer is the ask itself.
-        //
-        // A WEDGED ENGINE IS THE CLEAREST CASE OF THE OTHER SIDE (owner, 2026-12-24: "being left open must not mean
-        // never restored"). Three clients built and none of them able to answer is evidence that the engine is COLD,
-        // which is exactly when the rebuild is the one thing that asks the system for it. So `wedged` no longer
-        // refuses here; it is counted and logged, and it is not a reason to stop asking.
-        if (!wrapper.newClientAfterRelease) return false
-        return wrapper.answered
-    }
+    // DELETED RATHER THAN RE-ARMED, deliberately: giving the marker a writer would re-arm a refusal path that
+    // produced the 21 refusals in his 1227 log, and whose replacement logic has never been exercised - trading a
+    // known bound for an unknown one.
+    //
+    // WHAT BOUNDS THE HAZARD NOW, and it is a bound, not a prevention: every release increments failedBuilds, at
+    // FAILED_BUILDS_MAX (3) the wrapper is marked `wedged` and EngineFinder.markUnavailable(WHY_WEDGED) makes its
+    // voices unusable, and the language moves to another engine. failedBuilds is cleared only by a sound. So a
+    // person can hear up to three torn sentences and then the move to another voice before it stops. That is the
+    // protection that actually exists, and it is what the guard's comment used to claim for itself.
     private fun releaseHeldEngine(pkg: String, why: String): Boolean {
         // THE HOLD IS GONE, SO THE RELEASE IS THE CLIENT (2026-12-24, the research on the documented path). It used
         // to drop three things: its client, the engine service we started, and our binding. The last two existed
@@ -1314,9 +1301,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // that claims to be ready and cannot speak: the language's next ask has to be the one that BUILDS the
             // replacement, not a speak into a client we shut a moment ago.
             w.tts = null; w.forgetClientState(); w.state = -1
-            // A RELEASE RE-OPENS THE QUESTION of whether a client may be built on this engine (see
-            // releasedEngineRefusesRebuild): the instance is the same, and the ask is new - up to FAILED_BUILDS_MAX.
-            w.newClientAfterRelease = false
             w.failedBuilds++
             if (w.failedBuilds >= FAILED_BUILDS_MAX && !w.wedged) {
                 w.wedged = true
@@ -1327,9 +1311,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EngineFinder.markUnavailable(w.pkg, EngineFinder.Unavailable(EngineFinder.WHY_WEDGED, null))
                 // THE TRUTH, IN THE LOG HE WILL READ (owner via main, 2026-12-24): a client cannot force another
                 // app's process to die, so when the engine keeps answering with nothing, something outside Easy
-                // Voice is keeping it alive. That is a fact about the engine, not a reason to stop asking for it: the
-                // rebuild still happens (releasedEngineRefusesRebuild), and this language is moved to another engine
-                // where one can take it.
+                // Voice is keeping it alive. That is a fact about the engine, not a reason to stop asking for it:
+                // nothing refuses a rebuild any more (the guard went on 2026-12-27), and this language is moved to
+                // another engine where one can take it.
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + w.failedBuilds + " clients have been built and" +
                     " none of them could answer -- the engine itself is wedged, and something outside Easy Voice is" +
                     " keeping its process alive. It is asked for a client again rather than never - a cold engine is" +
@@ -1350,7 +1334,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // wrong: the cached voice describes a connection that is gone, so it is cleared; the wrapper stops being
     // selectable; and the utterance it was holding is unblocked, with the chunk handed to another engine when one can
     // take it. Never called from a ServiceConnection, and never a licence to retry in place: three failed clients for
-    // one engine is a wedged engine (releasedEngineRefusesRebuild). The name is the one the deleted handler had, so
+    // one engine is a wedged engine (FAILED_BUILDS_MAX, which is what bounds the release cycle now). The name is the
+    // one the deleted handler had, so
     // the harness that proved its body still proves it; the witness in front of it is what changed.
     private fun onEngineProcessGone(pkg: String) {
         // GUARDED LIKE THE SERVICE-CONNECTION CALLBACKS IT REPLACED (2026-12-24, invariant #27). It runs on the main
@@ -2845,9 +2830,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // had just been replaced and when the settings scan had just read the engine
     // through a fresh client. Nothing else could start the engine (the reader
     // speaks to us, not to it), so its languages stayed silent until this
-    // process died. `viaSystem`: an event says the engine can be reached (its
+    // process died. `viaSystem`: the event says the engine can be reached (its
     // package was installed, replaced or changed; the scan read it), so the
-    // restore is made now and the system brings the engine up. `quiet`: the
+    // restore is made now and the system brings the engine up. It is read by the
+    // restore's own log line, which says whether this one came from an event; its
+    // other half, the released instance, is gone (2026-12-27). `quiet`: the
     // wrapper stays at -1 while the restore is in flight, so no utterance waits
     // for a restore whose engine may still be mid-install (awaitEngineStarting
     // waits on 0 and 1 only).
@@ -2870,14 +2857,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // his phone with a released engine, no replacement, and Hindi silent: "not ready" at startup, three
         // refusals, zero constructions. His 1215 loop (sixteen restores, zero sounds) was a rebuild over a release
         // that never happened - the release is performed now, so the rebuild that follows it is the other half of
-        // the cure, not the defeat of it. See releasedEngineRefusesRebuild for what may still refuse, and why.
-        if (releasedEngineRefusesRebuild(pkg)) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + pkg + " (" + why + "): NOT restored -- a client" +
-                " has already been built on the engine instance the release let go of and that engine has ANSWERED" +
-                " since (it listed voices, or setLanguage returned SUCCESS): asking again would only cycle a" +
-                " connection that works")
-            return
-        }
+        // the cure, not the defeat of it. Nothing refuses it any more: the guard that could have went on 2026-12-27,
+        // and the bound on a cycle is the count at FAILED_BUILDS_MAX, not a refusal.
         // EVERY CLIENT GOES THROUGH THE SYSTEM (see restoreEngine). The two waits that used to stand here were
         // about our own keep-alive binding, and that binding is gone (2026-12-24); what is left is the
         // constructor's bind, which is the system's, and it is the one that starts the engine even where a
@@ -3024,10 +3005,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     // THE ONE WAY AN EVENT GIVES THE RESTORE BACK. While a restore is in flight
     // the event is remembered (restoreFailed answers it) instead of dropped.
-    // `viaSystem`: the event says the engine should be started now rather than
-    // after our keep-alive binding sees its process -- its package was
-    // installed, replaced or changed, or Easy Voice was just chosen in the
-    // system's TTS settings (see restoreEngine).
+    // `viaSystem`: the event says the engine should be started now rather than after our own binding sees its
+    // process -- its package was installed, replaced or changed, or Easy Voice was just chosen in the system's
+    // TTS settings (see restoreEngine). The keep-alive binding that sentence was written about went on 2026-12-24;
+    // what the flag still does is make the restore's own log line say so, and its other half, the released
+    // instance, is gone (2026-12-27).
     private fun rearmRestore(wrapper: EngineWrapper, why: String, viaSystem: Boolean = false) {
         wrapper.needRetryUsed = false
         // An event that says the engine can be reached again also unsays "its
@@ -3078,12 +3060,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     // An engine's package was installed, replaced or changed (the install is
     // over: the system sends these after it, AOSP InstallPackageHelper's post-
-    // install step). A live keep-alive binding reports the process itself; only
-    // a missing or dead one is made again. The restore it gives back goes through
-    // the system at once (rearmRestore, viaSystem): before 2026-11-11 it waited
-    // for that binding to connect, and a binding that never did -- parked while
-    // the package was frozen, or refused by the phone maker -- left the engine
-    // silent until this process died.
+    // install step). The restore it gives back goes through the system at once
+    // (rearmRestore): before 2026-11-11 it waited for our own binding to connect,
+    // and a binding that never did -- parked while the package was frozen, or
+    // refused by the phone maker -- left the engine silent until this process
+    // died. That binding was deleted on 2026-12-24, so the broadcast is now the
+    // only report there is.
     // AN ENGINE'S VOICE DATA WAS INSTALLED, SO EVERY CLIENT'S ANSWER MAY HAVE CHANGED (2026-12-23). The
     // broadcast carries no package name - it is sent by the engine's own data-install screen - so this is
     // deliberately every wrapper rather than one: a client that listed no voices now lists some, and a client
@@ -6758,10 +6740,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //     REASON_PACKAGE_REPLACED)), so a manifest receiver gets it and may
         //     start the service.
         // So the update itself is the event (AppUpdatedReceiver): the reader is
-        // recalled (a reader that already failed over comes back), and the
-        // service is started, so the reader's next connection finds this process
-        // and its engines already running instead of a cold start it can fail
-        // over during. Only when Easy Voice is the default engine.
+        // recalled (a reader that already failed over comes back). CORRECTED 2026-12-27: this said the service
+        // was started here too. It is not - recallWhenBound starts nothing when no instance exists, it leaves the
+        // reason for the next start - so what brings the process back is the reader's own connection, and the
+        // recall at the end of the startup walk (initFinished) is what tells it to look. Only when Easy Voice is
+        // the default engine.
         @JvmStatic fun afterAppUpdated(ctx: android.content.Context) {
             val app = ctx.applicationContext
             val default = try {
@@ -6791,12 +6774,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //     that is neither started nor bound down -- Google's service was
         //     destroyed mid-sentence, and re-created a moment later in the same
         //     process by our own bind. Google came out of that refusing Hindi.
-        // Recalling AFTER our own keep-alive binding to every engine a language
-        // uses is in place (onCreate's initAllEngines binds the first wave
-        // before it returns; onStartCommand always runs after onCreate) means
-        // TalkBack leaving Google takes away one binding of two: the service
-        // stays, TalkBack's request is only stopped (stopForApp). So the recall
-        // goes through the service's own start: onStartCommand does it.
+        // Recalling AFTER this process holds its engines is what keeps Google's service alive through the
+        // recall (onCreate's initAllEngines builds the first wave before it returns; onStartCommand always runs
+        // after onCreate). CORRECTED 2026-12-27: this used to say "our own keep-alive binding to every engine",
+        // and that binding is gone. What holds them now is our own CLIENTS - a TextToSpeech per engine, built by
+        // the walk - so TalkBack leaving Google still takes away one binding of two: the service stays, and
+        // TalkBack's request is only stopped (stopForApp). So the recall still goes through the service's own
+        // start: onStartCommand does it.
         // WHAT A LOG STARTS WITH WHEN IT IS SWITCHED ON (owner's log, 2026-11-25).
         // That log was switched on after the problem began, so it named neither
         // the build nor what any engine had answered: the one line that said why

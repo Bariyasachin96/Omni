@@ -2088,13 +2088,19 @@ own answers (onEngineProcessGone), the failed-build counter that marks an engine
 cannot answer, and the log line that says so. `invariants.sh` #39 checks the absence of the start, the bind and
 the ServiceConnection, and the presence of those three.
 
-**A wedged engine is still asked for a client (2026-12-24).** `releasedEngineRefusesRebuild` refuses only an engine
-that has ANSWERED since the release - a voice list, or a `setLanguage` SUCCESS, recorded on the wrapper as
-`answered` - because a cold engine is exactly the case where the rebuild is the ask, and cycling a connection that
-works is the only thing the guard is there to prevent. The owner's 1227 log is why: after the cold-engine fix spoke
+**A wedged engine is still asked for a client (2026-12-24), and the guard that refused it is gone (2026-12-27).**
+`releasedEngineRefusesRebuild` was to refuse only an engine that had ANSWERED since the release - a voice list, or a
+`setLanguage` SUCCESS, recorded on the wrapper as `answered` - because a cold engine is exactly the case where the
+rebuild is the ask. The owner's 1227 log is why the rule was rewritten that way: after the cold-engine fix spoke
 Hindi three times, Google went cold again, and the guard refused 21 restores over the next two minutes on a client
 that had listed 0 voices and refused every `setLanguage`, each refusal claiming the engine was "still answering".
-Three failed clients still mark the engine `wedged` and still log it; they no longer stop the ask.
+The rule never took effect: the guard's only marker, `releasedInstance`, was written nowhere in the tree, so it
+returned false on every call and its `answered` clause never ran in a build. It was deleted rather than re-armed,
+because a writer would re-arm the refusal path above and trade a known bound for an unknown one. What bounds the
+hazard it described is the count: every release increments `failedBuilds`, at `FAILED_BUILDS_MAX` the engine is
+marked `wedged` and `markUnavailable(WHY_WEDGED)` moves the language elsewhere, and a sound clears it. Bounded, not
+prevented - up to three torn sentences and then the move. Three failed clients still mark the engine `wedged` and
+still say so; they never stopped the ask, and now nothing else does either.
 
 Owner, 2026-12-03: *"update ke bad Google TTS Nahin bola ... ek hi bar Mein vah zero Dikhai Hi Na ... working zero
 Mein Aisa Hona Hi Nahin chahie"* -- and, the same day, Clear all on OnePlus leaving the phone silent.
@@ -3122,7 +3128,7 @@ no debounce and no window. And our own package cannot enter the engine path at a
 (`LangStore.engineFor`), the language list, the voice rows and every screen. Each of those ends in a call the engine
 itself answers, and the answer is what the app acts on -- `EngineWrapper.answered`: a voice list, or a
 `setLanguage` SUCCESS. The decisions that KEEP, RELEASE or RESTORE a client are the ones that could get this wrong, and
-they are a closed set: `restoreEngineMain`, `releaseHeldEngine`, `releasedEngineRefusesRebuild`, `clientIsDead`,
+they are a closed set: `restoreEngineMain`, `releaseHeldEngine`, `clientIsDead`,
 `setLanguageFailed`, `setVoiceFailed`, `clientListsNoVoices`, `speakRefused`, `onEngineProcessGone`,
 `recoverEngineNotReadyMain`, `afterStartupFailure`. Not one of them may mention any of the lists.
 `invariants.sh` #60 enforces exactly that, and `tools/check/selftest.sh` breaks it on purpose to prove the check fires.

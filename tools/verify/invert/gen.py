@@ -61,8 +61,7 @@ body = "\n".join(fun(n) for n in FUNS)
 # what follows it, so the release is the real function and the driver carries the four things it touches: the
 # started set, the component map, the binding map and stopService. invert and prefetch keep a stand-in because
 # their scenarios end where this one begins.
-body = body + "\n" + fun("releaseHeldEngine") + "\n" + fun("releasedEngineRefusesRebuild")
-body = body + "\n" + 'private val releasedInstance = java.util.concurrent.ConcurrentHashMap<String, Any>()'
+body = body + "\n" + fun("releaseHeldEngine")
 body = body.replace("stopService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(component))", "stopService(pkg)")
 
 # THE PLATFORM VOICE NAME, AS THE OTHER HARNESSES DO IT (2026-12-24): the lifted voicesOf is typed
@@ -104,16 +103,12 @@ body += "\n" + sites
 # Negatives: each puts back one piece of the old behaviour, or breaks one piece
 # of the new; a scenario must then FAIL.
 NEGS = {
-    # the release fires again on the same engine (2026-12-24): S31b must fail
-    # the release trusts the flag instead of performing itself (2026-12-24): S31b must fail
-    # the guard refuses every rebuild again, which is the other half of the cure and the 21 refusals in his 1227
-    # log (2026-12-24): S31b's first ask and S32 must fail
-    "refusesalways": [("        if (!wrapper.newClientAfterRelease) return false\n        return wrapper.answered",
-                       "        return true")],
+    # THE GUARD'S TWO NEGATIVES WENT WITH THE GUARD (2026-12-27). `refusesalways` and `noreopen` broke a function
+    # that is no longer in the tree and a line the release no longer has, so they mutated nothing and could not
+    # fail; a negative that cannot fail is not a negative. The release still has one, below, and it is the one that
+    # matters for what replaced the guard: the count.
     # the release leaves a shut client on the wrapper and the language speaks into it: S32 must fail
     "noclientreset": [("            w.tts = null; w.forgetClientState(); w.state = -1\n", "")],
-    # a second release does not re-open the rebuild question: S32 must fail
-    "noreopen": [("            w.newClientAfterRelease = false\n", "")],
 
     # every failure moves the setting again (the code before 2026-11-12)
     "always": [("!walkPending(rawPkg) && rawPkg.isNotEmpty() && isSameEnginePkg(LangStore.engineFor(lang, modeInt), rawPkg) &&\n            failureIsLasting(rawPkg, kind)",
