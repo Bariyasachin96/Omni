@@ -55,21 +55,56 @@ class PortWiringTest {
         "A longer sentence, read out in full, so that the engine has something to be in the middle of when a " +
             "stop arrives: it should still be speaking this one several seconds after it begins."
 
-    // Speak, and stop from inside the client's own onDone - the post-answer window, while the app is still inside
-    // onSynthesizeText. Returns whether that utterance reached an end at all.
-    private fun speakThenStopOnDone(tts: TextToSpeech, text: String, id: String): Boolean {
+    // Speak, and stop from the TEST THREAD while the app is still inside the utterance - the one point the test can
+    // reach and control (2026-12-27, port wiring #136-#138). This used to stop from the client's own onDone, which is
+    // the post-answer window: whether the platform still holds the request there is a few milliseconds of its own
+    // dispatch, and #137 and #138 measured it dropping the stop outright - the app's log carries no "onStop calling!!!"
+    // at all and the guard line is never written. That made the test report the platform's timing as the app's
+    // behaviour, and a correct app went red twice. Waiting for the app's OWN "Speak:" line for this utterance puts the
+    // stop inside the utterance, where the app must see it; the count starts from a mark taken before this speak, so
+    // the control utterance's "Speak:" line cannot satisfy the wait (that was #132's defect).
+    // Returns how it ended and how long after the stop: "stop after N ms" (the app answered the stop), "done after N
+    // ms", "error:<code> after N ms", "no-end", or "no-speak-line(<how>)" when the app never spoke it at all.
+    // "DONE" HERE IS A RED BY CONSTRUCTION, AND IT NEEDS NO THRESHOLD (2026-12-27, main's reading, so nobody later
+    // adds one to quiet it). The stop is issued within 25 ms of the app's own "Speak:" line for a 183-character text
+    // that takes seconds to speak - #137 measured this one at 10.3 s - so nothing can have finished it in that window.
+    // "done" therefore cannot mean "it finished before the stop arrived": it means the app ignored a live stop or
+    // answered the wrong request, which is a defect in the app. N stays in the message only so whoever reads the red
+    // can see which of the two it was; it is not a tolerance and there is no value of it that makes this pass.
+    private fun speakThenStopWhileSpeaking(tts: TextToSpeech, text: String, id: String): String {
+        val speaksBefore = countOf("Speak:")
+        val ended = java.util.concurrent.atomic.AtomicReference("no-end")
+        var endedAt = 0L
+        var stopAt = 0L
         val done = CountDownLatch(1)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) {
-                if (utteranceId == id) { tts.stop(); done.countDown() }
+                if (utteranceId == id) { endedAt = System.currentTimeMillis(); ended.compareAndSet("no-end", "done"); done.countDown() }
             }
-            override fun onStop(utteranceId: String?, interrupted: Boolean) { if (utteranceId == id) done.countDown() }
-            @Deprecated("the platform's own signature") override fun onError(utteranceId: String?) { if (utteranceId == id) done.countDown() }
-            @Deprecated("the platform's own signature") override fun onError(utteranceId: String?, errorCode: Int) { if (utteranceId == id) done.countDown() }
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                if (utteranceId == id) { endedAt = System.currentTimeMillis(); ended.compareAndSet("no-end", "stop"); done.countDown() }
+            }
+            @Deprecated("the platform's own signature") override fun onError(utteranceId: String?) {
+                if (utteranceId == id) { endedAt = System.currentTimeMillis(); ended.compareAndSet("no-end", "error:unknown"); done.countDown() }
+            }
+            @Deprecated("the platform's own signature") override fun onError(utteranceId: String?, errorCode: Int) {
+                if (utteranceId == id) { endedAt = System.currentTimeMillis(); ended.compareAndSet("no-end", "error:" + errorCode); done.countDown() }
+            }
         })
         tts.speak(text, TextToSpeech.QUEUE_ADD, null, id)
-        return done.await(30, TimeUnit.SECONDS)
+        // 25 ms polling: #131 measured this line within 25 ms of the speak on all three probed texts, and the text
+        // here is the 183-character one, which takes seconds to speak, so the stop lands with the engine still working.
+        val deadline = System.currentTimeMillis() + 10_000L
+        while (System.currentTimeMillis() < deadline && countOf("Speak:") <= speaksBefore && done.count != 0L) {
+            Thread.sleep(25)
+        }
+        val reachedSpeak = countOf("Speak:") > speaksBefore
+        if (reachedSpeak) { stopAt = System.currentTimeMillis(); tts.stop() }
+        if (!done.await(20, TimeUnit.SECONDS)) return "no-end"
+        val how = ended.get()
+        if (!reachedSpeak) return "no-speak-line(" + how + ")"
+        return how + " after " + (endedAt - stopAt) + " ms"
     }
 
     private fun client(): TextToSpeech {
@@ -305,29 +340,26 @@ class PortWiringTest {
                     "differential numbers (88372 -> 88996, P2 86 -> 4243) and by the owner's phone, not by this run.",
                 false)
         }
-        // THE FIRST UTTERANCE IS STOPPED WHILE IT IS STILL SPEAKING (2026-12-27, port-wiring #131). The line this test
-        // asserts on is written at an utterance's FIRST chunk when an onStop() has arrived since the last utterance
-        // ended - stoppedBeforeStart = stopsSeen != stopsAtLastEnd - so a stop only counts if the platform delivers it.
-        // AOSP's stopForApp drops one when nothing is current, which is why four runs were red with zero "onStop
-        // calling" lines. #131 measured instead of guessing: all three probed texts reached the app's "Speak:" line
-        // within 25 ms and every one of them took an onStop (+1 "onStop calling") when the stop was issued the moment
-        // that line appeared. This uses the longest of the three (183 characters), so the stop lands with the engine
-        // still working rather than on a sentence already answered.
-        // COUNTED FROM BEFORE THIS UTTERANCE, NOT FROM ZERO (2026-12-27, port-wiring #132). #132 waited for "a Speak:
-        // line" and the control utterance had already written one, so the wait returned at once, the stop was issued
-        // before the first utterance had said anything, and the run proved nothing: its log has two Speak lines - the
-        // control's 5 chars and the 17-char utterance after the stop - and the 183-char text was never spoken at all.
+        // THE FIRST UTTERANCE IS STOPPED WHILE IT IS STILL SPEAKING, AND THE TEST DRIVES THAT (2026-12-27, port
+        // wiring #136-#138). What this test asserts now, in its own words: a stop the client issues while the app is
+        // inside an utterance is ANSWERED by the app, and the next utterance on the same client is still spoken.
+        // It no longer asserts the "a late stop of the utterance before" line. That line needs a stop issued after the
+        // app has answered but before the platform returns from play() - #136 caught it inside that window, #137 and
+        // #138 did not, on the same test bytes - so it measures the platform's dispatch, not the app's behaviour, and
+        // asserting it made a correct app red twice (:345 and :362 passed in both red runs; only the line was missing).
+        // It is printed below as an observation instead, because it is the evidence for what the platform did with a
+        // post-answer stop, and that is what the platform audit is reading.
         val callsBefore = portCalls()
-        // THE STOP IS ISSUED FROM THE CLIENT'S onDone, NOT AFTER IT (2026-12-27, port wiring #133). #133 measured the
-        // mid-flight shape and the guard was right to stay silent: our onStop ran (the platform delivered it, "onStop
-        // calling!!!" at 03:55:26.788), the utterance answered "no-op the client stopped us", and a stop that lands
-        // during an utterance is that utterance's - the boundary is recorded only when the client did not stop us, so
-        // the next utterance read stoppedBeforeStart false. The line's own words are "the utterance before", so the
-        // stop has to arrive after that utterance ANSWERED. Issued from the test thread after onDone returns, it
-        // arrives after onSynthesizeText has returned and AOSP's stopForApp finds nothing current (#128: zero onStop
-        // lines). So it is issued inside the client's own onDone, which runs on the answer's dispatch while the app is
-        // still inside onSynthesizeText: the one window where a stop is both delivered to us and not this utterance's.
-        val spokeAtOnce = speakThenStopOnDone(tts, PROBE_TEXT, "port-wiring-gap-1")
+        val ended = speakThenStopWhileSpeaking(tts, PROBE_TEXT, "port-wiring-gap-1")
+        if (ended.startsWith("no-speak-line")) {
+            tts.shutdown()
+            org.junit.Assume.assumeTrue(
+                "THE STOP WAS NOT EXERCISED ON THIS DEVICE: the probe utterance " + ended + ", so the app never wrote " +
+                    "its own \"Speak:\" line for it and there was no utterance to stop. The drop fix is proven by " +
+                    "invariant #30, by speakpipe's differential numbers (88372 -> 88996, P2 86 -> 4243) and by the " +
+                    "owner's phone, not by this run.",
+                false)
+        }
         // THE STOP AND THE NEXT SPEAK ARE ONE CLIENT, ONE AFTER THE OTHER (2026-12-25, run 51797512512). This
         // used to shut the client down, sleep 14 ms and bind a NEW client - and binding is a service
         // connection, tens to hundreds of milliseconds, so the stop was delivered and cleared long before the
@@ -344,20 +376,26 @@ class PortWiringTest {
         assertTrue("the utterance after a client's shutdown reached no end at all: no onStart, no onDone, no onStop " +
             "and no onError for port-wiring-gap-2, so the stop that landed between utterances swallowed it",
             spokenAfter)
-        // THIS ASSERTION IS RED ON THIS BRANCH, AND THE RED IS LEGITIMATE - IT IS THE TEST THAT IS WRONG (2026-12-27,
-        // main's instruction, so the next reader does not do the obvious wrong thing). AOSP's stopForApp drops a stop
-        // when mCurrentSpeechItem is null, because the item is current only for the duration of play(), and play()
-        // returns right after the app answers. So for a stop issued AFTER the answer - which is what the lines above
-        // do, and what run 52001836446 measured: zero "onStop calling!!!" lines, and the next utterance's Speak line
-        // landing 16 ms BEFORE the previous utterance's finish line - our onStop may never run at all, and no client
-        // can rely on it. The fix is the test waiting for the utterance to be CURRENT before it stops (the app's own
-        // "Speak:" line for the id), not a weaker assertion here and not a change in the app.
+        // THE ASSERTIONS, AND WHAT EACH ONE IS A STATEMENT ABOUT (2026-12-27, port wiring #136-#138). The utterance
+        // must have ended, and it must have ended BY THE STOP. There is no tolerance in the second one: the stop is
+        // issued within 25 ms of the "Speak:" line for a text that takes seconds, so an utterance that COMPLETED after
+        // the stop reached a live request and was not stopped - an app defect, not a fast device. The message carries
+        // the actual ending and the milliseconds so the red says which.
         assertTrue("the utterance this test stops never reached an end: no onDone, no onStop and no onError for " +
-            "port-wiring-gap-1, so the stop had nothing to land on and this run proves nothing about the guard",
-            spokeAtOnce)
-        assertTrue("the stop between utterances was not answered by the callback: the log has no " +
-            "\"a late stop of the utterance before: this one is spoken\" line",
-            log.contains("a late stop of the utterance before: this one is spoken"))
+            "port-wiring-gap-1, so the stop had nothing to land on and this run proves nothing",
+            ended != "no-end")
+        assertTrue("the stop was issued while the probe was still speaking and the app never answered it: the " +
+            "utterance ended by \"" + ended + "\" instead of being stopped, so a stop the client issued was lost",
+            ended.startsWith("stop "))
+        // THE POST-ANSWER WINDOW, PRINTED AND NOT ASSERTED. A stop issued after the app has answered is the platform's
+        // to drop: AOSP's stopForApp stops only a non-null mCurrentSpeechItem, and play() returns right after the app
+        // answers. Whether the guard line appears is therefore a fact about the platform's dispatch, and it goes in the
+        // log the artifact carries rather than into an assertion that would red on the platform's timing.
+        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
+            "PortWiringTest: the probe ended by " + ended + "; \"onStop calling\" lines=" + countOf("onStop calling") +
+                "; the post-answer guard line is " + (if (log.contains(LATE_STOP)) "present" else "absent") +
+                " (the platform's to deliver, not the app's to guarantee)"
+        }
         assertTrue("the utterance after the stop was dropped, not spoken: the log says \"stopped before it began\"",
             !log.contains("stopped before it began"))
         // THE READ AFTER THE STOP, NOT THE READ BEFORE IT (2026-12-25). This asserted "PORT processDirect
