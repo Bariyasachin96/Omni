@@ -627,7 +627,7 @@ object PiperEngine {
         if (espeakReady) return true
         val dir = espeakDir(ctx)
         val stamp = File(dir, "version")
-        val wanted = ctx.assets.open(DATA_VERSION_ASSET).use { it.readBytes().decodeToString().trim() }
+        val wanted = ctx.assets.open(DATA_VERSION_ASSET).use { it.readText().trim() }
         if (!tablesHere(dir) || !stamp.isFile || stamp.readText().trim() != wanted) {
             dir.mkdirs()
             unpackCore(ctx, dir)
@@ -828,7 +828,7 @@ object PiperEngine {
     // already on the phone with those bytes is not fetched again. This is the half that talks
     // to the network, so it is the half that runs off eSpeak NG's thread.
     private fun fetchLanguage(ctx: Context, dir: File, one: LanguageData, cat: Catalog): Setup? {
-        val version = ctx.assets.open(DATA_VERSION_ASSET).use { it.readBytes().decodeToString().trim() }
+        val version = ctx.assets.open(DATA_VERSION_ASSET).use { it.readText().trim() }
         val base = dir.canonicalPath + File.separator
         val sources = File(dir, "dictsource")
         try {
