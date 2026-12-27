@@ -173,6 +173,30 @@ echo "::notice::$cells"
   echo '```'
 } >> "$summary"
 
+# WAS THE APP EVER ASKED TO SPEAK AT ALL (2026-12-27, run 52101598635). Seven of twelve levels went red on one
+# assertion - t4e's file client told null, no onStart, no onDone, no onError - and the two causes need opposite
+# fixes: the app was handed the request and left the client unanswered (the app's), or the request never reached
+# the app (the test's). The summary above cannot answer that: it prints the LAST SIXTY lines of the engine log,
+# and test order is not source order, so those lines belong to whichever test ran last rather than to the one
+# that failed. The app logs one line at the entry of onSynthesizeText (EasyVoiceTtsService.kt:4548) under the
+# EasyVoice tag, and the whole log is already on disk at logcat-api$api.txt - so this reads THAT, counts the
+# entry lines, and prints them. Zero means no synthesis request reached the app's own entry point on this level.
+entry_lines=$(grep -ac 'onSynthesizeText entry' "logcat-api$api.txt" 2>/dev/null || true)
+entry_lines=${entry_lines:-0}
+{
+  echo "### API $api: was the app asked to speak"
+  echo '```'
+  echo "onSynthesizeText entry lines in the whole log: $entry_lines"
+  if [ "$entry_lines" = "0" ]; then
+    echo "ZERO: no synthesis request reached the app's entry point on this level, so a client left"
+    echo "with no answer here was never handed to the app. Look at the test that asked, not at the"
+    echo "service's early returns."
+  else
+    grep -a 'onSynthesizeText entry' "logcat-api$api.txt" | tail -6
+  fi
+  echo '```'
+} >> "$summary"
+
 # AND THE ABSENCE OF THE FETCH, NAMED - THE PART OF IT THAT IS THE STAGING'S BUSINESS (2026-12-26).
 # The app logs one INFO line per eSpeak file it actually downloads ("espeak fetch <name> for <url>").
 # THE LANGUAGE FILE (espeak-ng-data/lang/...) IS THE ONE THAT MATTERS: if it is fetched, the staging did not
