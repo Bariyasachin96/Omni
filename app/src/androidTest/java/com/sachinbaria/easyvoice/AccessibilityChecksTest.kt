@@ -669,7 +669,12 @@ class AccessibilityChecksTest {
                     // layoutInput.style is good for. The floor is WholeWordsAutoSize's own 6sp.
                     ", ceiling " + l0[0].layoutInput.style.fontSize.value + "sp]"
             }
-            android.util.Log.i("EVTABS", "tab label sizes at " + where + densityLine + ": " + chosen.joinToString(", "))
+            // UNDER THE APP'S OWN TAG, WITH THE PREFIX KEPT (2026-12-27). Invariant #14 allows exactly one tag in this
+            // tree, EasyVoiceLogger.TAG (or AutoTTS's "TTS"), and the app now prints its picked sizes under that same
+            // tag with an "EVTABS" prefix in the message. Two tags existing so a workflow could filter one of them was
+            // the alternative; one tag and a grep is easier to keep true.
+            android.util.Log.i(EasyVoiceLogger.TAG,
+                "EVTABS tab label sizes at " + where + densityLine + ": " + chosen.joinToString(", "))
         }
     }
 

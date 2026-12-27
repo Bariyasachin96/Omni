@@ -1170,7 +1170,7 @@ jobs:
             #
             # ONE TAG, NOT A DUMP: this log is where every other diagnosis in the repo lands, and a general logcat
             # would bury it. EVTABS is the only tag this reads.
-            bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=com.sachinbaria.easyvoice.PortWiringTest ; ev=$?; echo "### EVTABS: the size each settings tab label was laid out at"; adb logcat -d -s 'EVTABS:*' 2>/dev/null || true; exit $ev
+            bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=com.sachinbaria.easyvoice.PortWiringTest ; ev=$?; echo "### EVTABS: the size each settings tab label was laid out at"; adb logcat -d -s 'EasyVoice:*' 2>/dev/null | grep -E 'EVTABS|auto-size picked' || true; exit $ev
 
       # Uploaded on failure too -- the HTML report names the exact node and the
       # exact check, which is the only way to fix a failure you cannot reproduce

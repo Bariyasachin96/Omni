@@ -720,6 +720,29 @@ private data class WholeWordsAutoSize(
         }
         current = floor((low - smallest) / step) * step + smallest
         if (current + step <= largest && fits(constraints, text, (current + step).toSp())) current += step
+        // THE SIZE THIS SEARCH PICKED, SAID BY THE CODE THAT PICKED IT (2026-12-27). Three attempts to read this out
+        // of Compose all failed: layoutInput.style.fontSize is the CEILING handed in, TextLayoutResult does not
+        // expose the choice, and a test-side derivation off the line box measured the line height instead. The
+        // question it exists for is the floor: at a large font scale a width-bound word can force the search down to
+        // minFontSize, and below that the word is cut rather than shrunk. Whether the 10sp floor binds at 1.3x was
+        // arithmetic nobody had measured, so this prints the number and whether it landed ON the floor.
+        //
+        // THE TAG IS EasyVoiceLogger.TAG AND THE PREFIX IS IN THE MESSAGE, which reads backwards until you know why
+        // (invariant #14): every log call in this tree must use EasyVoiceLogger.TAG or AutoTTS's "TTS", because a
+        // stray tag literal once shipped the string "TAG" into the log file the owner attaches when reporting a
+        // problem. The first version of this line used a tag of its own so a workflow could filter it, and #14
+        // failed the build in ten seconds - correctly. So the app keeps ONE tag, the message carries "EVTABS" so it
+        // is findable, and the workflow greps for it. If you are here because the prefix and the tag disagree: that
+        // is the reason.
+        //
+        // QUIET IN RELEASE, ON PURPOSE: BuildConfig.DEBUG. buildConfig is enabled for this module (app/build.gradle.kts
+        // :297) and BuildConfig is already read across the app, so the gate cannot fail the build - and every CI job
+        // that runs these labels builds the debug variant, which is the only place this is read.
+        if (BuildConfig.DEBUG) {
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "EVTABS auto-size picked " + current.toSp().value + "sp (" +
+                current + "px) for \"" + text.text + "\" in " + constraints.maxWidth + "px, floor " +
+                minFontSize.value + "sp" + (if (current <= smallest + 0.01f) " AT THE FLOOR" else ""))
+        }
         return current.toSp()
     }
 
