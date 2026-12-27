@@ -112,7 +112,7 @@ echo "2/3  the port (kotlinc)"
 # THE COMPILE'S OWN STATUS DECIDES: no pipe that could swallow it, no -nowarn that would hide the tree.
 # The stubs and shims are oldnewreplay's, by path, because it compiles the same port and one copy of
 # "what the app's declarations look like" is better than two that can drift apart.
-"$KOTLINC" -jdk-home "$JH" -include-runtime -d "$WORK/port.jar" \
+"$KOTLINC" -cp "${EV_APP_CP:-.}" -jdk-home "$JH" -include-runtime -d "$WORK/port.jar" \
     "$ROOT/tools/verify/androidstub/SuppressLint.kt" \
     "$APP/UnicodeTables.kt" "$APP/UnicodeData.kt" "$APP/MixChunker.kt" "$APP/Segmenter.kt" "$APP/DecisionSets.kt" "$APP/SegmenterRules.kt" \
     "$APP/SmartNumberKeywords.kt" "$APP/FancyFold.kt" "$APP/Families.kt" "$APP/FamiliesData.kt" \

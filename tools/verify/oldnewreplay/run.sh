@@ -49,7 +49,7 @@ SRCS=$(python3 "$ROOT/tools/verify/latency/sources.py" "$CPP" | grep -v tts_engi
 g++ -shared -fPIC -O1 -std=c++17 -w -Wno-narrowing $INC -o "$WORK/libcld2bridge.so" $SRCS || { echo "the CLD2 bridge did not build"; exit 1; }
 
 echo "2/3  the port (kotlinc)"
-"$KOTLINC" -jdk-home "$JH" -include-runtime -d "$WORK/port.jar" \
+"$KOTLINC" -cp "${EV_APP_CP:-.}" -jdk-home "$JH" -include-runtime -d "$WORK/port.jar" \
     "$ROOT/tools/verify/androidstub/SuppressLint.kt" \
     "$APP/UnicodeTables.kt" "$APP/UnicodeData.kt" "$APP/MixChunker.kt" "$APP/Segmenter.kt" "$APP/DecisionSets.kt" "$APP/SegmenterRules.kt" \
     "$APP/SmartNumberKeywords.kt" "$APP/FancyFold.kt" "$APP/Families.kt" "$APP/FamiliesData.kt" \

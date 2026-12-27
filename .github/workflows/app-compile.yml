@@ -246,6 +246,43 @@ jobs:
             :sender:compileDebugUnitTestKotlin \
             --console=plain
 
+      # THE APP'S RESOLVED CLASSPATH, FOR THE JOBS THAT HAVE NO ANDROID SDK (2026-12-27). tools/check/classpath.init.gradle.kts
+      # asks Gradle for :app's debugCompileClasspath, AARs already unpacked to their classes jars, and writes every
+      # resolved file to a path. tools/ci/app-classpath.sh then COPIES those jars into tools/.cache/app-cp and rewrites
+      # the file to name the copies -- because the paths Gradle writes live in its own caches and the harness jobs have
+      # neither Gradle nor the SDK, so a file copied there verbatim would name jars that are not on that machine.
+      #
+      # WHY THIS JOB AND NOT build.yml: this one has the SDK, Gradle and a warm dependency store, and it runs on every
+      # push to every branch -- so the harness jobs' copy is refreshed on the commit that changes the graph, rather than
+      # when somebody dispatches a release build. What it costs is one Gradle configuration run against a graph the step
+      # above has already resolved.
+      #
+      # IT DOES NOT FAIL THE COMPILE GATE. A classpath that could not be staged leaves the harness jobs with the jars
+      # each harness names, which is exactly today's behaviour and is announced by tools/ci/app-classpath.sh check on
+      # that run; failing here would turn a cache-refresh problem into a red on an unrelated commit.
+      - name: The app's resolved classpath, staged where a job without the SDK can use it
+        id: app-classpath
+        timeout-minutes: 10
+        continue-on-error: true
+        run: |
+          bash tools/ci/gradle-retry.sh --console=plain \
+            -I tools/check/classpath.init.gradle.kts \
+            -PevOut="$RUNNER_TEMP/ev-classpath.txt" \
+            :app:evClasspath
+          bash tools/ci/app-classpath.sh stage "$RUNNER_TEMP/ev-classpath.txt"
+      # ONLY WHEN SOMETHING WAS STAGED: actions/cache fails outright when a path it was given does not exist, which
+      # would turn "the classpath could not be produced" -- the case the step above is allowed to survive -- into a red
+      # on this step instead.
+      - name: Keep the staged classpath for the harness jobs
+        if: steps.app-classpath.outcome == 'success'
+        uses: actions/cache@v4
+        with:
+          path: |
+            tools/.cache/app-cp
+            tools/.cache/androidx-classpath.txt
+            tools/.cache/androidx-classpath.key
+          key: app-classpath-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'app/build.gradle.kts') }}
+
       # SAY WHY THIS WENT RED, IN AN ANNOTATION (2026-12-23). Run 51289226025 failed in two and a half minutes
       # and the job published exactly two annotations: "Process completed with exit code 1" and "gradlew failed
       # for a real reason -- not retrying". The compiler's own line was in /tmp/ev-gradle.log, and that log needs

@@ -59,6 +59,27 @@
 set -uo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT" || exit 2
+
+# THE APP'S REAL CLASSPATH, FOR EVERY HARNESS THAT COMPILES APP CODE (2026-12-27). A harness that names third-party
+# jars by hand compiles app code against a SMALLER classpath than the one the app really builds with, so every
+# dependency the app takes breaks it with "unresolved reference" until somebody adds a jar by hand -- okio in piper was
+# the third time in one day.
+# SO THE HARNESSES PREFER THE FILE AND KEEP THEIR NAMED JARS AS THE FALLBACK. When tools/ci/app-classpath.sh check
+# passes, EV_APP_CP is prepended to each harness's own -cp and anything the app resolves resolves here too. When it does
+# not -- a person's box with no Gradle build, a runner that has never staged one, a set written for other library
+# versions -- EV_APP_CP is empty, the named jars are exactly what they were, and every harness behaves as it did before
+# this block existed. It is PREPENDED and never a replacement, because a harness's jars are not all app dependencies:
+# onnxruntime's desktop jar and org.json stand in for what the phone already has.
+#
+# NOTHING HERE CAN PRODUCE IT: that needs Gradle, AGP and the Android SDK. tools/ci/app-classpath.sh stages what the
+# "App compiles" job resolves, the harness jobs restore those jars from their own cache, and check is what decides
+# whether the copy in hand belongs to THIS tree. It is loud on failure on purpose -- see that script's header -- because
+# a run that fell back must not read as a run that used the real classpath.
+EV_APP_CP=""
+if bash tools/ci/app-classpath.sh check; then
+  EV_APP_CP=$(bash tools/ci/app-classpath.sh value)
+fi
+export EV_APP_CP
 # THE WHOLE LAYER RUNS, NOT TWO OF IT (2026-12-24). Until today this default was "persist voicenow": two of
 # seventy-four harnesses executed their assertions on a push and the other seventy-two were only compiled, which
 # made the harness layer a gate that reported a state it was not in. The list below is the measured one - every

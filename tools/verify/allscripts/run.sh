@@ -150,7 +150,7 @@ echo "2/4  the port and the reference half (kotlinc): Probe.kt, Check.kt, and th
 # only stand-in is shim/android/os/Build.kt, and androidx.collection's LruCache is the real jar
 # (libjar.sh), at the version the APK ships.
 . "$ROOT/tools/verify/libjar.sh"; COLL=$(lib_collection)
-"$KOTLINC" -jvm-target 17 -cp "$COLL" -include-runtime -d "$WORK/allscripts.jar" \
+"$KOTLINC" -jvm-target 17 -cp "${EV_APP_CP:-}$COLL" -include-runtime -d "$WORK/allscripts.jar" \
     "$ROOT/tools/verify/androidstub/SuppressLint.kt" \
     "$HERE/shim/android/os/Build.kt" \
     "$APP/UnicodeTables.kt" "$APP/UnicodeData.kt" "$APP/MixChunker.kt" "$APP/Segmenter.kt" "$APP/DecisionSets.kt" \

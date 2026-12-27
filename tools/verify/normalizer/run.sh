@@ -81,7 +81,7 @@ cp "$HERE/ref/Sweep.java" "$WORK/ref/"
 
 echo "3/4  building ours (kotlinc), from the current tree"
 [ -x "$KOTLINC" ] || { echo "normalizer: kotlinc is not installed: $KOTLINC (tools/bootstrap.sh --harness-tools puts it there)" >&2; stopped kotlinc-missing; }
-"$KOTLINC" -nowarn -jvm-target 17 "$HERE/Driver.kt" "$APP/FancyFold.kt" "$APP/UnicodeData.kt" \
+"$KOTLINC" -cp "${EV_APP_CP:-.}" -nowarn -jvm-target 17 "$HERE/Driver.kt" "$APP/FancyFold.kt" "$APP/UnicodeData.kt" \
     -include-runtime -d "$WORK/ours.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
 [ -s "$WORK/ours.jar" ] || stopped ours-build
 

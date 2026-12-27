@@ -29,7 +29,7 @@ echo "2/2  the engine (kotlinc)"
 # backslash-continued command ENDS the command, which is how the first attempt at this fix silently dropped every
 # file after it and reported CharactersData as unresolved instead.
 . "$ROOT/tools/verify/libjar.sh"; ICU=$(lib_icu)
-"$KOTLINC" -Werror -jdk-home "${JH:-$JAVA_HOME}" -classpath "$ICU" -include-runtime -d "$WORK/selfcheck.jar" \
+"$KOTLINC" -Werror -jdk-home "${JH:-$JAVA_HOME}" -classpath "${EV_APP_CP:-}$ICU" -include-runtime -d "$WORK/selfcheck.jar" \
     "$ROOT/tools/verify/androidstub/SuppressLint.kt" \
     "$ROOT/tools/verify/androidstub/android/icu/lang/UScript.kt" \
     "$APP/UnicodeData.kt" "$APP/Spans.kt" "$APP/MixChunker.kt" "$APP/Segmenter.kt" "$APP/DecisionSets.kt" \

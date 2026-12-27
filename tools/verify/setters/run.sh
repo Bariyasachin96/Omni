@@ -90,7 +90,7 @@ if [ "${EV_NEG:-0}" = 1 ]; then
 else
   APPSRC="$APP/EngineSettings.kt"
 fi
-"$KOTLINC" -Werror -include-runtime -d "$WORK/dump.jar" \
+"$KOTLINC" -cp "${EV_APP_CP:-.}" -Werror -include-runtime -d "$WORK/dump.jar" \
     "$APPSRC" "$APP/ScriptHints.kt" "$APP/HintTables.kt" "$APP/Detectors.kt" "$APP/Cld2Bridge.kt" \
     "$ROOT/tools/verify/androidstub/SuppressLint.kt" "$HERE/kotlin/Dump.kt"
 # EVERYTHING IS BUILT AT THIS POINT - throwcheck, the core's objects, the dump binary and the port's jar - so this

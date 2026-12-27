@@ -138,7 +138,7 @@ APP="$ROOT/app/src/main/java/com/sachinbaria/easyvoice"
 # SelectCheck is compiled HERE and not later, so that tools/ci/harness-compile.sh
 # builds it: it was written on 2026-12-25 and then never compiled or run by
 # anything, which is a half of this gate that did not exist.
-"$KOTLINC" $KOTLINC_ARGS -include-runtime -d "$WORK/familyselect.jar" \
+"$KOTLINC" -cp "${EV_APP_CP:-.}" $KOTLINC_ARGS -include-runtime -d "$WORK/familyselect.jar" \
     "$APP/FamiliesData.kt" "$APP/Families.kt" "$APP/FamilySelection.kt" \
     "$HERE/SelectCheck.kt" "$HERE/FilteredCheck.kt" > "$WORK/kotlinc.log" 2>&1 \
     || { cat "$WORK/kotlinc.log"; die "the port half did not compile"; }

@@ -120,7 +120,7 @@ fi
 # NOTHING MAY BE COMMENTED INSIDE THIS LIST: a '#' line inside a backslash-continued
 # command ends the command, and every file after it is silently dropped
 # (docs/harness-review.md, "A note about a list must never live inside the list").
-"$KOTLINC" -jdk-home "$JH" -include-runtime -d "$WORK/latency.jar" \
+"$KOTLINC" -cp "${EV_APP_CP:-.}" -jdk-home "$JH" -include-runtime -d "$WORK/latency.jar" \
     "$ROOT/tools/verify/androidstub/SuppressLint.kt" \
     "$APP/UnicodeTables.kt" "$APP/UnicodeData.kt" "$APP/MixChunker.kt" "$APP/Segmenter.kt" "$APP/DecisionSets.kt" "$APP/SegmenterRules.kt" \
     "$APP/SmartNumberKeywords.kt" "$APP/FancyFold.kt" "$APP/Families.kt" "$APP/FamiliesData.kt" \

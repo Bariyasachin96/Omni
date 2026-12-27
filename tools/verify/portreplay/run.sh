@@ -55,7 +55,7 @@ echo "1/2  compiling the port's window (kotlinc)"
 # (51720967115): ULongArray is still experimental, kotlinc only warns about it,
 # and the app's own -Werror made it fatal. A harness that silences warnings
 # cannot report the tree it compiled.
-"$KOTLINC" -Werror -include-runtime -d "$WORK/port.jar" \
+"$KOTLINC" -cp "${EV_APP_CP:-.}" -Werror -include-runtime -d "$WORK/port.jar" \
     "$ROOT/tools/verify/androidstub/SuppressLint.kt" \
     "$APP/UnicodeData.kt" \
     "$SPANS" \

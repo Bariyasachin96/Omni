@@ -54,3 +54,14 @@ lib_icu() {
   fi
   echo "$f"
 }
+
+# THE APP'S REAL CLASSPATH AS A FUNCTION, for a harness that wants it without going through EV_APP_CP: prints the
+# Gradle-written file's entries as one classpath string, or nothing when Gradle has not written one. Read the comment
+# on the block in tools/ci/harness-compile.sh for why the harnesses prefer this file over the jars they name.
+app_classpath() {
+  local root
+  root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+  # tools/ci/app-classpath.sh owns the decision (present, written for this dependency set, every jar on this machine);
+  # this is the same answer for a harness that wants it in a variable rather than through EV_APP_CP.
+  bash "$root/tools/ci/app-classpath.sh" value 2> /dev/null
+}

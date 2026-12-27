@@ -36,6 +36,7 @@ on:
       - 'app/**'
       - 'tools/verify/**'
       - 'tools/ci/harness-compile.sh'
+      - 'tools/ci/app-classpath.sh'
       - 'tools/ci/harness-run.sh'
       - 'tools/ci/harness-inputs.sh'
       - 'tools/ci/harness-baselines.tsv'
@@ -131,6 +132,24 @@ jobs:
       # truncated jar, prefetch() would see a file and skip the fetch, and a corrupt jar fails later and somewhere else.
       # So prefetch() now opens what it finds as a zip and refetches when it will not open; the check is in the script,
       # not in the cache key, because a key cannot see a partial restore.
+      # THE APP'S REAL CLASSPATH, IF THIS BRANCH HAS STAGED ONE (2026-12-27). The "App compiles" job writes it and
+      # tools/ci/app-classpath.sh stages it into tools/.cache/app-cp; this restores the copies. RESTORE ONLY, never save:
+      # a save from here would park whatever was in tools/.cache under the new key, and a stale set sitting under the
+      # right key would stop the producer's own save from ever landing.
+      #
+      # ON A MISS -- a cold cache, or the first push after a dependency change, when the producer and this job run at the
+      # same time -- there is no classpath, and tools/ci/app-classpath.sh check says so in a warning annotation on that
+      # run instead of letting it look as if the real classpath was used. The next push finds what the producer saved.
+      - name: the app's resolved classpath, if this branch has staged one
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            tools/.cache/app-cp
+            tools/.cache/androidx-classpath.txt
+            tools/.cache/androidx-classpath.key
+          key: app-classpath-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'app/build.gradle.kts') }}
+          restore-keys: |
+            app-classpath-${{ runner.os }}-
       - name: the harnesses' inputs are cached
         uses: actions/cache@v4
         with:
@@ -188,6 +207,24 @@ jobs:
       # truncated jar, prefetch() would see a file and skip the fetch, and a corrupt jar fails later and somewhere else.
       # So prefetch() now opens what it finds as a zip and refetches when it will not open; the check is in the script,
       # not in the cache key, because a key cannot see a partial restore.
+      # THE APP'S REAL CLASSPATH, IF THIS BRANCH HAS STAGED ONE (2026-12-27). The "App compiles" job writes it and
+      # tools/ci/app-classpath.sh stages it into tools/.cache/app-cp; this restores the copies. RESTORE ONLY, never save:
+      # a save from here would park whatever was in tools/.cache under the new key, and a stale set sitting under the
+      # right key would stop the producer's own save from ever landing.
+      #
+      # ON A MISS -- a cold cache, or the first push after a dependency change, when the producer and this job run at the
+      # same time -- there is no classpath, and tools/ci/app-classpath.sh check says so in a warning annotation on that
+      # run instead of letting it look as if the real classpath was used. The next push finds what the producer saved.
+      - name: the app's resolved classpath, if this branch has staged one
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            tools/.cache/app-cp
+            tools/.cache/androidx-classpath.txt
+            tools/.cache/androidx-classpath.key
+          key: app-classpath-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'app/build.gradle.kts') }}
+          restore-keys: |
+            app-classpath-${{ runner.os }}-
       - name: the harnesses' inputs are cached
         uses: actions/cache@v4
         with:

@@ -108,7 +108,7 @@ GOT=$(sha256sum "$CONFIG" | cut -d' ' -f1)
 # --- the texts, and the app's own files compiled beside the driver
 python3 "$HERE/texts.py" > "$WORK/texts.tsv"
 rm -f "$WORK/hebrew.jar"
-"$KOTLINC" -nowarn -cp "$ORT:$JSON" \
+"$KOTLINC" -nowarn -cp "${EV_APP_CP:-}$ORT:$JSON" \
   "$APP/HebrewFrontend.kt" "$APP/HebrewRules.kt" "$APP/HebrewNumbers.kt" "$APP/HebrewLatin.kt" \
   "$HERE/Driver.kt" -include-runtime -d "$WORK/hebrew.jar" 2>&1 |
   grep -v -e '^warning' -e '^Picked up' || true

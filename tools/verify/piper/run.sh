@@ -146,7 +146,7 @@ fi
 # gen.py strips the same line from IsoCodes for the same reason.
 # AND THE LOGGER IT CALLS, IN THE SAME (DEFAULT) PACKAGE (2026-12-23). Main.kt carries the app's
 # logger stand-in, but Main.kt is in com.sachinbaria.easyvoice -- the app's own package, because it is
-"$CACHE/kotlinc/bin/kotlinc" -nowarn -cp "$ORT:$JSON:$OKIO" "$WORK/Harness.kt" "$APP/PiperSplit.kt" "$HERE/Main.kt" -d "$WORK/harness.jar" 2> "$WORK/kotlinc.log" ||
+"$CACHE/kotlinc/bin/kotlinc" -nowarn -cp "${EV_APP_CP:-}$ORT:$JSON:$OKIO" "$WORK/Harness.kt" "$APP/PiperSplit.kt" "$HERE/Main.kt" -d "$WORK/harness.jar" 2> "$WORK/kotlinc.log" ||
   { cat "$WORK/kotlinc.log"; exit 1; }
 KRT="$CACHE/kotlinc/lib/kotlin-stdlib.jar"
 run_app() { LC_ALL=C.UTF-8 java -Dsun.jnu.encoding=UTF-8 -Dfile.encoding=UTF-8 -Dpiper.lib="$HOSTLIB" ${EV_ORT_NATIVE:+-Donnxruntime.native.path=$EV_ORT_NATIVE} -cp "$WORK/harness.jar:$ORT:$JSON:$KRT:$OKIO" com.sachinbaria.easyvoice.MainKt "$@"; }
