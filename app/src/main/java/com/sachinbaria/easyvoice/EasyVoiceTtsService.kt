@@ -6057,47 +6057,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 releaseWaitWithoutSpeaking("engine has no TextToSpeech", TextToSpeech.ERROR_SERVICE)
                 return
             }
-            // A client this utterance's own load just found dead (clientIsDead
-            // sets -1 at once), or one being restored (1), is not spoken into:
-            // speak() on it can only fail, one binder call later.
+            // A client this utterance's own load found dead, or one being restored, is not spoken into: speak() can only fail.
             if (wrapper.state != 2) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " is not ready (state " + wrapper.state + ")")
                 if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " is not ready", FAIL_AWAY)) return
                 releaseWaitWithoutSpeaking("engine is not ready", TextToSpeech.ERROR_SERVICE)
                 return
             }
-            // A CLIENT CAN BE RE-BOUND BEHIND OUR BACK, AND THIS IS THE ONLY PLACE
-            // THAT CAN SEE IT (2026-09-23, from AOSP's TextToSpeech.Connection).
-            //
-            //     } catch (RemoteException ex) {
-            //         Log.e(TAG, method + " failed", ex);
-            //         if (reconnect) { disconnect(); initTts(); }
-            //         return errorResult;
-            //     }
-            //
-            // Every ordinary client call -- speak, stop, setLanguage, setVoice,
-            // getVoices -- goes through runAction with reconnect = true. So a call
-            // that lands on an engine as its process dies (DeadObjectException, a
-            // RemoteException) makes the framework run initTts() AGAIN, with the
-            // same useFallback = true that the init listeners guard against -- and
-            // this time mInitListener is already null (dispatchOnInit clears it
-            // after the first init), so NO listener of ours hears about it. If the
-            // engine is not installed at that instant, which is what an update
-            // looks like, the client comes back bound to the default engine: Easy
-            // Voice. The wrapper still says state 2 and still names the engine.
-            //
-            // Speaking through that client is not a wrong voice, it is a hang: our
-            // own Stub enqueues the chunk on OUR SynthHandler, behind the very
-            // onSynthesizeText that is parked waiting for it. loadVoice's inline
-            // detector cannot help when the voice cache says "Do nothing!" and no
-            // setLanguage is made, so the check is here, on the client that is
-            // about to speak. One Field.get per chunk (the Field is cached in
-            // EngineFinder).
-            //
-            // The cure is the one every other failure on this path already uses:
-            // clientIsDead takes the wrapper out of use and asks for the engine's
-            // one restore, and this chunk ends through releaseWaitWithoutSpeaking
-            // (or goes to another engine) so nothing is left parked.
+            // A client can be re-bound behind our back (AOSP's Connection re-runs initTts on a RemoteException, and no
+            // listener of ours hears it): the check has to be here, on the client about to speak (CODE_NOTES: SERVICE SLICE G).
             val boundNow = EngineFinder.boundEngineOf(tts, wrapper.rawPkg)
             if (!isSameEnginePkg(boundNow, wrapper.rawPkg)) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG,

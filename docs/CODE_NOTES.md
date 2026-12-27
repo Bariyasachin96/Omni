@@ -5033,6 +5033,33 @@ out, 47 in, no code line touched.
   engine answered nothing. `variant` is the voice's variant (the language's own, or an app's); `appPkg`, on an app's
   screen, rides in the prefix as a fifth field so the service reads the rate, volume and pitch from that app's voice.
 
+SERVICE SLICE G (2026-12-28): EasyVoiceTtsService.kt, a client re-bound behind our back. 2 comment blocks, 35 comment
+lines out, 3 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the
+check made on the client that is about to speak, and why that is the only place a re-bind can be seen.
+
+- A CLIENT CAN BE RE-BOUND BEHIND OUR BACK, AND THIS IS THE ONLY PLACE THAT CAN SEE IT (2026-09-23, from AOSP's
+  TextToSpeech.Connection). Every ordinary client call - speak, stop, setLanguage, setVoice, getVoices - goes through
+  runAction with reconnect = true:
+      } catch (RemoteException ex) {
+          Log.e(TAG, method + " failed", ex);
+          if (reconnect) { disconnect(); initTts(); }
+          return errorResult;
+      }
+  So a call that lands on an engine as its process dies (DeadObjectException, a RemoteException) makes the framework
+  run initTts() AGAIN, with the same useFallback = true the init listeners guard against - and this time
+  mInitListener is already null (dispatchOnInit clears it after the first init), so NO listener of ours hears about
+  it. If the engine is not installed at that instant, which is what an update looks like, the client comes back bound
+  to the default engine: Easy Voice. The wrapper still says state 2 and still names the engine.
+- SPEAKING THROUGH THAT CLIENT IS NOT A WRONG VOICE, IT IS A HANG: our own Stub enqueues the chunk on OUR
+  SynthHandler, behind the very onSynthesizeText that is parked waiting for it. loadVoice's inline detector cannot
+  help when the voice cache says "Do nothing!" and no setLanguage is made, so the check is here, on the client that is
+  about to speak. One Field.get per chunk; the Field is cached in EngineFinder.
+- THE CURE IS THE ONE EVERY OTHER FAILURE ON THIS PATH ALREADY USES: clientIsDead takes the wrapper out of use and
+  asks for the engine's one restore, and this chunk ends through releaseWaitWithoutSpeaking (or goes to another
+  engine) so nothing is left parked.
+- A CLIENT THIS UTTERANCE'S OWN LOAD JUST FOUND DEAD (clientIsDead sets -1 at once), or one being restored (1), is not
+  spoken into: speak() on it can only fail, one binder call later.
+
 SIXTY-EIGHTH SLICE (2026-12-26): AdvancedScreen.kt: the switch rows, the standard button and the capability guard, 82
 comment lines out, 44 in, no code line touched.
 - Material's list row owns the heights, padding and colours. THE SWITCH ROLE, ON/OFF AND THE CLICK ARE `toggleable`'s
