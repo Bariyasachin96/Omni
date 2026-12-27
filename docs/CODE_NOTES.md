@@ -2272,6 +2272,20 @@ touched.
   still can.
 - USE IT ONLY INSIDE A CONTROL THAT CARRIES THE SAME WORDS AS ITS NAME. Text that nothing else speaks must stay a Text.
 
+SERVICE SLICE AJ (2026-12-28): EasyVoiceTtsService.kt, the restore's init listener. 4 comment blocks, 10 comment lines
+out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
+RestoreInitListener captures, where its callbacks arrive, and what it must not do twice.
+
+- ITS OWN CLIENT AND ITS OWN WRAPPER, CAPTURED: several restores can be in flight at once, so nothing here may read a
+  shared field to learn which restore it is finishing.
+- ERROR ARRIVES ON A BINDER THREAD (SystemConnection's onError dispatches inline); everything below is main-thread state,
+  which is why onInit hands straight to onMainThread.
+- ONE SHOT. A callback that arrives after the watchdog gave this client up must touch nothing - it releases its own
+  client. The belt and braces around that are in "and every step has a 30 s watchdog now": shutdown() on the abandoned
+  client prevents the late callback, and this flag discards one already queued.
+- HOW LONG A RESTORE'S INIT ACTUALLY TOOK (J-21): the number the bound should be derived from, logged for every restore
+  so a week of the owner's use can set it instead of the 30 s guess.
+
 TWENTY-FIFTH SLICE (2026-12-26): the "role and the non-TalkBack reader" record in `ComposeTheme.kt`, 59 comment lines
 out, 10 in, no code line touched. It says of itself "KEEP THE FINDINGS, so this is not rediscovered a third time", so
 all five are here in full.

@@ -2725,9 +2725,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun enginePackageChanged(wrapper: EngineWrapper, what: String) {
         rearmRestore(wrapper, "its package was " + what, viaSystem = true)
     }
-    // Its own client and its own wrapper, captured: several restores can be in
-    // flight at once, so nothing here may read a shared field to learn which
-    // restore it is finishing.
+    // Its own client and its own wrapper, captured: several restores can be in flight at once.
     inner class RestoreInitListener(
         private val cell: Array<TextToSpeech?>,
         private val wrapper: EngineWrapper,
@@ -2735,21 +2733,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
         private val watchdog: Runnable,
         private val armedAt: Long
     ) : TextToSpeech.OnInitListener {
-        // ERROR arrives on a BINDER thread (SystemConnection's onError dispatches
-        // inline); everything below is main-thread state.
+        // ERROR arrives on a BINDER thread (SystemConnection dispatches inline); everything below is main-thread state.
         override fun onInit(status: Int) { onMainThread { handleInit(status) } }
         private fun handleInit(status: Int) {
-            // ONE SHOT. A callback that arrives after the watchdog gave this
-            // client up must touch nothing -- it releases its own client.
+            // ONE SHOT: a callback arriving after the watchdog gave this client up releases it and touches nothing else.
             if (!done.compareAndSet(false, true)) {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Restore init arrived after it was given up; discarding that client" }
                 try { cell[0]?.shutdown() } catch (_: Throwable) {}
                 return
             }
             mainHandler.removeCallbacks(watchdog)
-            // HOW LONG A RESTORE'S INIT ACTUALLY TOOK (J-21): the number the bound
-            // above should be derived from, logged for every restore so a week of
-            // the owner's use can set it instead of the 30 s guess.
+            // HOW LONG A RESTORE'S INIT ACTUALLY TOOK (J-21): logged so the bound can come from a week of use.
             EasyVoiceLogger.error(EasyVoiceLogger.TAG,
                 "restore init for " + wrapper.pkg + " answered after " + (android.os.SystemClock.uptimeMillis() - armedAt) + " ms")
             cell[0]?.let { pendingClients.remove(it) }
