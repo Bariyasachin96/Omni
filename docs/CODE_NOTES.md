@@ -4489,6 +4489,126 @@ SIXTY-NINTH SLICE (2026-12-26): LanguagesActivity.kt: the heading, the row and t
   which "Show selected" never did. (Owner asked for the accessibility attributes to be put right everywhere,
   2026-09-02.)
 
+ADVANCED SCREEN SLICE (2026-12-27): AdvancedScreen.kt, 42 comment blocks, 257 comment lines out, 77 in, no code
+line touched. Stripped of comments the file is identical to the tip. Most of this screen's reasoning was already
+here - the SIXTY-EIGHTH SLICE (the switch rows, the standard button, the capability guard), "THE ADVANCED SCREEN,
+AUDITED FOR 'USE THE PLATFORM'" (the eleven switches, the segmented button, the battery, share and copy buttons) and
+"THE STATE DESCRIPTION ON EVERY SWITCH IS A WORKAROUND" - so those blocks keep one to three short lines naming the
+trap and pointing here. What follows is the reasoning that lived only in the code.
+
+- ONE LINE PER PRESS, AND ONLY IN `onValueChange` (owner, 2026-12-24: "which switch was pressed, what it did, where
+  it went"): at the top of the composable the same line would fire on every recomposition instead of once per press.
+  The store line that follows carries what the press wrote.
+- THE ROW'S MERGE ORDER, which is why the old ListItem shape stays: material3 1.5.0 deprecates the headlineContent
+  ListItem, and the new one puts its own semantics(mergeDescendants = true) AFTER the caller's modifier - read in
+  1.5.0's InteractiveListItem - where the clearing node at the tail would reset it (Compose UI's
+  calculateSemanticsConfiguration walks tail to head and a clearing node starts the config afresh). The old
+  ListItem's Surface carried the same merge node AHEAD of the caller's modifier, so that is the one kept.
+- THE OPTION LABEL'S TYPE (owner, 2026-09-17: "a small, regular-weight light purple font for option labels"): bodyMedium,
+  Material's 14sp Normal role, where the label was bodyLarge at 16sp, in the scheme's own `primary` - Primary80
+  #D0BCFF at 12.32:1 on the black page - set through ListItemDefaults.colors rather than on the Text, because that is
+  the slot's own hook and it keeps the disabled colour Material's.
+- THE GAP BETWEEN OPTIONS IS NAMED, not repeated: with all eight section headers gone it is the ONLY thing separating
+  one setting from the next, so it has to be the same everywhere or the grouping it creates is a lie. 12dp on top of
+  SettingDescription's own 4 makes 16, the measure the section header used to reserve above itself. It covers the
+  Group size dropdown as well, which is why it is not passed through SettingOption.
+- THE PUNCTUATION CHECKBOX MIRRORS AutoTTS (c3.k.D0), which re-runs setEnabled(K != 3) when the punctuation mode
+  changes: deciding once at composition left the switch stale after a trip to Mode settings.
+- THE DETECTOR CHECKS (2026-12-25) exist because the two native bindings and the family order cannot be proven by any
+  harness on a build machine, so the app asks them itself and shows the answer. They are handed THE SAME MAP THE CORE
+  IS HANDED (initIsoMaps pushes IsoCodes.iso2Pairs through setIsoMap), because a check that read a different map could
+  pass while the detector used another.
+- WHAT THE FOREGROUND SWITCH SHOWS IS THE SERVICE, NOT THE NOTIFICATION (2026-12-27). Its subject used to include
+  notificationsAllowed, so a person who had turned notifications off for Easy Voice saw it OFF while the service was
+  running and speech was protected - the reverse of the promise, and a control that cannot fix what it displays,
+  because turning it cannot change a permission. The permission decides whether a notification is DRAWN, not whether
+  the service runs. And the service can be REFUSED: a refused start used to be a log line, so the switch drew ON from
+  the stored setting while no foreground service existed at all. The service publishes the refusal as a flow
+  (foregroundRefusedState) and this reads it, so the switch is honest the moment it latches. Same shape as the
+  announcements switch: the stored CHOICE is kept, and what is DRAWN is the choice and the capability together.
+- THE CONTENT IS THE TRAILING LAMBDA, NOT headlineContent (2026-12-25): this material3 version deprecates the overload
+  that takes headlineContent and supportingContent, and warningsAsErrors turns a deprecation into a compile error -
+  which is what the first build of this screen found. The label and its description are two Texts in the one content
+  slot, and the row's NAME is the whole sentence set once by clearAndSetSemantics at the tail of the chain, so a swipe
+  reads it once and in full rather than as two fragments. THE WORDS ARE IN strings.xml (2026-12-26): they were English
+  literals in this file, and a Text() literal is not translatable. The spoken form of the detector checks is its own
+  string for the same reason: a reader hears the two lines as one sentence.
+- EVERY SECTION HEADER ON THIS SCREEN IS GONE (owner, 2026-09-17: "In the Advanced screen, remove all section
+  headers"). There were eight - About, Text-to-Speech Settings, Advanced Synthesis Options, Keep-alive Mode,
+  Persistence Options, Language Detection Options, Import/Export Configuration, Logging. WHAT IT COSTS, stated rather
+  than buried: this was the app's only screen with eight heading stops, and heading navigation is how a TalkBack user
+  jumps a long list instead of swiping through every control. That is a real loss and it is the owner's call; ATF has
+  no check for a screen without headings, so the CI gate will not notice it either way, and reverting is putting the
+  eight calls back. The other screens keep theirs - only this one was asked for. THE TWO BUTTONS THAT USED TO OPEN
+  THIS SCREEN'S ONLY OTHER SCREENS went with them (owner, 2026-09-17): About Easy Voice and TTS Settings are in the
+  app bar's More options menu now, because both NAVIGATE rather than change a setting. THE FIRST PARAGRAPH INTRODUCES
+  RATHER THAN DESCRIBES, which is why it is a bare SettingDescription and not a SettingOption: it belongs to the TWO
+  switches below it, not to one of them, and with "Advanced Synthesis Options" gone it is the only thing that says why
+  they exist.
+- THE PHONE SPEAKER SWITCH IS ITS OWN FEATURE (PhoneSpeakerRoute) and appears only where Android can do it: from
+  Android 13 the accessibility audio follows the device asked for communication; below that nothing can move it.
+- THE GROUP SIZE DROPDOWN BELONGS TO ITS SWITCH, so the switch, its description and the dropdown are one group and
+  the gap goes after the last of them. ONE DESCRIPTION FOR BOTH CONTROLS (owner, 2026-09-17: "provide a unified
+  description for 'Smart Number Reading'"): there were two paragraphs, and with the dropdown drawn only while the
+  switch is ON the second would appear and disappear with it, so what the sizes mean would only be readable AFTER
+  turning the feature on.
+- DRAWN ONLY WHILE THE SWITCH IS ON (owner, 2026-09-17: "conditionally display the 'Group Size' combo box only when
+  toggled ON"). It used to be drawn always and merely greyed out, which is AutoTTS's own shape (c3.k sets
+  D0.setEnabled(e0) at build time and again from the switch's listener), so this is a UI departure under the carve-out,
+  not a parity break; the int it writes and when it is persisted are untouched. WHAT IT COSTS A SCREEN READER: a
+  control that is not drawn cannot be reached to be told it is unavailable, where `disabled` at least announced
+  itself. That is the trade the owner asked for, and the switch that brings it back is the row immediately above it.
+  `smartNumber` is ordinary state, so flipping it recomposes and the row simply appears - nothing is announced by
+  hand, and nothing may be: INVARIANTS #5 bans the deprecated announcement API outright and the check greps for its
+  name, so it cannot even be written in a comment.
+- A SEGMENTED BUTTON, NOT A MENU (2026-12-27): three fixed choices, all visible, so the value can be read without
+  opening anything and changed in one tap; the dropdown of three was the only control on this screen that hid its own
+  options. SegmentedButton is material3 1.5.0's STABLE api - zero @ExperimentalMaterial3Api in SegmentedButtonKt,
+  checked in its own classes.jar - which is the trap VoiceScreen.kt's comment warns about: check the pinned version,
+  never androidx-main. THE GROUP IS NAMED ONCE by the heading above it and each button is named by its own number;
+  naming every button "Group size 1" would put the group's name on all three, the duplicate-speakable-text warning the
+  dropdown answers the same way in VoiceScreen.kt.
+- THE SEGMENTED BUTTONS' NAMES AND THEIR MISSING ICON (2026-12-27): the ATF check named all three controls 'null',
+  each carrying a Text child, so SilentText takes the label out of the semantics tree and contentDescription puts the
+  number on the button - the number is what the button chooses. NO ICON SLOT, deliberately: SegmentedButtonDefaults.Icon
+  draws the tick inside an AnimatedVisibility, and in the SELECTED button that container is a second semantics node
+  with no name at all - the "2 semantics children" the check reported on exactly one of the three. The chosen state is
+  already carried by the button's own `selected` semantics and the container colour, so the tick is a redundant cue and
+  the thing making the control two nodes. Not silenced: not drawn.
+- ANNOUNCEMENTS ARE DRAWN ONLY WHEN THE APP WAS BUILT WITH THE OWNER'S FIREBASE FILE (owner, 2026-12-16): without it
+  there is nothing for the switch to do.
+- THE LAST THREE SWITCHES ARE IN THE OWNER'S ORDER (2026-09-23): persistent notification, then battery optimization,
+  then logging - "sabse last mein log wala, log ke upar battery wala, uske upar persistent notification".
+- THE CHOSEN MARKER (2026-12-25, bug 3): markNotificationChosen is what stops LangStore.loadFlags' migration from ever
+  overriding a decision made here. Written on every move of the switch, on or off, because either one is a decision,
+  and written at once - while this screen shows, not at the next utterance.
+- THE BATTERY BUTTON'S TYPED SERVICE CALL: ContextCompat.getSystemService, not getSystemService(String) plus an
+  unchecked cast, so a device that answers null for POWER_SERVICE is a null here rather than a ClassCastException on
+  the next line. WITHOUT ITS MESSAGE THE BUTTON WAS COMPLETELY SILENT whenever the exemption was already granted -
+  nothing opened, nothing was said - which is indistinguishable from a broken button.
+- IMPORT AND EXPORT ARE GONE (owner, 2026-09-17), and on 2026-09-24 the unreachable code behind them went too.
+- THE LOG STARTS WITH THE BUILD AND EVERY ENGINE'S STATE, so a log switched on after a problem began still says what it
+  was. Sharing and copying join up to four 2 MB files, which is disk work, so both run off the main thread.
+- SHARE USES ShareCompat.IntentBuilder, which sets the ClipData and the URI grant, and startChooser() is the library's
+  own launch. THE LONGER FORM WENT WITH THE FLAG THAT JUSTIFIED IT (2026-12-27): it built the chooser by hand so a
+  FLAG_ACTIVITY_NEW_TASK could be attached, the flag bought nothing from an Activity - it is for starting an activity
+  from outside a task - and on a chooser it only risked the share landing in a different task from the screen that
+  asked for it.
+- COPY IS SHARE'S TWIN FOR A MESSAGE, NOT A FILE (owner, 2026-12-25: "share it, or copy it, or clear it"): the same
+  words on the clipboard so he can paste them into a chat, the last 512 KB of them, with a first line that says so
+  (EasyVoiceLogger.textForCopy). It takes the TYPED overload of getSystemService, which this file argues for eighty
+  lines above - the standard had been stated and not followed here (2026-12-27), which is worse than never stating it.
+- ON 13 AND LATER THE SYSTEM ALREADY SAYS THE COPY WAS MADE, TO A SCREEN READER TOO (2026-12-27): SystemUI's
+  ClipboardOverlayController.setClipData announces the clip to accessibility services after the minimized/expanded
+  branch, so it runs whichever way the overlay presents itself, and our own message would be the second time he hears
+  it in one action. Below 13 there is no overlay and no announcement, so there our message is the only confirmation and
+  it stays. WHAT THIS TRUSTS, stated rather than hidden: AOSP's SystemUI - an OEM that replaced the clipboard overlay
+  with something silent would leave no confirmation at all on 13+, and that trade was made deliberately, because a
+  duplicate is a nuisance and silence after an action is the thing this app may not do. If it is ever reported on a
+  named device, the answer is to restore the message for that vendor rather than make every phone hear it twice.
+- THE CLEAR BUTTON IS AN ACTION WITH A MESSAGE (2026-11-21): it changes nothing on screen, so without one a screen
+  reader user heard nothing.
+
 SEVENTIETH SLICE (2026-12-26): PerAppScreens.kt: the per-app tab, the app list and the usage-access page, 83 comment
 lines out, 42 in, no code line touched.
 - PER-APP VOICE: ITS OWN TAB AND ITS OWN SCREENS (owner, 2026-11-10: "per app voice iske liye Hamen Ek alag sa hi tab
