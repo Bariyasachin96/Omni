@@ -3984,6 +3984,48 @@ out, 22 in, no code line touched.
   is the same work for the same leave. One place, after the screen has saved (a screen saves before it calls super),
   and the function decides for itself whether anything changed.
 
+PLAYER SLICE (2026-12-27): InAppPlayer.kt, 55 comment blocks, 129 comment lines out, 75 in, no code line touched.
+Stripped of comments the file is identical to the tip. This file's reasoning was already recorded twice over - the
+THIRTY-FIFTH SLICE (the header: why the sound is played here, the marker as the event, one player per engine) and the
+SIXTY-SECOND SLICE (the buffer floor, the stress bound, the starvation record) - so the default here was MOVE, not
+delete: every block that carried a measurement or a trap keeps one to three sentences and the argument lives in those
+entries. What the file adds to the record, in the same place, is below.
+
+- THE BOUND ON WHAT A CHUNK IS AHEAD BY, with its numbers: every piece not yet written is a ShortArray in `waiting`,
+  one chunk is one language's run of text, and 3,000 pieces (18.5 minutes of speech, 47 MB of PCM) were all held in
+  RAM before the bound (tools/verify/playerstress). A producer past the bound waits for the player to drain, at most
+  MAX_WAIT_MILLIS, so a chunk that never plays cannot wedge the synthesis thread. 1,048,576 samples is 47 s at
+  22,050 Hz.
+- THE FLOOR'S ARITHMETIC, stated on the line: 44 ms is the smallest any supported platform accepts (API 24-29 -> 48,
+  30-33 -> 44, 34-36 -> 91.5 ms, tools/ci/platform-min.sh over twelve levels), and bufferFrames takes
+  maxOf(min / 2, floor) - so 44 stops being ours on the images that accept it and is the platform's everywhere else.
+  It buys 4 ms on API 30-33, nothing on 24-29, nothing on 34 and up.
+- THE STARVATION RECORD'S THREE PARTS, and why only together: two buffer sizes were measured on the same boot and both
+  ran dry identically, so the size is not the variable. The producer's gaps, the writer's own blocking (how long
+  AudioTrack.write took) and the track's underrun count sampled at every write answer who is late; a STARVATION WINDOW
+  is a write that begins after the track has already played everything written to it. Nothing there changes what is
+  played or when: one log line per chunk.
+- THE LOOKUP BY ITEM: a piece finds its own entry in one step, where a search made a burst of n chunks cost n^2 -
+  0.4 us a piece at 250 entries, 3.1 us at 2,000 (tools/verify/playerstress).
+- THE RATE IS THE VOICE'S AND NOTHING ELSE: a voice of another rate gets its own track, no setPlaybackRate and no
+  conversion. A PlaybackParams write does NOT touch the sample rate - AudioTrack resamples by
+  adjustSampleRate(mSampleRate, pitch) - which is why pitch and speed travel together and the rate never moves
+  (owner, 2026-12-22). A device that refuses the combination keeps the rate it was given and no pitch change.
+- THE TRACK STARTS ON ITS FIRST BURST, NOT ON A FULL BUFFER (owner, 2026-12-22: a one-word label took 840 ms). Below
+  Android 12 the threshold is the whole buffer and cannot be set, so a short chunk is filled out with silence to the
+  platform's minimum - the smallest that wait can be; from 12 it is set once, at creation, to the smaller of 10 ms and
+  the buffer, and begin() no longer puts it back to the whole buffer for the next chunk.
+- THE BUFFER IS THE PLATFORM'S OWN MINIMUM, NOT OURS (owner, 2026-12-22: "buffer bahut problem hota hai" ...
+  "jitna chhota ho sake"), and a rate getMinBufferSize refuses (an answer below 0) is the only case where the old
+  100 ms stands. THE LOW-LATENCY REQUEST: PERFORMANCE_MODE_LOW_LATENCY is API 26, the buffer asked for is what it may
+  not exceed, and 16-bit PCM mono is the one encoding a TTS callback can carry.
+- THE TRACE'S CLOCK IS A FIELD SO A HARNESS CAN DRIVE IT: tools/verify/inappplayer replaces that line with its own
+  virtual clock, which is how the trace is proven to count what it says it counts.
+- THE OLDER BEHAVIOURAL NOTES stay as one sentence each on their lines because they say what breaks if the line
+  changes: the piece is never dropped, only its making is slowed; a failed chunk's remaining sound is not played
+  because it would start the chunk again from the middle under its retry on another engine; what was heard of a chunk
+  that is handed over stops; stop(order) ends every item up to it and a newer utterance's sound is not touched.
+
 SIXTY-SECOND SLICE (2026-12-26): InAppPlayer.kt: the buffer floor, the stress bound and the starvation record, 148
 comment lines out, 76 in, no code line touched.
 - THE SOUND OF A VOICE EASY VOICE SPEAKS ITSELF (Piper's, since 2026-11-25): played here, on our own AudioTrack,
