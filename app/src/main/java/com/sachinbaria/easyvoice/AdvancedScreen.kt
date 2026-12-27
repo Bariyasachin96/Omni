@@ -436,8 +436,20 @@ fun AdvancedScreen(
                                 groupSize = option
                                 EasyVoiceTtsService.smartNumberGroupSize = option
                             },
-                            shape = SegmentedButtonDefaults.itemShape(index = option - 1, count = 3)
-                        ) { Text(option.toString()) }
+                            shape = SegmentedButtonDefaults.itemShape(index = option - 1, count = 3),
+                            // A NAME, BECAUSE THE LABEL IS DRAWN AND NOT A NODE (2026-12-27). The ATF check named these
+                            // three controls 'null' - no contentDescription at all - each carrying a Text child.
+                            // SilentText below takes the label out of the semantics tree, and this line puts the name on
+                            // the button: the number, because the number is what the button chooses.
+                            modifier = Modifier.semantics { contentDescription = option.toString() },
+                            // NO ICON SLOT, DELIBERATELY. The default is SegmentedButtonDefaults.Icon(selected), which
+                            // draws the tick inside an AnimatedVisibility - and in the SELECTED button that container is
+                            // a second semantics node with no name at all, which is the "2 semantics children" the check
+                            // reported on exactly one of the three. The chosen state is already carried by the button's
+                            // own `selected` semantics and by the container colour, so the tick is a redundant cue and it
+                            // is the thing making the control two nodes. Not silenced: not drawn.
+                            icon = {}
+                        ) { SilentText(option.toString()) }
                     }
                 }
             }
