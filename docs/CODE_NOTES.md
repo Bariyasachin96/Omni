@@ -4159,6 +4159,20 @@ comment lines out, 95 in, no code line touched.
   ("Disable" if it is disabled), while locale and variant come from the first entry that also has a usable engine.
   Order: locale, engine, variant.
 
+SERVICE SLICE I (2026-12-28): EasyVoiceTtsService.kt, what is logged and what is kept for measurement on the speaking
+path. 2 comment blocks, 14 comment lines out, 4 in, no code line touched: stripped of comments the file is identical to
+the tip. One behaviour - the log line this path emits and the one stamp no line reads.
+
+- "Current engine: " LOGS THE WRAPPER THAT IS ABOUT TO SPEAK - the engine actually selected, which is what AutoTTS
+  reads here (f.get(d).e()), not the one the language asked for. Resolving a "preferred" package instead meant a whole
+  getEngine4Language block in the log (its header, one line per enabled language, and the result) for every chunk,
+  which AutoTTS never emits at this point.
+- THE MOMENT THE ENGINE'S FIRST BUFFER ARRIVES. Nothing reads it since the log went, and it stays for one named owner:
+  the latency workstream - the producer gap between text and sound, todo-01MAGHCW7P8SD78GTCAZMDC10N - which measures
+  the gap this stamp is the sound end of. The owner's instruction (2026-12-24) keeps timing-based systems out of the
+  app until that work measures them properly, so the stamp waits for its consumer rather than being rebuilt from
+  nothing. If that work is dropped, this goes with it.
+
 FIFTY-NINTH SLICE (2026-12-26): AudioFocus.kt: the focus this app takes for its own sounds, 86 comment lines out, 48
 in, no code line touched.
 - THE AUDIO FOCUS THIS APP TAKES FOR THE SOUND IT MAKES ITSELF (owner, 2026-12-22: a proper engine takes focus, ducks,

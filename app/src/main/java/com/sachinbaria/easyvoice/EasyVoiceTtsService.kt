@@ -6076,12 +6076,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 releaseWaitWithoutSpeaking("engine client re-bound to another engine", TextToSpeech.ERROR_SERVICE)
                 return
             }
-            // "Current engine: " logs the wrapper that is about to speak --
-            // AutoTTS reads f.get(d).e() here, the engine actually selected, not
-            // the one the language asked for. Resolving a "preferred" package
-            // instead meant a whole getEngine4Language block (the header, one
-            // line per enabled language, and the result) in the log for every
-            // chunk, which AutoTTS never emits at this point.
+            // "Current engine: " logs the wrapper that is about to speak, the engine actually selected, as AutoTTS
+            // reads it here - not a resolved "preferred" package, which put a getEngine4Language block in every chunk's log.
             val pkg = wrapper.pkg
             // EVERY CHUNK READS WITH ITS OWN LANGUAGE'S SLIDERS (2026-11-21): the first chunk used to take another
             // language's, and a Test chunk is its own language whatever the mode (CODE_NOTES: SERVICE SLICE H).
@@ -6099,14 +6095,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // THE UTTERANCE ID IS UNIQUE (owner, 2026-09-09) - the generation makes it so - and the framework hands it
             // back verbatim, so the guards below mean what they say (CODE_NOTES: SERVICE SLICE H).
             val expectedId = callbackId(utteranceId, myGeneration, chunkCounter, retryCount)
-            // THE MOMENT THE ENGINE'S FIRST BUFFER ARRIVES. Nothing reads it since
-            // the log went, and it stays for one named owner: the latency
-            // workstream - the producer gap between text and sound,
-            // todo-01MAGHCW7P8SD78GTCAZMDC10N - which measures the gap this stamp
-            // is the sound end of. The owner's instruction (2026-12-24) keeps
-            // timing-based systems out of the app until that work measures them
-            // properly, so the stamp waits for its consumer rather than being
-            // rebuilt from nothing. If that work is dropped, this goes with it.
+            // THE MOMENT THE ENGINE'S FIRST BUFFER ARRIVES: nothing reads it, and it stays for the latency workstream
+            // (todo-01MAGHCW7P8SD78GTCAZMDC10N) that measures this gap; if that work is dropped, this goes with it.
             val listener = makeListener(wrapper, expectedId, null, effectiveLang, chunkAppVoice)
             currentListener = listener
             tts.setOnUtteranceProgressListener(listener)
