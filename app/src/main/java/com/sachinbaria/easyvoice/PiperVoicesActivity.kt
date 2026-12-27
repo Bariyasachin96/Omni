@@ -491,6 +491,12 @@ private fun LanguagePicker(label: String, options: List<String>, selectedIndex: 
             LazyColumn(Modifier.fillMaxWidth()) {
                 itemsIndexed(options) { index, option ->
                     Row(
+                        // ONE NODE, THE SAME WAY EVERY OTHER SELECTABLE ROW IN THIS APP IS ONE NODE (2026-12-27). The
+                        // ATF check named this row: "Language, English, United States" had 1 semantics child, the Text,
+                        // so a reader met the row and then a second stop inside it. selectable carries the role, the
+                        // selected state and the click; the clearing node AFTER it adds the name and takes the
+                        // descendants out of the tree, and the Text is silenced for the same reason - this is
+                        // LabeledRadioGroup's shape in ModesScreen.kt, which the same check already passes.
                         modifier = Modifier
                             .fillMaxWidth()
                             .selectable(
@@ -503,10 +509,15 @@ private fun LanguagePicker(label: String, options: List<String>, selectedIndex: 
                                     open = false
                                 }
                             )
+                            .clearAndSetSemantics { contentDescription = option }
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(option, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            option,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.clearAndSetSemantics { }
+                        )
                     }
                 }
             }
