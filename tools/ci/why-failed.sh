@@ -145,7 +145,26 @@ if grep -qE 'Could not (find|resolve|GET|HEAD|download)|could not resolve plugin
   exit 0
 fi
 
-if grep -qE 'AccessibilityViewCheckException|AccessibilityCheck|accessibility check|ContrastCheck|SpeakableTextPresentCheck|TouchTargetSizeCheck|DuplicateSpeakableTextCheck' "$LOG"; then
+# A COMPILE ERROR IS NOT A TEST RESULT AND NOT AN APP DEFECT (2026-12-27). App compiles #52124410709 failed with
+#   e: file:///.../AccessibilityChecksTest.kt:612:40 Unresolved reference 'getLineWidth' on receiver of type
+#   'TextLayoutResult'.
+# and this classifier published "REAL: an ACCESSIBILITY CHECK FAILED. This is a defect in the app, not the pipeline"
+# for it. Nothing ran: the test source did not compile, no emulator booted, the app was never executed. The cause was
+# the rule below matching the bare string "AccessibilityCheck", which is a substring of the TEST FILE'S OWN NAME, so
+# every failure in that file - a compile error, a timeout, a missing layout - read as an app defect. A compiler line
+# is therefore classified FIRST, and it names the file, line and symbol instead of a category.
+if grep -qE '^e: file:///|^e: .+\.kts?:[0-9]+:[0-9]+|^e: .*Unresolved reference|Compilation error|Execution failed for task .:compile[A-Za-z:]*Kotlin' "$LOG"; then
+  say "REAL: A COMPILE ERROR. Nothing ran - the compiler refused the source, so this is neither a test result nor an
+  app defect. The file, line and symbol are below; fix them and re-run."
+  grep -m 8 -E '^e: file:///|^e: .+\.kts?:[0-9]+:[0-9]+|^e: .*Unresolved reference|Compilation error' "$LOG" || true
+  exit 0
+fi
+
+# AND THE ACCESSIBILITY RULE MATCHES THE CHECK, NOT A FILE NAME (2026-12-27). "AccessibilityCheck" as a bare
+# alternative is what misfired above, and "accessibility check" was the same shape one word over: a step called "Run
+# accessibility checks on an emulator" would have matched it. What a real check failure produces is the exception or
+# one of ATF's own check classes, so those are what this matches now.
+if grep -qE 'AccessibilityViewCheckException|ContrastCheck|SpeakableTextPresentCheck|TouchTargetSizeCheck|DuplicateSpeakableTextCheck|TextContrastCheck' "$LOG"; then
   say "REAL: an ACCESSIBILITY CHECK FAILED. This is a defect in the app, not the
   pipeline. Do NOT add continue-on-error. The uploaded HTML report names the
   exact node and the exact check."
