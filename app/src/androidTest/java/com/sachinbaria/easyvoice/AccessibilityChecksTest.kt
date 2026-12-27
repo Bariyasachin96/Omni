@@ -583,6 +583,7 @@ class AccessibilityChecksTest {
             rule.waitForIdle()
             val where = (if (width == 0) "the device's own width" else width.toString() + "dp") +
                 ", font scale " + scale
+            val chosen = ArrayList<String>()
             for (title in titles) {
                 rule.onNode(hasContentDescription(title).and(isTab)).assertIsDisplayed()
                 val label = rule.onNode(hasText(title).and(hasAnyAncestor(isTab)), useUnmergedTree = true)
@@ -593,6 +594,7 @@ class AccessibilityChecksTest {
                     throw AssertionError("'" + title + "' gave no text layout at " + where)
                 }
                 val layout = layouts[0]
+                chosen.add(title + "=" + layout.layoutInput.style.fontSize.value + "sp")
                 for (line in 0 until layout.lineCount - 1) {
                     val end = layout.getLineEnd(line)
                     if (end in 1 until title.length && !title[end - 1].isWhitespace()) {
@@ -604,6 +606,13 @@ class AccessibilityChecksTest {
                     throw AssertionError("'" + title + "' is cut short at " + where)
                 }
             }
+            // THE SIZE ACTUALLY PICKED, RECORDED RATHER THAN ASSERTED (2026-12-27). The item this test was written for
+            // is about a label that can shrink below what is readable, and nothing in the tree has ever measured the
+            // size the auto-size lands on: this test proves the label is WHOLE and not ellipsized, which a 7sp label
+            // passes exactly as easily as a 14sp one. So the size goes into the run's output at every shape, and the
+            // question that decides the item - does the person's own font scale reach these labels at all - becomes a
+            // comparison of two figures instead of an argument. Nothing here asserts: a number first, a rule after.
+            android.util.Log.i("EVTABS", "tab label sizes at " + where + ": " + chosen.joinToString(", "))
         }
     }
 
