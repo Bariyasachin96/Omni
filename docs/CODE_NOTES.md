@@ -4721,3 +4721,38 @@ auto-size CHOSE. The proof is in its own output - 14.0sp for every label at ever
 asserts no label is cut short. A measurement that never moves across six widths is measuring the input. Until that is
 fixed, EVERYTHING ABOVE IS ARITHMETIC AND NONE OF IT IS MEASURED, and the 10sp floor waits for the figures rather than
 landing on the reasoning alone.
+
+THE ADVANCED SCREEN, AUDITED FOR "USE THE PLATFORM" (2026-12-27). Sixteen interactive controls, and FIFTEEN were already
+on the platform before the audit touched anything - which is the answer, not a formality: it is what stops the next
+person re-litigating the screen or churning it to look worked on.
+- ELEVEN SWITCHES (strip audio attributes, force accessibility stream, keep-alive, phone speaker on 33+, disable advanced
+  detection, quick character read, punctuation in flow, smart number reading, announcements, persistent notification,
+  enable logging): material3's ListItem with a passive Switch, and `Modifier.toggleable` carrying the role, the state,
+  the disabled state, the click and Material's minimum target. The only thing added is the NAME, as a clearing node at
+  the tail. The haptic is LocalHapticFeedback.
+- THE GROUP-SIZE ROW: SingleChoiceSegmentedButtonRow with material3 1.5.0's stable SegmentedButton.
+- THE BATTERY BUTTON: Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS and ContextCompat.getSystemService(...,
+  PowerManager::class.java). The per-app prompt (ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) needs a
+  Play-policy-sensitive permission and was declined as a keep.
+- THE SHARE BUTTON: FileProvider + ShareCompat.IntentBuilder.startChooser().
+- THE COPY BUTTON: ContextCompat.getSystemService(context, ClipboardManager::class.java), and on 13+ it does not show a
+  message of its own, because SystemUI's ClipboardOverlayController announces the copy to accessibility services after
+  the minimized/expanded branch - the platform's announcement call, with a message chosen from the clip's type. Below 13
+  there is no overlay, so the app's own message is the only confirmation and it stays.
+- THE CLEAR BUTTON: an action with a message, nothing to swap.
+
+THE STATE DESCRIPTION ON EVERY SWITCH IS A WORKAROUND, AND A COMPOSE UPGRADE IS WHEN IT GETS DELETED BY MISTAKE
+(2026-10-07, recorded here 2026-12-27). SettingSwitch sets `stateDescription` from androidx's own `state_on`/`state_off`
+strings (with a PrivateResource suppression) instead of letting the library announce the toggle. WHY, and the version
+boundary: Compose UI 1.11+ announces a toggle by sending CONTENT_CHANGE_TYPE_CHECKED - an Android 16 (API 36) constant -
+where 1.8 through 1.10 sent CONTENT_CHANGE_TYPE_STATE_DESCRIPTION. Android 15 and older, and every TalkBack that does not
+know the new constant (Samsung's among them), drop the new one; and TalkBack says nothing on the click for a node that
+HAS a state description, because it expects the state-description change to say it. So on those phones the click said
+nothing and the state change said nothing, which was the owner's report on a Samsung. Setting the state description
+ourselves makes Compose send the change every TalkBack speaks.
+
+THE RULE FOR THE NEXT READER: do not delete those two lines because they look redundant against the library's own
+announcement. They are the reason a Samsung says "On" at all. Delete them only when the app's minimum Compose UI version
+is one whose toggle announcement every supported TalkBack speaks - and prove it on a Samsung, not in a changelog. The
+suppression is safe in the other direction too: if a future Compose drops those string resources, the build fails to
+compile here rather than at runtime.
