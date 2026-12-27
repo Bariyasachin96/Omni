@@ -154,8 +154,19 @@ fi
 # every failure in that file - a compile error, a timeout, a missing layout - read as an app defect. A compiler line
 # is therefore classified FIRST, and it names the file, line and symbol instead of a category.
 if grep -qE '^e: file:///|^e: .+\.kts?:[0-9]+:[0-9]+|^e: .*Unresolved reference|Compilation error|Execution failed for task .:compile[A-Za-z:]*Kotlin' "$LOG"; then
-  say "REAL: A COMPILE ERROR. Nothing ran - the compiler refused the source, so this is neither a test result nor an
-  app defect. The file, line and symbol are below; fix them and re-run."
+  # THE FIRST ERROR LINE GOES IN THE ANNOTATION ITSELF (2026-12-27, App compiles #514). The branch below already
+  # said the KIND - "a compile error, nothing ran" - and that was a real improvement on "an ACCESSIBILITY CHECK
+  # FAILED" for the same red. But it printed the file, line and symbol to stdout only, so the commit page said what
+  # kind of failure it was and not where: the same defect the device-test branch fixed in 2026-12-23 with "the
+  # annotation has to carry the reason, not only the kind". GitHub shows one line of a ::warning:: in the checks
+  # list, so the line that carries the file and symbol has to BE the first line.
+  first_err=$(grep -m 1 -E '^e: file:///|^e: .+\.kts?:[0-9]+:[0-9]+|^e: .*Unresolved reference|Compilation error' "$LOG" || true)
+  if [ -z "$first_err" ]; then
+    first_err="no e: line matched, so this is Gradle's own failure; the log below names it"
+  fi
+  say "REAL: A COMPILE ERROR - $first_err
+  Nothing ran: the compiler refused the source, so this is neither a test result nor an app defect. Every error line
+  follows."
   grep -m 8 -E '^e: file:///|^e: .+\.kts?:[0-9]+:[0-9]+|^e: .*Unresolved reference|Compilation error' "$LOG" || true
   exit 0
 fi
