@@ -192,7 +192,13 @@ entry_lines=${entry_lines:-0}
     echo "with no answer here was never handed to the app. Look at the test that asked, not at the"
     echo "service's early returns."
   else
-    grep -a 'onSynthesizeText entry' "logcat-api$api.txt" | tail -6
+    # THE ID IS NOT THE IDENTIFIER HERE. Every entry line says `id none`, because the tests never pass
+    # KEY_PARAM_UTTERANCE_ID - so the id cannot tell two requests apart and printing it as though it could is
+    # noise in the one place a reader is looking for a fact. The callback class and the timestamp are what
+    # identify a request: FileSynthesisCallback for synthesizeToFile, PlaybackSynthesisCallback for speak.
+    grep -a 'onSynthesizeText entry' "logcat-api$api.txt" | tail -6 \
+      | sed -E 's/^([0-9]{2}-[0-9]{2} [0-9:.]+).*onSynthesizeText entry: id ([^,]*), callback (.*)$/\1 id=\2 callback=\3/' \
+      | sed -E 's/ id=none / /'
   fi
   echo '```'
 } >> "$summary"
