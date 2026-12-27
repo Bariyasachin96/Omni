@@ -4378,6 +4378,58 @@ out, 48 in, no code line touched.
   several languages in a row. Same fix, same reason, as the Mode settings heading. In an app it names the app too, so
   the screen says whose voice is being set.
 
+MODES SCREEN SLICE (2026-12-27): ModesScreen.kt, 23 comment blocks, 109 comment lines out, 58 in, no code line
+touched. Stripped of comments the file is identical to the tip. The blocks here carried the mode list's rules, and
+they were recorded nowhere else.
+
+- THE FOUR ROWS AND THE TWO HIDDEN MODES. The list offers Dual, Auto, Mixed and Multilingual; "none" is never a row and
+  a stored "none" resolves to "auto", which the caller writes back, so the stored mode and the visible one never
+  disagree. "Google TTS" is NOT mapped (owner, 2026-08-27): LangStore.loadMode reads `auto_mode` with a default of 3 -
+  AutoTTS's own c3.n.o - so a fresh install on a device with Google TTS starts in Google mode, and AutoTTS starts there
+  too with its Google radio gone from the layout ("vahi Google wala selected rahana chahie, bus visible nahin hona
+  chahie"). An earlier version mapped google to auto here and wrote it back; that stopped the app ever sitting in
+  Google mode, which is a real behaviour change and not ours to make. The mode is hidden, not converted. The same two
+  are HIDDEN_MODES, one list read by the row loop and by MainScreen's settings FAB, so the button cannot outlive the
+  row it belongs to. Both still exist in the store and in the service; only the UI refuses to show them. And because
+  google IS the default on a fresh install, the list then shows no checked radio at all - AutoTTS's own radio is
+  android:visibility="gone" in fragment_modes.xml and setVisibility is never called on it.
+- WHY THE MODE'S SETTINGS ARE A FAB (owner, 2026-09-09: "har ek mode ka jo settings button aata hai ... thoda upar ki
+  taraf hai ... jahan per FAB button aata hai, bottom right corner per, vahan per hona chahie ... jo bhi mode mein
+  change karunga uske hisab se vah button vahan per change hoga"). It used to sit right-aligned on the SELECTED
+  radio's own row, so its position moved every time the mode changed - beside Dual on one visit, beside Multilingual on
+  the next. A control that moves is the hardest kind to find again. Material's own definition is what makes the FAB the
+  right component: a FAB "lets the user perform a primary action" and is "typically found anchored to the bottom
+  right". `onModeChanged` is what keeps it honest, because the radio writes the mode straight to the store and this
+  screen cannot learn about it by re-reading the store on a refresh key.
+- A LANGUAGE PICKED HERE IS TICKED AT ONCE (2026-11-21). Every picker on this screen chooses a language the mode needs
+  (LangStore.requiredLangs) and the list ticks those - but only when it is built again, on the next screen; until then
+  an unticked language stayed off and its text went to another voice. It is ticked now and saved like a tap on the
+  Languages screen.
+- THE READING GROUPS: a radio group rather than a dropdown (owner, 2026-08-27), because four options are small enough
+  that a list is faster than opening a menu. `title` is a real heading - a plain Text with heading(), not a
+  SectionHeader - so a reader can jump between the three groups instead of swiping through twelve rows, and it is the
+  only thing naming the group. A row is named by its OPTION ALONE: the first version carried the group name on every
+  row for Google's DuplicateSpeakableTextCheck, and the owner used it and rejected it (2026-08-27) - hearing "Numbers,
+  Numbers, Numbers" down the list is noise. Answer a duplicate-name warning with the headings, never with the prefix.
+  The four options and their order are AutoTTS's number_mode_* strings and the index written to each static is what
+  d0.t re-types a segment with: 0 auto, 1 primary, 2 secondary, 3 specific. Neither may be reordered.
+- NO SectionHeader ON THIS SCREEN, in two places, for the same reason and by the owner's word (2026-09-03: "yah dono
+  heading ko hata do"). "Numbers, punctuation and emojis" was a second level over three groups that already carry
+  headings, and heading navigation stopped on it before every group; "Preferred languages" only repeated two dropdowns
+  that are named in full. The 2026-09-16 change to how a SectionHeader is drawn does not reopen either: the objection
+  is about NAVIGATION, not the look.
+- NO setTitle ANY MORE. The window already has a title from the manifest and a reader speaks a window's title when the
+  window appears; changing it during onCreate produced a SECOND window-state-changed event and therefore a second
+  announcement, which is the doubling the owner reported on 2026-09-04. The mode's own name is not lost - it is the
+  screen's first heading, "<Mode> settings", which is where the reader lands.
+- THE ROW IS `selectable`'s, with the name added last as a clearing node (INVARIANTS #7), the same shape as
+  SettingSwitch in AdvancedScreen.kt; the group's position announcement comes from the selectableGroup above it. The
+  option label is bodyMedium in `primary` (Primary80 #D0BCFF, 12.32:1) while the group's title keeps titleSmall in
+  onSurfaceVariant, because that one is a heading and not an option.
+- The 88dp bottom padding is the FAB's clearance, the same measure the Configuration list gives its own floating
+  button, so the last mode's description can be scrolled out from under it. onRadioButtonClicked assigns
+  CommonSettings for every mode except google, which leaves it at the layout's gone, and ReadingSettings the same.
+
 SIXTY-FIFTH SLICE (2026-12-26): MainActivity.kt: the swipe distance, the tabs, the mode button and the bar, 104
 comment lines out, 53 in, no code line touched.
 - How far a horizontal drag must travel before it counts as a tab swipe. RESTORED 2026-09-17 at the owner's request --
