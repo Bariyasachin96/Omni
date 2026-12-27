@@ -37,6 +37,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -59,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
@@ -69,6 +72,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.ImeAction
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -281,6 +285,7 @@ fun CheckListScreen(
     onChanged: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val focus = LocalFocusManager.current
     var query by rememberSaveable { mutableStateOf("") }
     var showSelectedOnly by rememberSaveable { mutableStateOf(false) }
     // The same search as the Languages screen's (NameSearch, owner 2026-11-20).
@@ -350,6 +355,10 @@ fun CheckListScreen(
                     onValueChange = { query = it },
                     label = { Text(searchLabel) },
                     singleLine = true,
+                    // The same IME action the Languages screen's field carries, for the same reason: the search key is
+                    // the field's own way out, and without it the key did nothing at all.
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                     leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {

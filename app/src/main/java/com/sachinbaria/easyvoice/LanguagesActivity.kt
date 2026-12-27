@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -35,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CollectionInfo
@@ -48,6 +51,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
@@ -151,6 +155,7 @@ fun LanguageCheckRow(label: String, checked: Boolean, position: Int, onToggle: (
 @Composable
 fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
     val context = LocalContext.current
+    val focus = LocalFocusManager.current
     val readingMode = remember { LangStore.readingMode() }
     // An app in Dual languages mode is offered the two languages that mode
     // reads (English and the dual language), the list the Configuration tab
@@ -413,6 +418,11 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                 onValueChange = { query = it },
                 label = { Text(stringResource(R.string.search_languages)) },
                 singleLine = true,
+                // THE KEYBOARD'S OWN SEARCH KEY DOES WHAT THE FIELD IS FOR (2026-12-27). With no IME action, the action key
+                // on a soft keyboard and enter on a hardware one both did nothing, so the only way out of the field was to
+                // reach for the list. Search closes the keyboard and leaves the filtered list under the cursor.
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                 // A search field is the one place in this app where an icon is
                 // genuinely load-bearing rather than decoration: Material's own
                 // search pattern leads with the magnifier, and it is what makes
