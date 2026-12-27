@@ -370,9 +370,19 @@ class PortWiringTest {
         // is being set up. No sleep, and nothing to race against.
         val spokenAfter = speakAndWait(tts, "Hello 12345 world", "port-wiring-gap-2")
         tts.shutdown()
-        // Before the assertions, so a red run still carries the evidence that says why it is red.
-        dumpLogForTheArtifact()
         val log = EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty()
+        // THE OBSERVATION IS WRITTEN BEFORE THE COPY, NOT AFTER THE ASSERTIONS (2026-12-27, main's read of #141).
+        // dumpLogForTheArtifact() copies the app's log to the file the run publishes, so a line written after it is
+        // not in the artifact: #141's artifact had the Speak/onStop/Speak lines and no "the probe ended by" line at
+        // all, and the only way to know whether the test ran or assumed-skipped was for someone with a token to open
+        // the raw log. The dump stays before the assertions - a red run still carries its evidence - but it now sits
+        // after this, so the artifact answers the question on its own.
+        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
+            "PortWiringTest: the probe ended by " + ended + "; \"onStop calling\" lines=" + countOf("onStop calling") +
+                "; the post-answer guard line is " + (if (log.contains(LATE_STOP)) "present" else "absent") +
+                " (the platform's to deliver, not the app's to guarantee)"
+        }
+        dumpLogForTheArtifact()
         assertTrue("the utterance after a client's shutdown reached no end at all: no onStart, no onDone, no onStop " +
             "and no onError for port-wiring-gap-2, so the stop that landed between utterances swallowed it",
             spokenAfter)
@@ -387,15 +397,6 @@ class PortWiringTest {
         assertTrue("the stop was issued while the probe was still speaking and the app never answered it: the " +
             "utterance ended by \"" + ended + "\" instead of being stopped, so a stop the client issued was lost",
             ended.startsWith("stop "))
-        // THE POST-ANSWER WINDOW, PRINTED AND NOT ASSERTED. A stop issued after the app has answered is the platform's
-        // to drop: AOSP's stopForApp stops only a non-null mCurrentSpeechItem, and play() returns right after the app
-        // answers. Whether the guard line appears is therefore a fact about the platform's dispatch, and it goes in the
-        // log the artifact carries rather than into an assertion that would red on the platform's timing.
-        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
-            "PortWiringTest: the probe ended by " + ended + "; \"onStop calling\" lines=" + countOf("onStop calling") +
-                "; the post-answer guard line is " + (if (log.contains(LATE_STOP)) "present" else "absent") +
-                " (the platform's to deliver, not the app's to guarantee)"
-        }
         assertTrue("the utterance after the stop was dropped, not spoken: the log says \"stopped before it began\"",
             !log.contains("stopped before it began"))
         // THE READ AFTER THE STOP, NOT THE READ BEFORE IT (2026-12-25). This asserted "PORT processDirect
