@@ -3087,6 +3087,15 @@ FIFTY-FIRST SLICE (2026-12-26): the top of `PiperVoices.kt` - the header, the ca
   nothing. tools/verify/hebrewlatin measures the SOUND: the app's four files unmodified, the real voice model through
   ONNX Runtime at noise 0, and every Latin run must have at least 50 ms of audio above an RMS floor after the Hebrew
   side ends, while every Hebrew-only case must be unchanged sample for sample.
+- THE PINYIN VOICES STILL GO SILENT ON A LATIN WORD, AND THE HEBREW ROUTE DOES NOT TRANSFER (2026-12-27, measured
+  on the app's own frontend, not read off it). Pinyin.tokens counts Latin letters in droppedLatin and speaks nothing:
+  "iPhone" returns 0 tokens with droppedLatin=6, "hello world" returns a single space with droppedLatin=10, and
+  "你好 iPhone" returns the Chinese and a space. The Hebrew fix cannot be copied, because the symbol sets are
+  different: zh_CN-chaowen-medium's phoneme_id_map holds 85 tokens and NONE of the English IPA marks - of
+  ˈ ɪ ə ʊ θ ɹ ɛ ŋ ː ˌ it has no symbol at all, only bare letters - so eSpeak's IPA merged into that map would leave a
+  rump like "f n t" for "iPhone", which is a plausible-but-wrong sound rather than a silent one. What that voice
+  needs is the run ROUTED to a voice that can say it, which is the span walk's job (EasyVoiceTtsService's mix and
+  multilingual branches already do it); a frontend that invented pinyin tokens for English would be faking.
 - LITHUANIAN IS NOT ONE OF THEM. Piper's Lithuanian phonemizer keeps eSpeak NG as its phoneme source - "espeak-ng's
   Lithuanian voice produces good phonemes", it says, and it moves the stress mark and swaps eSpeak's ʂ for s. With that
   one swap (PiperEngine.phonemize, where the phonemes are made) the two Lithuanian voices speak: measured on the host
