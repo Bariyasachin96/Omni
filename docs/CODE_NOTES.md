@@ -890,6 +890,44 @@ of what this file says.
 `kUniFamilyScript` are all read by `tts_engine_core.cpp`, which is why they stay in the header; the Kotlin
 emission is the side that carries dead data, and that is the side a deletion would touch.
 
+### The character table is identification, and it is not yet a decision (2026-12-27)
+
+CharactersData identifies every character of the seventeen scripts the app has voices for: 3,545 characters, one
+class each, the owning script and the scripts that share it, gated by `tools/verify/chars`. **No decision in the
+app asks it.** `Characters.kt` is read only by `Devanagari.kt`, and `Devanagari` is read by nothing - not `app/`,
+not `sender/`, not the tests. Nine of the twenty-one classes have a predicate there; the other twelve are not
+named outside the table.
+
+So the owner's instruction - every character identified by name rather than by range - is met in the data and not
+yet in the code: the decisions still identify characters by range and by platform category. That is a state, not
+a bug, and this note exists so nobody reads "identified" as "wired". `gen_chars.py` used to assert "every class
+here has a reader ... a class with no reader does not ship"; that was true when it was written and it is false
+now, and the file says so.
+
+**The one site a wiring would touch, and why it is a decision.** `PiperText.isDevanagari` asks
+`Character.UnicodeBlock.DEVANAGARI` (PiperText.kt:75). The table's `Characters.owns(cp, "Devanagari")` answers a
+different question, and the two disagree on **49 code points**:
+
+- **6 inside the block that the table does not call Devanagari's own**: U+0951-U+0954, the Vedic stress signs
+  (Script=Inherited), and U+0964, U+0965, the danda and double danda (Script=Common). The block test counts a
+  danda as Devanagari; the table does not, because a shared character belongs to no script.
+- **43 outside the block that the table does**: U+A8E0-U+A8FF (Devanagari Extended, 32 characters) and
+  U+11B00-U+11B0A (Devanagari Extended-A, 11), the Vedic extensions Devanagari actually owns.
+
+`isDevanagari` gates the currency and decimal rewrites in `PiperText.prepare`, so the disagreement is audible on a
+text whose only Devanagari character is a danda or a Vedic stress sign - the block test rewrites "₹500 ।"
+as Hindi and the table would not. On ordinary Hindi prose the two agree, because a letter settles it.
+
+**The evidence a wiring would need**, the same standard as the four decided sets and the span walk: an exhaustive
+comparison of the two predicates over all 1,112,064 code points, stating the 49; and the corpus that exercises
+`PiperText.prepare` (`tools/verify/speechtext`) run before and after with every changed output named. If that
+corpus shows no change the wiring is a table swap with a measurement behind it; if it shows one, it is the
+owner's decision, like the buffer move.
+
+**Is there another site?** No: `UnicodeBlock` appears once in `app/`, in that line. Everywhere else the segmenter
+asks a platform *category* by the 2026-12-26 decision, which is the right answer for a category and the wrong one
+for ownership - and ownership is the question this table answers.
+
 ## The native side: tts_engine_core.cpp, piper_bridge.c
 
 ### The lifetime invariant: native state, and who re-establishes it

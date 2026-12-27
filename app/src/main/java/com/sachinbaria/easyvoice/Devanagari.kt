@@ -13,6 +13,13 @@ package com.sachinbaria.easyvoice
 // voice pronounces for it is the voice's business. The owner's words, 2026-12-23:
 // "पहचानेगा तो सही" -- it has to identify it correctly; the speaking is the TTS's.
 //
+// NOTHING CALLS THIS YET (2026-12-27). The predicates below have no call site in
+// app/, sender/ or the tests, and Characters.kt is reached only from here, so the
+// table identifies every character and no decision asks it. Wiring it is a
+// behaviour change and not a cleanup - the danda below is the reason, and
+// CODE_NOTES, "The character table is identification, and it is not yet a decision",
+// names the site and the evidence it would need. Do not wire it without that.
+//
 // What Devanagari shares with other scripts is not Devanagari's own: the danda,
 // the double danda, the two Vedic stress signs and the Vedic tone marks are
 // Script=Common or Inherited with Script_Extensions naming Devanagari and a dozen

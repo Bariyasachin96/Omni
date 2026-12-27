@@ -38,9 +38,14 @@ SCRIPTS = ["Devanagari", "Bengali", "Gurmukhi", "Gujarati", "Oriya", "Tamil", "T
 INDIC = {"Devanagari", "Bengali", "Gurmukhi", "Gujarati", "Oriya", "Tamil", "Telugu",
          "Kannada", "Malayalam", "Sinhala"}
 
-# Every class here has a reader: a predicate in Characters or Devanagari, and a
-# call site in the segmenter, the chunker or PiperText. A class with no reader
-# does not ship.
+# A CLASS WITH NO READER DOES NOT SHIP - THAT WAS THE RULE, AND IT IS NOT TRUE YET
+# (2026-12-27). Nine classes have a predicate in Devanagari.kt, and NOTHING CALLS
+# Devanagari: the object has no call site in app/, sender/ or the tests, and the
+# other twelve classes are not named outside this table. So the table identifies
+# every character and no decision asks it yet - see CODE_NOTES, "The character
+# table is identification, and it is not yet a decision", for the one site a
+# wiring would touch and the evidence it would need. The rule stays here because
+# it is the rule to restore, not because the tree meets it.
 CLASSES = [
     "LETTER", "INDEPENDENT_VOWEL", "CONSONANT", "COMBINING_LETTER", "VOWEL_SIGN",
     "ANUSVARA", "CANDRABINDU", "VISARGA", "VIRAMA", "NUKTA", "AVAGRAHA", "OM",
