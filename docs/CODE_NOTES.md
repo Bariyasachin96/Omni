@@ -242,6 +242,30 @@ scripts, because then `PiperText` really does need the argument.
 chosen by the locale. That was true of the older BreakIterator configuration and is not true of the rule set the library
 ships now. Reading the documentation is not measuring the library.
 
+### The settings read at cold start is bounded by the preload (2026-12-27, kept as it is)
+
+The audit entry said `LangStore.prefs()` is a blocking DataStore read on cold start - it is `runBlocking {
+settingsStore.data.first() }` on the main thread, called from the service's `onCreate` at :700 - and that it should
+be moved off the main thread. It should not, and the reason is that the move has already been made.
+
+**What the tree already does.** `LangStore.SettingsPreload` is an `androidx.startup` Initializer, registered in
+AndroidManifest at :182, so it runs at process start before the service or any screen. Its `create` starts the settings
+read on a background scope and keeps the Deferred (`LangStore.preload`, :128-141), and `PiperVoices.reconcile` launches
+its own work on a scope (`PiperVoices:802`). So the read is in flight before anything asks for it, and `.first()` in
+`prefs()` is answered from DataStore's in-memory value rather than from the disk. What is left is a bounded wait on a
+read already started, whose worst case is the service starting before that read finishes - the guide's own pattern for
+a synchronous read, which is what the comment above `prefs()` says.
+
+**What removing it would cost.** `onCreate` would have to return before it has settings, so `loadAllSettings`, the
+language sets, the flags and the engine pool would each need a defined answer for a bind or a speak that arrives in
+that window. That is the synthesis path, and the failure there is not a frame of jank: it is the wrong voice, or no
+voice, on the first utterance after a cold start. Silence is the one outcome this app may not produce, which is why the
+bounded wait is the better trade.
+
+**The test such a change would need**, so it is not reopened without one: cold start, speak immediately, and the stored
+settings and the right voice were the ones used. Until that exists and passes on a device, the current shape is correct
+and this entry is the reason it stays.
+
 ### Audio attributes, built once
 
 **Decisions**
