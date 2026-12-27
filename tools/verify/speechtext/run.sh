@@ -93,7 +93,13 @@ command -v java > /dev/null || cannot_measure "no java on PATH: the chunker coul
 # without touching the tree (the same shape tools/verify/segmenter uses).
 KT="$WORK/kt"
 mkdir -p "$KT"
-for f in MixChunker Segmenter SegmenterRules UnicodeData UnicodeTables FancyFold Wtf8 \
+# DecisionSets IS PART OF THE SAME SET NOW (2026-12-27, harness compile on bf594ea9): Segmenter.kt asks the
+# generated table for the sets it used to carry as hand-written ranges, so a list without DecisionSets.kt is a
+# compile error - "unresolved reference 'DecisionSets'" four times - and the gate calls that "our chunker did not
+# compile". The list is named rather than globbed on purpose, which is why a file the subject starts calling has to
+# be added here by hand; that is the cost of the shape and it is worth saying out loud rather than discovering it
+# twice.
+for f in MixChunker Segmenter SegmenterRules DecisionSets UnicodeData UnicodeTables FancyFold Wtf8 \
          SmartNumberKeywords Characters CharactersData FixedSlots; do
   cp "$APP/$f.kt" "$KT/"
 done
