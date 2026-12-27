@@ -1164,75 +1164,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         PiperEngine.hold(this, choice.key)
     }
 
-    // A NEGATIVE setLanguage IS NOT ALWAYS A DEAD CLIENT (2026-09-23, read from
-    // AOSP's TextToSpeech.setLanguage). AutoTTS's f0 answers every failure with a
-    // restore (m0 -> k0.h), and we copied that. But the number says which failure
-    // it was, and exactly one of them is something a restore can fix:
-    //
-    //     -2  LANG_NOT_SUPPORTED  runAction's errorResult for setLanguage, i.e. the
-    //                             client is not connected -- or the engine refused
-    //     -1  LANG_MISSING_DATA   ONLY ever the engine's own isLanguageAvailable
-    //                             answer: setLanguage returns `result` unchanged
-    //                             when it is below LANG_AVAILABLE, and every other
-    //                             exit in the method is LANG_NOT_SUPPORTED
-    //
-    // So -1 means a LIVE engine, answering on a healthy connection, that has not
-    // downloaded that language's voice. Restoring it cannot bring the data back;
-    // what it does do is shut down the one client that engine has and bind a new
-    // one -- cutting off whatever else that engine is saying (Hindi, while this
-    // was Gujarati on the same Google TTS) and paying a bind plus an init, for
-    // every attempt at that language, for as long as the process lived.
-    //
-    // DELIBERATE DEPARTURE. Since 2026-09-23 a -2 from a client that is still
-    // connected to its own engine is kept too (see inside); only a dead or
-    // re-bound client is restored.
-    // WHAT A SUCCESSFUL setLanguage DOES TO THE WRAPPER, IN ONE PLACE (seam 1, 2026-12-23). This was five copies
-    // of the same four statements, each with its own small difference; the five are one function now, and that
-    // part is proven and stays.
-    //
-    // THE EMPTY-VOICE-LIST TEST THAT WAS HERE IS GONE, AND WHY IT LEFT IS WRITTEN DOWN: it needed the client's
-    // whole voice list on the speaking path, which INVARIANT #32 forbids for a measured reason, and no window in
-    // the rig can reach the shape it was for. docs/jugaad.md J-56 carries the defect, the reason, and what a
-    // window would have to do to prove a fix. Code that cannot be proved does not ship on a guess.
-    // THE ONE READ OF AN ENGINE'S VOICE LIST ON THE SPEAKING PATH (G2, 2026-12-23). INVARIANT #32 forbids it
-    // there, and the rule is right for the per-utterance path: hundreds of Voice objects across a binder, on
-    // the path the first word waits on. This is the exception, and it is as small as the question it answers -
-    // a client that answered setLanguage SUCCESS and lists NOTHING is the owner's stale client, and at load
-    // time the list is the only evidence of it. It is allowlisted by name in tools/check/invariants.sh, and
-    // INVARIANTS.md says beside #32 why this one call is allowed.
-    //
-    // IT CAN FIRE ONCE PER CLIENT: voicesSeen is false only until a read sees voices, and a client that lists
-    // nothing is asked once per rebind, never once per utterance.
-    // LET GO OF WHAT WE HOLD (owner, 2026-12-24: "If I force-stop Easy Voice ... then it starts working ...
-    // it looks like Easy Voice is getting Google shut down"). Force-stopping us releases every handle we hold,
-    // and the engine comes back; that is the whole diagnosis. So when an engine answers with an EMPTY voice
-    // list - the engine saying "I have none", not a read that failed - we stop holding it: the client is shut
-    // down, the service we started is stopped, and our binding is released. The system then creates the engine
-    // fresh the next time anything needs it, which is what force-stop was doing for him by hand.
-    //
-    // THE INSTANCE THE RELEASE LET GO OF IS NOT REMEMBERED ANY MORE (2026-12-24). `releasedInstance` was
-    // declared here and read in exactly one place, restoreEngineMain, and nothing in the tree ever wrote it:
-    // the "is this the same service instance we let go of" question was never actually asked, because there
-    // was never anything to compare against. The reasoning it was added for (a timing-based guard is not a
-    // guard; the engine, not the clock) is kept in the note below, where the guard itself used to be, together
-    // with the fact that makes it unnecessary: a rebuild is only ever asked for at state -1, which is a state the
-    // release itself creates.
-    // THE GUARD IS GONE (2026-12-27), and this note is what it was for. `releasedEngineRefusesRebuild` was meant
-    // to cover one hazard: a second release-and-rebuild cycle on an engine that has already ANSWERED, which would
-    // tear down a connection that works. It could never cover it, because its only marker had no writer -
-    // `releasedInstance` was read here and written nowhere in the tree, so `newClientAfterRelease` was never set
-    // and the function returned false on every call. Its `answered` clause, the correction written on 2026-12-24
-    // to stop it refusing a cold engine, has therefore never run in a build.
-    //
-    // DELETED RATHER THAN RE-ARMED, deliberately: giving the marker a writer would re-arm a refusal path that
-    // produced the 21 refusals in his 1227 log, and whose replacement logic has never been exercised - trading a
-    // known bound for an unknown one.
-    //
-    // WHAT BOUNDS THE HAZARD NOW, and it is a bound, not a prevention: every release increments failedBuilds, at
-    // FAILED_BUILDS_MAX (3) the wrapper is marked `wedged` and EngineFinder.markUnavailable(WHY_WEDGED) makes its
-    // voices unusable, and the language moves to another engine. failedBuilds is cleared only by a sound. So a
-    // person can hear up to three torn sentences and then the move to another voice before it stops. That is the
-    // protection that actually exists, and it is what the guard's comment used to claim for itself.
+    // A NEGATIVE setLanguage IS NOT ALWAYS A DEAD CLIENT (2026-09-23, AOSP's TextToSpeech.setLanguage): -2 is
+    // LANG_NOT_SUPPORTED and -1 is LANG_MISSING_DATA, only ever the engine's own answer, so only a dead or
+    // re-bound client is restored. Seam 1, the G2 voice-list read, the release and what bounds it: CODE_NOTES,
+    // SERVICE SLICE M.
     private fun releaseHeldEngine(pkg: String, why: String): Boolean {
         // THE HOLD IS GONE, SO THE RELEASE IS THE CLIENT (2026-12-24, the research on the documented path). It used
         // to drop three things: its client, the engine service we started, and our binding. The last two existed
