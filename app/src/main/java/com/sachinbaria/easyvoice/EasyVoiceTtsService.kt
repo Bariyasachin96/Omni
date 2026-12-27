@@ -2584,43 +2584,22 @@ class EasyVoiceTtsService : TextToSpeechService() {
     @Volatile private var destroyed = false
     private fun restoreEngineMain(pkg: String, why: String, viaSystem: Boolean = false, quiet: Boolean = false) {
         if (destroyed) return
-        // A NEW CLIENT IS NOT THE RELEASED CLIENT (2026-12-24, his 1216 log). The release drops our client, the
-        // started service and our binding so the system can build the engine fresh - and then SOMETHING HAS TO ASK.
-        // AOSP builds an engine for a TextToSpeech constructor and for nothing else, so refusing the rebuild left
-        // his phone with a released engine, no replacement, and Hindi silent: "not ready" at startup, three
-        // refusals, zero constructions. His 1215 loop (sixteen restores, zero sounds) was a rebuild over a release
-        // that never happened - the release is performed now, so the rebuild that follows it is the other half of
-        // the cure, not the defeat of it. Nothing refuses it any more: the guard that could have went on 2026-12-27,
-        // and the bound on a cycle is the count at FAILED_BUILDS_MAX, not a refusal.
-        // EVERY CLIENT GOES THROUGH THE SYSTEM (see restoreEngine). The two waits that used to stand here were
-        // about our own keep-alive binding, and that binding is gone (2026-12-24); what is left is the
-        // constructor's bind, which is the system's, and it is the one that starts the engine even where a
-        // maker's auto-start control refuses ours. `via` is the event's half of that: it says in the log whether
-        // this restore came from an event, and it no longer has a released-instance half to add to it.
+        // A NEW CLIENT IS NOT THE RELEASED CLIENT (2026-12-24, his 1216 log): the release drops our client, and then
+        // SOMETHING HAS TO ASK - AOSP builds an engine for a TextToSpeech constructor and nothing else, so the rebuild
+        // after a release is the other half of the cure. Nothing refuses it since 2026-12-27; the bound is
+        // FAILED_BUILDS_MAX (CODE_NOTES: SERVICE SLICE AA).
         val via = viaSystem
         try {
-            // NORMALISED, like every other pool lookup in this file (2026-09-16):
-            // the callers hand over the RAW name out of engineList.
+            // EVERY CLIENT GOES THROUGH THE SYSTEM: the two waits here were about our own keep-alive binding, which is gone.
             val wrapper = wrapperFor(pkg)
             if (wrapper == null) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + pkg + ": not in the engine pool" }; return }
             if (wrapper.restoring) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): already being restored" }; return }
-            // NOT STARTED YET (owner, 2026-10-01). State 0 with no client is an
-            // engine whose first start is still pending -- in flight, or in the
-            // second wave of startNextInitEngine. A restore here built a second
-            // client beside the one being built; the first start's own answer
-            // (initFinished, afterStartupFailure) is what follows instead.
+            // NORMALISED, like every other pool lookup (2026-09-16): the callers hand over the RAW name out of engineList.
             if (wrapper.state == 0 && wrapper.tts == null) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): its first start is still pending" }; return }
-            // NOT INSTALLED ANY MORE (J-21, 2026-12-23): the watchdog asked the
-            // package manager when this engine's init never answered and found it
-            // gone. Waiting for it again is what the clock already proved
-            // pointless; rearmRestore clears the flag the moment an event says the
-            // engine is back.
+            // NOT INSTALLED ANY MORE (J-21, 2026-12-23): the watchdog found the package gone; rearmRestore clears the flag.
             if (wrapper.notInstalled) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): its package is not installed any more" }; return }
-            // NOTHING IS WAITED FOR ANY MORE (2026-12-24). These two branches waited for our keep-alive binding to
-            // say the engine's process was up, and that binding is gone. It was also the wrong thing to wait on: the
-            // constructor IS the ask - "This will also initialize the associated TextToSpeech engine if it isn't
-            // already running" (TextToSpeech.java, AOSP) - so a client built now is what starts the engine, and
-            // waiting for a process before asking for it was backwards.
+            // NOTHING IS WAITED FOR ANY MORE (2026-12-24): the keep-alive binding these two branches waited on is gone, and
+            // the constructor IS the ask - waiting for a process before asking for it was backwards.
             wrapper.restoring = true
             // A quiet restore leaves the wrapper at -1 (see restoreEngine): no
             // loader picks it either way, and no utterance waits for it.

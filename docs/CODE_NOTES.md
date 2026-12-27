@@ -2917,6 +2917,31 @@ code line touched.
   TextContrastCheck over 29 screen states in BOTH schemes on every CI run - so this is checked by the build, not by
   this comment.
 
+SERVICE SLICE AA (2026-12-28): EasyVoiceTtsService.kt, what a restore does before it builds a client. 5 comment blocks,
+30 comment lines out, 8 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+the checks and the two decisions restoreEngineMain makes before it constructs anything.
+
+- A NEW CLIENT IS NOT THE RELEASED CLIENT (2026-12-24, his 1216 log). The release drops our client, the started service
+  and our binding so the system can build the engine fresh - and then SOMETHING HAS TO ASK. AOSP builds an engine for a
+  TextToSpeech constructor and for nothing else, so refusing the rebuild left his phone with a released engine, no
+  replacement, and Hindi silent: "not ready" at startup, three refusals, zero constructions. His 1215 loop (sixteen
+  restores, zero sounds) was a rebuild over a release that never happened - the release is performed now, so the rebuild
+  that follows it is the other half of the cure, not the defeat of it. Nothing refuses it any more: the guard that could
+  have went on 2026-12-27, and the bound on a cycle is the count at FAILED_BUILDS_MAX, not a refusal.
+- EVERY CLIENT GOES THROUGH THE SYSTEM. The two waits that used to stand here were about our own keep-alive binding, and
+  that binding is gone (2026-12-24); what is left is the constructor's bind, which is the system's, and it is the one
+  that starts the engine even where a maker's auto-start control refuses ours. `via` is the event's half of that: it says
+  in the log whether this restore came from an event, and it no longer has a released-instance half to add to it.
+- NOTHING IS WAITED FOR ANY MORE (2026-12-24). These two branches waited for our keep-alive binding to say the engine's
+  process was up, and that binding is gone. It was also the wrong thing to wait on: the constructor IS the ask - "This
+  will also initialize the associated TextToSpeech engine if it isn't already running" (TextToSpeech.java, AOSP) - so a
+  client built now is what starts the engine, and waiting for a process before asking for it was backwards.
+- THE EARLY RETURNS, unchanged in behaviour: the name is NORMALISED like every other pool lookup in this file
+  (2026-09-16), because the callers hand over the RAW name out of engineList; a wrapper whose first start is still
+  pending is left alone, because a restore there built a second client beside the one being built (owner, 2026-10-01);
+  and an engine whose package is NOT INSTALLED any more is not asked again (J-21, 2026-12-23) - rearmRestore clears that
+  flag the moment an event says the engine is back.
+
 THIRTY-NINTH SLICE (2026-12-26): the header of `PhoneSpeakerRoute.kt`, 71 comment lines out, 15 in, no code line
 touched.
 - THE SCREEN READER'S VOICE ON THE PHONE, MEDIA ON BLUETOOTH (owner, 2026-11-21: "phone per apna screen reader ki awaaz
