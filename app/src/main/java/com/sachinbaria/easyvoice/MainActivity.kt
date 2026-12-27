@@ -720,23 +720,6 @@ private data class WholeWordsAutoSize(
         }
         current = floor((low - smallest) / step) * step + smallest
         if (current + step <= largest && fits(constraints, text, (current + step).toSp())) current += step
-        // THE SIZE THIS SEARCH PICKED, SAID BY THE CODE THAT PICKED IT (2026-12-27). Three attempts to read this out
-        // of Compose all failed: layoutInput.style.fontSize is the CEILING handed in, TextLayoutResult does not
-        // expose the choice, and a test-side derivation off the line box measured the line height instead. The
-        // question it exists for is the floor: at a large font scale a width-bound word can force the search down to
-        // minFontSize, and below that the word is cut rather than shrunk. Whether the 10sp floor binds at 1.3x was
-        // arithmetic nobody had measured, so this prints the number and whether it landed ON the floor, which is the
-        // fact the floor's value has to be argued from.
-        //
-        // QUIET IN RELEASE, ON PURPOSE: BuildConfig.DEBUG. buildConfig is enabled for this module (app/build.gradle.kts
-        // :297) and BuildConfig is already read across the app, so the gate cannot fail the build - and every CI job
-        // that runs these labels builds the debug variant, which is the only place this is read. If a measurement is
-        // ever wanted from a release APK, this line is why it is not there.
-        if (BuildConfig.DEBUG) {
-            EasyVoiceLogger.info("EVTABS", "auto-size picked " + current.toSp().value + "sp (" + current + "px) for \"" +
-                text.text + "\" in " + constraints.maxWidth + "px, floor " + minFontSize.value + "sp" +
-                (if (current <= smallest + 0.01f) " AT THE FLOOR" else ""))
-        }
         return current.toSp()
     }
 
