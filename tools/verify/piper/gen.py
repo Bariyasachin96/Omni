@@ -213,6 +213,23 @@ def request_fields(src_dir):
         sys.exit("gen.py: no plain-typed property found in the app's Request")
     return ", ".join(out)
 
+# THE STAGE RECORD IS LIFTED TOO (2026-12-27, harness compile #618). The latency lane made streamPiece take a
+# `stage: Stages` and record into it, so the lifted streamPiece no longer compiled alone: the generated Harness.kt
+# named Stages, encoderNs, firstChunkNs and eight more fields that live in a declaration this file did not lift.
+# LIFTING IT BY HEADER RATHER THAN STUBBING IT is what keeps the lift honest - a stub would compile while the app's
+# field names moved underneath it, and the harness would go on measuring nothing. If the app renames or removes the
+# class, block() exits "gen.py: not found: ... class Stages" and the build names gen.py, which is the loud failure.
+STAGES_DECL = block(engine, r"^    class Stages \{")
+
+# AND THE PARAMETER THE CALL SITE GIVES IS CHECKED, NOT ASSUMED (2026-12-27). Without this, the day the app moves
+# streamPiece's parameters again the failure arrives as a Kotlin error inside /tmp/tmp.XXXX/Harness.kt - a temp file
+# that names neither this generator nor the app line that moved, which is the "message describing the instrument"
+# problem this repository has spent the day deleting. Here it stops before the harness is built and says what moved.
+_STREAM_PIECE_SIG = block(engine, r"^    private fun streamPiece\(").split("\n", 1)[0]
+if "stage: Stages" not in _STREAM_PIECE_SIG:
+    sys.exit("gen.py: streamPiece no longer takes `stage: Stages`; the harness's streamedOf passes one, so the app "
+             "moved and this file must follow it: " + _STREAM_PIECE_SIG.strip())
+
 REQUEST_FIELDS = request_fields(src_dir)
 
 with open(out, "w", encoding="utf-8") as fh:
@@ -251,6 +268,7 @@ typealias Context = Any
     private val env: OrtEnvironment by lazy { OrtEnvironment.getEnvironment() }
     private fun environment(): OrtEnvironment = env
 """.replace("__REQUEST_FIELDS__", REQUEST_FIELDS))
+    fh.write("\n" + STAGES_DECL + "\n")
     for p in pieces:
         fh.write("\n" + p + "\n")
     fh.write("""
@@ -293,7 +311,12 @@ typealias Context = Any
         val all = pieces(config, phonemize(Unit, config, text))
         for ((index, piece) in all.withIndex()) {
             val chunks = ArrayList<FloatArray>()
-            streamPiece(voice, piece, config.lengthScale, Request(order = 0L), clock, -1L, index == all.lastIndex) { chunks.add(it); chunkSizes.add(it.size) }
+            // THE CALL SITE MOVED WITH THE FUNCTION (2026-12-27, harness compile #618): streamPiece gained `stage: Stages`
+            // before the trailing deliver lambda, so the lifted copy took one more parameter than this call gave it. A
+            // fresh record per piece is passed and dropped - this harness measures Piper parity, not the app's stage
+            // timings, and passing Stages() keeps the two signatures in step without this file having an opinion about
+            // what the record is for.
+            streamPiece(voice, piece, config.lengthScale, Request(order = 0L), clock, -1L, index == all.lastIndex, Stages()) { chunks.add(it); chunkSizes.add(it.size) }
             out.add(chunks.flatMap { it.asIterable() }.toFloatArray())
         }
         voice.close()
@@ -306,4 +329,4 @@ typealias Context = Any
     }
 }
 """)
-print("gen.py: lifted PiperNative, sessionOptions, Config, Loaded, languageFlag, codePoints, mergeClusters, phonemize, ids, MAX_IDS, MAX_SENTENCE_IDS, pieces, splitLong, Tensors, inputsFor, speakerTensor, runStoppable, floatsOf, infer, STREAM_*, StreamClock, Latent, decodeRange, decodeChunk, streamPiece, level, phonemeType, Pinyin.GROUP_END (the pinyin and hebrew frontends themselves are not lifted)")
+print("gen.py: lifted PiperNative, sessionOptions, Config, Loaded, languageFlag, codePoints, mergeClusters, phonemize, ids, MAX_IDS, MAX_SENTENCE_IDS, pieces, splitLong, Tensors, inputsFor, speakerTensor, runStoppable, floatsOf, infer, STREAM_*, StreamClock, Latent, decodeRange, decodeChunk, streamPiece, level, Stages, phonemeType, Pinyin.GROUP_END (the pinyin and hebrew frontends themselves are not lifted)")
