@@ -1086,7 +1086,16 @@ class PiperSpeakTest {
         // guard reads, but it would also leave open whether the app had an utterance to stop at all, and this test is
         // about the guard rather than about the platform's dispatch.
         if (!firstStarted.await(30, TimeUnit.SECONDS)) {
+            // THE HELPER MUST NOT ANSWER FOR THE TEST IT COULD NOT RUN (2026-12-27, run 52101598635). Returning a
+            // ClientRun here left errorCode null and started false, which is character for character what a client
+            // the app never answered looks like - so the assertion that reports "the client was told null
+            // (file=absent, onStart=false)" could not tell an app that stayed silent from a test that never asked.
+            // Seven levels red on that sentence, and the note below went only to the instrument log where nobody
+            // reads it. The note stays, and the failure now names the state it is in.
             note("the utterance this test stops never began, so no stop was issued and the late-stop path was not entered")
+            org.junit.Assert.fail("the late-stop path was never entered: the utterance this test stops never " +
+                "began within 30 s, so no stop was issued and nothing has been asked about the client's silence. " +
+                "This is the test's own premise failing, not the app's answer.")
             return run
         }
         tts.stop()
