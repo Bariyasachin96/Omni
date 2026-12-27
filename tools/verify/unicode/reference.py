@@ -109,6 +109,16 @@ if autottsdump != "-":
     for line in open(autottsdump):
         a, b = line.split()
         autotts[int(a, 16)] = int(b, 16)
+def load_digit_values(ucd):
+    """U+XXXX -> its decimal digit value, from UnicodeData.txt field 6."""
+    out = {}
+    for line in open(os.path.join(ucd, "UnicodeData.txt"), encoding="utf-8"):
+        f = line.split(";")
+        if len(f) > 6 and f[6]:
+            out[int(f[0], 16)] = int(f[6])
+    return out
+
+
 def want_fold(c):
     t = autotts.get(c, c)
     return t if t != c else fold.get(c, c)
@@ -116,12 +126,14 @@ lci = []
 nums = [int(x, 16) for x in re.findall(r"0x([0-9A-F]+)", open(kt).read().split("intArrayOf(")[1].split(")")[0])]
 ktset = set()
 for a, b in zip(nums[::2], nums[1::2]): ktset.update(range(a, b + 1))
-bad = {k: 0 for k in ("fold", "emoji", "letter", "slot", "latinbuf", "bidi", "attach", "kotlin")}
+bad = {k: 0 for k in ("fold", "emoji", "letter", "slot", "latinbuf", "bidi", "attach", "kotlin",
+                      "mark", "digit", "punctSpace", "currency")}
 first = {}
 def miss(k, c, got, want):
     bad[k] += 1
     if k not in first: first[k] = "U+%04X got %s wanted %s" % (c, got, want)
 ucdver = version()
+dval = load_digit_values(ucd)
 ktver = None
 lines = 0
 for line in sys.stdin:
@@ -143,6 +155,17 @@ for line in sys.stdin:
     if (f[5] == "1") != lat: miss("latinbuf", c, f[5], int(lat))
     if (f[6] == "1") != (c in bidi): miss("bidi", c, f[6], int(c in bidi))
     if int(f[7]) != attach(c): miss("attach", c, f[7], attach(c))
+    # THE TABLES, NOT THE FUNCTIONS THAT READ THEM (2026-12-27). Segmenter asks the
+    # platform first for these four by the 2026-12-26 decision, so the function's
+    # answer is the platform's wherever the platform has one and cannot be compared
+    # with the UCD here. The table can be, and was compared with nothing until now.
+    cat = gc.get(c, "Cn")
+    if (f[8] == "1") != cat.startswith("M"): miss("mark", c, f[8], int(cat.startswith("M")))
+    if (f[9] == "1") != (c in dval): miss("digit", c, f[9], int(c in dval))
+    if (f[10] == "1") != (cat.startswith("P") or cat == "Zs"):
+        miss("punctSpace", c, f[10], int(cat.startswith("P") or cat == "Zs"))
+    # the table is the Sc set OUTSIDE ASCII on purpose: U+0024 is named at its own call site.
+    if (f[11] == "1") != (cat == "Sc" and c > 0x7F): miss("currency", c, f[11], int(cat == "Sc" and c > 0x7F))
     if (c in ktset) != (sc.get(c) in ("Latin", "Common", "Inherited")):
         miss("kotlin", c, int(c in ktset), int(sc.get(c) in ("Latin", "Common", "Inherited")))
 print("Unicode predicates over %d code points, the Kotlin against UCD %s:" % (lines, ucdver))

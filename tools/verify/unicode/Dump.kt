@@ -11,6 +11,15 @@ package com.sachinbaria.easyvoice
 //   bidi      UnicodeData.bidiControl   (the table MixChunker's strip reads)
 //   attach    UnicodeData.attach        (the core's kUniAttach; nothing reads it yet)
 //
+// AND THE LAST FOUR ARE THE TABLES THEMSELVES, not the functions that read them.
+// mark, digit, punctSpace and currency are asked through Segmenter, which asks the
+// PLATFORM first and falls back to the table only where the platform says
+// UNASSIGNED - the owner's decision of 2026-12-26. So the function's answer cannot
+// be compared with the UCD on a JVM at all: it is the platform's answer wherever
+// the platform has one. The TABLE can be, and nothing compared it with the UCD
+// before 2026-12-27: gen_tables.py --check proves the tables match their generator,
+// and nothing proved the generator matches the UCD.
+//
 // The first line names the Unicode version UnicodeData was generated from, so the
 // harness can hold it to the UCD it is measured against (reference.py checks it).
 fun main() {
@@ -26,7 +35,11 @@ fun main() {
         out.append(Spans.scriptSlot(cp)).append('\t')
         out.append(if (Segmenter.isLatinBufferCp(cp)) '1' else '0').append('\t')
         out.append(if (UnicodeData.inRanges(UnicodeData.bidiControl, cp)) '1' else '0').append('\t')
-        out.append(UnicodeData.valueOf(UnicodeData.attach, cp, -1)).append('\n')
+        out.append(UnicodeData.valueOf(UnicodeData.attach, cp, -1)).append('\t')
+        out.append(if (UnicodeData.inRanges(UnicodeData.mark, cp)) '1' else '0').append('\t')
+        out.append(if (UnicodeData.valueOf(UnicodeData.digit, cp, -1) >= 0) '1' else '0').append('\t')
+        out.append(if (UnicodeData.inRanges(UnicodeData.punctSpace, cp)) '1' else '0').append('\t')
+        out.append(if (UnicodeData.inRanges(UnicodeData.currency, cp)) '1' else '0').append('\n')
         if (out.length > (1 shl 20)) { print(out); out.setLength(0) }
         cp++
     }

@@ -130,6 +130,10 @@ if [ -n "${EV_NEG:-}" ]; then
     bidi)   neg UnicodeData.kt   '/BIDICONTROL_D = /s/8294,8297/8294,8296/' ;;    # an isolate lost
     fold)   neg UnicodeData.kt   '/FOLD_D = /s/7468,7468,65/7468,7468,66/' ;;       # a fold target moved (U+1D2C, which clsCLD2.a leaves alone)
     attach) neg UnicodeData.kt   '/ATTACH_D = /s/168,168,0/168,168,1/' ;;
+    mark)   neg UnicodeData.kt   '/MARK_D = /s/768,879/769,879/' ;;        # U+0300 COMBINING GRAVE lost
+    digit)  neg UnicodeData.kt   '/DIGIT_D = /s/48,57,0/48,56,0/' ;;       # U+0039 lost
+    pspace) neg UnicodeData.kt   '/PUNCTSPACE_D = /s/32,35/32,34/' ;;      # U+0023 NUMBER SIGN lost
+    money)  neg UnicodeData.kt   '/CURRENCY_D = /s/162,165/163,165/' ;;    # U+00A2 CENT SIGN lost
     table)  neg UnicodeTables.kt 's/0x0, 0x2E9,/0x0, 0x2E8,/' ;;                  # the app's Script table
     version) neg UnicodeData.kt  '/const val VERSION/s/18\.0\.0/17.0.0/' ;;       # the pin, not the data
     *) echo "unknown EV_NEG=$EV_NEG" >&2; exit 2 ;;
@@ -180,7 +184,7 @@ DIFFER=$(printf '%s\n' "$REPORT" | grep -cE ' [0-9]+ DIFFER' || true)
 # means the dump or a column went missing -- and differ is quality: a column that
 # disagrees with the UCD is red at any number above zero, because agreeing with the UCD
 # IS what this harness exists to hold.
-if [ "$RC" = 0 ] && [ "$DIFFER" = 0 ] && [ "$CODES" = 1112064 ] && [ "$CHECKS" = 8 ]; then
+if [ "$RC" = 0 ] && [ "$DIFFER" = 0 ] && [ "$CODES" = 1112064 ] && [ "$CHECKS" = 12 ]; then
   echo "HARNESS VERDICT: PASS unicode ucd=$UCDVER codepoints=$CODES checks=$CHECKS differ=0"
 else
   [ "$DIFFER" = 0 ] && DIFFER=1
