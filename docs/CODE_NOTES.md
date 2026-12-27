@@ -3379,6 +3379,55 @@ default was MOVE: one to four sentences stay on the line with the numbers, and t
   through it after the file is emptied would leave a hole of NUL bytes where the old content was. The rotated files and
   the joined copy go too (2026-11-21): Share sends them, and "Clear logs" used to leave them behind.
 
+SERVICE SLICE C (2026-12-28): EasyVoiceTtsService.kt, the start of an utterance. 10 comment blocks, 75 comment lines
+out, 46 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - everything that
+is decided before the first chunk is written - and every block in it was a decision rather than narration.
+
+- NOTHING IS FLUSHED ON THE EMPTY INTERRUPT (owner, 2026-10-14: "jo screen reader kar sakta hai vah bhi ham likh rahe hain
+  ... is vajah se thoda delay ho raha hai"). A screen reader interrupts with an empty utterance at QUEUE_FLUSH, and
+  AOSP's stopForApp has already run our onStop(), which stopped the engine that was speaking. This branch then flushed
+  engines AGAIN with speak("", QUEUE_FLUSH) - and EVERY engine in the pool, because speakingPkg is cleared when the
+  previous utterance ends, so the 2026-09-17 "only the engine that was speaking" narrowing never applied here. That was
+  one binder call per engine on this thread, before the reader's next utterance could start, plus an empty request
+  queued in every engine. AutoTTS's q0(FALSE) flushes: a DELIBERATE DEPARTURE. The CLD2 tables are re-warmed only for
+  text that will be detected, so the empty interrupt does not touch them (it used to signal the worker too).
+- WHOSE WAS THE STOP THAT CAME BETWEEN UTTERANCES (owner, 2026-11-04). An onStop() after the last utterance ended is one
+  of two things, and only this utterance's callback can tell them apart: the reader's interrupt of THIS utterance, in
+  the window before our first line (AOSP has called its callback's stop(), which set STOPPED and told the reader
+  onStop), or a late stop of the utterance BEFORE, which AOSP still held for a moment after our onSynthesizeText
+  returned (its callback was finished, so stop() did nothing, and this one is fresh). THE COUNTER CANNOT ANSWER IT, AND
+  IT USED TO PRETEND TO (2026-12-25): stopsSeen against stopsAtLastEnd is a bare count with no utterance identity, and
+  even the generation onStop() records (stoppingGeneration) is this one's minus one either way - it says only "a stop
+  landed in the gap", which is the ambiguity itself. Measured, run 51793930889: stops 2/1, the stop a client's shutdown
+  left behind, charged to the utterance that came 14 ms later. AND start() CANNOT BE ASKED HERE, because it takes a
+  rate and at that line no sound of this utterance exists: callbackRate is 0 until the first piece is written, and since
+  2026-12-23 no bare number is a rate. The guard that used to stand there read that unknown as "stopped", so every late
+  stop of the utterance before dropped this one with no done(), no start() and no error - at a debug level, so the log
+  said nothing either. The question is answered in speakChunk, where a track can be opened at a rate that is real
+  (probeTrackRate), and the answer is start()'s own return there. This line only records that it must be asked.
+- THE FORCE SWITCH AND THE READER'S OWN ATTRIBUTES (owner, 2026-10-15: what the reader does, we do not do again). "Force
+  to use audio accessibility stream" forces OUR attributes only when the screen reader has not asked for that stream
+  itself. TalkBack sets USAGE_ASSISTANCE_ACCESSIBILITY + FLAG_LOW_LATENCY on its own client (FailoverTextToSpeech,
+  setAudioAttributes after its engine is up), so every request of its carries them; forcing replaced them with ours,
+  which have no FLAG_LOW_LATENCY, and the engine lost its fast output track. The switch still forces ours for a reader
+  that sends none or another usage, and with strip on the reader's are removed first.
+- THE PER-APP VOICE IS RESOLVED ONCE PER UTTERANCE (owner, 2026-11-10). The app in front and the languages set up for it
+  there; the switch off (the default), no Usage Access, the Test button's own text, or an app with nothing set up leave
+  it null, and then nothing below differs from the path without the feature - no query runs either. ONE decision per
+  language for the whole utterance, so a first-chunk load and the forcing after the split cannot disagree: the app's
+  voice when one is chosen and its engine is one we hold (ready or still starting), else null, the language's main
+  voice. A dead or uninstalled engine therefore costs the app its own voice, never the speech.
+- INVERT TTS (the app's own backup voice): the engine an app's language is read with for THIS utterance while its own
+  engine is away, as (engine, locale). The app's voice keeps naming its own engine, so it is back the moment that engine
+  is. The stand-in key is built only where a stand-in can be involved - every utterance of an app used to build it for
+  every language just to remove nothing from an empty cache (owner, 2026-11-20). And the stand-in is taken only when
+  the app's engine is not one we can speak with now (not one we hold, or dead); the app's voice is MOVED to it only when
+  its engine is gone for good (failureIsLasting), not while the startup walk has simply not reached the engine.
+- The callback at the start of an utterance is this utterance's own: no sound of ours is in it yet, and the format it is
+  started with is the keep-alive's until a piece says otherwise. No utterance has ended yet either, so no tail may be
+  silenced - the last utterance's mark is not this one's. FINISHED WITHOUT BEING STARTED (owner, 2026-10-14) keeps its
+  pointer: the trap and the AOSP internals are recorded under "start()/finishCallback".
+
 FIFTIETH SLICE (2026-12-26): the voice-locale header in `EasyVoiceTtsService.kt`, 36 comment lines out, 16 in, no
 code line touched.
 - THE CURRENT VOICE'S LOCALE WITHOUT A VOICE-SET MARSHAL (owner, 2026-10-06: "performance top notch ... koi jugaad

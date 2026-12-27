@@ -4548,9 +4548,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             stopsAtLastEndWhenThisBegan = stopsAtLastEnd
             isStopped = false; isFlushed = false
             speakingPkg = null
-            // This utterance's own: no sound of ours in the callback yet, and the
-            // format it is started with is the keep-alive's until a piece says
-            // otherwise.
+            // This utterance's own: no sound of ours in the callback yet, and the format it is started with is the keep-alive's
+            // until a piece says otherwise.
             callbackDirect = false
             callbackCarriesAudio = false
             callbackRate = 0
@@ -4568,69 +4567,49 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val trimmedText = rawText.trim()
         if (trimmedText.isEmpty()) {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Speak text is empty" }
-            // NOTHING IS FLUSHED HERE (owner, 2026-10-14: "jo screen reader kar sakta
-            // hai vah bhi ham likh rahe hain ... is vajah se thoda delay ho raha hai").
-            // A screen reader interrupts with an empty utterance at QUEUE_FLUSH, and
-            // AOSP's stopForApp has already run our onStop() for it, which stopped
-            // the engine that was speaking. This branch then flushed engines AGAIN
-            // with speak("", QUEUE_FLUSH) -- and EVERY engine in the pool, because
-            // speakingPkg is cleared when the previous utterance ends, so the
-            // 2026-09-17 "only the engine that was speaking" narrowing never applied
-            // here. That was one binder call per engine on this thread, before the
-            // reader's next utterance could start, plus an empty request queued in
-            // every engine. AutoTTS's q0(FALSE) flushes: DELIBERATE DEPARTURE.
+            // NOTHING IS FLUSHED HERE (owner, 2026-10-14: "jo screen reader kar sakta hai vah bhi ham likh rahe hain ... is vajah
+            // se thoda delay ho raha hai"). A screen reader interrupts with an empty utterance at QUEUE_FLUSH, and AOSP's
+            // stopForApp has already run our onStop(), which stopped the engine that was speaking. This branch then flushed
+            // engines AGAIN with speak("", QUEUE_FLUSH) - and EVERY engine in the pool, because speakingPkg is cleared when
+            // the previous utterance ends, so the 2026-09-17 narrowing never applied here. That was one binder call per
+            // engine on this thread before the reader's next utterance could start, plus an empty request queued in every
+            // engine. AutoTTS's q0(FALSE) flushes: DELIBERATE DEPARTURE.
             synchronized(chunkQueue) { chunkQueue.clear() }
             synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
     // FINISHED WITHOUT BEING STARTED (owner, 2026-10-14) - the trap and the AOSP internals: CODE_NOTES.
             if (callback?.hasFinished() == false) callback.done()
             return
         }
-        // WHOSE WAS THE STOP THAT CAME BETWEEN UTTERANCES (owner, 2026-11-04).
-        // An onStop() after the last utterance ended is one of two things, and
-        // only this utterance's callback can tell them apart:
-        //  * the reader's interrupt of THIS utterance, in the window before our
-        //    first line (see stopsSeen): AOSP has called its callback's stop(),
-        //    which set STOPPED and told the reader onStop;
-        //  * a late stop of the utterance BEFORE, which AOSP still held for a
-        //    moment after our onSynthesizeText returned: its callback was
-        //    finished, so stop() did nothing, and this one is fresh.
-        // THE COUNTER CANNOT ANSWER IT, AND IT USED TO PRETEND TO (2026-12-25).
-        // stopsSeen against stopsAtLastEnd is a bare count with no utterance
-        // identity: both readings move it while synthesisGeneration still names
-        // the PREVIOUS utterance, so even the generation onStop() records
-        // (stoppingGeneration) is this one's minus one either way. It says only
-        // "a stop landed in the gap", which is the ambiguity itself. Measured,
-        // run 51793930889: stops 2/1, the stop a client's shutdown left behind,
-        // charged to the utterance that came 14 ms later.
-        // AND start() CANNOT BE ASKED HERE, because it takes a rate and at this
-        // line no sound of this utterance exists: callbackRate is 0 until the
-        // first piece is written, and since 2026-12-23 ("no bare number is a
-        // rate") nothing starts a callback at an unknown rate. The guard that
-        // used to stand here read that unknown as "stopped", so every late stop
-        // of the utterance before dropped this one with no done(), no start()
-        // and no error -- and at a debug level, so the log said nothing either.
-        // The question is answered in speakChunk, where a track can be opened
-        // for it at a rate that is real (probeTrackRate), and the answer is
-        // start()'s own return there. This line only records that it must be
-        // asked, and says so where a person can read it.
+        // WHOSE WAS THE STOP THAT CAME BETWEEN UTTERANCES (owner, 2026-11-04). An onStop() after the last utterance ended is
+        // one of two things, and only this utterance's callback can tell them apart: the reader's interrupt of THIS
+        // utterance, in the window before our first line (AOSP has called its callback's stop(), which set STOPPED and
+        // told the reader onStop), or a late stop of the utterance BEFORE, which AOSP still held for a moment after our
+        // onSynthesizeText returned (its callback was finished, so stop() did nothing, and this one is fresh).
+        // THE COUNTER CANNOT ANSWER IT, AND IT USED TO PRETEND TO (2026-12-25): stopsSeen against stopsAtLastEnd is a
+        // bare count with no utterance identity, and even the generation onStop() records is this one's minus one either
+        // way - it says only "a stop landed in the gap", which is the ambiguity itself. Measured, run 51793930889:
+        // stops 2/1, the stop a client's shutdown left behind, charged to the utterance that came 14 ms later.
+        // AND start() CANNOT BE ASKED HERE, because it takes a rate and at this line no sound of this utterance exists:
+        // callbackRate is 0 until the first piece is written, and since 2026-12-23 no bare number is a rate. The guard
+        // that used to stand here read that unknown as "stopped", so every late stop of the utterance before dropped
+        // this one with no done(), no start() and no error - at a debug level, so the log said nothing either. The
+        // question is answered in speakChunk, where a track can be opened at a rate that is real (probeTrackRate), and
+        // the answer is start()'s own return there.
         if (stoppedBeforeStart) {
             EasyVoiceLogger.info(EasyVoiceLogger.TAG, "a stop landed between utterances (stops " + stopsWhenThisBegan +
                 ", last balanced at " + stopsAtLastEndWhenThisBegan + "): the callback decides at the first chunk, gen " + myGeneration)
         }
-        // The CLD2 tables are re-warmed only for text that will be detected; the
-        // empty interrupt above has none (it used to signal the worker too).
+        // The CLD2 tables are re-warmed only for text that will be detected; the empty interrupt above has none (it used to
+        // signal the worker too).
         try { nativeRewarmTables() } catch (_: Throwable) {}
         val readingMode = when (modeInt) { 1 -> "dual"; 2 -> "auto"; 3 -> "google"; 4 -> "mix"; 5 -> "multilingual"; else -> "none" }
         val isStripAudioAttr      = stripAudioAttrFlag
-        // "Force to use audio accessibility stream" forces OUR attributes only
-        // when the screen reader has not asked for that stream itself (owner,
-        // 2026-10-15: what the reader does, we do not do again). TalkBack sets
-        // USAGE_ASSISTANCE_ACCESSIBILITY + FLAG_LOW_LATENCY on its own client
-        // (FailoverTextToSpeech, setAudioAttributes after its engine is up), so
-        // every request of its carries them; forcing replaced them with ours,
-        // which have no FLAG_LOW_LATENCY, and the engine lost its fast output
-        // track. The switch still forces ours for a reader that sends none or
-        // another usage, and with strip on (the reader's are removed then).
+        // "Force to use audio accessibility stream" forces OUR attributes only when the screen reader has not asked for that
+        // stream itself (owner, 2026-10-15: what the reader does, we do not do again). TalkBack sets
+        // USAGE_ASSISTANCE_ACCESSIBILITY + FLAG_LOW_LATENCY on its own client (FailoverTextToSpeech, setAudioAttributes
+        // after its engine is up), so every request of its carries them; forcing replaced them with ours, which have no
+        // FLAG_LOW_LATENCY, and the engine lost its fast output track. The switch still forces ours for a reader that
+        // sends none or another usage, and with strip on the reader's are removed first.
         val isForceAccessibility  = forceAccessibilityFlag && (isStripAudioAttr || !readerAsksAccessibility(requestParams))
         val fallbacks = fallbacksFor(readingMode)
         val latinFallback = fallbacks.latin
@@ -4641,44 +4620,36 @@ class EasyVoiceTtsService : TextToSpeechService() {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Speak: " + EasyVoiceLogger.shape(trimmedText) + " id: " + utteranceId }
         var requestedLang = request?.language ?: ""
         val bypassPrefix = trimmedText.length >= 11 && trimmedText.substring(0, 11) == "[EasyVoice:"
-        // PER-APP VOICE (owner, 2026-11-10): the app in front, and the languages
-        // set up for it there. Resolved once per utterance. The switch off (the
-        // default), no Usage Access, the Test button's own text, or an app with
-        // nothing set up leave it null, and then nothing below differs from the
-        // path without the feature -- no query runs either.
+        // PER-APP VOICE (owner, 2026-11-10): the app in front, and the languages set up for it there, resolved once per
+        // utterance. The switch off (the default), no Usage Access, the Test button's own text, or an app with nothing
+        // set up leave it null, and then nothing below differs from the path without the feature - no query runs either.
         val appSetup: LangStore.AppSetup? =
             if (!bypassPrefix && perAppVoiceFlag && perAppSetups.isNotEmpty() && hasUsageAccess(this))
                 foregroundAppPackage(this)?.let { perAppSetups[it] }?.takeIf { it.langs.isNotEmpty() }
             else null
-        // ONE decision per language for the whole utterance, so a first-chunk
-        // load below and the forcing after the split cannot disagree: the app's
-        // voice when one is chosen and its engine is one we hold (ready or still
-        // starting), else null -- the language's main voice. A dead or
-        // uninstalled engine therefore costs the app its own voice, never the
+        // ONE decision per language for the whole utterance, so a first-chunk load below and the forcing after the split cannot
+        // disagree: the app's voice when one is chosen and its engine is one we hold (ready or still starting), else null
+        // - the language's main voice. A dead or uninstalled engine therefore costs the app its own voice, never the
         // speech.
         val appVoiceMemo = HashMap<String, LangStore.AppLangVoice?>()
-        // The engine an app's language is read with for THIS utterance while its
-        // own engine is away (Invert TTS): (engine, locale). The app's voice
-        // keeps naming its own engine, so it is back the moment that engine is.
+        // The engine an app's language is read with for THIS utterance while its own engine is away (Invert TTS):
+        // (engine, locale). The app's voice keeps naming its own engine, so it is back the moment that engine is.
         val appStandIns = HashMap<String, Pair<String, String>>()
         fun appVoiceForLang(iso3: String): LangStore.AppLangVoice? {
             if (appSetup == null) return null
             if (appVoiceMemo.containsKey(iso3)) return appVoiceMemo[iso3]
             val voice = appSetup.voiceFor(iso3)
-            // The stand-in key is built only where a stand-in can be involved:
-            // every utterance of an app built it for every language just to
-            // remove nothing from an empty cache (owner, 2026-11-20).
+            // The stand-in key is built only where a stand-in can be involved: every utterance of an app used to build it for
+            // every language just to remove nothing from an empty cache (owner, 2026-11-20).
             val usable = if (voice == null || !voice.configured()) null
                 else if (appEngineUsable(voice.enginePkg)) {
                     if (appStandInCache.isNotEmpty()) appStandInCache.remove(appSetup.pkg + "|" + iso3)
                     voice
                 }
-                // The app's Invert TTS: its engine is not one we can speak with
-                // now (not one we hold, or dead), so another engine that speaks
-                // the language takes over. The app's voice is moved to it only
-                // when its engine is gone for good (failureIsLasting); otherwise
-                // that engine stands in until the app's own is usable again. Not
-                // while the startup walk has simply not reached the engine.
+                // The app's Invert TTS: its engine is not one we can speak with now (not one we hold, or dead), so another engine
+                // that speaks the language takes over. The app's voice is moved to it only when its engine is gone for good
+                // (failureIsLasting); otherwise that engine stands in until the app's own is usable again. Not while the startup
+                // walk has simply not reached the engine.
                 else if (voice.backup && !walkPending(voice.enginePkg)) {
                     val standInKey = appSetup.pkg + "|" + iso3
                     val kept = appStandInCache[standInKey]
