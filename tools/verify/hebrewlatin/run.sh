@@ -13,6 +13,11 @@
 # noise; every Hebrew case must be unchanged, sample for sample; and no phoneme may fall outside the voice's
 # id map (ids() drops an unknown symbol in silence).
 #
+# NOT ONLY LATIN (2026-12-27, later the same day): the same cut takes any non-Hebrew word, so mixed-hindi puts
+# "नमस्ते" after a Hebrew sentence and eSpeak answers it in Hindi (it switches language for Devanagari by itself,
+# measured on the host bridge). The recording is keyed by word whatever its script, and a word is a
+# whitespace-separated token with its punctuation trimmed, never a Latin-alphabet regex.
+#
 #   KOTLINC=<kotlinc>   else tools/.cache/kotlinc/bin/kotlinc (tools/bootstrap.sh)
 #   EV_NEG=drop         the Latin side answered by nothing -- the tree before today -- and the run MUST fail
 set -euo pipefail

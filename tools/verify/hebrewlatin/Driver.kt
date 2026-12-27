@@ -30,7 +30,28 @@ import java.nio.LongBuffer
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val WORD = Regex("[^\\W_]+")
+// A WORD IS A WHITESPACE-SEPARATED TOKEN, TRIMMED OF PUNCTUATION AT BOTH ENDS (2026-12-27), and it is the same
+// rule record.py writes the table with. A Latin-alphabet regex splits Devanagari at every vowel sign (a combining
+// mark is not \w), so "नमस्ते" would be looked up as two words that are not words. A COMBINING MARK IS PART OF ITS
+// WORD and is not trimmed, or the word loses its final vowel.
+private fun isWordChar(ch: Char): Boolean {
+    if (Character.isLetterOrDigit(ch)) return true
+    return when (Character.getType(ch).toByte()) {
+        Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK, Character.ENCLOSING_MARK -> true
+        else -> false
+    }
+}
+
+private fun words(run: String): List<String> {
+    val out = ArrayList<String>()
+    for (raw in run.split(' ', '\t', '\n', '\r', '\u00A0')) {
+        var token = raw
+        while (token.isNotEmpty() && !isWordChar(token[0])) token = token.substring(1)
+        while (token.isNotEmpty() && !isWordChar(token[token.length - 1])) token = token.substring(0, token.length - 1)
+        if (token.isNotEmpty()) out.add(token)
+    }
+    return out
+}
 
 fun main(args: Array<String>) {
     val nakdimon = File(args[0])
@@ -120,7 +141,7 @@ fun main(args: Array<String>) {
                 if (System.getenv("EV_NEG") == "drop") {
                     out2
                 } else {
-                    for (word in WORD.findAll(run).map { it.value }) {
+                    for (word in words(run)) {
                         val phonemes = latin[word] ?: continue
                         if (out2.isNotEmpty()) out2.add(" ")
                         out2.addAll(phonemes)
