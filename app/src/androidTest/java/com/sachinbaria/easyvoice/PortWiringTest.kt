@@ -49,6 +49,27 @@ class PortWiringTest {
     // start each time, and the mode is read per utterance, not per client.
     private val LATE_STOP = "a late stop of the utterance before: this one is spoken"
 
+    // THE TEXT THE STOP IS MEASURED AGAINST (2026-12-27, #131): the longest of the three probed, which the probe showed
+    // still taking an onStop when the stop was issued the instant the app logged its "Speak:" line.
+    private val PROBE_TEXT =
+        "A longer sentence, read out in full, so that the engine has something to be in the middle of when a " +
+            "stop arrives: it should still be speaking this one several seconds after it begins."
+
+    private fun speakNoWait(tts: TextToSpeech, text: String, id: String) {
+        tts.speak(text, TextToSpeech.QUEUE_ADD, null, id)
+    }
+
+    // The app's own log is the only thing that says an utterance reached the speak path, so the wait is on a line in it
+    // rather than on a duration.
+    private fun awaitCount(needle: String, atLeast: Int, maxMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + maxMs
+        while (System.currentTimeMillis() < deadline) {
+            if (countOf(needle) >= atLeast) return true
+            try { Thread.sleep(5) } catch (_: InterruptedException) { return false }
+        }
+        return countOf(needle) >= atLeast
+    }
+
     private fun client(): TextToSpeech {
         val ready = CountDownLatch(1)
         val tts = TextToSpeech(context, { status -> if (status == TextToSpeech.SUCCESS) ready.countDown() else ready.countDown() },
@@ -175,57 +196,6 @@ class PortWiringTest {
     // spoken and a red one says it was swallowed. A test that re-runs until a race appears proves nothing.
     // How many times the port's records entry point has been called, from the app's own log. The per-call
     // line carries no "answered" suffix, so it counts reads rather than processes.
-    // MEASUREMENT, NOT A TEST (2026-12-27). The late-stop line this class asserts on needs an utterance that is still
-    // RUNNING when the stop lands, and nothing in this file knows which texts this device keeps running. Two attempts
-    // have now guessed: #119/#122/#125/#128 all stopped a text that had already been answered, AOSP dropped the stop
-    // because nothing was current, and the assertion was red for a reason no assertion could show. So this method
-    // measures instead - which of these texts reaches the app's "Speak:" line quickly, and which is still running when
-    // a stop is issued the moment that line appears. It asserts nothing and always shuts the client down, so it cannot
-    // wedge the tests behind it; it is deleted once the list is measured and its answer is written into case 1.
-    @Test
-    fun zzProbeWhichTextsAreStillRunningWhenAStopLands() {
-        EasyVoiceLogger.init(context)
-        LangStore.ensureLoaded(context)
-        EasyVoiceTtsService.modeInt = 4      // mixed, the mode PortWiringTest speaks in
-        EasyVoiceLogger.setLoggingEnabled(true)
-        val tts = client()
-        val texts = listOf(
-            "Hello 12345 world",
-            "The quick brown fox jumps over the lazy dog and keeps on running through the field.",
-            "A longer sentence, read out in full, so that the engine has something to be in the middle of when a " +
-                "stop arrives: it should still be speaking this one several seconds after it begins."
-        )
-        try {
-            for ((i, text) in texts.withIndex()) {
-                val speaksBefore = countOf("Speak:")
-                val lateBefore = countOf(LATE_STOP)
-                val stopsBefore = countOf("onStop calling")
-                val began = System.currentTimeMillis()
-                tts.speak(text, TextToSpeech.QUEUE_ADD, null, "port-probe-" + i)
-                var speakAt = -1L
-                while (System.currentTimeMillis() - began < 20_000) {
-                    if (countOf("Speak:") > speaksBefore) { speakAt = System.currentTimeMillis() - began; break }
-                    Thread.sleep(5)
-                }
-                tts.stop()
-                var lateSeen = false
-                val lateDeadline = System.currentTimeMillis() + 5_000
-                while (System.currentTimeMillis() < lateDeadline) {
-                    if (countOf(LATE_STOP) > lateBefore) { lateSeen = true; break }
-                    Thread.sleep(25)
-                }
-                val stopsAfter = countOf("onStop calling")
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "PORT PROBE " + i + ": len=" + text.length +
-                    ", Speak line at +" + speakAt + " ms, stop issued then, late-stop line=" +
-                    (if (lateSeen) "yes" else "no") + ", onStop calling lines +" + (stopsAfter - stopsBefore))
-                Thread.sleep(1500)      // let the stopped utterance settle before the next one
-            }
-        } finally {
-            tts.shutdown()
-        }
-        dumpLogForTheArtifact()
-    }
-
     private fun countOf(needle: String): Int =
         EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty().split(needle).size - 1
 
@@ -333,7 +303,16 @@ class PortWiringTest {
                     "differential numbers (88372 -> 88996, P2 86 -> 4243) and by the owner's phone, not by this run.",
                 false)
         }
-        speakAndWait(tts, "Hello 12345 world", "port-wiring-gap-1")
+        // THE FIRST UTTERANCE IS STOPPED WHILE IT IS STILL SPEAKING (2026-12-27, port-wiring #131). The line this test
+        // asserts on is written at an utterance's FIRST chunk when an onStop() has arrived since the last utterance
+        // ended - stoppedBeforeStart = stopsSeen != stopsAtLastEnd - so a stop only counts if the platform delivers it.
+        // AOSP's stopForApp drops one when nothing is current, which is why four runs were red with zero "onStop
+        // calling" lines. #131 measured instead of guessing: all three probed texts reached the app's "Speak:" line
+        // within 25 ms and every one of them took an onStop (+1 "onStop calling") when the stop was issued the moment
+        // that line appeared. This uses the longest of the three (183 characters), so the stop lands with the engine
+        // still working rather than on a sentence already answered.
+        speakNoWait(tts, PROBE_TEXT, "port-wiring-gap-1")
+        val spokeAtOnce = awaitCount("Speak:", 1, 20_000)
         val callsBefore = portCalls()
         // THE STOP AND THE NEXT SPEAK ARE ONE CLIENT, ONE AFTER THE OTHER (2026-12-25, run 51797512512). This
         // used to shut the client down, sleep 14 ms and bind a NEW client - and binding is a service
@@ -360,6 +339,8 @@ class PortWiringTest {
         // landing 16 ms BEFORE the previous utterance's finish line - our onStop may never run at all, and no client
         // can rely on it. The fix is the test waiting for the utterance to be CURRENT before it stops (the app's own
         // "Speak:" line for the id), not a weaker assertion here and not a change in the app.
+        assertTrue("the utterance this test stops never reached the app's speak path: the log has no \"Speak:\" " +
+            "line, so the stop had nothing to interrupt and this run proves nothing about the guard", spokeAtOnce)
         assertTrue("the stop between utterances was not answered by the callback: the log has no " +
             "\"a late stop of the utterance before: this one is spoken\" line",
             log.contains("a late stop of the utterance before: this one is spoken"))
