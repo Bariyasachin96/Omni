@@ -1141,11 +1141,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             loadVoiceImpl(pkg, locale, variant, dedicated, exact)
         } finally { if (!outer) insideLoadVoice.set(false) }
     }
-    // A language set up on an in-app voice (Piper): the voice it
-    // names if it is on the phone, else the first one of its language
-    // (InAppVoices.resolve). None at all is a failure waiting will not mend (the
-    // voice was deleted): lasting. The voice is loaded into memory now, on
-    // PiperEngine's own thread, so its first chunk does not wait for the model.
+    // A language set up on an in-app voice: the voice it names if it is on the phone, else the first of its
+    // language, and none at all is a lasting failure (CODE_NOTES: SERVICE SLICE P).
     private fun loadInApp(engine: String, locale: java.util.Locale, variant: String) {
         lastEnginePkg = engine
         engineIndex = -1
@@ -1158,9 +1155,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             return
         }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { choice.label + " for " + locale }
-        // HELD, so a language switch loads the new voice once and keeps it: the voice
-        // that is being spoken with is never the one memory pressure takes away, and the
-        // next utterance in this language does not load anything.
+        // HELD, so a language switch loads the new voice once and keeps it (CODE_NOTES: SERVICE SLICE P).
         PiperEngine.hold(this, choice.key)
     }
 

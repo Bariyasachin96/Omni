@@ -3577,6 +3577,20 @@ FIFTY-FIRST SLICE (2026-12-26): the top of `PiperVoices.kt` - the header, the ca
   whole: a key with a path separator, NUL, "." or ".." - or "#", which splits a variant (keyOf) - makes the entry
   unusable. Every real key passes ("pt_PT-tugão-medium" included).
 
+SERVICE SLICE P (2026-12-28): EasyVoiceTtsService.kt, the in-app voice a language is loaded with. 2 comment blocks, 8
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+how loadInApp picks Piper's voice for a language and what it does with it.
+
+- A LANGUAGE SET UP ON AN IN-APP VOICE IS LOADED THROUGH `InAppVoices.resolve`: the voice it names if that voice is on
+  the phone, else the first one of its language. None at all is a failure waiting will not mend - the voice was deleted
+  - so it is marked lasting (voiceLoadFailed + voiceLoadLasting), which is what moves the language elsewhere instead of
+  retrying it here.
+- THE VOICE IS LOADED NOW AND HELD (`PiperEngine.hold`), on PiperEngine's own thread, so its first chunk does not wait
+  for the model. The hold is the same load preload() does, and a held voice is not evicted or closed under memory
+  pressure (see the ELEVENTH SLICE entry under PiperEngine). What it buys here: a language switch loads the new voice
+  once and keeps it, the voice being spoken with is never the one memory pressure takes away, and the next utterance in
+  that language loads nothing.
+
 FIFTY-SECOND SLICE (2026-12-26): the phone side of `PiperVoices.kt` - the catalogue read, the voice's files on disk
 and the test sentence, 63 comment lines out, 35 in, no code line touched.
 - THE CATALOGUE IS READ ONCE, FROM THE APK. There is nothing to fetch and nothing to save, so the list answers on a
