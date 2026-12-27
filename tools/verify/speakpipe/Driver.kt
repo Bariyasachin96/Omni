@@ -1034,7 +1034,36 @@ fun main(args: Array<String>) {
         }
         return
     }
+    var selfCheckFails = 0
+    // A CHECK THAT CANNOT BE SHOWN TO FAIL FOR THE RIGHT REASON IS A CHECK THAT WILL FAIL FOR THE WRONG ONE
+    // (2026-12-27). The note rule below is only as good as this harness's knowledge of whether the tree it lifts logs
+    // at all, so the knowledge is proved on one seed instead of assumed: a note must appear exactly when APP_LOGS says
+    // the app logs. gen.py writes APP_LOGS from the file it lifts, so a tree that gains or loses its logger moves the
+    // flag, and this check says so on the very next run rather than two days later. THIS IS THE MECHANISM FOR THE
+    // CONDITION 8af9643b's LABEL DESCRIBED BY HAND, and it replaces that label: the sentence and the tree cannot
+    // drift apart if the sentence is derived from the tree and proved against a note.
+    if (System.getenv("EV_NOSINK") == "1") {
+        println("SELFCHECK n/a: no sink is installed, so no note can be written and the note path cannot be checked in this configuration")
+    } else {
+        val probe = runOne(Scenario(2), true)
+        val ok = probe.notes.isNotEmpty() == APP_LOGS
+        println("SELFCHECK " + (if (ok) "ok" else "FAIL") + ": a note is written exactly when this tree logs (APP_LOGS=" +
+            APP_LOGS + ", notes on seed 2 = " + probe.notes.size + ")")
+        if (!ok) selfCheckFails++
+    }
     var differ = 0; var cases = 0; var chunksHeard = 0
+    // WHAT THIS RUN THREW AWAY, AND WHY (2026-12-27). Every path that drops a scenario before the comparison is one
+    // accounted category, printed with its share, and an undeclared discard over 2% of the space fails the run. The
+    // case that earned this: 88,661 of 200,000 scenarios were being skipped by a stale assertion, and the harness said
+    // only "88,661 differ" - a number a reader could not tell apart from a finding. A harness must be as loud about
+    // what it did not measure as about what it did.
+    val discards = LinkedHashMap<String, Int>()
+    fun discard(kind: String) { discards[kind] = (discards[kind] ?: 0) + 1 }
+    // ONE MESSAGE IS NOT A FINDING (2026-12-27). A count of differences hides that they can all be one sentence, which
+    // is the shape of a broken instrument rather than a broken app. The distribution is cheap to keep and it is the
+    // thing a reader needs first, so it is kept per reason and printed before the verdict.
+    val whyKinds = LinkedHashMap<String, Int>()
+    fun noteKind(w: String) { val k = w.substringBefore(": ").replace(Regex("[0-9]+"), "#"); whyKinds[k] = (whyKinds[k] ?: 0) + 1 }
     var unsentArms = 0; var anchorMissed = 0; var pinnedDiffs = 0
     var pinP1 = 0; var pinP2 = 0; var pinP3 = 0; var pinP4 = 0; var pinP5 = 0
     var gapOld = 0.0; var gapNew = 0.0; var gapsCompared = 0; var newLonger = 0
@@ -1085,7 +1114,9 @@ fun main(args: Array<String>) {
         // "speak 1:" line, which exists only when a sink is installed: with no sink the interrupt never comes, so
         // those scenarios measure something else in the two configurations and are left out of both rather than
         // compared. The count is printed, so a reader knows exactly what the comparison left out.
-        if ((System.getenv("EV_NOSINK") == "1" || System.getenv("EV_SKIPRACE3") == "1") && sc.raceKind == 3) { race3Skipped++; continue }
+        if ((System.getenv("EV_NOSINK") == "1" || System.getenv("EV_SKIPRACE3") == "1") && sc.raceKind == 3) {
+            race3Skipped++; discard("race kind 3 (declared: its interrupt is fired from a log line)"); continue
+        }
         val o = runOne(Scenario(seed), false)
         EasyVoiceLogger.loggingOn = seed % 2 == 0
         val w = runOne(Scenario(seed), true)
@@ -1101,16 +1132,7 @@ fun main(args: Array<String>) {
         // code asks its callback with start(), which starts it -- allowed there only
         if (sc.raceKind == 2) { val s = w.callbacks[1]?.starts ?: 0; probeStarts += s; startsNew -= s }
         postsOld += o.speakPosts; postsNew += w.speakPosts
-        if (o.failure != null || w.failure != null) { differ++; if (differ <= 10) println("seed $seed runaway old=${o.failure} new=${w.failure}"); continue }
-        // A NOTE IS NOT A DIFFERENCE (2026-12-27). This check was written on 2026-12-24, when the logging layer had
-        // been removed: the new arm writing any line at all was then the fault, so the scenario was counted as a
-        // difference AND SKIPPED - `continue` - and none of its other measurements were ever compared.
-        // 431b05ed brought the log back the next morning, so the new arm writes notes by design. The cost was not
-        // only a false difference count: every even seed that logged a line lost its boundary count with it, which
-        // is where speakpipe's "138,943 boundaries with a sink against 183,878 without" came from - 88,661 of the
-        // 200,000 scenarios were being thrown away by this block, not measured. The count stays as information and
-        // nothing is skipped on account of it.
-        if (seed % 2 == 0 && w.notes.isNotEmpty()) newNotes += w.notes.size
+        if (o.failure != null || w.failure != null) { differ++; discard("runaway"); if (differ <= 10) println("seed $seed runaway old=${o.failure} new=${w.failure}"); continue }
         // EVERY UTTERANCE THIS SCENARIO MEANS TO SEND MUST BE SENT, IN BOTH ARMS (owner via main, 2026-12-24).
         // The difference this catches is "we never asked", and it must never again pass as a result.
         var why: String? = null
@@ -1345,8 +1367,31 @@ fun main(args: Array<String>) {
             else { cutLaterNew++; if (why == null) why = "new cut ${p.text} on ${p.engine} at %.1f".format(p.end) }
         }
         for ((k, v) in co0) if (v > (cn0[k] ?: 0)) cutLaterOld += v - (cn0[k] ?: 0)
+        // A NOTE IS A DIFFERENCE ONLY ON A TREE THAT DOES NOT LOG (2026-12-27, replacing the block that stood above
+        // the comparison and returned before it). It read "THE NEW ARM MUST WRITE NO NOTES, AND THAT IS WHAT THE
+        // LOGGING REMOVAL MEANS (2026-12-24)" and on that tree it was true. 431b05ed brought the log back the next
+        // morning and nothing here noticed: for two days the new arm's own log lines were counted as differences AND
+        // the scenarios carrying them were SKIPPED - `continue` - before a single boundary of theirs was compared.
+        // speakpipe's "138,943 boundaries with a sink against 183,878 without" is that skip, not a measurement.
+        //
+        // THE LESSON IS THE SHAPE OF THE ASSERTION, NOT ITS NUMBER. It was written against a STATE OF THE TREE
+        // instead of against a property, so the commit that undid that state did not touch it: an assertion whose
+        // truth depends on another commit expires silently, and its failure mode is a plausible sentence - "the app
+        // wrote a note" reads like a finding about the app, in a run that was already red for other reasons and
+        // therefore skimmed. It is tied to the tree now: APP_LOGS is written by gen.py from the file this harness
+        // lifts, and the SELFCHECK in main() proves the flag against a real note before the sweep.
+        //
+        // AND IT IS CHECKED AFTER THE COMPARISON, never instead of it: a difference joins the one this scenario may
+        // already have, so no measurement can ride on it again. This replaces 8af9643b's label for the same reason
+        // that commit gives - a sentence about a state the tree is not in - by making the sentence follow the tree
+        // instead of restating it.
+        if (seed % 2 == 0 && w.notes.isNotEmpty()) {
+            if (APP_LOGS) newNotes += w.notes.size
+            else if (why == null) why = "the app wrote a note and this tree has no logger: " + w.notes.take(3)
+        }
         if (why != null) {
             differ++
+            noteKind(why)
             if (differ <= 12) println("DIFF seed $seed (mode ${sc.mode} fallback ${sc.fallback}): $why")
             if (System.getenv("EV_WHY") != null) println("WHY seed=$seed mode=${sc.mode} fb=${sc.fallback} why=$why")
             if (System.getenv("EV_SO") != null && differ <= 4) {
@@ -1386,15 +1431,14 @@ fun main(args: Array<String>) {
     }
     println("$cases scenarios (old vs new, AOSP-shaped engines): $differ differ")
     if (race3Skipped > 0) println("  race kind 3 skipped (its interrupt is fired from a log line, so a run without a sink cannot drive it; EV_SKIPRACE3=1 asks the sink run for the same set): $race3Skipped scenarios")
-    // THE LABEL NAMES THE TREE IT IS TRUE ON (2026-12-27). It read "must be none since the logging removal" - a
-    // sentence about a tree where that removal has landed. On landing/fixedSlots it has not (EasyVoiceTtsService.kt
-    // still carries 120 EasyVoiceLogger.debug sites), so 97,946 notes is the CORRECT number judged by a label from a
-    // different world: the same defect as the note assertion this harness just stopped discarding scenarios on, a
-    // sentence whose truth depends on a state of the tree that nobody tied it to.
-    // IT IS NOT ASSERTED HERE, DELIBERATELY. The assertion belongs in the commit that lands the logging removal,
-    // together with this label, so the two cannot drift apart again - and until then a number that is printed and
-    // read beats an assertion that reds every push for a state the tree is not in.
-    println("  notes written by the new arm (0 once the logging removal has landed, non-zero before it): $newNotes")
+    // THE LABEL NAMES THE TREE IT IS TRUE ON, AND THE TREE ANSWERS (2026-12-27, replacing 8af9643b's hand-written
+    // label). 8af9643b fixed the sentence - "0 once the logging removal has landed, non-zero before it" - which was
+    // right, but the answer was still typed by a person: the number beside it is not checked against anything, and
+    // the next tree that gains or loses its logger moves the true answer without moving the label. APP_LOGS is read
+    // from the file this harness lifts, the SELFCHECK above proves it against a real note on every run, and the note
+    // rule below the sweep uses the same flag - so there is one mechanism for the condition rather than two that can
+    // drift apart, which is the failure 8af9643b was written to end.
+    println("  notes written by the new arm (this tree logs = $APP_LOGS; 0 once the logging removal has landed, non-zero before it): $newNotes")
     println("  of the differences, explained by name: $pinnedDiffs (P1 cut chunk now played $pinP1, P2 chunk the old arm never reached $pinP2, P3 engine switch after the old arm's own chunk failed $pinP3, P4 the utterance now ends by the error hand-over and completes its callback $pinP4, P5 the chunk now goes to the engine the user configured instead of the substitute the old race picked $pinP5); utterances never sent (old vs new): $unsentArms; scenarios whose interrupt anchor was never reached: $anchorMissed")
     println("  chunks heard to the end: $chunksHeard; hangs old $hangOld new $hangNew")
     println("  chunks handed to an engine in a language they do not need: old $wrongOld, new $wrongNew; utterances old got wrong and new gets right: $fixedWrong (what followed from them in the same scenario: $afterFix)")
@@ -1423,13 +1467,32 @@ fun main(args: Array<String>) {
     // A VERDICT, ON ONE LINE, LAST (2026-12-24). This harness printed its measurements and then exited non-zero,
     // so a red run's last line was a measurement and tools/ci/harness-run.sh had nothing to quote: "no HARNESS
     // VERDICT line, so its own reason is not recorded". The numbers above are the evidence; this is the verdict.
+    // THE DISCARD BUDGET, AND THE DISTRIBUTION OF REASONS, BEFORE THE VERDICT (2026-12-27).
+    val discarded = discards.values.sum()
+    val declaredDiscards = discards.filterKeys { it.startsWith("race kind 3") }.values.sum()
+    val undeclared = discarded - declaredDiscards
+    val space = cases + discarded
+    println("  scenarios discarded before the comparison: " + discarded + " of " + space +
+        (if (space == 0) "" else " (" + Math.round(1000.0 * discarded / space) / 10.0 + "%)") +
+        ", of them declared by the operator: " + declaredDiscards)
+    for ((k, v) in discards) println("    " + v + "  " + k)
+    val budgetFails = if (undeclared > maxOf(1, space / 50)) 1 else 0
+    if (budgetFails > 0) println("  DISCARD BUDGET: FAIL - " + undeclared + " scenarios were dropped before the comparison and the operator did not ask for them; the budget is 2% of " + space)
+    val topKind = whyKinds.maxByOrNull { it.value }
+    if (topKind != null) {
+        println("  differences by reason: " + whyKinds.entries.sortedByDescending { it.value }.take(5).joinToString("; ") { it.value.toString() + " " + it.key })
+        if (topKind.value * 5 > differ) println("  ONE MESSAGE IS NOT A FINDING: " + topKind.value + " of " + differ +
+            " differences (" + Math.round(1000.0 * topKind.value / differ) / 10.0 + "%) are one reason: '" + topKind.key +
+            "' - read the reason before the count, because an instrument can produce a number like this on its own")
+    }
     val emptyPoolFails = emptyPoolCases()
     val red = emptyPoolFails > 0 || differ > 0 || wrongNew > 0 || hangNew > hangOld || newLonger > 0 || startsLater > 0 ||
+              selfCheckFails > 0 || budgetFails > 0 ||
               cutLaterNew > 0 || startsNew > 0 || heldNew > 0 || raceNewHeard.sum() > 0 || endedEarlyNew > 0
     println("seam portSeam records=" + PortDirect.portRecords + " windowed=" + PortDirect.portWindowed + " fold=" + PortDirect.portFold)
     println("HARNESS VERDICT: " + (if (red) "FAIL" else "PASS") + " speakpipe emptyPoolFails=$emptyPoolFails differ=$differ wrongNew=$wrongNew " +
             "newLonger=$newLonger startsLater=$startsLater startsNew=$startsNew heldNew=$heldNew " +
-            "endedEarlyNew=$endedEarlyNew anchorMissed=$anchorMissed")
+            "endedEarlyNew=$endedEarlyNew anchorMissed=$anchorMissed selfcheck=$selfCheckFails discardedUndeclared=$undeclared")
     if (red) kotlin.system.exitProcess(1)
 }
 

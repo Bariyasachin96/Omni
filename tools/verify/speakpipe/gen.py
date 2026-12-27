@@ -334,6 +334,15 @@ tmpl = src[a:b]; src = src[:a] + src[b:]
 def svc(name, members, body, end_fn):
     return tmpl.replace("XSvc", name).replace("//MEMBERS//", members).replace("//BODY//", body.replace("        //REST//\n", REST)).replace("ENDCB(", end_fn + "(")
 src = src.replace("//SERVICES//", svc("OldSvc", om, ob, oend) + "\n" + svc("NewSvc", nm, nb, nend))
+# WHETHER THE TREE THIS HARNESS LIFTS LOGS AT ALL (2026-12-27). The driver asserts that the new arm writes no notes
+# when the app has no logger, and must not assert it when the app has one - the mistake that cost two days and 88,661
+# discarded scenarios was an assertion written against the tree of 2026-12-24 and left standing when 431b05ed brought
+# the log back. The answer is read from the file the harness lifts, here, so it moves when the tree moves and the
+# driver's SELFCHECK proves it against a real note on every run.
+app_logs = "EasyVoiceLogger.debug(" in open(new_file, encoding="utf-8").read()
 with open(out, "w", encoding="utf-8") as f:
     f.write('@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "NAME_SHADOWING", "unused", "UNCHECKED_CAST", "DEPRECATION", "UNUSED_VALUE", "ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE", "PLATFORM_CLASS_MAPPED_TO_KOTLIN", "UNREACHABLE_CODE", "SENSELESS_COMPARISON")\n')
     f.write(src)
+    # at the END, because the driver's own imports must stay at the top of the file
+    f.write("\n// APP_LOGS: whether the tree this harness lifts calls EasyVoiceLogger.debug at all - written by gen.py\n")
+    f.write("const val APP_LOGS = " + ("true" if app_logs else "false") + "\n")
