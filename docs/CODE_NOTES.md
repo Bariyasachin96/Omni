@@ -266,6 +266,36 @@ bounded wait is the better trade.
 settings and the right voice were the ones used. Until that exists and passes on a device, the current shape is correct
 and this entry is the reason it stays.
 
+### SilentText stays (2026-12-27, decided)
+
+Two inventories disagreed about `SilentText` (`ComposeTheme.kt:297`): the UI one said keep it, the dependency audit said
+it was a free swap for Compose's `Text` with `clearAndSetSemantics`. It stays, and the reason is the mechanism rather
+than a preference.
+
+`clearAndSetSemantics` clears the PROPERTIES of a node; the node itself still exists. Inside a control that merges its
+descendants, that is the defect the component was written for: the role and the caller's `contentDescription` go to a
+FAKE child node and the focused node carries neither, so TalkBack sometimes reads the fake instead of the control,
+another reader states the role twice (the owner's "button button", 2026-09-03), and a reader that looks only at the
+focused node hears nothing. `SilentText` draws the words with Compose's own `TextMeasurer` and `drawText` in a `Layout`
+with no content, so there is no semantics child at all and the control's own role, state, click and name land on the
+one focused node.
+
+The swap would therefore reintroduce exactly the class of bug the file's header records, on every control that uses it.
+It is used only where the drawn words are already the control's name; text that nothing else speaks stays a `Text`.
+
+### The onPause settings write is already queued (2026-12-27, decided, and the entry was stale)
+
+The entry said the four screens' `onPause` makes a blocking disk write on the main thread - `runBlocking { launch { edit
+}.join() }` - and that it should be recorded as an exception or moved to `onStop`. Neither is needed: it was changed on
+2026-11-20 and the change is in the file. `LangStore.persistEverything` ends in `writeLater(ctx) { it += editor }`, and
+the comment above it records the measurement that made the owner change it - DataStore 1.3.0, 1.0-1.5 ms with nothing
+changed and ~2.4 ms with one value, with a process killed inside that window able to lose the last change, and the file
+never torn because DataStore writes a temporary file and renames it.
+
+So `LangStore.write` (the blocking one) is no longer on the screen-leave path at all; its remaining caller is the scan's
+persistence in `EngineFinder`, where the next thing may be the process going away and the wait is the point. Moving the
+write to `onStop` would not remove a block, because there is no block left to remove.
+
 ### Audio attributes, built once
 
 **Decisions**
