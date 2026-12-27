@@ -594,7 +594,40 @@ class AccessibilityChecksTest {
                     throw AssertionError("'" + title + "' gave no text layout at " + where)
                 }
                 val layout = layouts[0]
-                chosen.add(title + "=" + layout.layoutInput.style.fontSize.value + "sp")
+                // THE SIZE THE FIT PICKED, NOT THE SIZE THE TEST ASKED FOR (2026-12-27, build #1298). This line
+                // used to record `layoutInput.style.fontSize`, which is the style handed to Text - the CEILING the
+                // auto-size is allowed to use, not the size it chose. Build 1298 printed 14.0sp for all six labels at
+                // all six shapes, and that cannot be true: at 320dp a tab gives 72dp of text width, "Configuration"
+                // at 14sp needs roughly 85-90dp on one line, and mainScreenTabsFitEveryWidth passes at 320dp - so the
+                // label that fit was not laid out at 14sp. Six identical values across six widths is the signature
+                // of reading the request instead of the result.
+                //
+                // WHAT REPLACES IT is measured off the paragraph the app actually laid out, and the PX figures are
+                // the direct answer to the question this item asks: if the phone's font scale reached nothing, the
+                // same label at the same width would measure the same in PIXELS at 1.0x and at 1.3x; if it reaches
+                // the label, they scale with it. Compare px, or sp x fontScale - never raw sp, where a smaller
+                // number at 1.3x is the SAME physical label and reads as a regression.
+                val lines = layout.lineCount.coerceAtLeast(1)
+                val pxPerLine = layout.size.height.toFloat() / lines
+                val lineWidth = layout.getLineWidth(0)
+                val maxWidth = layout.layoutInput.constraints.maxWidth.toFloat()
+                // The longest word at the size that was picked: the width the auto-size's own fit test compares
+                // against the line (WholeWordsAutoSize.fits requires minIntrinsicWidth <= maxWidth).
+                val longestWord = layout.multiParagraph.intrinsics.minIntrinsicWidth
+                // A DERIVED sp, so the number is readable, and it says what it was derived from: the line box divided
+                // by the style's own lineHeight:fontSize ratio. If lineHeight does not scale with the picked size the
+                // derived figure is flat across widths while the px columns beside it move - which is how a reader
+                // can see that the derivation failed rather than the label being unchanged.
+                val styleSize = layout.layoutInput.style.fontSize.value
+                val styleLine = layout.layoutInput.style.lineHeight.value
+                val ratio = if (styleLine.isFinite() && styleLine > 0f && styleSize.isFinite() && styleSize > 0f)
+                    styleLine / styleSize else 0f
+                val d = layout.layoutInput.density
+                val derived = if (ratio > 0f)
+                    String.format(java.util.Locale.US, "%.2fsp", pxPerLine / ratio / d.density / d.fontScale)
+                else "sp n/a"
+                chosen.add(title + "=" + derived + " line=" + pxPerLine.toInt() + "px/" + lines + "L" +
+                    " w=" + lineWidth.toInt() + "/" + maxWidth.toInt() + "px word=" + longestWord.toInt() + "px")
                 for (line in 0 until layout.lineCount - 1) {
                     val end = layout.getLineEnd(line)
                     if (end in 1 until title.length && !title[end - 1].isWhitespace()) {
@@ -612,7 +645,22 @@ class AccessibilityChecksTest {
             // passes exactly as easily as a 14sp one. So the size goes into the run's output at every shape, and the
             // question that decides the item - does the person's own font scale reach these labels at all - becomes a
             // comparison of two figures instead of an argument. Nothing here asserts: a number first, a rule after.
-            android.util.Log.i("EVTABS", "tab label sizes at " + where + ": " + chosen.joinToString(", "))
+            // The density and the scale the layout was ACTUALLY made under, printed once per shape: it is the
+            // evidence that the harness's font-scale override reached the label at all, which is half of this
+            // item's question and was never recorded.
+            val d0 = rule.onNode(hasText(titles[0]).and(hasAnyAncestor(isTab)), useUnmergedTree = true)
+                .fetchSemanticsNode()
+            var densityLine = ""
+            val l0 = ArrayList<TextLayoutResult>()
+            if (d0.config[SemanticsActions.GetTextLayoutResult].action?.invoke(l0) == true && l0.size == 1) {
+                val dd = l0[0].layoutInput.density
+                densityLine = " [density " + String.format(java.util.Locale.US, "%.2f", dd.density) +
+                    ", fontScale " + String.format(java.util.Locale.US, "%.2f", dd.fontScale) +
+                    // The ceiling the auto-size was allowed, kept as the CEILING and nothing else - the one thing
+                    // layoutInput.style is good for. The floor is WholeWordsAutoSize's own 6sp.
+                    ", ceiling " + l0[0].layoutInput.style.fontSize.value + "sp]"
+            }
+            android.util.Log.i("EVTABS", "tab label sizes at " + where + densityLine + ": " + chosen.joinToString(", "))
         }
     }
 
