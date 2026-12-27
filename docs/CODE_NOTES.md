@@ -965,6 +965,15 @@ at all on the others. The swap becomes right the day the library can express "no
 platform's component is worse than what we wrote. Recording that is not a fallback or a compromise, it is the rule
 working.**
 
+**The voice marker is the catalogue entry's own JSON, and org.json stays with it (`PiperVoices.kt:1237`,
+`PiperEngine.kt:117`).** `voice.json` is written as `voice.entry.toString()` - the catalogue entry verbatim - and
+read back by the same parser. A typed kotlinx-serialization model drops every field it does not name, so the file
+the app writes at install time changes bytes; a downgrade then reads a marker with no `base` and no `preview` and
+falls back to `LEGACY_SOURCE`, so that voice reinstalls from the wrong place. That is a user losing a voice so that
+a file reads more tidily, and it is why the "free swap" (the runtime is already in the APK for ScanMemory) is not
+free once the marker is in the picture. THIS IS A PERSISTED FORMAT, NOT A LIBRARY CHOICE: a change that wants typed
+config later starts with a version key and reads both shapes, and that is a different decision from this one.
+
 ### The store and the build
 
 **DataStore over Room or a native store (`LangStore.kt`, `ScanMemory.kt`).** MEASURED, not assumed: MMKV 2.4.3
