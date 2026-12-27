@@ -4756,3 +4756,134 @@ announcement. They are the reason a Samsung says "On" at all. Delete them only w
 is one whose toggle announcement every supported TalkBack speaks - and prove it on a Samsung, not in a changelog. The
 suppression is safe in the other direction too: if a future Compose drops those string resources, the build fails to
 compile here rather than at runtime.
+
+## Android 17, the foreground service, and the notification: what was decided, what is built, what is not fixed (2026-12-27)
+
+Owner, 2026-12-27 20:04: *"kuchh platform par nahin hai, vo platform par karna hai aur haan Android 17 wala sahi kar do"*,
+and then, when a first answer described the app as using "the visible moments it already has": *"app screen par dikh raha
+ho, aisa kaise? matlab foreground service chalu hi rahni chahiye... jaise switch chalu karo to foreground service on ho
+jaani chahiye. bas vaisa hona chahiye."*
+
+**THE PROMISE, AND IT IS THE ONE TO READ FIRST: THE SWITCH IS THE CONTROL. Turn it on and the foreground service is on,
+and it stays on.** Not "while a screen is visible" - the visible moment is only where the START is legal, which is the
+mechanism underneath the promise and not the promise itself. A first version of this note led with the mechanism and
+made the app sound like it did less than it does; that is what made him push back, so the mechanism is second here.
+
+**AND THE APPROVAL CHANGED NOTHING IN THE CODE, which is worth knowing before the detail below.** The visible-moment
+raise was already in the tree, landed 2026-12-24/25, before he said yes: the default, the migration, the raise from
+every screen's resume, the honest switch and the string were all there. Anyone arriving at this file from that
+conversation expecting a patch from 2026-12-27 will find documentation and one small switch change instead; that is
+correct, and it is not work that was lost.
+
+**What the platform rule is, in one paragraph.** From Android 17, an app's own audio playback in the background needs
+either a visible activity or a running foreground service of type `mediaPlayback`, and for targetSdk 37 that service
+needs while-in-use capability, which comes from being STARTED while the app was visible
+(developer.android.com/about/versions/17/changes/bg-audio). It is not a permission and it does not throw: the playback
+is silenced, `AudioTrack.write` still returns success and `onDone` still reaches the client, so nothing in our log can
+see it - only an `AudioHardening` line in logcat says so, `level: full` for a foreground service without WIU and
+`level: partial` for no foreground service at all. Easy Voice's inbuilt voices are our own `AudioTrack` in
+`InAppPlayer`, in our own background process, so they are exactly what that rule silences when TalkBack reads another
+app and no foreground service is up.
+
+**What is already in the tree:**
+- the default. `EasyVoiceTtsService.notificationDefaultOn()` answers it in one place (EasyVoiceTtsService.kt:7224) and
+  the field's own initial value is it (:7225); `LangStore` reads the stored setting with it. It is `SDK_INT >= 37`:
+  ON from Android 17, unchanged below it.
+- the migration. A phone that has ever left a screen holds an explicit `false` written by the OLD default, which
+  `?: notificationDefaultOn()` can never reach. `LangStore.kt:912-922` treats a stored false with no
+  `NOTIFICATION_CHOSEN_KEY` (:169-173) as the old default and applies the new one once; a real choice keeps the marker
+  and is kept.
+- how the start becomes legal, which is all "visible moments" ever meant. Every app screen extends `EvActivity`
+  (`MainActivity:84` and eight others), whose `onResume` calls `EasyVoiceTtsService.screenInFront` (EvActivity.kt:31);
+  that starts the service at the visible moment and raises the foreground service on the instance already there
+  (EasyVoiceTtsService.kt:6924-6936), clearing a latched refusal first (:6932-6933). A screen's start is the documented
+  exemption (`REASON_PROC_STATE_TOP`, :6777) and `onStartCommand` raises it for that start (:805-813). The switch
+  itself raises it too, from the settings screen, through `applyForegroundSetting` (:6708-6717).
+  `EngineFinder.mainScreen` (:580) makes the same start from the main screen when the switch is OFF.
+- the words he reads. `strings.xml:115` says the notification keeps the built-in voices audible on Android 17, because
+  the system silences them without a foreground service.
+
+**AND IT STAYS ON, WHICH IS CHECKABLE RATHER THAN A CLAIM.** Once raised, nothing takes it down when the app leaves the
+screen. `stopForegroundNow()` has four callers and not one is a lifecycle callback: `onStartCommand` when the switch is
+OFF (:813), the per-utterance branch when the switch is OFF (:4579), `onDestroy` (:6610), and `applyForegroundSetting`
+when the switch is turned OFF (:6711-6713). There is no `onPause`, no `onStop` and no `onTaskRemoved` path that touches
+it; the service declares no `stopWithTask`, so swiping the task from Recents does not stop it; and `onStartCommand`
+returns `START_STICKY`. Raised once at a legal moment, it stays up through leaving the app, the screen going off,
+TalkBack reading other apps, and the task being swiped away - until the switch is turned off, the service is destroyed,
+or the OS kills the process.
+
+**THE SWITCH SHOWS THE SERVICE, NOT THE NOTIFICATION PERMISSION (landed 2026-12-27, commit 2a70f8c3).** The drawn value
+is `showNotification && !foregroundRefused`. It used to be `showNotification && notificationsAllowed &&
+!foregroundRefused` - the shape the announcements switch uses for its own capability - and that made it lie the other
+way: on Android 13+ with `POST_NOTIFICATIONS` denied, `startForeground` still runs and only the notification is hidden,
+so the service was up and speech was protected while the switch read OFF. That is a control that cannot fix what it
+displays, because turning it cannot change a permission. The permission decides whether a notification is DRAWN; it
+does not decide whether the service runs. The description carries the other half in one sentence: "If notifications are
+turned off for Easy Voice, this switch still keeps that protection, and the notification itself will not appear."
+`invariants.sh` #64 now FAILS if `notificationsAllowed` comes back into the drawn value, so a future "fix" that puts it
+back is caught rather than merged.
+
+**DECIDED, NOT OVERLOOKED: an owner who turns the switch OFF keeps silence, and the app does not override him.** With
+the switch off, `screenInFront` returns at :6925 and `onStartCommand`'s foreground branch is skipped at :807, so no
+foreground service runs and the inbuilt voices are silenced in the background on 17. A default may protect everyone who
+has not chosen otherwise; it may not put a persistent notification back on the phone of the person who switched it off.
+The cost of the choice is in front of him at the switch, in the description. DO NOT change this without the owner
+saying so, and here is the change if he ever does: at :6925 `if (!showNotificationFlag && !notificationDefaultOn())
+return`; the same `|| notificationDefaultOn()` in `onStartCommand` (:807) and `onCreate` (:727); and the drawn value in
+`AdvancedScreen.kt:486` (479 when this entry was first drafted; 0035's Advanced-screen audit added seven
+lines above it) made `(showNotification || notificationDefaultOn()) && !foregroundRefused`. That would make the
+switch unable to turn it off at all, which is why it needs a string saying so.
+
+**THE NOTIFICATION ITSELF, AND WHAT HE DECIDED ABOUT IT.** He asked for no notification at all: *"notification nahin
+dikhni chahiye, bilkul bhi nahin"*. He was told, from the documentation rather than from memory, that a foreground
+service cannot run without one on any version - `startForeground(int, Notification)` takes a non-null Notification, and
+the permission page says apps "must include a notification when they start a foreground service". He then decided to
+leave it as it is: *"theek hai, jaisa hai vaisa hi rehne do. jab on karna hoga to on kar lenge, nahin karna hoga to nahin
+karenge."* So: the notification stays as it is - IMPORTANCE_LOW, no badge, no sound, tap opens the app - the default
+stays `SDK_INT >= 37`, and the switch stays the control. Nothing about the notification changed on 2026-12-27.
+
+**THE DEFAULT-ON-EVERYWHERE CHANGE IS PARKED, NOT REJECTED.** He said *"service sabhi mein chalu kar do na bhai, sabhi
+mein, sabhi version mein. koi dikkat nahi hai"*, and a patch making `notificationDefaultOn()` answer `true` everywhere
+was written and is held (commit 95266645, not landed). It is the right answer if he ever asks for the notification to be
+on by default; it is not what he asked for when the notification itself became the objection. Do not reopen it without
+him asking.
+
+**THE PLATFORM FACTS, so the next person does not re-derive them.** All read on 2026-12-27:
+- An FGS cannot run with no notification, 24-37. There is no notification-less API and a null notification crashes.
+- IMPORTANCE_MIN is the quietest legitimate form: "Makes no sound and doesn't appear in the status bar", still in the
+  shade. The channels page says all notifications "regardless of importance, appear in non-interruptive system UI
+  locations, such as in the notification drawer". It cannot be reached by editing our channel: "Once you submit the
+  channel to the NotificationManager, you can't change the importance level", so MIN needs a NEW channel id and the old
+  one deleted. Not done, because he decided to leave the notification as it is.
+- On 13+ with POST_NOTIFICATIONS denied, the notification is not drawn in the shade at all: "they still see notices
+  related to foreground services in the Task Manager but don't see them in the notification drawer". The service keeps
+  running and keeps the audio privilege.
+- Never requesting POST_NOTIFICATIONS would put every modern phone in that state permanently - and it would cost him his
+  own announcements, because `Announcements.kt:159` checks the permission before posting, plus the voice-download
+  progress. That trade was offered to him in those terms and he did not take it.
+- No documented route to the audio privilege without an FGS on 17. The page's two waivers are the exact-alarm one
+  (USAGE_ALARM streams, not accessibility speech) and "System started FGS ... started by system-server delegation ...
+  or by system bindings representing an elevated foreground state to perform dedicated functionality (such as for a
+  VoiceInteractionService)". A TTS engine bound by the system's TTS manager is not named there, and for targetSdk 35+ an
+  `[in-bind-service]` start is not an allowed FGS start at all (:6770-6800). We cannot trigger that classification.
+
+**What is still NOT fixed, in the words he will test: THE FIRST UTTERANCE AFTER A REBOOT IS SILENT UNTIL A SCREEN OF THE
+APP IS SHOWN ONCE.** With the switch ON, the phone just rebooted, and no Easy Voice screen shown, a TalkBack utterance
+is silenced - and after a kill the same, because a process Android restarts is in the background too. On Android 12+ an
+app cannot start a foreground service from the background at all (it throws
+`ForegroundServiceStartNotAllowedException`), and from Android 15, for an app targeting 35+ (ours is 37), the exemption
+that used to cover us is gone (:6770-6800, install-freeze case at :6784-6790). The start is refused outright, not
+delayed. And a BOOT_COMPLETED receiver does not help, which is the obvious fix somebody will propose next: from Android
+15 a boot-completed broadcast may not start a `mediaPlayback` foreground service either. Nobody should read this note as
+Android 17 having been solved - only as the legal cases having been taken.
+
+**WHAT A DEVICE PASS WOULD SHOW, which is the only thing that proves any of it.** Before, on Android 17, with the app
+not opened since boot: `adb shell dumpsys activity services com.sachinbaria.easyvoice` lists no service for the package;
+TalkBack reading another app produces no sound; logcat carries an `AudioHardening` line naming our uid with
+`level: partial`. After, with the app opened once and then left: the same `dumpsys` shows the service with
+`isForeground=true` and a `foregroundServiceType` of `mediaPlayback`, the notification "Easy Voice active" is up (unless
+notifications are off for the app), the same TalkBack reading is audible, and there is no `AudioHardening` line for our
+uid. Still silent, and expected to be: after a reboot or a kill with no screen shown, and with the switch explicitly
+OFF. An emulator can show the `dumpsys` state, the notification, and the presence or absence of the `AudioHardening`
+line; it cannot show that a person hears the speech, and the TalkBack-in-another-app case needs a screen reader
+installed on the image, so the audible half is a phone pass.
