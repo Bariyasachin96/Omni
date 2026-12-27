@@ -17,6 +17,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.lifecycle.Lifecycle
@@ -407,14 +410,35 @@ fun AdvancedScreen(
             // API outright, and the check enforcing it greps for the name, so
             // it cannot even be written in a comment.
             if (smartNumber) {
-                LabeledDropdown(
-                    label = stringResource(R.string.group_size),
-                    options = listOf("1", "2", "3"),
-                    selectedIndex = (if (groupSize in 1..3) groupSize else 1) - 1
-                ) { picked ->
-                    // AutoTtsService.f0 = getSelectedItemPosition() + 1
-                    groupSize = picked + 1
-                    EasyVoiceTtsService.smartNumberGroupSize = groupSize
+                // A SEGMENTED BUTTON, NOT A MENU (2026-12-27). Three fixed choices, all visible, so the value can be read
+                // without opening anything and changed in one tap; the dropdown of three was the only control on this
+                // screen that hid its own options behind a menu. SegmentedButton is material3 1.5.0's STABLE api - checked
+                // in its own classes.jar, zero @ExperimentalMaterial3Api in SegmentedButtonKt - which is the trap
+                // VoiceScreen.kt's comment warns about: check the pinned version, never androidx-main.
+                // THE GROUP IS NAMED ONCE, by the heading above it, and each button is named by its own number; the row is
+                // a selectableGroup, so a reader also says "1 of 3". Naming every button "Group size 1" would put the
+                // group's name on all three, which is the duplicate-speakable-text warning the dropdown answers the same
+                // way in VoiceScreen.kt.
+                Text(
+                    text = stringResource(R.string.group_size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+                SingleChoiceSegmentedButtonRow(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                ) {
+                    for (option in 1..3) {
+                        SegmentedButton(
+                            selected = (if (groupSize in 1..3) groupSize else 1) == option,
+                            onClick = {
+                                // AutoTtsService.f0 = getSelectedItemPosition() + 1
+                                groupSize = option
+                                EasyVoiceTtsService.smartNumberGroupSize = option
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(index = option - 1, count = 3)
+                        ) { Text(option.toString()) }
+                    }
                 }
             }
             OptionGap()
