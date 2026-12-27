@@ -2717,6 +2717,53 @@ touched.
 - The guidance still holds for a bar that is only a title. It does not hold for one that is a destination. 64dp is
   what a short window now pays to keep two screens reachable.
 
+CONFIGURATION SCREEN SLICE (2026-12-28): ConfigurationScreen.kt, 16 comment blocks, 107 comment lines out, 59 in, no
+code line touched. Stripped of comments the file is identical to the tip.
+
+- IT IS A TAB IN MainActivity's PAGER, not its own screen any more: the Scaffold and the Add language button live in
+  MainScreen, which owns the only Scaffold - Material puts a floating action button in the Scaffold, and nesting a
+  second one inside a pager page would fight the first for placement. THE PER-APP SCREENS USE THIS SAME LIST (owner,
+  2026-11-10: "jaise abhi karte hain vaise hi"): the Per-app voice tab lists the chosen apps with it and an app's own
+  screen its languages; `statuses`, `topContent` and `listHeader` are theirs, and each default is what this tab has
+  always shown.
+- THE HEADING AND THE INSTRUCTION SIT ABOVE THE LIST, not inside it: a LazyColumn publishes collectionInfo covering
+  everything it holds, so as item {} entries they counted as members of the language collection and shifted every row's
+  position. The heading is NOT "Languages", which is the heading of the screen the Add language button opens - a reader
+  heard the same word on both and could not tell them apart by heading alone. An empty intro is left out, because the
+  per-app tab says its piece under its switch instead.
+- THE ROWS ARE KEYED BY WHAT THEY ARE, NOT BY WHERE THEY SIT (2026-12-26). items(count) alone makes position the
+  identity, so everything remembered inside a row - the open three-dot menu, a reader's focus, the scroll anchor -
+  belongs to the position, and an insertion above it moves that state onto a different language. The menu is the one
+  that bites: its clicks close over the row's index, so a menu left open across an insertion deletes or disables the
+  language that moved into its place. THE KEY IS THE ROW'S OWN LABEL WITH A SUFFIX FOR A REPEAT: a language is listed
+  once, but an APP's name can repeat (two packages can carry one label) and a duplicate key is a LazyColumn crash
+  rather than a wrong row, so the second and later copies get #2, #3.
+- TWO SIBLINGS, NOT A ROW WITH A BUTTON INSIDE IT (owner, 2026-09-30: every reader, fast swipes read in full). The
+  language row and its three-dot button used to be parent and child, so the row had a semantics child and its name
+  reached a reader only through a fake child node. Side by side, the row drops its own children (the two Texts) with a
+  clearing node at the TAIL of its chain - `clickable`, head-ward of it, still writes its own click on top - and the
+  IconButton stays its own focus stop beside it. NEVER put the clearing node on anything that CONTAINS an interactive
+  child: clearing drops the whole subtree, which is how builds 832 and 833 lost the three-dot menu. That is why the
+  button is a sibling.
+- THE ROW IS A LIST ITEM, not a button: `clickable(onClickLabel)` leaves `role` null on purpose, the LazyColumn
+  publishes its own CollectionInfo, and Compose sets `collectionItemInfo` on no lazy item by itself, so the row's
+  position is declared here. And the same material3 1.5.0 merge-order trap as the other lists: the new ListItem puts
+  its mergeDescendants AFTER the caller's modifier, where the clearing node resets it, so the old ListItem shape -
+  whose Surface carried the merge node ahead of the modifier - is the one kept.
+- NO `listItem` ON THE MENU'S TWO ITEMS (owner, 2026-09-09). They used to carry CollectionItemInfo(0/1) with NOTHING
+  publishing the matching CollectionInfo - this menu's content is a bare Column, unlike the language dropdown in
+  VoiceScreen, which declares both - and the delegate writes an item index for a collection whose size it was never
+  told, so a reader was given a position out of nowhere on a two-line action menu. Removing the half-declaration is the
+  fix; do not "complete" it by adding a collectionInfo Column here - the owner asked for less position noise, not more.
+- THE ENGINE'S OWN VOICE DATA SCREEN (owner, 2026-10-07: "download voice data ... jo TTS select kiya hai ... available
+  hai vahan per") is offered only when the engine set up for this language answers ACTION_INSTALL_TTS_DATA, which
+  <queries> declares - exactly what AOSP's TTS settings open for "Install voice data". It is asked inside the menu's
+  content, so the package manager is asked only when the menu is opened, and the scan reads the engines again when the
+  app comes back, because voice data lives inside the engine and no package event will say it changed.
+- THE THREE-DOT BUTTON REPLACED A LONG PRESS: a hidden gesture is a poor way to reach anything destructive, and a named
+  button is discoverable by everyone and gets its own focus stop. Naming the engine on each row says both whether the
+  language is set up and which engine is speaking.
+
 THIRTY-FOURTH SLICE (2026-12-26): the dropdown-item name block in `VoiceScreen.kt`, 25 comment lines out, 10 in, no
 code line touched.
 - Why the label is spelled out as a contentDescription here, and why the children are silenced, read from the androidx
