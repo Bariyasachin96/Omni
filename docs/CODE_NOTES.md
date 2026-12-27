@@ -2414,6 +2414,82 @@ code line touched.
   so the compile fails outright. This is the trap CLAUDE.md already records for TabRow: check the api/*.txt of the
   version the BOM pins, NEVER androidx-main.
 
+VOICE SCREEN SLICE (2026-12-27): VoiceScreen.kt, 40 comment blocks, 196 comment lines out, 46 in, no code line
+touched. Stripped of comments the file is identical to the tip: every removed line was a comment. Like the main
+screen, this file was already trimmed on 2026-12-26 and the long versions are back at the tip, so the biggest blocks
+were reasoning that is recorded below - the slider (TWENTY-EIGHTH SLICE), the dropdown (TWENTY-NINTH), the file
+header (THIRTIETH), the menu item's name (THIRTY-FOURTH) and the slider with its buttons and the app's own screen
+(SIXTY-FOURTH). Those keep one or two short lines naming the trap and the pointer.
+
+WHAT ONLY LIVED IN THE CODE UNTIL NOW, AND LIVES HERE NOW:
+- THE LABEL IS ANNOUNCED AS PART OF THE BUTTON, not on its own: it used to be a separate leaf node with the button
+  named by its VALUE alone, which is what a user heard three times on the mode settings screen - "Select language for
+  reading numbers / punctuations / emojis" all default to "Auto language" - and Google's DuplicateSpeakableTextCheck
+  reports exactly that as a warning. clearAndSetSemantics rather than hideFromAccessibility, whose own KDoc says to
+  use the former for content redundant with its parent.
+- THE MENU IS MATERIAL'S OWN NOW, with onClick deliberately EMPTY: menuAnchor consumes the gesture in the Initial
+  pass, so a real onClick would toggle again and the menu would open and shut in one tap. What is added by hand is
+  the name (INVARIANTS #7) and the expanded/collapsed state, because material3 states it only on its
+  SecondaryEditable anchor. Removing that state on 2026-09-29 was wrong: a component that does not supply a required
+  state is not a reason to leave it out.
+- THE LIST OPENS AT THE LANGUAGE ALREADY CHOSEN, at an offset that is MEASURED rather than computed: a label can wrap
+  to two lines, so 48dp per item drifts further wrong the further down the answer is. onGloballyPositioned on the
+  selected row reports where it really is, positionInParent() is taken inside the content Column so it does not move
+  when the menu scrolls, and the effect is keyed on the measurement as well as on `expanded`, because layout has not
+  happened when the menu first composes.
+- BOTH collectionInfo AND collectionItemInfo ARE DECLARED BY HAND, on a plain Column: without them a reader has no
+  structure for the list and cannot say where you are in it, which is what made a fast swipe through 130 languages
+  unintelligible. Neither comes free from a lazy list either - LazyLayoutSemantics sets collectionInfo and nothing
+  else. collectionInfo is also what makes the menu a TalkBack CONTAINER (Role.java resolves a node carrying it to
+  ROLE_LIST, which is in FILTER_CONTAINER and the auto-scroll set), so without it a 137-language menu is a list you
+  can only leave by swiping to the end.
+- THE CHOSEN ITEM CARRIES SELECTED, AND THE OTHERS CARRY NOTHING: the check icon means W3C's listbox pattern requires
+  aria-selected on the item "visually indicated as the currently selected value", and material3 1.4.0's
+  DropdownMenuItem has no selected parameter. Only on the chosen item, never `false` on the others.
+- THE SLIDER'S ZERO IS LOAD-BEARING: the range runs 0..max because AutoTTS never calls setMin, the floor of 10 is a
+  snap-back inside the change callback, +/- move by five, and one swipe is AOSP's (getMax() - getMin()) / 20. With the
+  range starting at the floor the increment was 24.5 and an Int cannot keep the half - the "aage piche ho jata hai"
+  the owner heard on 2026-09-02 - so starting at 0 is what makes every increment whole and what removed the
+  hand-written setProgress override. Do not reintroduce a step size of ours here without the owner saying so.
+- MATERIAL3 1.5.0's SLIDER TAKES A SliderState (BOM 2026.11.01, 2026-11-20): the value-and-callback overload is
+  deprecated and allWarningsAsErrors stops the build on it. Read in 1.5.0's Slider.kt: with an onValueChange the
+  state is NOT written by a drag or by a reader's setProgress, so the value stays the caller's - the -/+ buttons,
+  Default and the next language move it - and the state is told on every composition. That is the deprecated
+  overload's own body. sliderSemantics, the swipe increment and our state description are unchanged.
+- THE SLIDER'S VALUE IS ROUNDED, THEN CLAMPED: roundToInt, not toInt, and then the same clamp the AutoTTS floor
+  applies. Ours replaces the library's percentage in the state description, which would be wrong here: 100 on Speed
+  is the engine's own rate, not 20 per cent.
+- THE MINUS AND PLUS BUTTONS HAVE WHOLE NAMES (owner, 2026-11-20): they were "Decrease " + the slider's name lowered
+  in the phone's language, so a translation had to take a lowered word into its sentence - German writes its nouns
+  with a capital, and other languages change the word's form or order. Each button has its own string.
+- THE SCREEN'S HEADING NAMES THE LANGUAGE YOU OPENED, not the generic "Voices": the window title was the only thing
+  saying which language these voices belonged to, announced once on entry and easy to miss while setting up several
+  languages in a row. In an app it names the app too.
+- THE TEST BUTTON IS STANDARD SIZE AND CENTRED (owner, 2026-09-17: "test button jo hai vah bilkul beecho-beech rahana
+  chahie"). Modifier.align is a ColumnScope member, so it is called on the scope and never imported - importing it is
+  an unresolved reference, the scope-only trap ktimports was taught to catch - and that is also why this is not a Row
+  with Arrangement.Center: the scope answers it with no extra layout node.
+- THE TEST CLICK IS WRAPPED because speakTest reaches into a TextToSpeech client that may already be dead; 5.7.7.26
+  wraps its own Test click in a try/catch that toasts "Test unknown error", and before this the whole settings screen
+  went down with it.
+- THE SLIDERS ARE WRITTEN TO THE OBJECT THE SERVICE READS, so Test hears them at once, and saved to the file when the
+  screen is left or the language changes (VoiceSetupActivity.persistCurrent).
+- BACKUP TTS LIVES HERE, ONE PER LANGUAGE (owner, 2026-10-06: "voice wali activity ... us language ke liye ... switch
+  hai uske upar rakhna"). It was one switch for every language on the Advanced tab. Named "Invert TTS" since
+  2026-11-12, and shown only with a voice chosen, like Test and the sliders: with "*Disabled" there is no chosen TTS
+  for it to stand in for.
+- THE "Experimental" HEADING IS GONE (owner, 2026-09-17: "experimental ki heading lagi hui hai ... vah heading hata
+  deni chahie"): it named a section of exactly one switch, so heading navigation stopped on it to announce a group
+  with a single member - the same reason "Preferred languages" and "Numbers, punctuation and emojis" were dropped on
+  2026-09-03. Its description is its own focus stop and goes through SettingDescription, which is also what fixes its
+  colour: it was a bare Text and drew in `onSurface` while every other description draws in `onSurfaceVariant`.
+- PREVIOUS AND NEXT ARE HIDDEN WITH ONE LANGUAGE, where both could never do anything, and DISABLED rather than
+  removed at the ends, so the layout does not shift and a reader hears "disabled", which is how you know you are at
+  the first or last language.
+- THE MODE-SETTINGS DROPDOWN IS DISABLED WITH SMART NUMBERS (AutoTTS does the same, c3.k.D0.setEnabled): passing it
+  to the button is what marks the node disabled for a reader, and the menu has no other way in, so the whole control
+  goes with it.
+
 THIRTY-FIRST SLICE (2026-12-26): the mode-settings-button block in `MainActivity.kt`, 36 comment lines out, 13 in, no
 code line touched.
 - The selected mode's settings sit in the corner rather than on the selected radio's own row, where the control moved

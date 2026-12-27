@@ -50,60 +50,36 @@ import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlin.math.roundToInt
 
-// Material's own exposed dropdown menu, with an OutlinedButton as the anchor (owner, 2026-09-03: "properly library ke
-// through hi karvaiye ... apne haath se kuchh bhi nahin").
-// NO LazyColumn IN HERE, AND IT MUST NOT COME BACK: a DropdownMenu asks its content for an INTRINSIC width and a
-// lazy list is a SubcomposeLayout that cannot answer it (IllegalStateException naming lazy lists); the suggested size
-// modifier was tried and it still crashed, and a crash is worse than a verbose announcement.
-// OptIn is REQUIRED and its absence is what broke build 827: androidx-main dropped @ExperimentalMaterial3Api from
-// these three, the pinned material3 1.4.0 still carries it, and it is Level.ERROR. Check the api/*.txt of the version
-// the BOM pins, NEVER androidx-main. The exception text and the TabRow trap: CODE_NOTES, "no lazy list in a menu".
+// No LazyColumn in here: a DropdownMenu asks its content for an INTRINSIC width and a lazy list cannot answer it.
+// OptIn is required - the pinned material3 still carries @ExperimentalMaterial3Api at Level.ERROR. CODE_NOTES, "no lazy list in a menu".
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LabeledDropdown(
     label: String,
     options: List<String>,
     selectedIndex: Int,
-    // AutoTTS disables the group-size spinner whenever smart number reading
-    // is off (c3.k.D0.setEnabled(AutoTtsService.e0)). Passing it to the button
-    // is what marks the node disabled for a screen reader, and the menu has no
-    // other way in, so the whole control goes with it.
     enabled: Boolean = true,
     onSelect: (Int) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val selectedText = if (selectedIndex >= 0 && selectedIndex < options.size) options[selectedIndex] else ""
-    // "Select language for reading numbers:" -> "Select language for reading numbers"
-    // so the name does not read as "... numbers colon, comma, Auto language".
     val labelName = label.trimEnd(' ', ':')
     val spokenName = stringResource(R.string.name_and_detail, labelName, selectedText)
     val expandedWord = stringResource(R.string.state_expanded)
     val collapsedWord = stringResource(R.string.state_collapsed)
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-        // The label is announced as part of the button below, not on its own. It used to be a separate leaf node with
-        // the button named by its VALUE alone, which is what a user hears three times on the mode settings screen -
-        // "Select language for reading numbers / punctuations / emojis" all default to "Auto language" - and twice
-        // more when both preferred languages are English. Google's DuplicateSpeakableTextCheck reports exactly that
-        // as a WARNING: two clickable views with the same speakable text.
-        // Silencing it with clearAndSetSemantics rather than hideFromAccessibility() (whose own KDoc says to use
-        // clearAndSetSemantics for content redundant with its parent) leaves the text on screen and lets the button
-        // own the whole name.
+        // The label is announced as part of the button, not on its own: two clickable views with the same speakable text
+        // is the duplicate-speakable warning.
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(top = 4.dp, bottom = 2.dp).clearAndSetSemantics { }
         )
-        // THE MENU IS MATERIAL'S OWN NOW, not a Button plus a DropdownMenu wired here: the box owns the DropdownList
-        // role and click, opening on touch, the key handling, back, focus, exposedDropdownSize and the scrollState.
-        // The two expand/collapse ACTIONS added on 2026-09-03 are GONE with it - TalkBack announced the state twice.
-        // onClick is deliberately EMPTY: menuAnchor consumes the gesture in the Initial pass, so a real onClick would
-        // toggle again and the menu would open and shut in one tap.
-        // Two things ARE added, because the accessibility guideline requires them of a dropdown (owner, 2026-09-30):
-        // the NAME (INVARIANTS #7), and the EXPANDED/COLLAPSED state - material3 states it only on its SecondaryEditable
-        // anchor, so the library's own line is written here. Removing that state on 2026-09-29 was wrong: a component
-        // that does not supply a required state is not a reason to leave it out. The rest: CODE_NOTES, "the dropdown".
+        // Material's own menu: the box owns the role, the click, the keys, back and the scroll state. onClick is deliberately
+        // empty - menuAnchor consumes the gesture. Added here: the NAME (INVARIANTS #7) and the expanded state, which
+        // material3 states only on its SecondaryEditable anchor. CODE_NOTES, "the dropdown".
         val menuScroll = rememberScrollState()
         var selectedTop by remember(options, selectedIndex) { mutableIntStateOf(-1) }
         ExposedDropdownMenuBox(
@@ -114,8 +90,7 @@ fun LabeledDropdown(
             OutlinedButton(
                 onClick = { },
                 enabled = enabled,
-                // menuAnchor sits before fillMaxWidth, which is what decides the
-                // anchor's measured width.
+                // menuAnchor before fillMaxWidth: that is what decides the anchor's measured width.
                 modifier = Modifier
                     .semantics {
                         contentDescription = spokenName
@@ -125,10 +100,6 @@ fun LabeledDropdown(
                     .fillMaxWidth()
             ) {
                 SilentText(selectedText, modifier = Modifier.weight(1f))
-                // Material's own dropdown arrow (owner, 2026-09-29: the library's
-                // piece, not a copy of it). It is the same ArrowDropDown glyph,
-                // and it turns over while the menu is open. No description of
-                // its own: the button already says what it is.
                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
             }
             ExposedDropdownMenu(
@@ -136,45 +107,25 @@ fun LabeledDropdown(
                 onDismissRequest = { expanded = false },
                 scrollState = menuScroll
             ) {
-                // THE LIST OPENS AT THE LANGUAGE THAT IS ALREADY CHOSEN, which is what AutoTTS does and what ours did
-                // not (owner, 2026-09-04): a 137-language menu that always starts at the top means scrolling past
-                // everything to find out what is set, every single time.
-                // The offset is MEASURED, not computed from an assumed row height: a label can wrap to two lines, so
-                // 48dp per item would drift further wrong the further down the answer is. `onGloballyPositioned` on
-                // the selected row reports where it really is, and positionInParent() is taken inside the content
-                // Column, so it does not move when the menu scrolls and there is no feedback loop. The effect is keyed
-                // on the measurement as well as on `expanded`, because layout has not happened when the menu first
-                // composes.
+                // The list opens at the chosen language, at a MEASURED offset (a label can wrap, so a row height would drift),
+                // keyed on the measurement as well as on `expanded`.
                 LaunchedEffect(expanded, selectedTop) {
                     if (expanded && selectedTop >= 0) menuScroll.scrollTo(selectedTop)
                 }
-            // Declared by hand on a plain Column, which is not a SubcomposeLayout and answers intrinsic measurement
-            // fine. Without them TalkBack has no structure for the list and cannot say where you are in it, which is
-            // what made a fast swipe through 130 languages unintelligible.
-            // BOTH halves are needed, and neither comes free from a lazy list either: LazyLayoutSemantics sets
-            // collectionInfo on the layout node and nothing else - there is no collectionItemInfo anywhere in that
-            // file. collectionInfo is what makes this a TalkBack CONTAINER too: its Role.java resolves a node carrying
-            // collection info to ROLE_LIST, which is in both FILTER_CONTAINER and the auto-scroll set, so without it a
-            // 137-language menu would be a list you can only leave by swiping to the end of.
+            // collectionInfo AND collectionItemInfo, by hand on a plain Column: a lazy list would set neither, and without
+            // them a reader has no structure and no way out of a 137-language menu.
             Column(
                 modifier = Modifier.semantics {
                     collectionInfo = CollectionInfo(rowCount = options.size, columnCount = 1)
                 }
             ) {
                 for (index in options.indices) {
-                    // Why the label is spelled out as a contentDescription here, and why the children are silenced,
-                    // read from the androidx source: a merging node's replacedChildren is never empty, and the delegate
-                    // assigns contentDescription only when it is - and getInfoText reads the node's OWN config, which a
-                    // merging container has none of. So a menu item carries NO name of its own, and the label lives on
-                    // the fake child nodes - the "button, button, button" of another screen reader. contentDescription
-                    // makes Compose emit the clobbering fake node; clearAndSetSemantics stops the double announcement
-                    // but does NOT remove the child. The delegate's lines: CODE_NOTES, "the menu item's name".
+                    // The label is a contentDescription because a merging node's replacedChildren is never empty. CODE_NOTES,
+                    // "the menu item's name".
                     DropdownMenuItem(
                         text = { SilentText(options[index]) },
                         onClick = {
-                            // "Items in a list" -- SegmentTick's own KDoc.
                             if (index != selectedIndex) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            // Which option was chosen, and which one it replaced.
                             onSelect(index); expanded = false
                         },
                         trailingIcon = {
@@ -192,14 +143,8 @@ fun LabeledDropdown(
                                     Modifier
                                 }
                             )
-                            // The click is DropdownMenuItem's own. Added: the name, the position in the list, and
-                            // SELECTED on the one item that is chosen.
-                            // The chosen item carries a check icon, so W3C's combobox and listbox patterns require that
-                            // an option "visually indicated as the currently selected value" has aria-selected set to
-                            // true; without it the check mark told a blind user nothing. material3 1.4.0's
-                            // DropdownMenuItem has no selected parameter, so it is declared here.
-                            // ONLY on the chosen item, and never `false` on the others: `selected = false` makes the
-                            // delegate say "Not selected" on all 136 other languages (the 2026-09-29 complaint).
+                            // Added: the name, the position in the list, and SELECTED on the chosen item only - `selected = false` on the
+                            // others makes the delegate say "Not selected" on all 136.
                             .semantics {
                                 contentDescription = options[index]
                                 collectionItemInfo = CollectionItemInfo(index, 1, 0, 1)
@@ -213,21 +158,12 @@ fun LabeledDropdown(
     }
 }
 
-// THE SLIDER IS AUTOTTS'S OWN MECHANISM, AND AOSP'S (owner, 2026-09-10: "han bilkul kar dijiye AutoTTS slider"), read
-// out of c3/k.java and AbsSeekBar: the range runs 0..max (AutoTTS never calls setMin), the floor of 10 is a SNAP-BACK
-// enforced inside the change callback and not part of the range, +/- move by five, and one swipe is AOSP's own
-// (getMax() - getMin()) / 20 - a whole 25 on 0..500. The value is written straight into the live LangStore entry.
-// THAT ZERO IS LOAD-BEARING: with the range starting at the floor (10..500) the increment was 24.5 and an Int cannot
-// keep the half, which is the "aage piche ho jata hai" the owner heard on 2026-09-02. Starting at 0 makes every
-// increment whole, so the hand-written setProgress override is gone. Do not reintroduce a step size of ours here
-// without the owner saying so. The AutoTTS and AOSP line numbers, and every figure: CODE_NOTES, "the slider".
+// The range starts at 0 (AutoTTS never calls setMin) and the 10 floor is a SNAP-BACK, not part of it: starting at
+// the floor made the increment 24.5, and an Int cannot keep the half. Do not add a step size of ours here.
 
 private const val SLIDER_MIN = 10          // AutoTTS's own floor (c3.k.P1())
 private const val SLIDER_BUTTON_STEP = 5   // AutoTTS's I1/J1/K1/L1/M1/N1
 
-// THE MINUS AND PLUS BUTTONS' NAMES ARE WHOLE STRINGS (owner, 2026-11-20): they were "Decrease " + the slider's name
-// lowered in the phone's language, so a translation had to take a lowered word into its sentence - German writes its
-// nouns with a capital, and other languages change the word's form or order. Each button has its own string now.
 @Composable
 fun ValueSlider(label: String, decrease: String, increase: String, value: Int, maxValue: Int, onValue: (Int) -> Unit) {
     val resources = LocalResources.current
@@ -235,19 +171,13 @@ fun ValueSlider(label: String, decrease: String, increase: String, value: Int, m
     val clamp = { picked: Int ->
         if (picked < SLIDER_MIN) SLIDER_MIN else if (picked > maxValue) maxValue else picked
     }
-    // The buttons are their own focus stop, so nothing re-reads the slider when
-    // one is pressed. The message is what tells you where you landed.
     val step = { picked: Int ->
         val next = clamp(picked)
-        // Every way the slider moves -- the two buttons, a drag, a TalkBack
-        // scroll action -- comes through here, so this is one line per change
-        // and it carries what it was measured against.
+        // Every way the slider moves comes through here, so this is one line per change.
         onValue(next)
         InAppMessage.show(resources.getString(R.string.slider_state, next, maxValue))
     }
-    // The Slider below is already named `label`, so this heading was a second node speaking "Speed" right before
-    // "Speed, 100 of 500" - the same duplicate-speakable-text problem as the dropdown label. Same option-label
-    // treatment as every other control (owner, 2026-09-17): already bodyMedium, so only the colour moves to `primary`.
+    // The Slider below is already named `label`: a heading here was a second node saying "Speed" right before it.
     Text(
         text = label,
         style = MaterialTheme.typography.bodyMedium,
@@ -258,34 +188,24 @@ fun ValueSlider(label: String, decrease: String, increase: String, value: Int, m
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // MATERIAL'S ICON BUTTON, not a text button holding a "-" (owner, 2026-09-29: components, not hand-made ones).
-        // The glyph is Material's own "remove" icon, taken verbatim from google/material-design-icons.
-        // The name goes on the BUTTON and the icon stays without one, which is the pattern every icon button here
-        // uses: an Icon with no description adds no semantics node, so the button has no children, and the delegate
-        // puts both the Button role and the name on the node a screen reader focuses. (A text child kept the role off it.)
+        // The name goes on the button and the icon stays without one, so the button has no children and the role and
+        // the name land on the node a reader focuses.
         OutlinedIconButton(
             onClick = { step(value - SLIDER_BUTTON_STEP) },
             modifier = Modifier.semantics { contentDescription = decrease }
         ) { Icon(painterResource(R.drawable.ic_remove), contentDescription = null) }
-        // MATERIAL3 1.5.0's SLIDER TAKES A SliderState (BOM 2026.11.01, 2026-11-20): the value-and-callback overload
-        // is deprecated, and allWarningsAsErrors stops the build on it. Read in 1.5.0's Slider.kt: with an onValueChange
-        // the state is NOT written by a drag or a screen reader's setProgress, so the value stays the caller's - the -/+
-        // buttons, Default and the next language move it - and the state is told it on every composition. That is the
-        // deprecated overload's own body: `remember(steps, valueRange) { SliderState(value, steps, valueRange) }` then
-        // `state.value = value`. sliderSemantics, the swipe increment and our state description are unchanged.
-        // 0, not SLIDER_MIN - AutoTTS never calls setMin, and starting at zero is what makes the range/20 increment whole.
+        // material3 1.5.0's SliderState: the value-and-callback overload is deprecated and allWarningsAsErrors stops the
+        // build on it. With an onValueChange the state is NOT written by a drag or setProgress, so the value stays the
+        // caller's and is told to the state on every composition.
         val sliderState = remember(maxValue) { SliderState(value.toFloat(), 0, 0f..maxValue.toFloat()) }
         sliderState.value = value.toFloat()
         Slider(
             state = sliderState,
-            // roundToInt, not toInt, and then the same clamp P1() applies: the
-            // bar runs from 0 like AutoTTS's, and 10 is enforced here instead.
+            // roundToInt, not toInt, and then the same clamp P1() applies.
             onValueChange = { picked -> onValue(clamp(picked.roundToInt())) },
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics {
                 contentDescription = label
-                // Ours REPLACES the library's percentage, which would be wrong
-                // here: 100 on Speed is the engine's own rate, not 20 per cent.
-                // AutoTTS says the same thing, from D2()/E2()/C2().
+                // Ours REPLACES the library's percentage: 100 on Speed is the engine's own rate, not 20 per cent.
                 stateDescription = stateText
             }
         )
@@ -296,21 +216,14 @@ fun ValueSlider(label: String, decrease: String, increase: String, value: Int, m
     }
 }
 
-// `total` and `onNavigate` let the screen walk the same language list the Configuration tab shows, so several
-// languages can be set up one after another without going back each time. testTtsProvider stays last so the existing
-// trailing-lambda call site still reads naturally.
-// THE SAME SCREEN FOR AN APP (owner, 2026-11-10). With `appPkg`, langIndex walks the app's own languages and every
-// control writes that app's voice for the language (LangStore.appVoice, looked up afresh each time, the object the
-// service reads) instead of the language's main one: the same rows, the variant, Test, the three sliders, Default,
-// Backup TTS (the app's own), Dedicated engines (one switch for the whole app) and Previous/Next. "*Disabled" in an
-// app means no voice of the app's own: the language keeps its main voice there. Without `appPkg` nothing differs.
+// THE SAME SCREEN FOR AN APP: with `appPkg`, langIndex walks the app's own languages and every control writes that
+// app's voice (LangStore.appVoice), looked up afresh each time. "*Disabled" in an app keeps the language's own
+// main voice.
 @Composable
 fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 sampleProvider: ((String, Locale, () -> Unit) -> String?)? = null,
                 appPkg: String? = null, appName: String = "",
                 testWhenReady: ((String, () -> Unit) -> Boolean)? = null,
-                // The Test is this app's own sound: it takes the audio just before
-                // the client is asked to speak (VoiceSetupActivity.testSpoken).
                 onTestSpeak: ((String) -> Unit)? = null,
                 testTtsProvider: () -> TextToSpeech?) {
     val context = LocalContext.current
@@ -319,15 +232,12 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     val appIso3 = remember(appPkg, langIndex) {
         if (appPkg == null) null else EasyVoiceTtsService.perAppSetups[appPkg]?.langs?.getOrNull(langIndex)?.iso3
     }
-    // A position in the view the System voice configuration tab shows (LangStore.voiceView).
     val entry = remember(langIndex) { if (appPkg == null) LangStore.voiceEntryAt(modeIntOf(readingMode), langIndex) else null }
     if ((appPkg == null && entry == null) || (appPkg != null && appIso3 == null)) {
         ResponsiveContent {
             Column(modifier = Modifier.fillMaxWidth()) {
                 SectionHeader(stringResource(R.string.voices_header))
-                // "This mode has no voice settings" is true only of mode none; in
-                // every other mode the language at this place is no longer in the
-                // list (2026-12-16).
+                // "This mode has no voice settings" is true only of mode none (2026-12-16).
                 Text(
                     text = stringResource(if (appPkg == null && readingMode == "none") R.string.voices_none else R.string.voices_language_gone),
                     style = MaterialTheme.typography.bodyMedium,
@@ -338,8 +248,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
         return
     }
     val selectedIso = entry?.iso3 ?: appIso3 ?: ""
-    // The app's voice object for this language, looked up afresh each time:
-    // the Add app / Add language screens replace the app's objects as a whole.
+    // Looked up afresh each time: the Add app / Add language screens replace the app's objects as a whole.
     fun appVoice(): LangStore.AppLangVoice? = if (appPkg == null) null else LangStore.appVoice(appPkg, selectedIso)
     val startApp = remember { appVoice() }
     fun variantNow(): String = if (appPkg != null) (appVoice()?.variant ?: "*Default") else entry?.variant ?: "*Default"
@@ -355,15 +264,10 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     var pitch by remember { mutableIntStateOf(if (appPkg != null) startApp?.pitch ?: 100 else entry?.pitch ?: 100) }
     var dedicated by remember { mutableStateOf(EasyVoiceTtsService.dedicatedEnginesFlag) }
     var backup by remember { mutableStateOf(if (appPkg != null) startApp?.backup ?: false else EasyVoiceTtsService.backupFor(selectedIso)) }
-    // Once per row list (a pick makes a new one), not on every redraw: a slider step redraws this screen, and each name
-    // asks ICU for a country's name. Keyed on the engine-unavailable mark as well as the rows, because a mark can
-    // arrive from a scan without the row list changing, and a mark that does not appear when the condition does is the
-    // silent failure this sentence exists to fix (the counter moves whenever a mark is set or cleared, EngineFinder).
+    // Once per row list, not on every redraw; keyed on the unavailable mark too, because a mark can arrive from a
+    // scan without the rows changing.
     val unavailableVersion = EngineFinder.unavailableVersion()
     val voiceLabels = remember(voiceRows, unavailableVersion) { voiceRows.map { VoiceRows.label(context, it) } }
-    // Name the heading after the language you opened. It used to read the generic "Voices", so the only thing saying
-    // which language these voices belong to was the window title, announced once on entry and easy to miss while
-    // setting up several languages in a row. In an app it names the app too.
     val languageLabel = if (entry != null) entry.displayName + " (" + entry.iso3 + ")" else appLanguageLabel(selectedIso)
     ResponsiveContent {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -380,8 +284,6 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                         voiceRows = VoiceRows.moveToFront(voiceRows, picked, selectedIso, entry)
                         if (!VoiceRows.offersVariant(voiceRows, entry.variant)) entry.variant = "*Default"
                     } else if (appPkg != null) {
-                        // The app's voice is the picked row; "*Disabled" clears it.
-                        // Saved at once, as a language's own pick is.
                         voiceRows = VoiceRows.pickForApp(voiceRows, picked)
                         val first = voiceRows.firstOrNull()
                         appVoice()?.let { voice ->
@@ -396,17 +298,10 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     variantIndex = 0
                 }
             }
-            // Nothing below here means anything until a voice is actually
-            // chosen. VoiceRows.firstOrNull() is null in exactly that case --
-            // either the language has no voices at all, or the "*Disabled" row
-            // sits at the front -- and it is the same test speakTest and
-            // variantsFor already use. The variant picker was already hidden;
-            // Test, the three sliders and Default were not, so they sat on the
-            // screen doing nothing.
+            // Nothing below here means anything until a voice is chosen: firstOrNull() is null then, the same test speakTest
+            // and variantsFor use.
             if (voiceRows.firstOrNull() != null) {
-                // variantsFor returns an empty list when the engine offers no
-                // variants, and an empty dropdown is still a stop for a screen
-                // reader, so this stays a separate check.
+                // variantsFor is empty when the engine offers none, and an empty dropdown is still a stop for a reader.
                 if (variantOptions.isNotEmpty()) {
                     val variantDefault = stringResource(R.string.variant_default)
                     LabeledDropdown(stringResource(R.string.choose_variant), variantOptions.map { if (it == "*Default") variantDefault else InAppVoices.variantLabel(context, voiceRows.firstOrNull()?.pkg, it) }, variantIndex) { picked ->
@@ -422,26 +317,13 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                         }
                     }
                 }
-                // Standard size rather than full width (owner, 2026-09-17), the
-                // same change ActionButton took -- Test was the one remaining
-                // button in the app that stretched edge to edge -- and CENTRED in
-                // the column ("test button jo hai vah bilkul beecho-beech rahana
-                // chahie").
-                //
-                // `Modifier.align` is a ColumnScope member, so it is called on the
-                // scope and never imported: `import ...layout.align` is an
-                // unresolved reference, which is the scope-only import trap
-                // ktimports was taught to catch. It is also the reason this is not
-                // a Row with Arrangement.Center -- the scope already answers it
-                // with no extra layout node.
+                // Standard size and centred (owner, 2026-09-17). `Modifier.align` is a ColumnScope member: importing it is an
+                // unresolved reference, the scope-only trap ktimports catches.
                 EvButton(
                     stringResource(R.string.test_voice),
                     Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 16.dp, vertical = 8.dp),
                     R.drawable.ic_play_arrow,
-                    // 5.7.7.26 wrapped the Test click in a try/catch that toasts
-                    // "Test unknown error". speakTest reaches into a TextToSpeech
-                    // client that may already be dead, and before this the whole
-                    // settings screen went down with it.
+                    // speakTest reaches a TextToSpeech client that may already be dead; the click is wrapped as 5.7.7.26 does.
                     onClick = {
                         try {
                             VoiceRows.speakTest(voiceRows, variantNow(), selectedIso, testTtsProvider(), sampleProvider, appPkg ?: "",
@@ -453,9 +335,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                         }
                     }
                 )
-                // Written to the object the service reads, so Test hears them at
-                // once; saved to the file when the screen is left or the language
-                // changes (VoiceSetupActivity.persistCurrent).
+                // Written to the object the service reads, so Test hears it at once; saved when the screen is left.
                 ValueSlider(stringResource(R.string.speed), stringResource(R.string.slider_decrease_speed),
                     stringResource(R.string.slider_increase_speed), speed, 500) { picked -> speed = picked; if (entry != null) entry.speed = picked else appVoice()?.speed = picked }
                 ValueSlider(stringResource(R.string.volume), stringResource(R.string.slider_decrease_volume),
@@ -478,17 +358,8 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                         } else appVoice()?.let { voice -> voice.speed = 100; voice.volume = 100; voice.pitch = 100 }
                     }
                 )
-                // BACKUP TTS LIVES HERE NOW, ONE PER LANGUAGE (owner, 2026-10-06:
-                // "voice wali activity ... jahan per ham voice select karte hain
-                // ... us language ke liye ... switch hai uske upar rakhna"). It was
-                // one switch for every language on the Advanced tab. Written at
-                // once (LangStore.setBackup), like the voice picked above it.
-                // Named "Invert TTS" since 2026-11-12 (the owner's name), and
-                // shown only with a voice chosen, like Test and the sliders: with
-                // "*Disabled" there is no chosen TTS for it to stand in for (a
-                // language's own "*Disabled" is not read; an app's keeps the
-                // main voice, whose own switch is the one that applies), so the
-                // switch did nothing at all there.
+                // Backup TTS is one per language since 2026-10-06, named "Invert TTS" since 2026-11-12, and shown only with a
+                // voice chosen: with "*Disabled" there is no chosen TTS for it to stand in for.
                 SettingSwitch(
                     label = stringResource(R.string.backup_tts),
                     checked = backup
@@ -497,9 +368,6 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     if (appPkg != null) LangStore.setAppBackup(context, appPkg, selectedIso, picked)
                     else LangStore.setBackup(context, selectedIso, picked)
                 }
-                // Short, as every other description here, and the language is
-                // not named in it again (owner, 2026-11-19): the screen's own
-                // heading names it.
                 SettingDescription(stringResource(R.string.backup_tts_description))
             } else {
                 // Never leave the screen with nothing to perceive.
@@ -509,30 +377,16 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
-            // THE "Experimental" HEADING IS GONE (owner, 2026-09-17: "experimental
-            // ki heading lagi hui hai ... vah heading hata deni chahie"). It named
-            // a section of exactly one switch, so heading navigation stopped on it
-            // to announce a group with a single member -- the same reason
-            // "Preferred languages" and "Numbers, punctuation and emojis" were
-            // dropped on 2026-09-03. The switch says what it is on its own.
-            //
+            // No "Experimental" heading (owner, 2026-09-17): a heading over a one-member group is a stop that says nothing.
             // The description is its own focus stop, as on the Advanced screen.
-            // It was a bare `Text` here rather than a
-            // SettingDescription, which is also why it drew in `onSurface` while
-            // every other description in the app draws in `onSurfaceVariant` --
-            // going through the shared composable fixes that too.
             SettingSwitch(
                 label = stringResource(R.string.dedicated_engines),
                 checked = dedicated,
                 enabled = readingMode != "none" && readingMode != "google"
             ) { picked -> dedicated = picked; EasyVoiceTtsService.dedicatedEnginesFlag = picked }
             SettingDescription(stringResource(R.string.dedicated_engines_description))
-            // Move to the next or previous language without returning to the
-            // Configuration list. Hidden entirely when there is only one
-            // language, where both buttons could never do anything. At the ends
-            // they are disabled rather than removed, so the layout does not
-            // shift and a screen reader announces "disabled" -- which is itself
-            // how you know you are at the first or last language.
+            // Hidden with one language; at the ends the buttons are disabled rather than removed, so the layout holds and the
+            // reader hears "disabled".
             if (total > 1) {
                 Text(
                     text = stringResource(R.string.language_position, langIndex + 1, total),
@@ -543,10 +397,6 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // The visible labels are "Previous" and "Next"; the
-                    // accessible names add "language", which the name is allowed
-                    // to do because WCAG 2.5.3 asks only that it CONTAIN the
-                    // visible label.
                     EvButton(
                         stringResource(R.string.previous_language),
                         Modifier.weight(1f),
