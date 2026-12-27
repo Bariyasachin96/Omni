@@ -262,7 +262,7 @@ object PiperVoices {
         catalogFailedFlow.value = false
         catalogJob = scope.launch {
             try {
-                val text = ctx.assets.open(ASSET).use { it.readText() }
+                val text = ctx.assets.open(ASSET).use { it.reader().readText() }
                 val voices = parseCatalog(text)
                 if (voices.isEmpty()) throw IOException("the voice list is empty")
                 catalogFlow.value = voices
@@ -1030,7 +1030,7 @@ object PiperVoices {
     // The catalogue for a process no screen has run in (the initializer): the asset itself, read where its answer is
     // needed rather than put on a flow and waited for.
     private fun catalogue(ctx: Context): List<Voice>? =
-        try { parseCatalog(ctx.assets.open(ASSET).use { it.readText() }) } catch (_: Exception) { null }
+        try { parseCatalog(ctx.assets.open(ASSET).use { it.reader().readText() }) } catch (_: Exception) { null }
 
     private suspend fun finishSystemDownload(ctx: Context, voice: Voice, rows: Map<String, List<Row>>) {
         val urls = urlsOf(voice) ?: return
