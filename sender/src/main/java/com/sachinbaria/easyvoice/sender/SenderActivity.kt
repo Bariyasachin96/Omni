@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -159,7 +160,15 @@ fun SenderScreen() {
     val scope = rememberCoroutineScope()
     // The loaded state, not just the account: an unreadable key has to be
     // shown as that, not as an empty phone (KeyFile.Loaded).
-    var loaded by remember { mutableStateOf(KeyFile.load(context)) }
+    // READ OFF THE COMPOSITION THREAD (2026-12-27). KeyFile.load reads a file, and a remember initializer runs on the
+    // thread that composes, so this screen's first frame waited for the disk. produceState moves the read to
+    // Dispatchers.IO. `loaded` is null until it answers, and the "no key" line below is drawn only once there is an
+    // answer: a frame that says "no key" and then shows one is worse for a screen reader than a frame that says nothing.
+    var replaced by remember { mutableStateOf<KeyFile.Loaded?>(null) }
+    val read by produceState<KeyFile.Loaded?>(initialValue = null) {
+        value = withContext(Dispatchers.IO) { KeyFile.load(context) }
+    }
+    val loaded: KeyFile.Loaded? = replaced ?: read
     val account = (loaded as? KeyFile.Loaded.Key)?.account
     var title by rememberSaveable { mutableStateOf("") }
     var body by rememberSaveable { mutableStateOf("") }
@@ -174,7 +183,7 @@ fun SenderScreen() {
         if (uri != null) scope.launch {
             status = try {
                 val imported = withContext(Dispatchers.IO) { KeyFile.import(context, uri) }
-                loaded = KeyFile.Loaded.Key(imported)
+                replaced = KeyFile.Loaded.Key(imported)
                 resources.getString(R.string.key_imported, imported.projectId)
             } catch (ex: Exception) {
                 resources.getString(R.string.key_import_failed, ex.message ?: ex.toString())
@@ -195,13 +204,15 @@ fun SenderScreen() {
         Text(stringResource(R.string.key_heading), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         val current = account
         val unreadable = loaded as? KeyFile.Loaded.Unreadable
-        Text(
-            when {
-                current != null -> stringResource(R.string.key_ready, current.projectId, current.clientEmail)
-                unreadable != null -> stringResource(R.string.key_unreadable, unreadable.why)
-                else -> stringResource(R.string.key_none)
-            }
-        )
+        if (loaded != null) {
+            Text(
+                when {
+                    current != null -> stringResource(R.string.key_ready, current.projectId, current.clientEmail)
+                    unreadable != null -> stringResource(R.string.key_unreadable, unreadable.why)
+                    else -> stringResource(R.string.key_none)
+                }
+            )
+        }
         if (current == null) {
             Button(onClick = { pick.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) {
                 Text(stringResource(R.string.key_import))
@@ -209,7 +220,7 @@ fun SenderScreen() {
         } else {
             OutlinedButton(onClick = {
                 KeyFile.remove(context)
-                loaded = KeyFile.Loaded.Absent
+                replaced = KeyFile.Loaded.Absent
                 status = resources.getString(R.string.key_removed)
             }) { Text(stringResource(R.string.key_remove)) }
         }
