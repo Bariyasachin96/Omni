@@ -5916,36 +5916,59 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     return
                 }
                 if (!callback.hasStarted()) {
-                    // A FILE CLIENT IS NOT GIVEN A PROBE START (2026-12-27, run#78's t0b). The probe below exists to answer
-                    // a stop that landed between utterances for a PLAYBACK client: it opens a track that carries none of
-                    // our sound, so the client is told the stream began and the sentence is spoken on the engine's own
-                    // track. On a FileSynthesisCallback the same call writes a 44-byte WAV header into the client's file,
-                    // and a started file callback that later ends in done() is a VALID EMPTY WAV - so the probe turns "I
-                    // cannot serve you" into "here is a file", and run#78 measured exactly that: onStart=true, done=true,
-                    // error null, 44 bytes. A started callback that is never fed is a promise, and a file client cannot
-                    // tell an empty promise from an empty file. So a file client is answered here the way every other
-                    // path answers it - -5, ERROR_OUTPUT, the sound went to a device it did not ask for - and the answer
-                    // goes out BEFORE the flags release the tail, which then finds a finished callback and no-ops.
-                    if (callback.javaClass.simpleName == "FileSynthesisCallback") {
+                    // CAN WE SERVE THIS CLIENT? (2026-12-27, the question this guard was always trying to ask.) It used to
+                    // ask what KIND of callback it had - `callback.javaClass.simpleName == "FileSynthesisCallback"` - and
+                    // answer -5 on that alone, before anything asked whether the app could serve the client at all. It
+                    // asks the capability question now, because the callback's class is AOSP's plumbing and whether we
+                    // can deliver is the app's own fact: a file client asked for bytes in its file, and only a voice we
+                    // synthesize ourselves puts bytes there - a wrapped engine plays on its own AudioTrack in its own
+                    // process and its audio never reaches this callback - while a playback client asked to hear the
+                    // sentence, which either kind of engine does.
+                    // WHAT WOULD HAVE HAPPENED WITHOUT THIS: a file client arriving on this path for a language an
+                    // in-app voice could serve was told -5, "the sound went to a device this client did not ask for",
+                    // for a service the app can provide - silently, and only on this path, because every other path
+                    // reaches the direct sink below and writes the sound into the file.
+                    // WHAT IS UNCHANGED: a file client we cannot serve is still answered -5 here, which is t0b's honest
+                    // answer on a fresh install. It is now reached by asking whether a voice of ours speaks this
+                    // utterance, not by asking what class the callback is.
+                    val fileClient = callback.javaClass.simpleName == "FileSynthesisCallback"
+                    val headChunk = synchronized(chunkQueue) { chunkQueue.firstOrNull()?.second }
+                    val weSynthesize = headChunk != null && (appVoiceOf(headChunk) != null ||
+                        (headChunk.forcedEngine?.let { InAppVoices.isInApp(it) } ?: false))
+                    if (fileClient && !weSynthesize) {
+                        // THE SOUND WENT SOMEWHERE THIS CLIENT DID NOT ASK FOR, so its file will carry no audio:
+                        // ERROR_OUTPUT is the platform's own "a failure related to the output". The answer goes out
+                        // BEFORE the flags release the tail, which then finds a finished callback and no-ops.
                         finishCallback(callback, TextToSpeech.ERROR_OUTPUT)
                         synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
                         return
                     }
-                    val probe = try {
-                        callback.start(probeTrackRate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1)
-                    } catch (ex: Throwable) {
-                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "the late-stop probe threw: " + ex.toString())
-                        TextToSpeech.ERROR
-                    }
-                    if (probe != TextToSpeech.SUCCESS) {
-                        // THIS utterance's stop, not the utterance before's: it must not be spoken. It ends here, before
-                        // any engine has the text, with the flags set and the parked synthesis thread released so the
-                        // reader's next utterance is not held behind it -- and with a line at INFO, which logcat carries
-                        // and the log file carries, because the reason this took a whole evening to find is that the
-                        // drop left no line a person could see.
-                        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "stopped before it began: not spoken, gen " + myGeneration)
-                        synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
-                        return
+                    // A PROBE START IS FOR A PLAYBACK CLIENT ONLY, AND THAT IS PLUMBING RATHER THAN AN ANSWER
+                    // (2026-12-27, run#78's t0b). The probe below exists to answer a stop that landed between
+                    // utterances: it opens a track that carries none of our sound, so the client is told the stream
+                    // began and the sentence is spoken on the engine's own track. On a file client the same call writes
+                    // a 44-byte WAV header into the client's file, and a started file callback that later ends in
+                    // done() is a VALID EMPTY WAV - run#78 measured exactly that: onStart=true, done=true, error null,
+                    // 44 bytes. It would also keep the direct sink off, because `direct` below requires
+                    // hasStarted() == false: a file client we CAN serve has to reach writeToCallback unstarted, which
+                    // is what starts it at the right rate and puts the sound in the file.
+                    if (!fileClient) {
+                        val probe = try {
+                            callback.start(probeTrackRate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1)
+                        } catch (ex: Throwable) {
+                            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "the late-stop probe threw: " + ex.toString())
+                            TextToSpeech.ERROR
+                        }
+                        if (probe != TextToSpeech.SUCCESS) {
+                            // THIS utterance's stop, not the utterance before's: it must not be spoken. It ends here,
+                            // before any engine has the text, with the flags set and the parked synthesis thread
+                            // released so the reader's next utterance is not held behind it -- and with a line at
+                            // INFO, which logcat carries and the log file carries, because the reason this took a
+                            // whole evening to find is that the drop left no line a person could see.
+                            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "stopped before it began: not spoken, gen " + myGeneration)
+                            synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
+                            return
+                        }
                     }
                     EasyVoiceLogger.info(EasyVoiceLogger.TAG, "a late stop of the utterance before: this one is spoken, gen " + myGeneration)
                 }

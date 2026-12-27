@@ -506,6 +506,77 @@ class PiperSpeakTest {
             (wav?.rms ?: 0.0) > 1.0)
     }
 
+    // THE LATE-STOP PATH, WITH A VOICE THAT CAN SERVE IT (2026-12-27). The guard in speakChunk used to answer a file
+    // client -5 by callback class alone, before anything asked whether the app had a voice for the language. This is
+    // the case that was wrong for: a stop lands between utterances, the next utterance is a file client's, and an
+    // in-app voice can serve it - so the client must get a FILE. Asserted on the file the client actually holds, the
+    // way t4c does, and not on "it was not told -5": more than the 44-byte header, a WAV this test can read, sound in it.
+    @Test
+    fun t4d_aFileClientOnTheLateStopPathIsServed() {
+        awaitTheEngineScan()
+        installVoice()
+        val restore = pointEngAtTheAppVoice()
+        assertTrue("the app's own voice could not be pointed at eng, so this test cannot ask its question", restore != null)
+        val file = clientFile()
+        if (file.exists()) file.delete()
+        var run = ClientRun()
+        var status = TextToSpeech.ERROR
+        val ready = CountDownLatch(1)
+        val tts = TextToSpeech(ctx, { s -> status = s; ready.countDown() }, ctx.packageName)
+        try {
+            assertTrue("a client could not initialise the app (" + status + "), so the late-stop path was never asked",
+                ready.await(60, TimeUnit.SECONDS) && status == TextToSpeech.SUCCESS)
+            tts.setLanguage(Locale.US)
+            run = lateStopThenFile(tts, file, SHORT, SHORT, 180)
+        } finally {
+            try { tts.shutdown() } catch (_: Throwable) {}
+            restore?.invoke()
+        }
+        results.put("late_stop_file", describeFile(run.fileBytes))
+        results.put("late_stop_error", run.errorCode?.let { "onError " + it } ?: if (run.done) "none" else "no callback")
+        note("a file client on the late-stop path, served by the app's own voice: onStart=" + run.started + ", done=" +
+            run.done + ", error=" + run.errorCode + ", file=" + describeFile(run.fileBytes) + ", " + run.elapsedMs + " ms")
+        assertTrue("the file client on the late-stop path was told " + run.errorCode + " (file=" +
+            describeFile(run.fileBytes) + ", onStart=" + run.started + "): an in-app voice could serve it, so it was " +
+            "owed a file, not " + TextToSpeech.ERROR_OUTPUT, run.errorCode == null)
+        assertTrue("the client got onDone but no audio was written: " + describeFile(run.fileBytes), run.fileBytes > 44)
+        val wav = readWav(file)
+        assertTrue("the client's file is not a WAV this test can read (" + describeFile(run.fileBytes) + ")", wav != null)
+        assertTrue("the client's file carries no sound (rms " + (wav?.rms ?: -1.0) + ", " + describeFile(run.fileBytes) +
+            "): the sink wrote nothing a person could hear", (wav?.rms ?: 0.0) > 1.0)
+    }
+
+    // THE SAME PATH WITH NO VOICE THAT CAN SERVE IT (2026-12-27), and the reason the narrowing is safe. eng points at
+    // the wrapped engine, no voice of ours speaks the utterance, and a file client is owed -5 exactly as before - the
+    // answer now reached by asking whether we have a voice, not by asking what class the callback is. t0b's fresh
+    // install answer is this one, one path over.
+    @Test
+    fun t4e_aFileClientOnTheLateStopPathWithNoVoiceIsToldWhy() {
+        awaitTheEngineScan()
+        val file = clientFile()
+        if (file.exists()) file.delete()
+        var run = ClientRun()
+        var status = TextToSpeech.ERROR
+        val ready = CountDownLatch(1)
+        val tts = TextToSpeech(ctx, { s -> status = s; ready.countDown() }, ctx.packageName)
+        try {
+            assertTrue("a client could not initialise the app (" + status + "), so the late-stop path was never asked",
+                ready.await(60, TimeUnit.SECONDS) && status == TextToSpeech.SUCCESS)
+            tts.setLanguage(Locale.US)
+            run = lateStopThenFile(tts, file, SHORT, SHORT, 180)
+        } finally {
+            try { tts.shutdown() } catch (_: Throwable) {}
+        }
+        results.put("late_stop_novoice_error", run.errorCode?.let { "onError " + it } ?: if (run.done) "none" else "no callback")
+        note("a file client on the late-stop path, no in-app voice for it: onStart=" + run.started + ", done=" +
+            run.done + ", error=" + run.errorCode + ", file=" + describeFile(run.fileBytes) + ", " + run.elapsedMs + " ms")
+        assertTrue("the file client was told " + run.errorCode + " (file=" + describeFile(run.fileBytes) + ", onStart=" +
+            run.started + "): with no voice of ours to speak it, it is owed " + TextToSpeech.ERROR_OUTPUT +
+            " - the sound went to a device it did not ask for", run.errorCode == TextToSpeech.ERROR_OUTPUT)
+        assertTrue("the app told the client " + TextToSpeech.ERROR_OUTPUT + " and then wrote audio into its file " +
+            describeFile(run.fileBytes), run.fileBytes <= 44)
+    }
+
     // A FINISHED UTTERANCE MUST NOT THEN BE TOLD IT FAILED (owner's gap, 2026-12-26). The suite asked, in
     // two separate places, whether a client got audio and whether a client got an error; nothing asked
     // whether the SAME utterance the app finished was then reported to that client as a failure. That is
@@ -929,6 +1000,113 @@ class PiperSpeakTest {
         } finally {
             try { tts.shutdown() } catch (_: Throwable) {}
         }
+    }
+
+    // A STOP THAT LANDS BETWEEN UTTERANCES, ON ONE CLIENT (2026-12-27). The late-stop path is entered only when a stop
+    // arrives after the utterance before ended - stopsSeen above stopsAtLastEnd - and a stop issued WHILE an utterance
+    // speaks does exactly that: the stopped utterance's answer does not move the boundary (finishCallback records
+    // stopsAtLastEnd only when the client did not stop it), so the next utterance on the same client begins with
+    // stoppedBeforeStart true. ONE client, no sleep, no second bind: binding a new client delivers the stop long
+    // before the next utterance exists, the path is never entered, and the test would pass without asking anything.
+    private fun lateStopThenFile(tts: TextToSpeech, file: File, first: String, second: String, waitSeconds: Long): ClientRun {
+        val run = ClientRun()
+        val firstId = "late-stop-before"
+        val secondId = "late-stop-file"
+        val firstStarted = CountDownLatch(1)
+        val firstEnded = CountDownLatch(1)
+        val secondEnded = CountDownLatch(1)
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                if (utteranceId == firstId) firstStarted.countDown() else if (utteranceId == secondId) {
+                    run.started = true; run.startMs = System.currentTimeMillis() - run.callAt
+                }
+            }
+            override fun onDone(utteranceId: String?) {
+                if (utteranceId == firstId) firstEnded.countDown()
+                else { run.done = true; secondEnded.countDown() }
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) { onError(utteranceId, -1) }
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                if (utteranceId == firstId) firstEnded.countDown()
+                else { run.errorCode = errorCode; secondEnded.countDown() }
+            }
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                if (utteranceId == firstId) firstEnded.countDown()
+                else { run.stopped = true; secondEnded.countDown() }
+            }
+        })
+        tts.speak(first, TextToSpeech.QUEUE_FLUSH, null, firstId)
+        // THE STOP IS ISSUED ONLY ONCE THE UTTERANCE HAS BEGUN. A stop before onStart would still leave the gap the
+        // guard reads, but it would also leave open whether the app had an utterance to stop at all, and this test is
+        // about the guard rather than about the platform's dispatch.
+        if (!firstStarted.await(30, TimeUnit.SECONDS)) {
+            note("the utterance this test stops never began, so no stop was issued and the late-stop path was not entered")
+            return run
+        }
+        tts.stop()
+        firstEnded.await(waitSeconds, TimeUnit.SECONDS)
+        run.callAt = System.currentTimeMillis()
+        if (tts.synthesizeToFile(second, android.os.Bundle(), file, secondId) != TextToSpeech.SUCCESS) {
+            run.errorCode = -1001
+            note("synthesizeToFile was refused at once on the late-stop path")
+            return run
+        }
+        secondEnded.await(waitSeconds, TimeUnit.SECONDS)
+        run.elapsedMs = System.currentTimeMillis() - run.callAt
+        if (run.done) run.fileBytes = if (file.exists()) file.length() else -1L
+        return run
+    }
+
+    // POINT eng AT THE APP'S OWN VOICE, AND GIVE BACK THE WAY TO UNDO IT (2026-12-27). t4c does this inline and its
+    // comments carry the reasons; this is the same sequence as one helper so the late-stop case can start from the
+    // state it means. null means the state could not be made, and the caller fails on that rather than asking its
+    // question against a tree that was never set up.
+    private fun pointEngAtTheAppVoice(): (() -> Unit)? {
+        val savedMode = EasyVoiceTtsService.modeInt
+        EasyVoiceTtsService.modeInt = 4
+        val rebuildsBefore = rebuildsLogged()
+        PiperVoices.refreshInstalled(ctx)
+        awaitRebuildAfter(rebuildsBefore)
+        val row = InAppVoices.rows(ctx).firstOrNull { it.pkg == PiperVoices.ENGINE && it.locale.toString().isNotEmpty() }
+        val english = synchronized(LangStore.languages) { LangStore.languages.filter { it.iso3 == "eng" } }
+        if (row == null || english.isEmpty()) {
+            EasyVoiceTtsService.modeInt = savedMode
+            note("the app's own voice could not be pointed at eng: row=" + (row?.locale?.toString() ?: "none") +
+                ", eng entries=" + english.size)
+            return null
+        }
+        val saved = english.map { Triple(it.enginePkg, it.localeTag, it.variant) }
+        val restore = {
+            EasyVoiceTtsService.modeInt = savedMode
+            for ((i, entry) in english.withIndex()) {
+                val (pkg, tag, variant) = saved[i]
+                entry.enginePkg = pkg; entry.localeTag = tag; entry.variant = variant
+            }
+            LangStore.persistLanguages(ctx)
+            Unit
+        }
+        for (entry in english) {
+            entry.enginePkg = PiperVoices.ENGINE
+            entry.localeTag = row.locale.toString()
+            entry.variant = "*Default"
+        }
+        LangStore.write(ctx) {
+            it[androidx.datastore.preferences.core.stringPreferencesKey("eng")] =
+                PiperVoices.ENGINE + "#" + row.locale.toString()
+            it[androidx.datastore.preferences.core.stringPreferencesKey("eng_variant")] = "*Default"
+        }
+        LangStore.persistLanguages(ctx)
+        awaitListQuiet()
+        val after = synchronized(LangStore.languages) { LangStore.languages.filter { it.iso3 == "eng" } }
+        val survived = after.isNotEmpty() && after.all { it.enginePkg == PiperVoices.ENGINE }
+        if (!survived) {
+            restore()
+            note("the assignment to the app's own voice did not survive the app's rebuild (now " +
+                after.joinToString(",") { it.enginePkg.ifEmpty { "(none)" } } + ")")
+            return null
+        }
+        return restore
     }
 
     // ONE ENGINE, ASKED ONE WAY (2026-12-27, t7). The file is in our own cache: TextToSpeech.synthesizeToFile opens
