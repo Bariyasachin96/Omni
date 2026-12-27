@@ -844,6 +844,52 @@ means ready.
   ideographs). It can only change an answer if a keyword STARTS in one of those 1,334, and none does today -
   `NoSpaceKeywordReachTest` is that fact as a gate, and it names the keyword the day one does.
 
+### Every generated table, which kind it is, and who reads it (2026-12-27)
+
+UnicodeData.kt is eighteen tables emitted by `tools/unicode/emit_kotlin.py` from `unicode_tables.h`. Five of them
+have no reader in the app, and one of those has no reader anywhere at all. That is not automatically a defect:
+four are dead for a reason recorded elsewhere, and `attach` never had a reader. But the difference matters,
+because on 2026-12-27 a patch was written to "fix" one of them by wiring it up, and that patch had to be
+reverted - it reversed an owner decision of 2026-12-26 and left a code comment citing this file for the opposite
+of what this file says.
+
+**The three kinds, which is the rule to apply before touching any of these:**
+
+- **Restates a documented function.** The platform's own class decides and the table answers only where the
+  platform says UNASSIGNED, so the app can be newer than the phone. Do NOT read the table in place of the
+  function: that is the owner's decision of 2026-12-26, and it is the first bullet of the section above.
+- **Encodes a decision.** A measured difference from the nearest platform property, or a set this project chose.
+  The table IS the behaviour, it must be read, and the reason belongs beside its rows - `DecisionSets.kt` and
+  `gen_decisions.py` are the pattern.
+- **Dead after a decision, or never read.** Delete it in its own diff, or leave it with this note. Never wire it
+  up to prove it works: a green harness on a table nothing asks for proves the table is right and nothing about
+  the app, which is exactly how the javaSpace patch got written.
+
+| table | read by | kind |
+| --- | --- | --- |
+| `emoji` | `Segmenter.isEmoji` | decision - 660 characters differ from the platform property |
+| `bidiControl` | `MixChunker` | decision - the core's four ranges, not the UCD property |
+| `letter` | `Segmenter.isLetter`, UNASSIGNED only | restates `Character.isLetter` |
+| `mark` | `Segmenter.isMark`, UNASSIGNED only | restates `Character.getType` |
+| `digit` | `Segmenter.digitValue`, UNASSIGNED only | restates `Character.digit` |
+| `punctSpace` | `Segmenter.isPunctOrSpace`, UNASSIGNED only | restates `Character.getType` |
+| `lowerDelta` | `SharedSentences` | restates the core's lowercase delta |
+| `cased` | `SharedSentences` | restates the core's cased test |
+| `latin` | `Segmenter.isLatinBufferCp` | decision - the buffer's script part |
+| `currency` | `Segmenter.isCurrencySymbol` + `DecisionSets.currencyBlock` | decision |
+| `noSpaceScript` | `SegmenterRules.keywordMatchesAnywhere` | decision - wider than AutoTTS's six blocks, reach gated |
+| `fold` | `FancyFold.fold` | decision - AutoTTS's `clsCLD2.a`, 4,089 differ from NFKC |
+| `spanSlot` | `Spans.scriptSlot` | decision - the core's slot table |
+| `javaSpace` | **nothing** | dead: the port asks `Character.isWhitespace` by the 2026-12-26 decision |
+| `noSpace` | **nothing** | dead: superseded by `noSpaceScript`, see the no-space entry above |
+| `caseIgnorable` | **nothing** | dead: its only reader was `lowerCaseRoot`, replaced by `String.lowercase(Locale.ROOT)` |
+| `familyScript` | **nothing** | dead: superseded by `FamiliesData`, which carries the same rows |
+| `attach` | **nothing, in Kotlin or C++** | never had a reader: `kUniAttach` is defined in the header and read by no file |
+
+**The C++ still reads four of the five.** `kUniJavaSpace`, `kUniNoSpace`, `kUniCaseIgnorable` and
+`kUniFamilyScript` are all read by `tts_engine_core.cpp`, which is why they stay in the header; the Kotlin
+emission is the side that carries dead data, and that is the side a deletion would touch.
+
 ## The native side: tts_engine_core.cpp, piper_bridge.c
 
 ### The lifetime invariant: native state, and who re-establishes it
