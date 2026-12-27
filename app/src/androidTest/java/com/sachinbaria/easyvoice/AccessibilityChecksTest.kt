@@ -619,19 +619,23 @@ class AccessibilityChecksTest {
                 // The longest word at the size that was picked: the width the auto-size's own fit test compares
                 // against the line (WholeWordsAutoSize.fits requires minIntrinsicWidth <= maxWidth).
                 val longestWord = layout.multiParagraph.intrinsics.minIntrinsicWidth
-                // A DERIVED sp, so the number is readable, and it says what it was derived from: the line box divided
-                // by the style's own lineHeight:fontSize ratio. If lineHeight does not scale with the picked size the
-                // derived figure is flat across widths while the px columns beside it move - which is how a reader
-                // can see that the derivation failed rather than the label being unchanged.
-                val styleSize = layout.layoutInput.style.fontSize.value
-                val styleLine = layout.layoutInput.style.lineHeight.value
-                val ratio = if (styleLine.isFinite() && styleLine > 0f && styleSize.isFinite() && styleSize > 0f)
-                    styleLine / styleSize else 0f
-                val d = layout.layoutInput.density
-                val derived = if (ratio > 0f)
-                    String.format(java.util.Locale.US, "%.2fsp", pxPerLine / ratio / d.density / d.fontScale)
-                else "sp n/a"
-                chosen.add(title + "=" + derived + " line=" + pxPerLine.toInt() + "px/" + lines + "L" +
+                // NO DERIVED sp COLUMN, DELIBERATELY (2026-12-27, build #1300). The first version divided the line
+                // box by the style's lineHeight:fontSize ratio and printed a size in sp. It was wrong in a way that
+                // reads as a fact: it printed 14.13sp for all six labels at 1.0x, INCLUDING Configuration, which was
+                // width-bound at 208 of its 214px and therefore cannot have been picked at the ceiling. It tracks the
+                // style's own line box (53px at 1.0x, 71px at 1.3x - 14sp carried through the line height), not the
+                // size the fit chose, and its small spread at 1.3x was line-height rounding rather than six different
+                // sizes. A column that reads the same for a width-bound label and a free one will mislead the next
+                // reader exactly as it misled this one, so it is gone rather than annotated.
+                //
+                // WHAT REPLACES IT IS NOTHING, ON PURPOSE. The px columns answer the question and cannot be wrong
+                // about what they measured: a label whose `word=` grows with the font scale is one the setting
+                // reaches, and one whose `word=` stays put is one it does not. The picked size itself is not exposed
+                // on TextLayoutResult - layoutInput.style.fontSize is the ceiling, which is the mistake this whole
+                // item started with - and guessing at another member on another type is what cost two red builds
+                // tonight. If the size is ever wanted here, it comes from the app's own WholeWordsAutoSize, recorded
+                // by the app, not re-derived by the test.
+                chosen.add(title + " line=" + pxPerLine.toInt() + "px/" + lines + "L" +
                     " w=" + lineWidth.toInt() + "/" + maxWidth.toInt() + "px word=" + longestWord.toInt() + "px")
                 for (line in 0 until layout.lineCount - 1) {
                     val end = layout.getLineEnd(line)
