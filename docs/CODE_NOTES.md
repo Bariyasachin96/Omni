@@ -2700,6 +2700,22 @@ code line touched.
   (iconRes null): a text tab, as material3 draws a secondary row's, at least SmallTabHeight (48dp, Tab.kt) tall so a
   finger finds it, its label centred in it.
 
+SERVICE SLICE AF (2026-12-28): EasyVoiceTtsService.kt, how an event gives the restore back. 2 comment blocks, 12 comment
+lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the event
+that arrives while a restore is in flight, and what is left of the flag that used to answer it.
+
+- THE ONE WAY AN EVENT GIVES THE RESTORE BACK. While a restore is in flight the event is remembered (restoreFailed
+  answers it) instead of dropped. `viaSystem`: the event says the engine should be started now rather than after our own
+  binding sees its process - its package was installed, replaced or changed, or Easy Voice was just chosen in the
+  system's TTS settings (see restoreEngine). The keep-alive binding that sentence was written about went on 2026-12-24;
+  what the flag still does is make the restore's own log line say so, and its other half, the released instance, is gone
+  (2026-12-27).
+- THE RELEASE'S ANSWER USED TO BE SPENT HERE (see releasedEngineRefusesRebuild): a client built after a release set
+  newClientAfterRelease, and the guard read it. Nothing writes that flag any more (2026-12-24: it was gated on the
+  released instance, which is no longer remembered), so the guard cannot answer yes. What that leaves is stated at the
+  guard itself; the flag is kept for now because the harnesses read it, and removing it is a separate,
+  behaviour-relevant change. The guard's own history, and why it was deleted rather than re-armed, is in SERVICE SLICE M.
+
 THIRTY-THIRD SLICE (2026-12-26): the app-bar block in `MainActivity.kt`, 26 comment lines out, 9 in, no code line
 touched.
 - THE BAR IS ALWAYS COMPOSED NOW, AND DROPPING IT ON A SHORT WINDOW BECAME A REAL REGRESSION THE MOMENT IT GAINED

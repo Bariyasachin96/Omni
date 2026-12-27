@@ -2642,11 +2642,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             try {
                 cell[0] = TextToSpeech(applicationContext, RestoreInitListener(cell, wrapper, done, watchdog, armedAt), wrapper.rawPkg)
-                // THE RELEASE'S ANSWER USED TO BE SPENT HERE (see releasedEngineRefusesRebuild): a client built
-                // after a release set newClientAfterRelease, and the guard read it. Nothing writes that flag any
-                // more (2026-12-24: it was gated on the released instance, which is no longer remembered), so the
-                // guard cannot answer yes. What that leaves is stated at the guard itself; the flag is kept for
-                // now because the harnesses read it, and removing it is a separate, behaviour-relevant change.
+                // THE RELEASE'S ANSWER USED TO BE SPENT HERE (see releasedEngineRefusesRebuild): nothing writes that flag any
+                // more, and it is kept only because the harnesses read it (CODE_NOTES: SERVICE SLICE AF).
                 if (!done.get()) cell[0]?.let { pendingClients.add(it) }
                 mainHandler.postDelayed(watchdog, RESTORE_INIT_BOUND_MS)
             } catch (ex: Throwable) {
@@ -2678,13 +2675,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restore of " + wrapper.pkg + " failed (" + why + ") -- the next event" +
             " (its package changes, a language asks for it, Easy Voice is chosen in the settings) gives the restore back")
     }
-    // THE ONE WAY AN EVENT GIVES THE RESTORE BACK. While a restore is in flight
-    // the event is remembered (restoreFailed answers it) instead of dropped.
-    // `viaSystem`: the event says the engine should be started now rather than after our own binding sees its
-    // process -- its package was installed, replaced or changed, or Easy Voice was just chosen in the system's
-    // TTS settings (see restoreEngine). The keep-alive binding that sentence was written about went on 2026-12-24;
-    // what the flag still does is make the restore's own log line say so, and its other half, the released
-    // instance, is gone (2026-12-27).
+    // THE ONE WAY AN EVENT GIVES THE RESTORE BACK: while a restore is in flight the event is remembered
+    // (restoreFailed answers it), and viaSystem only makes the restore's own log line say the engine is wanted
+    // now (CODE_NOTES: SERVICE SLICE AF).
     private fun rearmRestore(wrapper: EngineWrapper, why: String, viaSystem: Boolean = false) {
         wrapper.needRetryUsed = false
         // An event that says the engine can be reached again also unsays "its
