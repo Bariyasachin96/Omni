@@ -3247,6 +3247,26 @@ touched.
 - NOT PORTED HERE: the core's CLD2 answer cache (cld2Unit/cld2HintedScore cache by bytes and hint). It is a cache, not
   a decision: same bytes and hint, same answer, only slower. It comes back with the call site.
 
+SERVICE SLICE S (2026-12-28): EasyVoiceTtsService.kt, the language-list walks on the speaking path. 1 comment block, 24
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+the two readers of LangStore.languages the 2026-09-10 pass missed, what replaced their element accessor, and what the
+lookup costs now.
+
+- THE LAST TWO UNSYNCHRONIZED WALKS OF LangStore.languages WERE HERE AND IN loadVoiceDedicated (2026-09-11), and they
+  were the two on the SPEAKING path - the one place this hole costs a blind user speech rather than a settings screen.
+  The 2026-09-10 pass closed every other reader and made LangStore.replaceAll the only writer, precisely so a rebuild
+  on the main thread cannot tear a walk on another one; it missed these two. A bare `size` read followed by `get(index)`
+  against a clear()+addAll is not a stale element, it is IndexOutOfBoundsException - thrown out of loadVoice, which is
+  reached from onLoadLanguage on binder threads, from the main looper inside onDone's post, and from speakChunk's
+  bypass branch on the synthesis thread itself. The lock itself, and why AutoTTS does not have the hole, is recorded in
+  the THIRD SLICE entry under LangStore ("the lock on the language list").
+- `entryAt` WAS THE ELEMENT ACCESSOR that pass introduced, and it is gone (2026-12-25): nothing called it. The lookup
+  here needs no element accessor - variantForEngineLocale takes the list monitor ONCE and answers from the engine index,
+  so no lock is held across the body, and the logging inside the sibling loop cannot nest the logger's monitor inside
+  this one (INVARIANTS #3).
+- ONE LOOKUP UNDER ONE LOCK, THE LOCALE WRITTEN ONCE (owner, 2026-10-01; the language index since 2026-11-19): this was
+  a lock per entry and a toString() per entry on every switch.
+
 FORTY-EIGHTH SLICE (2026-12-26): the INVERT TTS header in `EasyVoiceTtsService.kt`, 38 comment lines out, 24 in,
 no code line touched.
 - INVERT TTS: SPEAK ELSEWHERE AT ONCE, MOVE THE SETTING ONLY WHEN IT WILL NOT COME BACK (owner, 2026-11-12: "backup TTS

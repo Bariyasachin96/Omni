@@ -1676,30 +1676,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val stored = parsedVoiceList().firstOfPkgLocale[Pair(normPkg, localeTag)]
                 if (stored != null) {
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "voice: " + stored.raw }
-                    // THE LAST TWO UNSYNCHRONIZED WALKS OF LangStore.languages WERE
-                    // HERE AND IN loadVoiceDedicated (2026-09-11), and they were the
-                    // two on the SPEAKING path -- the one place this hole costs a
-                    // blind user speech rather than a settings screen.
-                    //
-                    // The 2026-09-10 pass closed every other reader and made
-                    // LangStore.replaceAll the only writer, precisely so a rebuild on
-                    // the main thread cannot tear a walk on another one. It missed
-                    // these two. A bare `size` read followed by `get(index)` against a
-                    // clear()+addAll is not a stale element, it is
-                    // IndexOutOfBoundsException -- thrown out of loadVoice, which is
-                    // reached from onLoadLanguage on binder threads, from the main
-                    // looper inside onDone's post, and from speakChunk's bypass branch
-                    // on the synthesis thread itself.
-                    //
-                    // entryAt was the element accessor that pass introduced, and it is
-                    // gone (2026-12-25): nothing called it. The lookup below needs no
-                    // element accessor -- variantForEngineLocale takes the list monitor
-                    // ONCE and answers from the engine index, so no lock is held across
-                    // the body and the logging inside the sibling loop cannot nest the
-                    // logger's monitor inside this one (INVARIANTS #3).
-                    // One lookup under one lock, the locale written once (owner,
-                    // 2026-10-01; the language index since 2026-11-19): this was a
-                    // lock per entry and a toString() per entry on every switch.
+                    // THE LAST TWO UNSYNCHRONIZED WALKS OF LangStore.languages WERE HERE AND IN loadVoiceDedicated (2026-09-11),
+                    // the two on the speaking path; entryAt is gone and the lookup takes the list monitor once
+                    // (CODE_NOTES: SERVICE SLICE S).
                     val found = LangStore.variantForEngineLocale(normPkg, localeTag)
                     if (found != null) effectiveVariant = found
                 }
