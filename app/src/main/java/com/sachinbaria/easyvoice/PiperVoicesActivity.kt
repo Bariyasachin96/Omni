@@ -475,11 +475,17 @@ private fun LanguagePicker(label: String, options: List<String>, selectedIndex: 
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(top = 4.dp, bottom = 2.dp).clearAndSetSemantics { }
         )
+        // THE BUTTON'S LABEL IS DRAWN, NOT A NODE (2026-12-27). The ATF check named this control and not the list: the
+        // string it reports is the NAME, "Language, English, United States" - spokenName on the modifier below - and a
+        // Text inside a button is a semantics child whatever that modifier says, because clearAndSetSemantics clears
+        // what a node SAYS without removing it. SilentText is a Layout with content = {} and no semantics modifier, so
+        // the button carries its name and has nothing inside it. Same package, and OutlinedButton supplies the
+        // LocalContentColor and LocalTextStyle it draws with, so it looks unchanged.
         OutlinedButton(
             onClick = { open = true },
             modifier = Modifier.fillMaxWidth()
                 .semantics { contentDescription = spokenName }
-        ) { Text(selected) }
+        ) { SilentText(selected) }
     }
     if (open) {
         ModalBottomSheet(onDismissRequest = { open = false }, sheetState = sheet) {
