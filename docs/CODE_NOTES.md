@@ -2344,6 +2344,52 @@ touched. It also carried the same paragraph twice, which is its own reason to tr
   navigation and navigation is TalkBack's job; they have tried it without and want the gesture back. The TabRow's tabs
   remain real role-Tab controls, so this is an ADDITIONAL way to move, not the only one.
 
+VOICE SETUP SLICE (2026-12-28): VoiceSetupActivity.kt, 30 comment blocks, 124 comment lines out, 83 in, no code line
+touched. Stripped of comments the file is identical to the tip. The VOICE SETUP SLICE of 2026-12-26 already recorded
+the saved position, the Test's own audio, the wait on its own screen, the reader's attributes, the swipe, the sample
+resolver, setTitle and the client release; those keep one to three sentences and the pointer. What lived only in the
+code is below.
+
+- THE SCREEN WRITES ONLY ROWS IT LOADED ITSELF (owner, 2026-11-20). Rows an earlier visit left in memory are dropped
+  before the first frame, so a pause before VoiceRows.load has run - a process restored straight onto this screen -
+  writes none of them over a configuration changed since.
+- PERSIST BEFORE SWITCHING LANGUAGE, and this is the trap in the file. persistVoiceSetup writes this screen's rows -
+  the language's own key with row 0 - and reads LangStore.currentVoiceRows, which holds ONE language at a time:
+  VoiceRows.load replaces it for the language we are about to move to. Skip the write and everything configured before
+  the last Next is silently thrown away.
+- key() THROWS THE SUBTREE AWAY when the language changes, and that is load-bearing: VoiceScreen holds the voice rows,
+  the variant and the three slider values in plain remember blocks, which would otherwise survive the switch and show
+  the previous language's settings.
+- THE SAVED POSITION IS RESTORED ONLY WHEN THERE IS A SAVED STATE, and it is clamped to the list, because the list is
+  rebuilt here and could have shrunk; on entry the intent's own index is the answer and the restore must not fight it.
+  applyTitle() is deliberately not called there: on entry the window already announces the manifest title, and a second
+  one during startup made the screen introduce itself twice.
+- THE SAMPLE'S TWO GUARDS: getStringExtra unparcels the whole Bundle and it comes from ANOTHER app, so a class this
+  process cannot load is a BadParcelableException that would land on the Test button; and only a LANG_AVAILABLE answer
+  counts, as in Android's own Settings (TextToSpeechSettings.onSampleTextReceived), with only a sentence in the
+  language's own script accepted (EngineSample.fitsLanguage), because an engine that did not recognise the language
+  answered with its English one. "" is written on EVERY answered launch, including a null one, so a declining engine is
+  asked once; only a launch that never happened leaves the key absent.
+- A LAUNCH ALREADY IN FLIGHT (2026-11-21): a press while the engine's sentence is on its way waits for it, because the
+  answer so far is "" - "the engine has none" - and a second press said "This voice engine has no sample sentence".
+  Its replay takes the first one's place, so the latest press is the one spoken, and for another language the replay
+  asks again once the first answer is in.
+- AN IN-APP VOICE (Piper's) HAS NO ENGINE APP TO ASK: it uses Piper's own test sentence for the language, shipped with
+  the app (InAppVoices.sample), and for a language Piper has none for (Marathi, Urdu ...) the phone's built-in engine's
+  sentence, asked the usual way.
+- THE AUDIO IS ASKED FOR BEFORE THE CLIENT IS ASKED TO SPEAK, so the sentence is the newest request and whatever is
+  playing ducks for it instead of being talked over; and it is given back on every ending - done, error, or this screen
+  leaving - because a request that outlives its sound keeps the next app's music ducked. A Test stopped from here has
+  its audio given back by whoever stopped it, and a Test still waiting for its engine belongs to the language being
+  left: it is dropped, never said later.
+- registerForActivityResult HAS TO RUN BEFORE THE ACTIVITY IS STARTED, which is why the launcher is assigned in
+  onCreate above setContent - the documented place - and why the one thing only an Activity can do lives in this file
+  while the rest of the sample reasoning is on EngineSample.
+- whenReady ANSWERS FALSE TO SPEAK NOW and true when the Test is kept, to be said once the test client is up and the
+  voice's engine is no longer starting; it is asked again at every engine event, so an engine that goes from its start
+  into a restore is waited for again. Rebuilding LangStore.languages is what lang_index indexes, and its size is the
+  list Configuration shows - the same list this screen walks.
+
 TWENTY-EIGHTH SLICE (2026-12-26): the slider block in `VoiceScreen.kt`, 40 comment lines out, 12 in, no code line
 touched.
 - THE SLIDER IS AUTOTTS'S OWN MECHANISM, AND AOSP'S (owner, 2026-09-10: "han bilkul kar dijiye AutoTTS slider"). Read

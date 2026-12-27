@@ -24,17 +24,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-// WHERE THE SCREEN IS, CARRIED BY THE FRAMEWORK'S OWN SAVED STATE (2026-12-24). langIndex moves with Previous/Next
-// and with the swipe, and it was a plain field re-read from the intent in onCreate, so every recreation - a rotate, a
-// fold, a resize, a font-size or theme change, a process death - put the screen back on the language it was OPENED on.
-// Nothing declares android:configChanges, so recreation is the ordinary case; onSaveInstanceState carries the Int.
+// WHERE THE SCREEN IS IS CARRIED BY THE FRAMEWORK'S OWN SAVED STATE (2026-12-24): a plain field re-read from the
+// intent in onCreate put the screen back on the language it was OPENED on after every recreation - a rotate, a
+// fold, a resize, a font-size or theme change, a process death. Nothing declares android:configChanges, so
+// recreation is the ordinary case here.
 private const val SAVED_LANG_INDEX = "lang_index_now"
 class VoiceSetupActivity : EvActivity() {
-    // THE TEST SENTENCE IS THIS APP'S OWN SOUND (2026-12-22, AudioFocus). The client below is ours and nobody else asks
-    // it to speak, so nothing else took the audio for it: a ringing call, a navigation prompt or another app's speech
-    // played over the Test. Now the sentence takes the audio while it is said, stops when a call or another app takes
-    // it, and is said again from its start when the audio comes back. `inFront` is the answer to "is this still the
-    // screen the user is on": a sentence is said again only here, never into whatever the user moved on to.
+    // THE TEST SENTENCE IS THIS APP'S OWN SOUND (2026-12-22, AudioFocus): it takes the audio while it is said, stops when
+    // a call or another app takes it, and is said again from its start when the audio comes back. `inFront` is the
+    // answer to "is this still the screen the user is on": a sentence is said again only here.
     private var inFront = false
     private val sentence by lazy {
         AudioFocus.Sentence(
@@ -51,52 +49,42 @@ class VoiceSetupActivity : EvActivity() {
     // State now, not a local, so Previous/Next can move within this one screen.
     private var langIndex by mutableIntStateOf(-1)
     private var total by mutableIntStateOf(0)
-    // PER-APP VOICE (owner, 2026-11-10: "voice setup wali Jo screen Hai vaise hi
-    // aani chahie"): opened from an app's screen, this is that app's voice for
-    // its languages -- the same screen with every option, walking the app's own
-    // language list, saving into the app's setup. Null: a language's own (main)
-    // voice, exactly as before.
+    // PER-APP VOICE (owner, 2026-11-10: "voice setup wali Jo screen Hai vaise hi aani chahie"): opened from an app's
+    // screen this is that app's voice for its languages - the same screen with every option, walking the app's own
+    // list and saving into the app's setup. Null: the language's own (main) voice, exactly as before.
     private var appPkg: String? = null
     private var appName = ""
-    // ASKING THE ENGINE FOR ITS OWN SAMPLE (owner, 2026-09-16). The whole
-    // reasoning is on EngineSample; what lives here is the one thing only an
-    // Activity can do, because ACTION_GET_SAMPLE_TEXT is an ACTIVITY action.
-    //
-    // `registerForActivityResult` has to run before the Activity is STARTED, so
-    // it is assigned in onCreate above setContent -- the documented place.
+    // ASKING THE ENGINE FOR ITS OWN SAMPLE (owner, 2026-09-16): the whole reasoning is on EngineSample; what lives here is
+    // the one thing only an Activity can do, because ACTION_GET_SAMPLE_TEXT is an ACTIVITY action.
+    // `registerForActivityResult` has to run before the Activity is STARTED, so it is assigned in onCreate above
+    // setContent -- the documented place.
     private var sampleLauncher: ActivityResultLauncher<Intent>? = null
     private var pendingSampleKey: String? = null
     private var pendingSampleRetry: (() -> Unit)? = null
     private var pendingSampleLocale: java.util.Locale? = null
     // THE TEST WAITS HERE, ON ITS OWN SCREEN (2026-12-11), not on the service's synthesis thread: that thread is the
-    // screen reader's too, and AOSP stops only the CALLER's own current item on a flush (stopForApp), so a Test waiting
-    // there for a starting engine held the reader's speech behind it - up to the engine's 30 s init watchdog.
-    // testClientReady is set by the test client's own init; pendingTest is the one Test kept, dropped by a new press.
+    // reader's too, and AOSP stops only the CALLER's own current item on a flush (stopForApp), so a Test waiting there
+    // held the reader's speech behind it - up to the engine's 30 s init watchdog. testClientReady is set by the test
+    // client's own init; pendingTest is the one Test kept, dropped by a new press.
     private val testClientReady = MutableStateFlow(false)
     private var pendingTest: Job? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The screen's own opening line: the activity callbacks say an activity
-        // started, this says which screen of the app it is.
-        // This screen persists in onPause, so it must not run with unloaded
-        // statics: Android can restore it alone into a fresh process. No-op
-        // whenever anything is already loaded -- see LangStore.ensureLoaded.
+        // This screen persists in onPause, so it must not run with unloaded statics: Android can restore it alone into a
+        // fresh process (LangStore.ensureLoaded).
         LangStore.ensureLoaded(this)
-        // This screen writes only rows it loaded itself (owner, 2026-11-20). Rows
-        // an earlier visit left in memory are dropped before the first frame, so
-        // a pause before it -- when VoiceRows.load has not run yet -- writes none
-        // of them over a configuration changed since.
+        // This screen writes only rows it loaded itself (owner, 2026-11-20): rows an earlier visit left in memory are dropped
+        // before the first frame, so a pause before it - when VoiceRows.load has not run yet - writes none of them over a
+        // configuration changed since.
         LangStore.currentVoiceRows = emptyList()
         testTts = android.speech.tts.TextToSpeech(this, { testClientReady.value = true }, BuildConfig.APPLICATION_ID)
-        // THE TEST SPEAKS WITH THE READER'S OWN ATTRIBUTES (2026-12-22). A client that asks for none speaks on the
-        // MEDIA route, so the Test was heard on Bluetooth while the reader's voice was on the phone, and the volume
-        // keys it followed were the music's. Asking for accessibility speech puts the Test where the reader's voice
-        // goes - and readerAsksAccessibility sees these, so the "force" switch no longer has to stand in for them.
+        // THE TEST SPEAKS WITH THE READER'S OWN ATTRIBUTES (2026-12-22): a client that asks for none speaks on the MEDIA
+        // route, so the Test was heard on Bluetooth while the reader's voice was on the phone. readerAsksAccessibility
+        // sees these, so the "force" switch no longer has to stand in for them.
         try { testTts?.setAudioAttributes(AppSpeech.accessibility) }
         catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "test client attributes: " + ex.toString()) }
-        // WHEN THE SENTENCE IS OVER THE AUDIO GOES BACK, and it is given back on
-        // every ending -- done, error, or this screen leaving -- because a request
-        // that outlives its sound keeps the next app's music ducked.
+        // WHEN THE SENTENCE IS OVER THE AUDIO GOES BACK, on every ending - done, error, or this screen leaving - because a
+        // request that outlives its sound keeps the next app's music ducked.
         try {
             testTts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) { sentence.started() }
@@ -104,8 +92,7 @@ class VoiceSetupActivity : EvActivity() {
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) { sentence.finished(); testFocus.abandon() }
                 override fun onError(utteranceId: String?, errorCode: Int) { sentence.finished(); testFocus.abandon() }
-                // Stopped from here (an interruption, or this screen leaving): the
-                // audio is given back by whoever stopped it.
+                // Stopped from here (an interruption, or this screen leaving): the audio is given back by whoever stopped it.
                 override fun onStop(utteranceId: String?, interrupted: Boolean) { sentence.finished() }
             })
         } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "test client listener: " + ex.toString()) }
@@ -113,22 +100,16 @@ class VoiceSetupActivity : EvActivity() {
             val key = pendingSampleKey; pendingSampleKey = null
             val retry = pendingSampleRetry; pendingSampleRetry = null
             val locale = pendingSampleLocale; pendingSampleLocale = null
-            // getStringExtra unparcels the whole Bundle, and this one comes from
-            // ANOTHER app -- the same reason GetSampleText reads its own extra
-            // inside a try. A class this process cannot load is a
-            // BadParcelableException, and here it would land on the Test button.
-            //
-            // Only a LANG_AVAILABLE answer counts, as in Android's own Settings
-            // (TextToSpeechSettings.onSampleTextReceived); and only a sentence in
-            // the language's own script (EngineSample.fitsLanguage) -- an engine
-            // that did not recognise the language answered with its English one.
+            // getStringExtra unparcels the whole Bundle, and this one comes from ANOTHER app: a class this process cannot load
+            // is a BadParcelableException, and here it would land on the Test button.
+            // Only a LANG_AVAILABLE answer counts, as in Android's own Settings, and only a sentence in the language's own
+            // script (EngineSample.fitsLanguage) - an engine that did not recognise the language answered with its English one.
             val offered = if (result.resultCode != android.speech.tts.TextToSpeech.LANG_AVAILABLE) null
                 else try { result.data?.getStringExtra(android.speech.tts.TextToSpeech.Engine.EXTRA_SAMPLE_TEXT) } catch (_: Throwable) { null }
             val text = offered?.takeIf { locale == null || EngineSample.fitsLanguage(it, locale) }
             if (offered != null && text == null) EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Sample from " + key + " is not in " + locale + "'s script -- using the built-in one" }
-            // "" is written on EVERY answered launch, including a null one, so a
-            // declining engine is asked once and never again. Only a launch that
-            // never happened leaves the key absent.
+            // "" is written on EVERY answered launch, including a null one, so a declining engine is asked once and never again.
+            // Only a launch that never happened leaves the key absent.
             if (key != null) EngineSample.put(key, text ?: "")
             try { retry?.invoke() } catch (_: Throwable) { }
         }
@@ -140,43 +121,36 @@ class VoiceSetupActivity : EvActivity() {
             total = EasyVoiceTtsService.perAppSetups[forApp]?.langs?.size ?: 0
         } else {
             val modeInt = modeIntOf(LangStore.readingMode())
-            // Rebuilds LangStore.languages, which is what lang_index indexes, and
-            // its size is the list Configuration shows -- the same list to walk.
+            // Rebuilds LangStore.languages, which is what lang_index indexes, and its size is the list Configuration shows - the
+            // same list to walk.
             total = voiceLanguageLabels(this, modeInt).size
         }
-        // THE LANGUAGE ON SCREEN SURVIVES THE RECREATION, and only when there is
-        // a saved state to restore from: on entry the intent's own index is the
-        // answer, and the restore must not fight it. Clamped to the list because
-        // the list is rebuilt here and could have shrunk.
+        // THE LANGUAGE ON SCREEN SURVIVES THE RECREATION, and only when there is a saved state to restore from: on entry the
+        // intent's own index is the answer, and the restore must not fight it. Clamped to the list, because the list is
+        // rebuilt here and could have shrunk.
         savedInstanceState?.getInt(SAVED_LANG_INDEX)?.let { if (it in 0 until total) langIndex = it }
-        // applyTitle() is deliberately NOT called here. See its comment: on
-        // entry the window already announces the manifest title, and setting a
-        // second one during startup meant the screen introduced itself twice.
+        // applyTitle() is deliberately NOT called here: on entry the window already announces the manifest title, and setting
+        // a second one during startup meant the screen introduced itself twice.
         setContent {
             EasyVoiceTheme {
                 val testScope = rememberCoroutineScope()
                 val goTo: (Int) -> Unit = { target ->
                     if (target >= 0 && target < total) {
-                        // A Test still waiting for its engine belongs to the
-                        // language being left: dropped, never said later.
+                        // A Test still waiting for its engine belongs to the language being left: dropped, never said later.
                         pendingTest?.cancel(); pendingTest = null
-                        // MUST persist before switching. persistVoiceSetup
-                        // writes this screen's rows -- the language's own
-                        // key with row 0 -- and reads LangStore.currentVoiceRows,
-                        // which holds one language at a time: VoiceRows.load
-                        // replaces it for the language we are about to move
-                        // to. Skip this and everything configured before the
-                        // last Next is silently thrown away.
+                        // MUST persist before switching. persistVoiceSetup writes this screen's rows - the language's own key with row 0 -
+                        // and reads LangStore.currentVoiceRows, which holds one language at a time: VoiceRows.load replaces it for the
+                        // language we are about to move to. Skip this and everything configured before the last Next is silently thrown
+                        // away.
                         persistCurrent()
                         langIndex = target
                         applyTitle()
                     }
                 }
-                // A SWIPE MOVES TO THE NEXT OR PREVIOUS LANGUAGE (owner, 2026-10-29), the main screen's tab swipe
-                // exactly: Modifier.draggable adds no semantics, so TalkBack's two-finger swipe reaches it as ordinary
-                // touch; the drag is added up and acted on once when it ends, so one flick moves one language, at
-                // SWIPE_THRESHOLD (48dp, MainActivity). Leftwards is Next. The sliders and dropdowns take their own
-                // drags first, so moving a slider does not change the language. Previous and Next stay.
+                // A SWIPE MOVES TO THE NEXT OR PREVIOUS LANGUAGE (owner, 2026-10-29), the main screen's tab swipe exactly:
+                // Modifier.draggable adds no semantics, so TalkBack's two-finger swipe reaches it as ordinary touch, the drag is
+                // added up and acted on once when it ends, so one flick moves one language, at SWIPE_THRESHOLD (48dp,
+                // MainActivity). Leftwards is Next. The sliders and dropdowns take their own drags first.
                 val swipeThresholdPx = with(LocalDensity.current) { SWIPE_THRESHOLD.toPx() }
                 var dragTotal by remember { mutableFloatStateOf(0f) }
                 Box(
@@ -193,13 +167,9 @@ class VoiceSetupActivity : EvActivity() {
                             }
                         )
                 ) {
-                    // key() throws away the whole subtree when the language changes.
-                    // VoiceScreen holds the voice rows, the variant and the three
-                    // slider values in plain remember blocks; without this they
-                    // would survive the switch and show the previous language's
-                    // settings.
-                    // One screen for both: with an app it sets that app's voice
-                    // for its languages (VoiceScreen's appPkg).
+                    // key() throws away the whole subtree when the language changes: VoiceScreen holds the voice rows, the variant and
+                    // the three slider values in plain remember blocks, which would otherwise survive the switch and show the previous
+                    // language's settings. One screen for both: with an app it sets that app's voice (VoiceScreen's appPkg).
                     key(langIndex) {
                         VoiceScreen(langIndex, total, goTo, ::engineSample, appPkg = appPkg, appName = appName,
                             testWhenReady = { enginePkg, retry -> testWhenReady(testScope, enginePkg, retry) },
@@ -209,16 +179,14 @@ class VoiceSetupActivity : EvActivity() {
             }
         }
     }
-    // The resolver VoiceRows.speakTest asks. Three answers, and the middle one is why the owner hears the round trip
-    // at most once per language: "" -> already asked, the engine had none, use the table; text -> the engine's own
-    // sentence; null -> gone to ask, speakTest returns without speaking and `retry` runs it again when the result
-    // lands. ActivityNotFoundException is caught because an engine need not declare the activity at all - AOSP's own
-    // Settings catches exactly this - and the empty string it caches means that engine is never asked again.
+    // The resolver VoiceRows.speakTest asks: "" -> asked already, the engine had none; text -> the engine's own
+    // sentence; null -> gone to ask, and `retry` runs it again when the result lands. ActivityNotFoundException is
+    // caught because an engine need not declare the activity at all - AOSP's own Settings catches exactly this - and
+    // the empty string it caches means that engine is never asked again.
     private fun engineSample(asked: String, locale: java.util.Locale, retry: () -> Unit): String? {
-        // An in-app voice (Piper's): Piper's own test sentence for the
-        // language, shipped with the app (InAppVoices.sample); there is no engine
-        // app to ask. For a language Piper has none for (Marathi, Urdu ...), the
-        // phone's built-in engine's sentence for it, asked the usual way.
+        // An in-app voice (Piper's): Piper's own test sentence for the language, shipped with the app (InAppVoices.sample);
+        // there is no engine app to ask. For a language Piper has none for (Marathi, Urdu ...), the phone's built-in
+        // engine's sentence for it, asked the usual way.
         var pkg = asked
         if (InAppVoices.isInApp(pkg)) {
             val own = InAppVoices.sample(this, locale)
@@ -229,12 +197,9 @@ class VoiceSetupActivity : EvActivity() {
         val hit = EngineSample.cached(key)
         if (hit != null) return hit
         val launcher = sampleLauncher ?: return ""
-        // A LAUNCH ALREADY IN FLIGHT (2026-11-21): this press waits for it. It
-        // answered "" -- "the engine has none" -- so a second press of Test
-        // while the engine's sentence was on its way said "This voice engine has
-        // no sample sentence". Its replay takes the place of the first one's, so
-        // the latest press is the one spoken; for another language, the replay
-        // asks again once the first answer is in.
+        // A LAUNCH ALREADY IN FLIGHT (2026-11-21): this press waits for it, because it answered "" - "the engine has none" -
+        // and a second press of Test while the sentence was on its way said "This voice engine has no sample sentence".
+        // Its replay takes the place of the first one's, so the latest press is the one spoken.
         if (pendingSampleKey != null) { pendingSampleRetry = retry; return null }
         return try {
             pendingSampleKey = key
@@ -248,10 +213,9 @@ class VoiceSetupActivity : EvActivity() {
             ""
         }
     }
-    // Answers false to speak now; true when the Test is kept, to be said (retry)
-    // once the test client is up and the voice's engine is no longer starting
-    // -- asked again at every engine event, so an engine that goes from its
-    // start into a restore is waited for again.
+    // Answers false to speak now; true when the Test is kept, to be said (retry) once the test client is up and the
+    // voice's engine is no longer starting - asked again at every engine event, so an engine that goes from its start
+    // into a restore is waited for again.
     private fun testWhenReady(scope: CoroutineScope, enginePkg: String, retry: () -> Unit): Boolean {
         pendingTest?.cancel()
         pendingTest = null
@@ -264,10 +228,9 @@ class VoiceSetupActivity : EvActivity() {
         }
         return true
     }
-    // setTitle fires a window-state-changed event, which is what announces the language you just moved to (see the
-    // CLAUDE.md note on why this rather than setAccessibilityPaneTitle). ONLY FROM Previous/Next, never on entry:
-    // there the window is not changing, so this is the whole announcement; on entry the window's own title is already
-    // spoken, and adding one during onCreate is what made every screen introduce itself twice.
+    // setTitle fires a window-state-changed event, which is what announces the language you just moved to. ONLY FROM
+    // Previous/Next, never on entry: there the window is not changing, so this is the whole announcement, and on entry
+    // the window's own title is already spoken.
     private fun applyTitle() {
         val forApp = appPkg
         if (forApp != null) {
@@ -278,18 +241,16 @@ class VoiceSetupActivity : EvActivity() {
         val entry = LangStore.voiceEntryAt(modeIntOf(LangStore.readingMode()), langIndex)
         if (entry != null) setTitle(entry.displayName + " (" + entry.iso3 + ")")
     }
-    // What this screen changed, to the file: the main setup, or the app's voice
-    // for the language on screen (its sliders are saved here).
+    // What this screen changed, to the file: the main setup, or the app's voice for the language on screen (its sliders
+    // are saved here).
     private fun persistCurrent() {
         val forApp = appPkg
         if (forApp == null) { LangStore.persistVoiceSetup(this); return }
         val iso3 = EasyVoiceTtsService.perAppSetups[forApp]?.langs?.getOrNull(langIndex)?.iso3 ?: return
         LangStore.persistAppLangVoice(this, forApp, iso3)
     }
-    // THE TEST IS ABOUT TO BE SAID: the audio is asked for FIRST, so the sentence
-    // is the newest request and whatever is playing ducks for it instead of being
-    // talked over. Called from VoiceScreen's Test button, through
-    // VoiceRows.speakTest's beforeSpeak, on the way to the client's speak().
+    // THE TEST IS ABOUT TO BE SAID: the audio is asked for FIRST, so the sentence is the newest request and whatever is
+    // playing ducks for it instead of being talked over.
     private fun testSpoken(text: String) {
         sentence.spoken(text)
         testFocus.request()
@@ -298,9 +259,8 @@ class VoiceSetupActivity : EvActivity() {
         super.onResume()
         inFront = true
     }
-    // Leaving the screen ends the Test and gives the audio back: a sentence of
-    // this screen's is never said into another screen, and a request that
-    // outlives its sound keeps the next app's music ducked.
+    // Leaving the screen ends the Test and gives the audio back: a sentence of this screen's is never said into another
+    // screen, and a request that outlives its sound keeps the next app's music ducked.
     override fun onStop() {
         sentence.ended()
         testFocus.abandon()
@@ -317,17 +277,16 @@ class VoiceSetupActivity : EvActivity() {
     }
     // THE TEST CLIENT IS RELEASED HERE, AND THIS SCREEN IS OURS TO GET RIGHT. TextToSpeech binds to an engine and holds
     // that binding until shutdown() is called; an Activity destroyed with a live client leaks the connection and the
-    // Context it was built with. Nothing declares android:configChanges, so every rotate, fold, resize and theme change
-    // destroys and recreates this screen - and the owner opens it once per language, so the leaks accumulate within one
-    // sitting. WHY THIS IS NOT A RULE 5 VIOLATION: AutoTTS's NewSettingsActivity leaks its two clients the same way,
-    // and MainActivity mirrors that exactly and is deliberately LEFT alone, but this Activity has no AutoTTS
-    // counterpart - it exists only because the Voices tab became its own screen in the 2026-08-13 departure. The client
-    // is ours, created by our own screen. shutdown() on an already-dead client is harmless, and the field is cleared so
-    // a late speakTest cannot reach a shut-down engine.
+    // Context it was built with. Nothing declares android:configChanges, so every rotate, fold, resize and theme
+    // change destroys and recreates this screen - and the owner opens it once per language, so the leaks accumulate.
+    // WHY THIS IS NOT A RULE 5 VIOLATION: AutoTTS's NewSettingsActivity leaks its two clients the same way and
+    // MainActivity mirrors that and is deliberately LEFT alone, but this Activity has no AutoTTS counterpart - it
+    // exists only because the Voices tab became its own screen in the 2026-08-13 departure, and the client is ours.
+    // shutdown() on an already-dead client is harmless, and the field is cleared so a late speakTest cannot reach a
+    // shut-down engine.
     override fun onDestroy() {
         pendingTest?.cancel(); pendingTest = null
-        // The audio, before the client it was taken for (onStop has usually done
-        // this already; a screen destroyed without stopping still gives it back).
+        // The audio, before the client it was taken for (onStop has usually done this already).
         testFocus.abandon()
         try { testTts?.shutdown() } catch (_: Exception) { }
         testTts = null
