@@ -395,8 +395,12 @@ run "#52 dedicated engines read only by the service again" "#52" \
     "sed -i '/EasyVoiceTtsService.dedicatedEnginesFlag = (settings\\[booleanPreferencesKey(\"dedicated_engines\")\\] ?: false)/d' $K/LangStore.kt"
 run "#52 the language list written though never held" "#52" \
     "sed -i 's/^        if (languagesKnown) putLanguages(editor, snapshot())\$/        putLanguages(editor, snapshot())/' $K/LangStore.kt"
+# THE OLD ANCHOR IS GONE (2026-12-27). This deleted a line reading `if (!languagesKnown) return`, and the guard
+# is now a block with the notice inside it, so the sed matched nothing and the case printed "the check for #52
+# does not fire" while the rule was fine. The break now removes the guard in its current shape, and the case says
+# to re-point it rather than delete it if that shape changes too.
 run "#52 persistLanguages without its guard" "#52" \
-    "sed -i '/^        if (!languagesKnown) return\$/d' $K/LangStore.kt"
+    "sed -i 's/^        if (!languagesKnown) {$/        if (false) {/' $K/LangStore.kt"
 run "#48 the telemetry provider is left in the manifest" "#48" \
     "perl -0pi -e 's/(android:name=\"ai.onnxruntime.TelemetryInitializer\"\\s*android:authorities=\"[^\"]*\")\\s*tools:node=\"remove\"/\\1/' app/src/main/AndroidManifest.xml"
 run "#47 an engine missing before the walk is added to the pool" "#47" \
@@ -443,8 +447,12 @@ run "#12 grow build.yml past the ceiling" "#12" \
     "head -c 500000 /dev/zero | tr '\\0' '#' >> .github/workflows/build.yml"
 run "put a CLD3 source back in CMakeLists" "a CLD3/protobuf build input" \
     "sed -i 's|    \${CLD2_DIR}/cldutil.cc|    \${CLD3_DIR}/nnet_language_identifier.cc\\n    \${CLD2_DIR}/cldutil.cc|' app/src/main/cpp/CMakeLists.txt"
+# THE OLD ANCHOR WAS DELETED (2026-12-27). It rewrote `wrapper.answered = answered`, and 23f796d7 deleted
+# `answered` outright, so like #39 this case had been reporting "the check does not fire" for a rule that is
+# alive. The break now makes a keep/release decision read the scan's saved list, which is exactly what #60
+# forbids.
 run "#60 a keep/release decision reads the scan's saved list" "#60" \
-    "sed -i 's/^        wrapper.answered = answered\$/        wrapper.answered = answered; if (EngineFinder.knownVoices.isEmpty()) return false/' $K/EasyVoiceTtsService.kt"
+    "perl -0pi -e 's/(private fun releaseHeldEngine\\(pkg: String, why: String\\): Boolean \\{)/\$1\\n        val evList = EngineFinder.knownVoices/' $K/EasyVoiceTtsService.kt"
 run "#73 the synthesis thread is released before the client is answered" "#73" \
     "sed -i 's|^        finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS, spoken = true)\$|        synchronized(syncLock) { endedByEngine = callback; isStopped = true; syncLock.notifyAll() }\\n&|' $K/EasyVoiceTtsService.kt"
 run "#74 a clearing node is followed by a clickable" "#74" \
