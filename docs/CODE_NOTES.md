@@ -2825,6 +2825,23 @@ whole of it is here.
   the rate of the voice about to speak, so no sample is ever converted. Mixed 16,000 and 22,050 Hz voices cost one
   createTrack at the change and nothing else.
 
+SERVICE SLICE AD (2026-12-28): EasyVoiceTtsService.kt, what a failed restore leaves. 2 comment blocks, 17 comment lines
+out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the state a
+failed restore leaves the episode in, and the three events that can answer it.
+
+- A RESTORE THAT FAILED KEEPS THE EPISODE'S ONE RESTORE SPENT - that is the 2026-09-23 rule, and it is what stops a broken
+  engine being torn down and rebuilt on every utterance. Two things decide what happens next, both events rather than
+  clocks:
+    * an event that gives the restore back arrived while this one was in flight (restoreWanted): it was not answered, so
+      it is answered now, once - before 2026-09-24 it was lost, and with it the engine;
+    * the engine's process is not up (its keep-alive IBinder is dead or missing): the failure is the process, not the
+      engine, so it waits for the binding to report the process back (processGone), which restores.
+  Otherwise the process is up and refused a client: the next event - the engine speaks, its package changes, a language
+  asks for it, Easy Voice is chosen in the settings - gives the restore back. The flags themselves are in "One restore per
+  episode".
+- EVERY EVENT THAT SETS restoreWanted SAYS THE ENGINE IS WANTED NOW (its process back, its package installed, Easy Voice
+  chosen), so the repeat goes through the system rather than waiting on our binding, which no longer exists.
+
 THIRTY-SIXTH SLICE (2026-12-26): the download block in `PiperVoices.kt`, 34 comment lines out, 12 in, no code line
 touched.
 - ONE DOWNLOAD OF A VOICE AT A TIME, UNTIL IT HAS ENDED (2026-12-16, found by a download against a stalled local

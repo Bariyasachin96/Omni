@@ -2669,28 +2669,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreEngine: " + ex.toString())
         }
     }
-    // A RESTORE THAT FAILED keeps the episode's one restore spent -- that is the
-    // 2026-09-23 rule, and it is what stops a broken engine being torn down and
-    // rebuilt on every utterance. Two things decide what happens next, both
-    // events rather than clocks:
-    //   * an event that gives the restore back arrived while this one was in
-    //     flight (restoreWanted): it was not answered, so it is answered now,
-    //     once -- before 2026-09-24 it was lost, and with it the engine;
-    //   * the engine's process is not up (its keep-alive IBinder is dead or
-    //     missing): the failure is the process, not the engine, so it waits for
-    //     the binding to report the process back (processGone), which restores.
-    // Otherwise the process is up and refused a client: the next event -- the
-    // engine speaks, its package changes, a language asks for it, Easy Voice is
-    // chosen in the settings -- gives the restore back.
+    // A RESTORE THAT FAILED keeps the episode's one restore spent (2026-09-23), so a broken engine is not torn
+    // down and rebuilt on every utterance; what answers it next - restoreWanted, processGone, or the next event -
+    // is in CODE_NOTES: SERVICE SLICE AD, and the flags themselves in "One restore per episode".
     private fun restoreFailed(wrapper: EngineWrapper, why: String) {
         if (destroyed) return
         if (wrapper.restoreWanted) {
             wrapper.restoreWanted = false
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restore of " + wrapper.pkg + " failed (" + why + "); an event came in meanwhile -- restoring it again")
-            // Every event that sets restoreWanted says the engine is wanted now
-            // (its process back, its package installed, Easy Voice chosen), so
-            // the repeat goes through the system rather than waiting on our
-            // binding.
+            // Every event that sets restoreWanted says the engine is wanted now, so the repeat goes through the system.
             restoreEngine(wrapper.pkg, "an event arrived during the last restore", viaSystem = true)
             return
         }
