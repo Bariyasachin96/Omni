@@ -468,9 +468,9 @@ git checkout -q -- .
 # #75's two shapes, because it pins two: a bare return on the flags, and a bare return on a failed commit. Either one
 # is a request the client is never told about, which is the defect t4e found on seven of twelve API levels.
 run "#75 a dropped request is left with no answer" "#75" \
-    "perl -0pi -e 's/if \(isStopped \|\| isFlushed\) \{ answerDropped\("stopped before the in-app voice took the chunk"\); return \}/if (isStopped || isFlushed) return/' $K/EasyVoiceTtsService.kt"
+    "perl -0pi -e 's/if \(isStopped \|\| isFlushed\) \{ answerDropped\(\"stopped before the in-app voice took the chunk\"\); return \}/if (isStopped || isFlushed) return/' $K/EasyVoiceTtsService.kt"
 run "#75 a failed commit is left with no answer" "#75" \
-    "perl -0pi -e 's/if \(!ownCommitted\) \{ answerDropped\("stopped before the in-app voice committed the chunk"\); return \}/if (!ownCommitted) return/' $K/EasyVoiceTtsService.kt"
+    "perl -0pi -e 's/if \(!ownCommitted\) \{ answerDropped\(\"stopped before the in-app voice committed the chunk\"\); return \}/if (!ownCommitted) return/' $K/EasyVoiceTtsService.kt"
 
 echo
 [ "$fail" = 0 ] && echo "EVERY CHECK FIRES" || echo "AT LEAST ONE CHECK IS ASLEEP"
