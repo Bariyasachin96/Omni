@@ -609,7 +609,12 @@ class AccessibilityChecksTest {
                 // number at 1.3x is the SAME physical label and reads as a regression.
                 val lines = layout.lineCount.coerceAtLeast(1)
                 val pxPerLine = layout.size.height.toFloat() / lines
-                val lineWidth = layout.getLineWidth(0)
+                // THE WIDTH OF THE FIRST LINE, FROM TWO MEMBERS THAT ARE ON THE LAYOUT (2026-12-27, App compiles
+                // #52124410709: "Unresolved reference 'getLineWidth' on receiver of type 'TextLayoutResult'"). The
+                // compiler is the evidence here: getLineEnd, getLineTop, getLineBottom and getLineBaseline are all on
+                // TextLayoutResult and all compiled, and getLineWidth is not one of them. Right minus left is the same
+                // number by definition and uses the two members beside the ones the compiler just accepted.
+                val lineWidth = layout.getLineRight(0) - layout.getLineLeft(0)
                 val maxWidth = layout.layoutInput.constraints.maxWidth.toFloat()
                 // The longest word at the size that was picked: the width the auto-size's own fit test compares
                 // against the line (WholeWordsAutoSize.fits requires minIntrinsicWidth <= maxWidth).
