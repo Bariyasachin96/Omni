@@ -72,6 +72,132 @@ class PortWiringTest {
         return done.await(30, TimeUnit.SECONDS)
     }
 
+    private fun client(): TextToSpeech {
+        val ready = CountDownLatch(1)
+        val tts = TextToSpeech(context, { status -> if (status == TextToSpeech.SUCCESS) ready.countDown() else ready.countDown() },
+            "com.sachinbaria.easyvoice")
+        assertTrue("our engine did not answer the client's init in 30 s", ready.await(30, TimeUnit.SECONDS))
+        return tts
+    }
+
+    // Speaks one text and waits for the engine's own callback, or for the timeout. A
+    // timeout is not a failure here: the detection this test measures has already run by
+    // then, and a red on "no engine on the emulator" would hide the result it came for.
+    // THE ID IS THE CALLBACK'S ONLY NAME FOR AN UTTERANCE (2026-12-25). Every speak used the same id,
+    // "port-wiring", and this listener ignored the id it was handed - so a stop from an utterance the
+    // emulator had already killed counted as this one finishing, the wait returned early, and the retry
+    // that followed could QUEUE_FLUSH the utterance that was about to produce the line. That is the same
+    // interruption this test was made to survive, reached from the test's side instead of the service's.
+    // Each speak now has its own id and callbacks for any other id are ignored.
+    private fun speak(tts: TextToSpeech, text: String, id: String = "port-wiring") {
+        val done = CountDownLatch(1)
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onDone(utteranceId: String?) { if (utteranceId == id) done.countDown() }
+            override fun onStop(utteranceId: String?, interrupted: Boolean) { if (utteranceId == id) done.countDown() }
+            @Deprecated("the platform's own signature") override fun onError(utteranceId: String?) { if (utteranceId == id) done.countDown() }
+        })
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+        done.await(20, TimeUnit.SECONDS)
+    }
+
+    private fun dumpLogForTheArtifact() {
+        try {
+            val src = EasyVoiceLogger.shareFileOrNull() ?: return
+            val dir = context.getExternalFilesDir(null) ?: return
+            java.io.File(dir, "port-wiring-log.txt").outputStream().use { out ->
+                src.inputStream().use { it.copyTo(out) }
+            }
+        } catch (t: Throwable) {
+            android.util.Log.e("PortWiringTest", "the log could not be copied for the artifact", t)
+        }
+    }
+
+    // ONE UTTERANCE IS NOT A MEASUREMENT ON AN EMULATOR (2026-12-25, run 51792263643). With no engine
+    // installed an utterance errors immediately, and the next speak's QUEUE_FLUSH can reach the service
+    // before the previous stop has settled: the app's own log for that run says "Interrupted before it
+    // began: not spoken" for the auto-mode read, so detectWindowOrSpans was never called and the gate
+    // went red on a coin flip - the same four speaks that produced all three lines 40 minutes earlier.
+    // A retry asks the same question again; it does not change what is asserted. Three attempts, and
+    // the failure is still the failure.
+    // The marker is what THIS read has to produce, not a line any read may have produced. It used to be
+    // "PORT <what> answered", which the first read writes - so the dual read at the end, whose whole job is
+    // to prove processDirect is reached in mode 1, found its marker already in the log, returned after one
+    // speak and measured nothing. A check that can be satisfied by another read's line is not a check.
+    private fun speakUntilLogged(tts: TextToSpeech, text: String, marker: String, what: String, attempts: Int = 3) {
+        repeat(attempts) { attempt ->
+            speak(tts, text, "port-wiring-$what-$attempt")
+            val log = EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty()
+            if (Regex(marker).containsMatchIn(log)) return
+            if (attempt < attempts - 1) {
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
+                    "PortWiringTest: no \"$marker\" after attempt ${attempt + 1}, speaking it again"
+                }
+                Thread.sleep(500)
+            }
+        }
+    }
+
+    @Test
+    fun theServiceReachesAllThreePortEntryPoints() {
+        EasyVoiceLogger.init(context)
+        LangStore.ensureLoaded(context)
+        // AFTER ensureLoaded: it may set modeInt from the stored auto_mode.
+        val tts = client()
+        // AFTER THE SERVICE IS UP, not before (2026-12-25, from the first emulator run).
+        // The service's onCreate sets logging from the app's own setting, so enabling it
+        // before the client started was overwritten and the file stayed empty - the run
+        // failed on "the service wrote no log at all" while logcat had the lines. The
+        // file is the channel this test asserts on, so it is opened after the thing that
+        // decides it, and cleared then so the assertion sees only this run.
+        EasyVoiceLogger.setLoggingEnabled(true)
+        EasyVoiceLogger.clear()
+        try {
+            EasyVoiceTtsService.modeInt = 4      // mixed
+            speakUntilLogged(tts, "Hello 12345 world", "PORT processDirect call", "processDirect")
+            EasyVoiceTtsService.modeInt = 2      // auto
+            speakUntilLogged(tts, "The quick brown fox jumps over the lazy dog.", "PORT detectWindowOrSpans call", "detectWindowOrSpans")
+            EasyVoiceTtsService.quickCharacterFlag = true
+            speakUntilLogged(tts, "a", "PORT nativeFoldAndDetect call", "nativeFoldAndDetect")
+            EasyVoiceTtsService.quickCharacterFlag = false
+            // The dual read is the fourth shape and the only one whose line can be attributed to it by
+            // mode: modeInt 1 is set here and nowhere else, so "in mode 1" is this read's own evidence.
+            EasyVoiceTtsService.modeInt = 1      // dual
+            speakUntilLogged(tts, "One sentence is enough here.", "PORT processDirect call \\d+ in mode 1\\b", "processDirectDual")
+        } finally {
+            tts.shutdown()
+        }
+        val log = EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty()
+        // THE LOG GOES WHERE THE ARTIFACT CAN REACH IT (2026-12-25). logcat carries INFO lines
+        // only, so on its own it cannot say WHICH read produced a "PORT <what> answered" line -
+        // the per-call lines that carry the mode are debug lines and reach this file alone, and
+        // the file sits in the app's internal storage where adb cannot pull it. Copied to the
+        // app's external files dir, port-wiring.sh pulls it into the artifact. Before the
+        // assertions, so a red run still carries the evidence that says why it is red.
+        dumpLogForTheArtifact()
+        assertTrue("the service wrote no log at all, so nothing was measured", log.isNotEmpty())
+        val wanted = listOf("processDirect", "detectWindowOrSpans", "nativeFoldAndDetect")
+        for (what in wanted) {
+            assertTrue(
+                "the port's $what was never reached by the service; the log has no " +
+                    "\"PORT $what answered\" line",
+                log.contains("PORT $what answered"))
+        }
+        // THE "(fallbacks so far: N)" ASSERTION IS GONE WITH THE FALLBACK ITSELF (2026-12-25). The app
+        // no longer declares the native entry points, so there is nothing for the port to fall back to
+        // and nothing to count. What stays is the line that would notice a native path put back without
+        // anyone saying so.
+        assertTrue("a native call answered instead of the port: the log has a PORT FALLBACK line",
+            !log.contains("PORT FALLBACK"))
+    }
+
+    // THE STOP THAT LANDS BETWEEN UTTERANCES (2026-12-25, run 51793930889). A client's shutdown() after a finished
+    // utterance leaves a stop 0.5 ms after the previous utterance's bookkeeping line and 14 ms before the next speak,
+    // and the next utterance used to be dropped with no onStart, no onDone, no onStop and no error - the whole
+    // evening's bug. FORCED, not waited for: the ordering is the test's own, so a green run says that utterance was
+    // spoken and a red one says it was swallowed. A test that re-runs until a race appears proves nothing.
+    // How many times the port's records entry point has been called, from the app's own log. The per-call
+    // line carries no "answered" suffix, so it counts reads rather than processes.
     private fun countOf(needle: String): Int =
         EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty().split(needle).size - 1
 
@@ -179,17 +305,28 @@ class PortWiringTest {
                     "differential numbers (88372 -> 88996, P2 86 -> 4243) and by the owner's phone, not by this run.",
                 false)
         }
-        // THE STOP IS ISSUED FROM THE CLIENT'S onDone, NOT AFTER IT (2026-12-27, port wiring #133). #133 measured what a
-        // stop during an utterance does: our onStop ran (the platform delivered it, "onStop calling!!!" at 03:55:26.788),
-        // the utterance answered "no-op the client stopped us", and by design that stop belongs to the utterance it
-        // interrupted - the finish path records the boundary only when the client did NOT stop us, and the finally does
-        // not record it either because the callback finished - so the NEXT utterance read stoppedBeforeStart false and
-        // the late-stop line could not be written. That is the guard working as written, not a defect: a mid-flight stop
-        // is this utterance's. The line's own words are "the utterance before", so the stop has to arrive after that
-        // utterance ANSWERED. Issued from the test thread after onDone returns, it arrives after onSynthesizeText has
-        // already returned and AOSP's stopForApp finds nothing current - #128 measured zero onStop lines that way. So it
-        // is issued inside the client's own onDone callback, which runs on the answer's dispatch, while the app is still
-        // inside onSynthesizeText: the one window where a stop is both delivered to us and not this utterance's.
+        // THE FIRST UTTERANCE IS STOPPED WHILE IT IS STILL SPEAKING (2026-12-27, port-wiring #131). The line this test
+        // asserts on is written at an utterance's FIRST chunk when an onStop() has arrived since the last utterance
+        // ended - stoppedBeforeStart = stopsSeen != stopsAtLastEnd - so a stop only counts if the platform delivers it.
+        // AOSP's stopForApp drops one when nothing is current, which is why four runs were red with zero "onStop
+        // calling" lines. #131 measured instead of guessing: all three probed texts reached the app's "Speak:" line
+        // within 25 ms and every one of them took an onStop (+1 "onStop calling") when the stop was issued the moment
+        // that line appeared. This uses the longest of the three (183 characters), so the stop lands with the engine
+        // still working rather than on a sentence already answered.
+        // COUNTED FROM BEFORE THIS UTTERANCE, NOT FROM ZERO (2026-12-27, port-wiring #132). #132 waited for "a Speak:
+        // line" and the control utterance had already written one, so the wait returned at once, the stop was issued
+        // before the first utterance had said anything, and the run proved nothing: its log has two Speak lines - the
+        // control's 5 chars and the 17-char utterance after the stop - and the 183-char text was never spoken at all.
+        val callsBefore = portCalls()
+        // THE STOP IS ISSUED FROM THE CLIENT'S onDone, NOT AFTER IT (2026-12-27, port wiring #133). #133 measured the
+        // mid-flight shape and the guard was right to stay silent: our onStop ran (the platform delivered it, "onStop
+        // calling!!!" at 03:55:26.788), the utterance answered "no-op the client stopped us", and a stop that lands
+        // during an utterance is that utterance's - the boundary is recorded only when the client did not stop us, so
+        // the next utterance read stoppedBeforeStart false. The line's own words are "the utterance before", so the
+        // stop has to arrive after that utterance ANSWERED. Issued from the test thread after onDone returns, it
+        // arrives after onSynthesizeText has returned and AOSP's stopForApp finds nothing current (#128: zero onStop
+        // lines). So it is issued inside the client's own onDone, which runs on the answer's dispatch while the app is
+        // still inside onSynthesizeText: the one window where a stop is both delivered to us and not this utterance's.
         val spokeAtOnce = speakThenStopOnDone(tts, PROBE_TEXT, "port-wiring-gap-1")
         val callsBefore = portCalls()
         // THE STOP AND THE NEXT SPEAK ARE ONE CLIENT, ONE AFTER THE OTHER (2026-12-25, run 51797512512). This
@@ -200,7 +337,6 @@ class PortWiringTest {
         // client the stop reaches the service and the next speak follows it on the same binder, which is the
         // shape the line's own words describe: a late stop of the utterance before, arriving while this one
         // is being set up. No sleep, and nothing to race against.
-        tts.stop()
         val spokenAfter = speakAndWait(tts, "Hello 12345 world", "port-wiring-gap-2")
         tts.shutdown()
         // Before the assertions, so a red run still carries the evidence that says why it is red.
