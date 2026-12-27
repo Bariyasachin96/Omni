@@ -20,7 +20,8 @@ internal object Detection {
     // ASTRAL character is never skipped, whatever it is -- U+1D7CF, a mathematical
     // bold digit, is returned by the core and was being skipped here. The corpus
     // found it: two cases whose window starts in that block answered UNKNOWN in the
-    // core and "en" in the port.
+    // core and "en" in the port. docs/FAMILY_DECISIONS.md #6 recommended decoding
+    // first and is REVERSED there for this reason: read it before changing this.
     fun firstValidCodePoint(units: CharSequence, start: Int, end: Int): Int {
         var i = start
         while (i < end) {
