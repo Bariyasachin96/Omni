@@ -283,7 +283,8 @@ class TtsLatencyTest {
                 .put("deliverMs", ms(stage.deliverNs))
                 .put("chunks", stage.chunks)
                 .put("ownFrames", stage.ownFrames)
-                .put("contextFrames", stage.contextFrames))
+                .put("contextFrames", stage.contextFrames)
+                .put("frameMs", stage.frameMs))
             .apply { if (error != null) put("error", error) }
     }
 

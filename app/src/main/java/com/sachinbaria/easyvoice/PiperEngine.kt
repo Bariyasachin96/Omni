@@ -198,6 +198,10 @@ object PiperEngine {
         @Volatile var chunks = 0
         @Volatile var ownFrames = 0
         @Volatile var contextFrames = 0
+        // The voice's slowest measured decoder, milliseconds a latent frame, as the first chunk's sizing sees it:
+        // the one number that says whether this phone's decoder is at a fifth of real time or at three quarters of
+        // it, and therefore whether its chunk boundaries or its kernels are the thing to change.
+        @Volatile var frameMs = 0.0
     }
     @Volatile private var stages = Stages()
 
@@ -1942,6 +1946,7 @@ object PiperEngine {
                 stage.chunks++
                 if (!playPiece(request, voice.config.sampleRate, pcm)) { stopRequest(request); return }
             }
+            stage.frameMs = voice.secondsPerFrame * 1000.0
             endRequest(request)
         } catch (ex: InterruptedException) {
             // stopped while it ran

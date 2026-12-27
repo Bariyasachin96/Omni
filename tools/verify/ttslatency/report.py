@@ -45,17 +45,17 @@ def main(argv):
     # WHERE THE TIME WENT, per row (PiperEngine.Stages). The three numbers the table above
     # cannot separate: the voice's load, the first chunk, and the rest of the chunks - and the
     # latent frames of context those chunks re-decoded, which is decoder work that is not sound.
-    print("%-10s %8s %7s %8s %8s %8s %9s %7s %8s %6s %6s %6s"
+    print("%-10s %8s %7s %8s %8s %8s %9s %7s %8s %6s %6s %6s %7s"
           % ("case", "phase", "load", "phonem", "pieces", "encoder", "1st chunk", "chunks",
-             "decode", "own", "ctx", "deliver"))
+             "decode", "own", "ctx", "deliver", "frame"))
     for row in rows:
         st = row.get("stages")
         if not st:
             continue
-        print("%-10s %8s %7.1f %8.1f %8d %8.1f %9.1f %7d %8.1f %6d %6d %6.1f"
+        print("%-10s %8s %7.1f %8.1f %8d %8.1f %9.1f %7d %8.1f %6d %6d %6.1f %7.2f"
               % (row["case"], row["phase"], st["loadMs"], st["phonemesMs"], st["pieces"],
                  st["encoderMs"], st["firstChunkMs"], st["chunks"], st["decodeMs"],
-                 st["ownFrames"], st["contextFrames"], st["deliverMs"]))
+                 st["ownFrames"], st["contextFrames"], st["deliverMs"], st.get("frameMs", -1.0)))
     print()
     for case, s in summary.items():
         print("%-10s warm ttfa median %7.1f ms (min %6.1f, p90 %6.1f)  "

@@ -50,8 +50,10 @@ fewer chunk boundaries -- cannot be chosen between without that number.
 **What was added.** `PiperEngine.Stages`: one record per request, filled where the work already happens --
 `loadNs` (the voice's load, which is the cold number), `phonemesNs`, `pieces` (the chunker's count), `encoderNs`,
 `firstChunkNs`, `decodeNs` and `deliverNs` (the sum over the chunks), `chunks`, `ownFrames` and `contextFrames` (the
-latent frames each chunk re-decoded on both sides, i.e. decoder work that is not sound). Read with
-`PiperEngine.lastStages()` after the utterance's end.
+latent frames each chunk re-decoded on both sides, i.e. decoder work that is not sound), and `frameMs` (the voice's
+slowest measured decoder, milliseconds a latent frame - the one number that says whether this phone's decoder is at a
+fifth of real time or three quarters of it, and therefore whether its chunk boundaries or its kernels are the thing to
+change). Read with `PiperEngine.lastStages()` after the utterance's end.
 
 **It changes no program.** Every number is a `System.nanoTime()` pair the engine already took (`streamPiece` has
 timed its encoder, its chunks and its hand-off since the trace layer was removed; the first-sound stamp was deleted
@@ -61,7 +63,7 @@ different branch, and a shipped build fills the record exactly as a measured one
 
 **The consumer, and its own test.** `TtsLatencyTest` writes the record into each row's `stages` object in the report
 JSON, and `tools/verify/ttslatency/report.py` prints it as a second table (load, phonemes, pieces, encoder, first
-chunk, chunks, decode, own, ctx, deliver). The rows above it are unchanged, so `baseline.json` still compares.
+chunk, chunks, decode, own, ctx, deliver, frame). The rows above it are unchanged, so `baseline.json` still compares.
 
 **What it is for.** One emulator run of `tools/verify/ttslatency/run.sh` now answers, on that device and build: how
 much of an utterance is the voice's load, how much the first chunk, how much the rest of the decoder, and how much of
