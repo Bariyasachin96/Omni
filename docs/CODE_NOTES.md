@@ -3222,6 +3222,35 @@ FORTY-SIXTH SLICE (2026-12-26): the header of `ScanYield.kt`, 36 comment lines o
   be taken back.
 - Pure Kotlin on purpose: tools/verify/scanyield/run.sh compiles this very file against a virtual clock.
 
+SERVICE SLICE T (2026-12-28): EasyVoiceTtsService.kt, the *Default branch always asks the engine. 1 comment block, 26
+comment lines out, 3 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+what loadVoiceImpl does when the variant is *Default, and why it asks instead of assuming.
+
+- ALWAYS ASKED, EVEN WHEN THE CLIENT ALREADY HOLDS THE LANGUAGE (owner, 2026-12-23). This branch used to skip the ask
+  whenever the client's locale matched - and a client that already "has" the language is exactly what a stale client
+  looks like: it answers nothing, because nothing is asked. His phone had Hindi chosen, the client held Hindi, and no
+  call was ever made again, so no refusal was ever seen and no refresh could follow however the budget was arranged. The
+  ask is the documented way to find out (setLanguage, AOSP TextToSpeech 1579-1650), and it costs one binder call per
+  load - the same order as the speak that follows it - so the stale client is caught the moment it goes stale.
+- NOT "vs zxx" ANY MORE (2026-12-23): zxx was this file's placeholder printing itself as if it were a locale the engine
+  had reported, and it sent three readers after a sentinel that does not exist in any voice list. Say what it means:
+  this client has no voice name recorded.
+- WHY THIS IS setLanguage AND NOT setVoice (owner, 2026-12-23, build 1188): this call chose the voice itself from the
+  scan's ranking - not network-required, highest quality, lowest latency - and handed it to setVoice. He heard the
+  consequence immediately: "why has reloq's voice become thin?" The engine's own default for that language WAS the
+  voice he had, and the ranking replaced it. A ranking must never override a voice a person already had, and for a
+  language with no recorded voice the engine's default is that voice. It is also the documented way to ask:
+  getDefaultVoiceNameFor is on ITextToSpeechService and TextToSpeechService, not on TextToSpeech (docs/jugaad.md
+  J-19), so the official path and his ear agree here. A language whose voice IS recorded by name still goes through
+  setVoice above, unchanged.
+- THE ENGINE'S OWN DEFAULT NAME FOR THIS LANGUAGE, IF ONE IS RECORDED (owner, 2026-12-23): setVoice with the engine's
+  own default name, no ranking of ours. setLanguage is the call that ASKS an engine for that answer, and on his phone it
+  started answering -2 for a language whose voices are there (his 1185 log: -2 nine times in 22 s). The name the first
+  success produced is kept with the scan (EngineFinder.knownDefaultVoice), so from then on the voice is set by NAME and
+  setLanguage is not needed for that language again. The name is re-checked against the voices the scan recorded before
+  it is used - a name from a previous process may be gone (engine updated, voice deleted) - and a name that is not
+  there is not guessed at and nothing is ranked: it falls through to setLanguage, which is the documented way to ask.
+
 FORTY-SEVENTH SLICE (2026-12-26): the header of `SharedSentences.kt`, 35 comment lines out, 20 in, no code line
 touched.
 - NAMING A SCRIPT TWO OR MORE LANGUAGES SHARE (tts_engine_core.cpp:3138). nameRunAlone names a run of a script one
