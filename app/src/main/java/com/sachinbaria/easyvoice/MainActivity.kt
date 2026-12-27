@@ -106,7 +106,17 @@ class MainActivity : EvActivity() {
         if (granted) {
             EasyVoiceLogger.debug("TTS") { "Notification permission granted" }
         } else {
-            EasyVoiceLogger.debug("TTS") { "Notification permission denied" }
+            // A REFUSAL IS NO LONGER INDISTINGUISHABLE FROM A PERMANENT ONE (2026-12-27, audit item 13). This branch
+            // wrote a debug line and nothing else: the announcements switch then read OFF with nothing on screen
+            // saying where to fix it, and nothing told the person whether they had merely declined once or turned it
+            // off for good. shouldShowRequestPermissionRationale is the framework's own answer to which one it is; it
+            // is logged rather than branched on, because the message below is true in both cases and a second string
+            // for the other one is the owner's decision, not a convenience at the keyboard.
+            @android.annotation.SuppressLint("InlinedApi")
+            val permission = android.Manifest.permission.POST_NOTIFICATIONS
+            val canAskAgain = androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(this, permission)
+            EasyVoiceLogger.info("TTS", "notification permission denied, can ask again: " + canAskAgain)
+            InAppMessage.show(getString(R.string.notification_rationale), long = true)
         }
     }
     private fun isRequiredLanguage(iso3: String): Boolean =
@@ -533,7 +543,12 @@ fun MainScreen(
                 modifier = Modifier
                     .padding(innerPadding)
                     .fillMaxSize()
-                    .semantics { paneTitle = settingsPane }
+                    // ONE PANE TITLE FOR FOUR PAGES (2026-12-27, audit item 15). Every page announced "Easy Voice
+                    // settings", so a reader swiping between Modes, Configuration, Download voices and Advanced heard
+                    // the same boundary each time and nothing named the page it had arrived on. The page's own tab
+                    // label is that name and it is already a resource, so this needs no new string: the four labels
+                    // are the four pages. settingsPane stays in the title because it is what says these are settings.
+                    .semantics { paneTitle = pageTitles[currentPage] + ", " + settingsPane }
             ) {
                 // A plain Box, NOT a HorizontalPager, and this is a hard rule: a pager is a scroll container, and the
                 // Compose delegate makes every scroll container auto-scrollable for TalkBack - so reading past the last

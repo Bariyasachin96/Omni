@@ -324,6 +324,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // kuchh bhi chhedna nahi hai"). It stays in the audit ledger rather than being dropped or done quietly.
         val channel = NotificationChannelCompat.Builder(FOREGROUND_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
             .setName(getString(R.string.app_name))
+            // A CHANNEL WITH A NAME AND NOTHING ELSE (2026-12-27, audit item 9). The downloads channel next door has
+            // carried a description since it was written; this one, the one every user sees, said only "Easy Voice" in
+            // the system's own notification settings and left the person guessing what it was for.
+            .setDescription(getString(R.string.notification_channel_description))
             .setShowBadge(false)
             .build()
         NotificationManagerCompat.from(this).createNotificationChannel(channel)
@@ -645,7 +649,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val tap = android.app.PendingIntent.getActivity(this, 0, open,
             android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
         return NotificationCompat.Builder(this, FOREGROUND_CHANNEL_ID)
-            .setContentTitle("Easy Voice active")
+            // THE ONE WORD THE APP SAYS OUTSIDE A SCREEN, NOW A RESOURCE (2026-12-27, audit item 8). It was a literal
+            // here and the only string in the app that no resource held, so nothing could reach it. The words are
+            // unchanged: this is the same title, in strings.xml. The ICON half of that item is NOT in this patch - a
+            // monochrome drawable and how it reads in the shade are a device check, not a string.
+            .setContentTitle(getString(R.string.notification_title))
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
