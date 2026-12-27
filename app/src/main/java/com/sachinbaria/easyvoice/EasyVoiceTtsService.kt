@@ -1206,21 +1206,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         return true
     }
-    // A CLIENT THAT ANSWERS "NO CONNECTION" IS THE WITNESS, NOT OUR SERVICE CONNECTION (2026-12-24). We deleted the
-    // keep-alive binding today because a SERVICE CONNECTION is the wrong witness: it is a fact about our own plumbing,
-    // and holding it kept a foreign process alive so the fact never changed (his 1217 log: the same binder before and
-    // after a release, because our startService kept the engine's service from ever being destroyed). The client's own
-    // answers are the right witness - getVoices and getLanguage answer null when its session is gone, and a speak that
-    // returns ERROR says so - and they are what TalkBack uses ("Bad TextToSpeech instance detected. Re-creating.").
-    // They cost nothing in lifecycle: nothing of ours is bound and nothing is started.
-    //
-    // What is kept from the deleted handler is its BODY, because the behaviour was right and only its witness was
-    // wrong: the cached voice describes a connection that is gone, so it is cleared; the wrapper stops being
-    // selectable; and the utterance it was holding is unblocked, with the chunk handed to another engine when one can
-    // take it. Never called from a ServiceConnection, and never a licence to retry in place: three failed clients for
-    // one engine is a wedged engine (FAILED_BUILDS_MAX, which is what bounds the release cycle now). The name is the
-    // one the deleted handler had, so
-    // the harness that proved its body still proves it; the witness in front of it is what changed.
+    // A CLIENT THAT ANSWERS "NO CONNECTION" IS THE WITNESS, NOT OUR SERVICE CONNECTION (2026-12-24): the client's
+    // own answers, not our plumbing; what of the deleted handler was kept is in CODE_NOTES: SERVICE SLICE O.
     private fun onEngineProcessGone(pkg: String) {
         // GUARDED LIKE THE SERVICE-CONNECTION CALLBACKS IT REPLACED (2026-12-24, invariant #27). It runs on the main
         // looper from a binder callback (the scan) and from speakRefused, and an escape here is an uncaught exception

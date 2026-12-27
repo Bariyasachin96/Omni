@@ -3621,6 +3621,24 @@ and the test sentence, 63 comment lines out, 35 in, no code line touched.
   engine's Test reads its own (EngineSample). "" when there is none. Looked up by family, then by language, with
   Bokmål ("nb") answered by Norwegian's "no".
 
+SERVICE SLICE O (2026-12-28): EasyVoiceTtsService.kt, which signal says the engine's client is gone. 1 comment block, 15
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+the witness that replaced the deleted service-connection handler, and what of that handler was kept.
+
+- A CLIENT THAT ANSWERS "NO CONNECTION" IS THE WITNESS, NOT OUR SERVICE CONNECTION (2026-12-24). The keep-alive binding
+  was deleted that day because a SERVICE CONNECTION is the wrong witness: it is a fact about our own plumbing, and
+  holding it kept a foreign process alive so the fact never changed (his 1217 log: the same binder before and after a
+  release, because our startService kept the engine's service from ever being destroyed). The client's own answers are
+  the right witness - getVoices and getLanguage answer null when its session is gone, and a speak that returns ERROR
+  says so - and they are what TalkBack uses ("Bad TextToSpeech instance detected. Re-creating."). They cost nothing in
+  lifecycle: nothing of ours is bound and nothing is started.
+- WHAT IS KEPT FROM THE DELETED HANDLER IS ITS BODY, because the behaviour was right and only its witness was wrong: the
+  cached voice describes a connection that is gone, so it is cleared; the wrapper stops being selectable; and the
+  utterance it was holding is unblocked, with the chunk handed to another engine when one can take it. Never called
+  from a ServiceConnection, and never a licence to retry in place: three failed clients for one engine is a wedged
+  engine (FAILED_BUILDS_MAX, which is what bounds the release cycle now). The name is the one the deleted handler had,
+  so the harness that proved its body still proves it; the witness in front of it is what changed.
+
 FIFTY-THIRD SLICE (2026-12-26): the download's start in `PiperVoices.kt` - the state it records, the transport it
 chooses, and what a failure says, 144 comment lines out, 72 in, no code line touched.
 - WHAT THE MAPS CARRY. Progress is bytes received of the total, and whether every byte is here and the voice is being
