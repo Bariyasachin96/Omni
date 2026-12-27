@@ -2818,23 +2818,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     override fun onLoadLanguage(langCode: String?, countryCode: String?, variantName: String?): Int =
         loadLanguage(langCode, countryCode, variantName, false) ?: TextToSpeech.LANG_NOT_SUPPORTED
-    // onLoadLanguage's body. Everything it needs comes from ONE lookup in the
-    // language index (LangStore.loadPlan, owner 2026-10-06; an index, not a
-    // walk, since 2026-11-19): availability, the target voice, and -- for the
-    // prefetch (`needEngine`) -- whether the raw code has an engine; null then
-    // means "no engine", decided before anything is loaded. Logging on or off,
-    // the same path: the log records what the plan says.
-    // tools/verify/langstore proves loadPlan.
+    // onLoadLanguage's body needs ONE lookup in the language index (LangStore.loadPlan): availability, the target
+    // voice, and for the prefetch whether the raw code has an engine (CODE_NOTES: SERVICE SLICE AM).
     //
-    // `stale` (owner, 2026-10-06): the prefetch passes "my utterance has ended".
-    // It is asked AFTER the monitor is taken, because that is where a stale
-    // prefetch used to lose the time: it waited for the lock behind some other
-    // load, a swipe ended its utterance meanwhile, and Java monitors are not
-    // fair -- it could win the lock over the NEW utterance's own load and then
-    // make an engine's whole setLanguage (four binder calls) for a chunk that
-    // will never be spoken, while the new utterance waited. Its result was
-    // never used either way (loadOrPrefetched belongs to the utterance that
-    // started it), so skipping it changes nothing that is heard.
+    // `stale`: the prefetch passes "my utterance has ended", asked AFTER the monitor is taken, so a prefetch that
+    // lost the lock to a swipe does not make a setLanguage for a chunk nobody will hear (SLICE AM).
     private fun loadLanguage(langCode: String?, countryCode: String?, variantName: String?, needEngine: Boolean,
                              stale: (() -> Boolean)? = null): Int? {
         awaitEngineStarting(langCode)
