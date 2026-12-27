@@ -9,8 +9,10 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -170,8 +172,17 @@ class TapThroughTest {
         // Each of the three, in an order that is not 1, 2, 3, so a tap that did nothing cannot be mistaken for one
         // that landed on the value the screen already held.
         for (option in intArrayOf(2, 3, 1)) {
+            // SCROLL THE SCREEN, NOT THE NODE (2026-12-27, run 52072285925). This was performScrollTo() on the
+            // button itself, and on this screen it failed with "Action performScrollTo() failed." - asking a node
+            // inside the tab's verticalScroll Column to scroll ITSELF into view is the call that broke, not the tap.
+            // performScrollToNode asks the SCROLLABLE to bring the node into view, which is the call that exists for
+            // a plain (non-lazy) scrolling column.
+            rule.onNode(hasScrollAction())
+                .performScrollToNode(hasText(option.toString()) and isSelectable())
             val button = rule.onNode(hasText(option.toString()) and isSelectable())
-            button.performScrollTo()
+            // SAID OUT LOUD, so a scroll that did not reach it is its own failure rather than a tap that silently
+            // landed nowhere and a value assertion that reads like the app ignoring the tap.
+            button.assertIsDisplayed()
             button.performClick()
             rule.waitForIdle()
 
