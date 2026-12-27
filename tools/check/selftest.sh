@@ -196,8 +196,13 @@ run "#30 never ask the callback about a stop that came before" "#30" \
     "perl -0pi -e 's/if \\(first && stoppedBeforeStart && callback != null\\)/if (false)/' $K/EasyVoiceTtsService.kt"
 run "#30 speak a stopped utterance anyway" "#30" \
     "perl -0pi -e 's/if \\(probe != TextToSpeech.SUCCESS\\) \\{/if (false) {/' $K/EasyVoiceTtsService.kt"
+# THE SAME LINE EXISTS TWICE NOW (2026-12-27). Two sites answer a late error of an older utterance's chunk,
+# and this break used to rewrite only the FIRST occurrence (no /g), so the rule - which asked whether a guarded
+# form existed anywhere - still found the second and reported NOT CAUGHT while nothing had been proved. The
+# break is global, and #30 in invariants.sh now requires EVERY call to be guarded, so a third site cannot slip
+# in unguarded either.
 run "#30 let a late error end the next utterance" "#30" \
-    "perl -0pi -e 's/if \\(myGeneration == synthesisGeneration\\) endSynthesis\\(callback, n\\) else finishCallback\\(callback\\)/endSynthesis(callback, n)/' $K/EasyVoiceTtsService.kt"
+    "perl -0pi -e 's/if \\(myGeneration == synthesisGeneration\\) endSynthesis\\(callback, n\\) else finishCallback\\(callback\\)/endSynthesis(callback, n)/g' $K/EasyVoiceTtsService.kt"
 run "#31 scan from the main screen again" "#31" \
     "perl -0pi -e 's/(lifecycle\\.addObserver\\(EngineFinder\\.mainScreen\\))/\\1\\n        EngineFinder.scanIfOwed(this, javaClass.name)/' $K/MainActivity.kt"
 run "#31 scan with nothing owed" "#31" \
@@ -255,8 +260,13 @@ run "#39 an accepted speak asks to start the engine again" "#39" \
     "sed -i 's/^                        if (first) reportSynthesisWork(System.nanoTime() - workStart)$/&\\n                        startService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setPackage(wrapper.rawPkg))/' $K/EasyVoiceTtsService.kt"
 run "#39 bring a ServiceConnection back" "#39" \
     "sed -i '\$i\    val evConn: ServiceConnection? = null' $K/EasyVoiceTtsService.kt"
+# THE OLD BREAK REWROTE A PROPERTY THAT NO LONGER EXISTS (2026-12-27). It swapped `return wrapper.answered` for
+# `wrapper.wedged`, and 23f796d7 deleted `answered`, so the sed matched nothing and this case printed "the check
+# for #39 does not fire" ever since - a control that cannot apply, reporting as though the rule were asleep
+# while the rule was fine. The break is now a shape that exists: starting another app's engine service, which
+# is what #39 forbids. If this anchor disappears too, re-point the case rather than deleting it.
 run "#39 refuse a cold engine on its failed builds again" "#39" \
-    "sed -i 's/return wrapper.answered/return wrapper.wedged/' $K/EasyVoiceTtsService.kt"
+    "perl -0pi -e 's/(override fun onStop\\(\\) \\{)/$1\\n        val evStart = startService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(null))/' $K/EasyVoiceTtsService.kt"
 run "#39 bind another app's engine again" "#39" \
     "sed -i '\$i\    val evBind = bindService(intent, conn, 0)' $K/EasyVoiceTtsService.kt"
 run "#40 the tab row scrolls again" "#40" \
