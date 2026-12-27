@@ -14,6 +14,10 @@ Number Enum Lazy Result System Character Charsets Math StringBuilder ByteArray I
 FloatArray ShortArray LongArray DoubleArray BooleanArray CharArray Integer Locale Collections
 JvmStatic JvmField Volatile Synchronized Suppress Deprecated SuppressLint JvmOverloads Throws
 OptIn Composable IntRange
+# THE UNSIGNED FAMILY IS DEFAULT-IMPORTED TOO (2026-12-27, check-all red on the clean tip 332c8741). kotlin.ULong,
+# kotlin.ULongArray and kotlin.ExperimentalUnsignedTypes need no import - the same as Int and IntArray above - and
+# omitting them reported three built-in types in SharedSentences.kt and SharedTables.kt as unimported names.
+UInt ULong UShort UByte UIntArray ULongArray UShortArray UByteArray ExperimentalUnsignedTypes
 '''.split())
 
 DECL_RE = re.compile(r'\b(?:class|object|interface|enum\s+class|annotation\s+class)\s+([A-Z]\w*)')
