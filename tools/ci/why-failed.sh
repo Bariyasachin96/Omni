@@ -211,7 +211,7 @@ for path in files:
                 # assertion arrived with an empty message attribute, so the annotation read "::" and said
                 # nothing at all. The exception's own first line carries the reason, so it is used when
                 # the attribute is blank - and said so when there is neither.
-                print(msg[:500] if msg else (body.splitlines()[0][:500] if body else '(no message on this failure)'))
+                print(msg[:2000] if msg else (body.splitlines()[0][:2000] if body else '(no message on this failure)'))
                 print('\n'.join(body.splitlines()[:30]))
 print('(%d failing test(s) in %d result file(s))' % (shown, len(files)))
 PY
@@ -228,9 +228,41 @@ PY
   # admin rights to download -- so a red said "a device test failed" and the assertion's own numbers were
   # unreachable. The failing test's name and the first line of its message go into an ::error annotation
   # as well, which is readable from the commit itself.
-  headline=$(printf '%s\n' "$failures" | awk '/^--- /{t=$0; getline; print t " :: " $0; exit}')
-  if [ -n "$headline" ]; then
-    echo "::error title=device test failed::$(printf '%s' "$headline" | sed -e 's/%/%25/g' -e 's/\r/%0D/g')"
+  # EVERY FAILING TEST GETS ITS OWN ANNOTATION, NOT ONLY THE FIRST (2026-12-27, run 52068702277). This block has
+  # always collected every failure from the JUnit XML - the loop above walks every testcase in every result file and
+  # the count line says how many - and then published ONE of them: `awk '/^--- /{...; exit}'` takes the first and
+  # stops. So a run with one broken screen and a run with six read identically from the commit page, and the other
+  # five were printed only into a job log that needs admin rights to download. That is the same defect as a verdict
+  # line nobody quotes: the collector measured it and the reporter threw it away, which is why "how many are behind
+  # this one" could not be answered from the run.
+  # GITHUB ALLOWS TEN ERROR ANNOTATIONS PER STEP, so the first nine failures get one each and the tenth carries the
+  # count and every failing name - a run with more than nine names the rest there rather than dropping them. A zero
+  # here is itself a finding: the log said "There were failing tests" and the XML held none, so the annotation says
+  # that instead of going quiet.
+  # THE COUNT LINE IS NOT A MESSAGE (found by testing this block against a fabricated 3-failure block): python
+  # prints "(N failing test(s) in M result file(s))" AFTER the last failure, so a naive `getline m` after the last
+  # "--- " header read the count as that failure's reason. It is removed before the pairing, not filtered after.
+  # THE PAIRING DOES NOT USE `getline` (found by testing this block against a fabricated one-line-per-failure block,
+  # where getline read the NEXT failure's header as this one's message). A header is paired with the first
+  # non-header line that follows it, and a header with nothing under it says so rather than borrowing the next one.
+  pairs=$(printf '%s\n' "$failures" | awk '
+    /^--- / { if (h != "") printf "%s\t%s\n", h, (m == "" ? "(no message on this failure)" : m); h = $0; m = ""; next }
+    { if (h != "" && m == "") m = $0 }
+    END { if (h != "") printf "%s\t%s\n", h, (m == "" ? "(no message on this failure)" : m) }
+  ')
+  total=$(printf '%s\n' "$pairs" | grep -c . || true)
+  if [ "$total" -eq 0 ]; then
+    echo "::error title=device test failed::the Gradle log says \"There were failing tests\" and no JUnit XML in this job carried a failure. Read the whole log: the failure is in the test RUN (a crash, a timeout, an install), not in an assertion."
+  else
+    n=0
+    while IFS=$'\t' read -r head msg; do
+      [ -z "${head:-}" ] && continue
+      n=$((n + 1))
+      [ "$n" -le 9 ] || continue
+      echo "::error title=device test failed ($n of $total)::$(printf '%s' "$head :: $msg" | cut -c1-1800 | sed -e 's/%/%25/g' -e 's/\r/%0D/g')"
+    done <<< "$pairs"
+    names=$(printf '%s\n' "$pairs" | awk -F'\t' 'NF{ t=$1; sub(/^--- /, "", t); sub(/  \(.*$/, "", t); printf "%s%s", (n++ ? "; " : ""), t }')
+    echo "::error title=$total device test(s) failed::$(printf '%s' "$names" | cut -c1-1800 | sed -e 's/%/%25/g' -e 's/\r/%0D/g')"
   fi
   # A KNOWN FLAKY WITH A REASON, NOT A TOLERANCE (2026-12-26). Run 51882761761 failed two device tests
   # on the eSpeak data fetch: EngineCompatTest.aPiperVoiceDownloadsAndSpeaks and
