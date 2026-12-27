@@ -581,7 +581,14 @@ fun AdvancedScreen(
                         if (text == null) {
                             InAppMessage.show(resources.getString(R.string.toast_no_log))
                         } else {
-                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                            // THE TYPED OVERLOAD, WHICH THIS FILE ALREADY ARGUES FOR (2026-12-27). Eighty lines above, the
+                            // battery button explains why it takes ContextCompat.getSystemService(context,
+                            // PowerManager::class.java) over getSystemService(String) plus an unchecked cast - "the
+                            // library overload is typed, so a device that answers null is a null here rather than a
+                            // ClassCastException on the next line" - and then this line did the untyped call anyway. The
+                            // standard was stated and not followed, which is worse than never stating it. Same null
+                            // handling, same behaviour, one line.
+                            val clipboard = ContextCompat.getSystemService(context, android.content.ClipboardManager::class.java)
                             if (clipboard == null) {
                                 InAppMessage.show(resources.getString(R.string.toast_logs_copy_failed))
                             } else {
