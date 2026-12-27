@@ -23,6 +23,21 @@
 set -u
 LOG=${EV_GRADLE_LOG:-/tmp/ev-gradle.log}
 
+# THE INSTRUMENT LOG IS A SECOND SOURCE, AND IN THE PORT WIRING JOB IT IS THE ONLY ONE (2026-12-27, run
+# 52056905124). port-wiring.sh runs PortWiringTest through `adb shell am instrument`, not through Gradle, so the
+# Gradle log in that job is a SUCCESSFUL build and says nothing about the failure. This classifier therefore fell
+# through every rule to its last line and published "UNCLASSIFIED ... does not recognise this one" for a red whose
+# assertion was sitting in a file next to it (PortWiringTest.kt:358). The port wiring script writes
+# instrument-api<level>.log in the job's working directory; EV_INSTRUMENT_LOG names it explicitly for any workflow
+# that writes it somewhere else. Nothing else about the existing rules changes: they still read the Gradle log, and
+# this is only consulted by the instrumentation branch below.
+INST=${EV_INSTRUMENT_LOG:-}
+if [ -z "$INST" ]; then
+  for f in instrument-api*.log; do [ -s "$f" ] && INST=$f && break; done
+fi
+# The Gradle log plus the instrument log, in that order, for the rules that can come from either.
+withinst() { cat "$LOG" 2>/dev/null; [ -n "$INST" ] && cat "$INST" 2>/dev/null; printf '\n'; }
+
 say() { echo "::warning::$1"; echo; echo "=============================================================="; echo "  $1"; echo "=============================================================="; }
 
 # A PUBLISH THAT FAILED (2026-12-23). The producer trace's last step pushes the run's lines back onto its
@@ -279,8 +294,8 @@ fi
 # rule could never fire there, however its wording was written. Run 51905087535 red API 36 that way and the
 # annotation named the assertion but not the cause. So the instrumentation shape gets its own branch, and the
 # eSpeak fetch is recognised in it by the same two sentences the app writes.
-if grep -qE '^INSTRUMENTATION_STATUS: stack=|INSTRUMENTATION_STATUS: stack=' "$LOG"; then
-  inst=$(grep -m 3 -E 'INSTRUMENTATION_STATUS: stack=|AssertionError' "$LOG" | cut -c1-400)
+if withinst | grep -qE '^INSTRUMENTATION_STATUS: stack=|INSTRUMENTATION_STATUS: stack=|^FAILURES!!!:'; then
+  inst=$(withinst | grep -m 3 -E 'INSTRUMENTATION_STATUS: stack=|AssertionError|^FAILURES!!!:' | cut -c1-400)
   if printf '%s' "$inst" | grep -qE 'eSpeak NG.s data for .* is not ready \(FETCH\)|could not be set up \(FETCH'; then
     say "KNOWN FLAKY, NOT OURS: the eSpeak NG language data fetch failed on the emulator. The app does not ship
   per-language data (owner, 2026-12-22: it is downloaded when a voice of that language is downloaded, PiperEngine
