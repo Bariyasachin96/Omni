@@ -2208,7 +2208,9 @@ and are why the tab is `MainTab`, not material3's `Tab`:
   the library's own measurement: `MultiParagraphIntrinsics.minIntrinsicWidth` (the longest word at the size tried)
   must fit the line. It implements the library's public `TextAutoSize` interface and lays the text out only through
   the scope's `performLayout`; no width of ours anywhere (the tab's width is `PrimaryTabRow`'s, the sizes Material's
-  type scale and a 6sp floor reached only where nothing larger fits, the label then ellipsized).
+  type scale and a 10sp floor reached only where nothing larger fits, the label then ellipsized; the floor was 6sp until
+  2026-12-27, when it was raised as a guarantee for widths below the smallest the app supports, NOT as a fix for the one
+  label whose longest word is already as wide as its tab - docs/CODE_NOTES, "the tab label's size is capped by fit").
 
 **Enforced:** `invariants.sh` #40 (a fixed `PrimaryTabRow`, no scrollable row; `MainTab` is `Role.Tab` with the name
 as the clearing node after the selectable; the label auto-sized by `WholeWordsAutoSize`, whose test includes the

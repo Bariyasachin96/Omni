@@ -677,7 +677,15 @@ private fun MainTab(title: String, iconRes: Int?, selected: Boolean, onClick: ()
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            autoSize = WholeWordsAutoSize(minFontSize = 6.sp, maxFontSize = labelStyle.fontSize)
+            // THE FLOOR IS 10sp, AND IT IS A GUARANTEE RATHER THAN A FIX (2026-12-27). Measured (build 1300, 360dp where
+            // a tab leaves 214px for text): the size the auto-size picks sits at or above 10sp at 320dp and at every
+            // wider shape, so this changes NOTHING on any real device. What it changes is the case that is below the
+            // smallest width the app supports: a label there would have shrunk to 6sp, which is whole and unreadable at
+            // once, and is now cut instead - an honest failure rather than a silent one.
+            // IT DOES NOT FIX THE THING IT LOOKS LIKE IT SHOULD. One label, "Configuration", stops growing with the
+            // phone's font scale because its word is already as wide as its tab; a floor gives no width, so it cannot
+            // help there. docs/CODE_NOTES, "the tab label's size is capped by fit".
+            autoSize = WholeWordsAutoSize(minFontSize = 10.sp, maxFontSize = labelStyle.fontSize)
         )
     }
 }
@@ -691,7 +699,7 @@ private fun MainTab(title: String, iconRes: Int?, selected: Boolean, onClick: ()
 //  step up if that still fits), with one more test, from the library's own measurement of the longest word at the
 //  size tried: MultiParagraphIntrinsics.minIntrinsicWidth must fit the line. TextAutoSize is the library's interface
 //  for exactly this; StepBased's own test is private and the layout scope is sealed. No width of ours: the tab's
-//  width comes from PrimaryTabRow, the sizes from Material's type scale. The floor (6sp) is reached only where the
+//  width comes from PrimaryTabRow, the sizes from Material's type scale. The floor (10sp) is reached only where the
 //  text cannot fit at a larger size, and the label is then ellipsized.
 // ==========================================================================
 private data class WholeWordsAutoSize(
