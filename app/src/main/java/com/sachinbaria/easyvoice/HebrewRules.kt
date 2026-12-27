@@ -46,6 +46,13 @@ object HebrewRules {
         PATAH, QAMATS, HOLAM, QUBUTZ, QAMATS_QATAN,
     )
 
+    // THE PATTERNS ARE BUILT ONCE (2026-12-27). Four Regex constructions ran per word and per sentence, three of
+    // them the same pattern compiled again for every call; a Regex is immutable, so one instance serves every
+    // thread that synthesises.
+    private val TAAMIM_RE = Regex(TAAMIM)
+    private val GLOTTAL_BEFORE_CONSONANT = Regex("ʔ(?=[^aeiouəˈ]|$)")
+    private val SPACES = Regex("\\s+")
+
     private const val ALEF = 'א'
     private const val BET = 'ב'
     private const val GIMEL = 'ג'
@@ -99,7 +106,7 @@ object HebrewRules {
     // ----- the word, as letters with their points -------------------------
 
     private fun iterGlyphs(word: String): List<Glyph> {
-        val cleaned = nfc(word).replace(Regex(TAAMIM), "")
+        val cleaned = nfc(word).replace(TAAMIM_RE, "")
         val glyphs = ArrayList<Glyph>(cleaned.length)
         for (ch in cleaned) {
             val type = Character.getType(ch)
@@ -324,7 +331,7 @@ object HebrewRules {
         val segs = resolveSheva(wordToSegments(word))
         var ipa = syllabify(segs)
         // The placeholder glottals the Python drops before consonants and at the end.
-        ipa = Regex("ʔ(?=[^aeiouəˈ]|$)").replace(ipa, "")
+        ipa = GLOTTAL_BEFORE_CONSONANT.replace(ipa, "")
         // The affricate tie bar: t͡s and t͡ʃ are two symbols in the voice's id map.
         ipa = ipa.replace("͡", "")
         return ipa
@@ -332,7 +339,7 @@ object HebrewRules {
 
     // A sentence: words separated by spaces, each converted, joined by one space.
     fun toIpa(text: String): String {
-        val cleaned = nfc(text).replace(Regex(TAAMIM), "")
-        return cleaned.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ") { wordToIpa(it) }
+        val cleaned = nfc(text).replace(TAAMIM_RE, "")
+        return cleaned.split(SPACES).filter { it.isNotEmpty() }.joinToString(" ") { wordToIpa(it) }
     }
 }
