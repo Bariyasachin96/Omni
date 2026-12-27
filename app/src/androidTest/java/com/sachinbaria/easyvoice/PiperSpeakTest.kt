@@ -387,7 +387,15 @@ class PiperSpeakTest {
         // that writes the files itself writes past the cache, so rows() stayed empty and, worse, InAppVoices.hasVoices
         // would have answered false and the service would have refused the language. refreshInstalled is that refresh,
         // made callable for exactly this: a voice written outside the downloader.
+        // AND THE REBUILD IT SCHEDULES IS ASYNCHRONOUS, AND IT OVERWRITES THE LIST (2026-12-27, run#78). t4c set the
+        // engine at 23:26:59.689 and the scan's rebuild replaced the list at 23:27:04.495, so the utterance routed to
+        // com.google.android.tts and the client was owed -5 on a path that never reached our voice. A fixed sleep would
+        // be the same race with a longer fuse, so this waits for the app's OWN record of the rebuild - its "rebuild:"
+        // line - before it edits anything. Bounded and non-fatal: if no rebuild was scheduled there is nothing to wait
+        // for, and the survival check below is what actually decides.
+        val rebuildsBefore = rebuildsLogged()
         PiperVoices.refreshInstalled(ctx)
+        val rebuilt = awaitRebuildAfter(rebuildsBefore)
         val row = InAppVoices.rows(ctx).firstOrNull { it.pkg == PiperVoices.ENGINE && it.locale.toString().isNotEmpty() }
         if (row == null) {
             assertTrue("the app's own Piper engine has no voice row after t2 installed one, so this test cannot " +
@@ -406,9 +414,29 @@ class PiperSpeakTest {
                 entry.localeTag = row.locale.toString()
                 entry.variant = "*Default"
             }
+            // THE MEMORY EDIT IS NOT THE ASSIGNMENT: the rebuild reads the STORE, and persistLanguages does not write
+            // the language's own key (putLanguages writes iso3, speed, volume, pitch and variant, not "<iso3>"), which
+            // is why t4c's edit vanished. This is the key the app's own Voice setup writes when a voice is picked -
+            // "<iso3>" = "<pkg>#<locale>" - written with LangStore.write, which is waited for rather than queued.
+            LangStore.write(ctx) {
+                it[androidx.datastore.preferences.core.stringPreferencesKey("eng")] =
+                    PiperVoices.ENGINE + "#" + row.locale.toString()
+                it[androidx.datastore.preferences.core.stringPreferencesKey("eng_variant")] = "*Default"
+            }
             LangStore.persistLanguages(ctx)
-            note("eng pointed at the app's own voice: engine=" + PiperVoices.ENGINE + ", locale=" +
-                row.locale + ", entries=" + english.size)
+            // AND IT HAS TO HAVE SURVIVED, NOT MERELY BEEN MADE: any later scan, applyInAppVoices or service recreation
+            // rebuilds from the store, and this is where that would show up.
+            awaitListQuiet()
+            val after = synchronized(LangStore.languages) { LangStore.languages.filter { it.iso3 == "eng" } }
+            val survived = after.isNotEmpty() && after.all { it.enginePkg == PiperVoices.ENGINE }
+            results.put("inapp_routing", if (survived) "eng -> " + PiperVoices.ENGINE else "eng -> " +
+                after.joinToString(",") { it.enginePkg.ifEmpty { "(none)" } })
+            note("eng pointed at the app's own voice: engine=" + PiperVoices.ENGINE + ", locale=" + row.locale +
+                ", entries=" + english.size + ", rebuild waited for=" + rebuilt + " (rebuild lines " + rebuildsBefore +
+                " -> " + rebuildsLogged() + "), assignment survived the list=" + survived)
+            assertTrue("the engine this test assigned to eng did not survive the app's rebuild (now " +
+                after.joinToString(",") { it.enginePkg.ifEmpty { "(none)" } } + "): the assignment is durable in the " +
+                "store, so this means a rebuild is writing something else over it", survived)
             run = askAClient(ctx.packageName, SHORT, 180)
         } finally {
             for ((i, entry) in english.withIndex()) {
@@ -944,6 +972,37 @@ class PiperSpeakTest {
         }
         val rms = if (count == 0) 0.0 else Math.sqrt(sum / count)
         return Peek(len, rate, channels, bits, rms)
+    }
+
+    // THE APP'S OWN RECORD OF A REBUILD, AND ITS LIST'S OWN VERSION (2026-12-27, t4c). Both are the app's, not the
+    // test's: the rebuild line is what LangStore writes when it rebuilds the language list from the scan, and
+    // listVersion is what every write to an entry moves. Waiting on these instead of sleeping is the difference
+    // between a test that knows when it is safe to edit the list and one with a longer fuse.
+    private fun rebuildsLogged(): Int {
+        val text = try { EasyVoiceLogger.shareFileOrNull()?.readText() } catch (_: Throwable) { null } ?: return 0
+        return text.split("rebuild: voices").size - 1
+    }
+
+    private fun awaitRebuildAfter(before: Int, maxMs: Long = 30_000): Boolean {
+        val deadline = System.currentTimeMillis() + maxMs
+        while (System.currentTimeMillis() < deadline) {
+            if (rebuildsLogged() > before) return true
+            try { Thread.sleep(50) } catch (_: InterruptedException) { return false }
+        }
+        return false
+    }
+
+    private fun awaitListQuiet(maxMs: Long = 20_000, quietMs: Long = 300): Boolean {
+        val deadline = System.currentTimeMillis() + maxMs
+        var last = LangStore.listVersion.get()
+        var since = System.currentTimeMillis()
+        while (System.currentTimeMillis() < deadline) {
+            try { Thread.sleep(25) } catch (_: InterruptedException) { return false }
+            val now = LangStore.listVersion.get()
+            if (now != last) { last = now; since = System.currentTimeMillis() }
+            else if (System.currentTimeMillis() - since >= quietMs) return true
+        }
+        return false
     }
 
     @org.junit.After
