@@ -23,8 +23,13 @@ pronounces for it is the voice's business.
     tools/unicode/gen_chars.py --ucd tools/unicode/ucd \
         --out app/src/main/java/com/sachinbaria/easyvoice/CharactersData.kt \
         --gate tools/verify/chars/expected.txt
+
+With --check it writes nothing: it regenerates the table and compares it with what
+is committed, so tools/check-all.sh can fail on a table that has drifted from the
+UCD. The gate file is written only by a real run, because it is the record a
+reviewer reads, not a build product.
 """
-import argparse, os
+import argparse, os, sys
 
 SCRIPTS = ["Devanagari", "Bengali", "Gurmukhi", "Gujarati", "Oriya", "Tamil", "Telugu",
            "Kannada", "Malayalam", "Sinhala", "Arabic", "Hebrew", "Thai", "Lao",
@@ -99,8 +104,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ucd", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--gate", required=True)
+    ap.add_argument("--gate")
+    ap.add_argument("--check", action="store_true",
+                    help="regenerate and compare with --out; write nothing")
     a = ap.parse_args()
+    if not a.check and not a.gate:
+        ap.error("--gate is required unless --check is given")
 
     scripts = ranges(os.path.join(a.ucd, "Scripts.txt"))
     scx = ranges(os.path.join(a.ucd, "ScriptExtensions.txt"))
@@ -201,7 +210,14 @@ def main():
         return out
     }
 }"""]
-    open(a.out, "w", encoding="utf-8").write("\n".join(w) + "\n")
+    text = "\n".join(w) + "\n"
+    if a.check:
+        have = open(a.out, encoding="utf-8").read() if os.path.exists(a.out) else ""
+        if have != text:
+            sys.exit("%s is out of date; re-run tools/unicode/gen_chars.py without --check" % a.out)
+        print("%s matches the UCD" % a.out)
+        return
+    open(a.out, "w", encoding="utf-8").write(text)
 
     # The gate's copy: the name of every character, so a failure names it. Test
     # data, checked in, never in the APK.

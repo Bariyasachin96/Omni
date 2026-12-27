@@ -242,7 +242,22 @@ def main():
     open(a.out, "w", encoding="utf-8").write(text)
     print("wrote %s: %d families, %d rows, %d bytes" % (a.out, len(famlist), len(rows), len(text)))
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    with open(os.path.join(root, "tools/verify/family/overrides.txt"), "w", encoding="utf-8") as ov:
+    # THE RECORD OF THE DELIBERATE DEPARTURES GOES WHERE THE GATE THAT MEASURES THEM
+    # LIVES. It used to be written to tools/verify/family/, a directory that has never
+    # existed on this branch (the harness that would have held it was written, cited by
+    # Families.kt, and never landed), so this write was the last thing the generator did
+    # and it crashed after the table was already on disk. familyselect is the landed
+    # gate for this table; the record sits beside it.
+    #
+    # THE FOUR INPUT DUMPS THIS SCRIPT NEEDS HAVE NO PRODUCER IN THIS TREE. --families
+    # and --gates want fam.txt and gate_<family>.txt for the 18 gate sweeps, which is
+    # what tools/verify/family produced; scriptfamily sweeps the same two questions but
+    # writes one a.txt/b.txt pair per language set and overwrites it, so it cannot feed
+    # this script as it stands. Until a harness emits those dumps, FamiliesData.kt
+    # cannot be regenerated from the tree -- and scriptfamily is what holds it honest.
+    out_dir = os.path.join(root, "tools/verify/familyselect")
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, "overrides.txt"), "w", encoding="utf-8") as ov:
         ov.write("# code points where we answer differently from a.java on purpose, with the reason\n")
         for cp in sorted(digits):
             ov.write("%04X;digit: a digit is not a language marker in any script\n" % cp)

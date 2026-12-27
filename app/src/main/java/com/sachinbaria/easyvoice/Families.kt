@@ -10,11 +10,12 @@ package com.sachinbaria.easyvoice
 // AutoTTS's a.java, and a copy has to be trusted.
 //
 // It is no longer a copy. FamiliesData holds a.java's own answer for every code
-// point, swept by tools/verify/family, plus the gate: whether the code point
+// point, swept by tools/verify/scriptfamily, plus the gate: whether the code point
 // answers at all depends on which script families are enabled. What is left in
 // code is the choice - is the gate open, and which enabled member of the family
 // wins - and the gate comparison is byte-identical to a.java over every code
-// point for every language set in that harness.
+// point for every language set in that harness. tools/verify/familyselect is the
+// second shape, the okIso3 selection with nothing enabled.
 //
 // This is identification, not pronunciation: it says which voice the text is
 // written in. Nothing here rewrites a character.

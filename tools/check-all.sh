@@ -34,6 +34,7 @@ step "kotlin imports selftest" python3 tools/check/ktimports.py --selftest
 step "xml resources"           python3 tools/check/xmlcheck.py
 step "invariants"              bash    tools/check/invariants.sh
 step "unicode tables current"  python3 tools/unicode/gen_tables.py --check
+step "unicode character table current" python3 tools/unicode/gen_chars.py --ucd tools/unicode/ucd --out app/src/main/java/com/sachinbaria/easyvoice/CharactersData.kt --check
 step "c++ syntax"              bash    tools/check/cpp-syntax.sh
 step "native PGO profile fresh" bash   tools/check/pgo-fresh.sh
 step "minSdk API usage"        bash    tools/check/minsdk-api.sh
