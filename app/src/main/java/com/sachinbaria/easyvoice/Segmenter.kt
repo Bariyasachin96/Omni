@@ -61,7 +61,7 @@ internal object Segmenter {
 
     fun isDecimalDigit(cp: Int): Boolean = digitValue(cp) >= 0
     fun isCurrencySymbol(cp: Int): Boolean =
-        (cp in 0x20A0..0x20CF) || UnicodeData.inRanges(UnicodeData.currency, cp)
+        DecisionSets.currencyBlock(cp) || UnicodeData.inRanges(UnicodeData.currency, cp)
     // The table was generated from this test; CODE_NOTES, "Unicode: the platform classes".
     fun isJavaWhitespace(cp: Int): Boolean = Character.isWhitespace(cp)
     // Ours, not the platform's: they disagree on 660 characters (CODE_NOTES, "Unicode: the platform classes").
@@ -75,9 +75,7 @@ internal object Segmenter {
     }
 
     fun isLatinBufferCp(cp: Int): Boolean =
-        cp <= 0x024F || (cp in 0x1E00..0x1EFF) || (cp in 0x2000..0x206F) ||
-        (cp in 0x20A0..0x20CF) || (cp in 0x2C60..0x2C7F) || (cp in 0xA720..0xA7FF) ||
-        UnicodeData.inRanges(UnicodeData.latin, cp)
+        DecisionSets.latinBuffer(cp) || UnicodeData.inRanges(UnicodeData.latin, cp)
 
     fun isAsciiPunct(cp: Int): Boolean =
         (cp in 0x21..0x2F) || (cp in 0x3A..0x40) || cp == 0x5B || (cp in 0x5D..0x60) || (cp in 0x7B..0x7E)
@@ -112,7 +110,7 @@ internal object Segmenter {
     // every script's punctuation; these two keep the rest where the core had it.
     fun isPunctRun(cp: Int): Boolean =
         cp != 0x5C &&
-            (isPunctOrSpace(cp) || isAsciiPunct(cp) || isPosixSpace(cp) || (cp in 0x2000..0x206F))
+            (isPunctOrSpace(cp) || isAsciiPunct(cp) || isPosixSpace(cp) || DecisionSets.punctBlock(cp))
     fun isJavaSpace(cp: Int): Boolean = isJavaWhitespace(cp)
     fun isEmojiRunChar(cp: Int): Boolean = isEmoji(cp) || cp == 0x200D
     // AutoTTS counts three symbols as part of a number though Unicode calls them

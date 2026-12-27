@@ -60,7 +60,7 @@ echo "1/2  compiling the port's window (kotlinc)"
     "$APP/UnicodeData.kt" \
     "$SPANS" \
     "$APP/MixChunker.kt" \
-    "$APP/Segmenter.kt" \
+    "$APP/Segmenter.kt" "$APP/DecisionSets.kt" \
     "$APP/SegmenterRules.kt" \
     "$APP/SmartNumberKeywords.kt" \
     "$APP/FancyFold.kt" \

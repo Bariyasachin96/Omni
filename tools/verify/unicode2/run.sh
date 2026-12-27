@@ -74,7 +74,7 @@ echo "1/4  the reference: the JDK on this machine, $JDKV"
 
 # THE SUBJECT IS THE APP'S OWN KOTLIN, copied so a negative can break a copy and never the tree.
 APP="$ROOT/app/src/main/java/com/sachinbaria/easyvoice"
-for f in UnicodeData.kt UnicodeTables.kt Segmenter.kt SegmenterRules.kt SmartNumberKeywords.kt; do
+for f in UnicodeData.kt UnicodeTables.kt Segmenter.kt DecisionSets.kt SegmenterRules.kt SmartNumberKeywords.kt; do
   cp "$APP/$f" "$WORK/src/$f"
 done
 cp "$HERE/kotlin/Dump.kt" "$WORK/src/Dump.kt"

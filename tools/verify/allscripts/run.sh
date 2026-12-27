@@ -153,7 +153,7 @@ echo "2/4  the port and the reference half (kotlinc): Probe.kt, Check.kt, and th
 "$KOTLINC" -jvm-target 17 -cp "$COLL" -include-runtime -d "$WORK/allscripts.jar" \
     "$ROOT/tools/verify/androidstub/SuppressLint.kt" \
     "$HERE/shim/android/os/Build.kt" \
-    "$APP/UnicodeTables.kt" "$APP/UnicodeData.kt" "$APP/MixChunker.kt" "$APP/Segmenter.kt" \
+    "$APP/UnicodeTables.kt" "$APP/UnicodeData.kt" "$APP/MixChunker.kt" "$APP/Segmenter.kt" "$APP/DecisionSets.kt" \
     "$APP/SegmenterRules.kt" "$APP/SmartNumberKeywords.kt" "$APP/FancyFold.kt" "$APP/Families.kt" \
     "$APP/FamiliesData.kt" "$APP/Characters.kt" "$APP/CharactersData.kt" "$FIXED" "$APP/Spans.kt" \
     "$APP/HintTables.kt" "$APP/Cld2Bridge.kt" "$APP/ScriptHints.kt" "$APP/Detectors.kt" "$APP/Wtf8.kt" \

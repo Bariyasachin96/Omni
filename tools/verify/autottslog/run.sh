@@ -114,7 +114,7 @@ echo "2/3  the port (kotlinc)"
 # "what the app's declarations look like" is better than two that can drift apart.
 "$KOTLINC" -jdk-home "$JH" -include-runtime -d "$WORK/port.jar" \
     "$ROOT/tools/verify/androidstub/SuppressLint.kt" \
-    "$APP/UnicodeTables.kt" "$APP/UnicodeData.kt" "$APP/MixChunker.kt" "$APP/Segmenter.kt" "$APP/SegmenterRules.kt" \
+    "$APP/UnicodeTables.kt" "$APP/UnicodeData.kt" "$APP/MixChunker.kt" "$APP/Segmenter.kt" "$APP/DecisionSets.kt" "$APP/SegmenterRules.kt" \
     "$APP/SmartNumberKeywords.kt" "$APP/FancyFold.kt" "$APP/Families.kt" "$APP/FamiliesData.kt" \
     "$APP/Characters.kt" "$APP/CharactersData.kt" "$APP/FixedSlots.kt" "$APP/Spans.kt" \
     "$APP/HintTables.kt" "$APP/Cld2Bridge.kt" "$APP/ScriptHints.kt" "$APP/Detectors.kt" \

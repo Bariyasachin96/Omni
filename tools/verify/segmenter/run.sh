@@ -59,7 +59,7 @@ echo "3/4  building our segmenter (kotlinc), from the app's own sources"
 # THE SOURCES ARE COPIED FIRST, so an EV_NEG can break one of them without touching the tree.
 APP="$ROOT/app/src/main/java/com/sachinbaria/easyvoice"
 mkdir -p "$WORK/src"
-for f in UnicodeTables UnicodeData Spans MixChunker Segmenter SegmenterRules SmartNumberKeywords \
+for f in UnicodeTables UnicodeData Spans MixChunker Segmenter DecisionSets SegmenterRules SmartNumberKeywords \
          FancyFold Families FamiliesData Characters FixedSlots HintTables Cld2Bridge ScriptHints \
          Detectors Wtf8 SpanNamer SharedTables SharedSentences WindowedDetector Detection \
          FamilySelection EngineSettings CharactersData; do

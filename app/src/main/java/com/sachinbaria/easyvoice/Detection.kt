@@ -26,7 +26,8 @@ internal object Detection {
         var i = start
         while (i < end) {
             val unit = units[i].code
-            if (!Segmenter.isJavaWhitespace(unit) && !Segmenter.isDecimalDigit(unit) && !isLatinPunctuation(unit)) {
+            if (!Segmenter.isJavaWhitespace(unit) && !Segmenter.isDecimalDigit(unit) &&
+                !DecisionSets.firstValidSkip(unit)) {
                 if (unit in 0xD800..0xDBFF && i + 1 < end) {
                     val low = units[i + 1].code
                     if (low in 0xDC00..0xDFFF) return 0x10000 + ((unit - 0xD800) shl 10) + (low - 0xDC00)
@@ -38,8 +39,9 @@ internal object Detection {
         return -1
     }
 
-    // ASCII punctuation with the backslash: AutoTTS's own set, which includes
-    // backslash here although the segmenter's cpIsAsciiPunct excludes it.
-    private fun isLatinPunctuation(cp: Int): Boolean =
-        (cp in 33..47) || (cp in 58..64) || (cp in 91..96) || (cp in 123..126)
+    // The third test is a DECIDED SET and lives in DecisionSets with its reason: 32
+    // code points, printable ASCII that is neither a letter nor a digit, which
+    // includes the backslash although the segmenter's isAsciiPunct excludes it. It is
+    // not the UCD's punctuation category - 9 of the 32 are symbols - so it cannot be
+    // derived from the UCD, and it is not written as ranges here either.
 }

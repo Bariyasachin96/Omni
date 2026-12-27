@@ -64,7 +64,7 @@ for f in Scripts.txt ScriptExtensions.txt DerivedGeneralCategory.txt UnicodeData
 done
 for f in "$ROOT/tools/unicode/cldr/scriptMetadata.txt" "$ROOT/tools/unicode/cldr/likelySubtags-scripts.txt" \
          "$AUTOTTS" "$APP/UnicodeData.kt" "$APP/UnicodeTables.kt" "$APP/FancyFold.kt" "$APP/Spans.kt" \
-         "$APP/Segmenter.kt" "$APP/SegmenterRules.kt" "$APP/SmartNumberKeywords.kt" \
+         "$APP/Segmenter.kt" "$APP/DecisionSets.kt" "$APP/SegmenterRules.kt" "$APP/SmartNumberKeywords.kt" \
          "$APP/Families.kt" "$APP/FamiliesData.kt" "$HERE/Dump.kt" "$HERE/reference.py"; do
   [ -f "$f" ] || missing="$missing $f"
 done
@@ -112,7 +112,7 @@ UCDVER=$(head -1 "$UCD/Scripts.txt" | sed -e 's/^# *//' -e 's/^Scripts-//' -e 's
 # the copy, so the negative is the same compile of the same sources with one value
 # moved -- never a second implementation written to fail.
 SRC="$APP"
-NEG_FILES="UnicodeData.kt UnicodeTables.kt FancyFold.kt Spans.kt Families.kt FamiliesData.kt Segmenter.kt SegmenterRules.kt SmartNumberKeywords.kt"
+NEG_FILES="UnicodeData.kt UnicodeTables.kt FancyFold.kt Spans.kt Families.kt FamiliesData.kt Segmenter.kt DecisionSets.kt SegmenterRules.kt SmartNumberKeywords.kt"
 if [ -n "${EV_NEG:-}" ]; then
   for f in $NEG_FILES; do cp "$APP/$f" "$WORK/src/"; done
   SRC="$WORK/src"
@@ -149,7 +149,7 @@ export JAVA_HOME="$JH"
 echo "1/4  the Kotlin side: Dump.kt against the app's own sources (kotlinc)"
 "$KOTLINC" -Werror -nowarn -include-runtime -d "$WORK/unicode.jar" \
     "$SRC/UnicodeData.kt" "$SRC/UnicodeTables.kt" "$SRC/FancyFold.kt" "$SRC/Spans.kt" \
-    "$SRC/Families.kt" "$SRC/FamiliesData.kt" "$SRC/Segmenter.kt" "$SRC/SegmenterRules.kt" \
+    "$SRC/Families.kt" "$SRC/FamiliesData.kt" "$SRC/Segmenter.kt" "$SRC/DecisionSets.kt" "$SRC/SegmenterRules.kt" \
     "$SRC/SmartNumberKeywords.kt" "$HERE/Dump.kt" > "$WORK/kotlinc.log" 2>&1 \
   || { cat "$WORK/kotlinc.log"; exit 1; }
 grep -vE "^(warning:|Picked up)" "$WORK/kotlinc.log" || true

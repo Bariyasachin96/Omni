@@ -4577,3 +4577,33 @@ THE SELFTEST COMMITTED TO THE BRANCH IT WAS TESTING, 2026-12-26 - AND WHAT STOPS
   matters, because the exclusion alone is a fact about tar rather than a check.
 - THE HISTORY IS NOT REWRITTEN. A pushed tip is never rewritten here, and the content was right, so the log keeps one
   commit with a message that says nothing and this note says what it is.
+
+## THE DECIDED CHARACTER SETS: A RANGE THAT LOOKS LIKE A CATEGORY (2026-12-27)
+
+The owner's instruction is that every character is identified by the table and every range test in the code is
+replaced by it. The UCD cannot do that on its own, and that was measured rather than assumed. Four sets were
+still written as ranges in the Kotlin, and each one is a DECISION the UCD's categories do not contain:
+
+- **firstValidCodePoint's skip set**, 32 code points: printable ASCII that is neither a letter nor a digit. It
+  looks like the UCD's P* category and is not: 9 of the 32 are SYMBOLS - `$` (Sc), `+ < = > |` (Sm), `` ^ ` ~ ``
+  (Sk). Swapping it for the category would have moved 9 characters.
+- **isCurrencySymbol's block**, U+20A0-20CF. The UCD's currency table does not cover it: 11 of its code points
+  are unassigned and carry no Sc, so the block is not the table and the table is not the block.
+- **isLatinBufferCp's buffer**, six ranges. It differs from Script=Latin at 1,264 code points - every C0/C1
+  control, plus the punctuation and currency blocks it deliberately sweeps in. FAMILY_DECISIONS #4 already
+  called this a chunker rule rather than a table swap; the count agrees.
+- **isPunctRun's U+2000-206F**, kept in a punctuation run although it also holds format characters and
+  unassigned code points.
+
+**What was done, and what it is not.** This is NOT "replacing a range with the UCD". It is promoting each
+decided set to a generated table, `DecisionSets.kt`, produced by `tools/unicode/gen_decisions.py` from a list
+that carries the reason beside every set. The code asks the table and the table says why; the reasons are data
+rather than a paragraph in a document, and `gen_decisions.py --check` (a step in `check-all.sh`) refuses to let
+any of them drift. No answer moves, and that is proved rather than argued: the old expression and the generated
+ranges were evaluated against each other over all 1,112,064 code points, 0 differ on each of the four, and
+`tools/verify/unicode`, `portreplay` and `segmenter` are unchanged on the same commit.
+
+**The trap for the next reader.** These sets are the reason a range test in this app is not automatically a
+defect. A range that restates a UCD category is; a range that encodes a decision is a decision that belongs in
+the generator with its reason. Before deleting one as redundant, check which it is - the four above are all the
+second kind, and three of them would change behaviour if replaced by the category that looks equivalent.
