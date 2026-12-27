@@ -3,6 +3,7 @@ package com.sachinbaria.easyvoice
 import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
+import okio.ByteString.Companion.toByteString
 
 // ==========================================================================
 //  A VOICE'S FILES ARE VERIFIED AS THEY ARE PROMOTED, AND ONLY THEN NAMED
@@ -73,7 +74,12 @@ object VoiceStaging {
             return "size " + got + " of " + size
         }
         if (hash.isNotEmpty()) {
-            val actual = digest.digest().joinToString("") { String.format("%02x", it) }
+            // OKIO WRITES THE HEX, NOT US (2026-12-27). PiperVoices.hexDigest has done it this way since 2026-12-11,
+            // for the same reason and with the same result: one call instead of a per-byte String.format, and the
+            // digits are ASCII whatever the phone's locale says. "%02x" localizes its digits, so on a phone whose
+            // locale writes Arabic-Indic or Devanagari numerals the old line produced a hash that could not equal the
+            // published one and every download was thrown away as "hash".
+            val actual = digest.digest().toByteString().hex()
             if (!actual.equals(hash, ignoreCase = true)) {
                 part.delete()
                 return "hash"
