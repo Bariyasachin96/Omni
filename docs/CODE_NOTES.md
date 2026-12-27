@@ -3101,6 +3101,24 @@ FORTY-FIRST SLICE (2026-12-26): the header of `EvActivity.kt`, 51 comment lines 
   looks to lint like an activity the manifest forgot, and abstract is the language's way of saying "only the
   subclasses are started".
 
+SERVICE SLICE Y (2026-12-28): EasyVoiceTtsService.kt, which voice the client is left on. 3 comment blocks, 13 comment
+lines out, 5 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the three
+small decisions between the marshal and the *Default branch. All three were already recorded elsewhere, so this entry is
+a map: what stays on the line, and which entry owns the reasoning.
+
+- THE CLIENT'S NAMED VOICE IS NOT THIS LOAD'S TO KEEP. `namedBy` says whose named voice the client is on - 0 the
+  engine's own default for its language (or nothing loaded yet), 1 a language's MAIN setup asked for it, 2 an app's voice
+  or its Test did - and an app's load puts back the engine's default over any named voice, while the main setup puts its
+  own voice back. The field, the trap ("a *Default request whose locale matches the current voice does nothing at all",
+  so the named one stayed for whoever came next) and the owner's per-app reason are in the entry above, "`namedBy` is
+  whose named voice the client is on".
+- A NAMED VOICE IN THE SAME LANGUAGE IS READ AFTER ALL, and in another language it stays unread: the comparison needs the
+  name only when the language matches. That is the FIFTIETH SLICE's rule ("the name is fetched later, exactly as before,
+  if the variant this engine stores for the locale turns out to be a named voice").
+- A NAME FROM THE SCAN IS RE-CHECKED BEFORE IT IS USED, because a name from a previous process may be gone (engine
+  updated, voice deleted), and a missing one falls through to setLanguage rather than being guessed at or ranked. That is
+  recorded in SERVICE SLICE T.
+
 FORTY-SECOND SLICE (2026-12-26): the header of `PiperText.kt`, 43 comment lines out, 25 in, no code line touched.
 - THE TEXT A PIPER VOICE IS HANDED, BEFORE eSPEAK NG SEES IT (owner, 2026-12-22: "Hindi aur English theek se bole",
   then "wherever a library or component already does the job, use it instead of hand-written code"). A Piper voice

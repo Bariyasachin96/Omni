@@ -1684,18 +1684,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 }
             }
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " variant " + effectiveVariant }
-            // The client is on a named voice that is not this load's to keep: an
-            // app's (for anyone), or any named voice (for an app's own load). The
-            // engine's default voice for the language is then loaded even when the
-            // language already matches (namedBy).
+            // The client is on a named voice that is not this load's to keep (namedBy); the engine's default for the
+            // language is loaded even when the language already matches (CODE_NOTES: namedBy, SERVICE SLICE Y).
             val otherNamedVoice = wrapper.namedBy == 2 || (exact && wrapper.namedBy != 0)
             if (nameOwed && effectiveVariant != "*Default" &&
                 (effectiveVariant.isEmpty() || !languageDiffersFromParams(locale, paramsLocale!!))) {
-                // A named voice in the SAME language is wanted after all: the
-                // comparison needs the name, so read the voice exactly as the old
-                // path did (the "Do nothing!" test it carried cannot fire for a
-                // *Default request). In another language the name cannot match,
-                // so it stays unread and setVoice decides below.
+                // A named voice in the SAME language is wanted after all, so the name has to be read; in another language
+                // it stays unread and setVoice decides below (CODE_NOTES: FIFTIETH SLICE).
                 nameOwed = false
                 val curVoice = wrapper.voiceNow()
                 if (curVoice != null) { curLocale = curVoice.locale; curVoiceName = curVoice.name }
@@ -1705,10 +1700,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // language is what a stale client looks like, so setLanguage is the ask; why not setVoice, and the recorded
                 // default name: CODE_NOTES, SERVICE SLICE T.
                 val recordedDefault = EngineFinder.knownDefaultVoice(wrapper.rawPkg, locale)
-                // Re-checked against the voices the scan recorded for this engine before it is used: a name
-                // from a previous process may be gone (engine updated, voice deleted). A name that is not
-                // there is not guessed at and nothing is ranked - it falls through to setLanguage, which is
-                // the documented way to ask.
+                // Re-checked against the voices the scan recorded before use: a name from a previous process may be gone.
                 val recordedVoice = if (recordedDefault != null) EngineFinder.knownVoice(wrapper.rawPkg, recordedDefault) else null
                 var choseByItsOwnName = false
                 if (recordedVoice != null) {
