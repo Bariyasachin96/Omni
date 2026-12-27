@@ -3070,6 +3070,17 @@ FORTIETH SLICE (2026-12-26): the header of `AudioFocus.kt`, 55 comment lines out
   object gives it, and the legacy one (Android 7) arrives on a binder thread, so onFocusChange moves every event to
   the main looper itself - where both sounds live (a MediaPlayer, and a Compose screen's state).
 
+SERVICE SLICE Z (2026-12-28): EasyVoiceTtsService.kt, why the current voice is read through voiceNow(). 1 comment block,
+7 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+the second reason loadVoiceImpl does not read `wrapper.tts!!.voice` at this point.
+
+- `voiceNow()`, NOT `wrapper.tts!!.voice`. The marshal reason is recorded in the entry above, "Its replacement is not the
+  same read": getVoice() marshals getVoices(), about 470 voices on Google TTS, on the load path right after setLanguage
+  that the 2026-12-17 commit cleared of exactly that marshal. The second reason is a defect the `!!` carried: state == 2
+  does NOT guarantee a non-null client, because restoreEngine shuts the old one down and constructs a replacement without
+  clearing state, and both init listeners assign cell[0], which is null on AOSP's inline-ERROR dispatch. voiceNow() reads
+  the field the way the rest of the file does and answers null instead of throwing.
+
 FORTY-FIRST SLICE (2026-12-26): the header of `EvActivity.kt`, 51 comment lines out, 21 in, no code line touched.
 - EVERY Compose screen extends this, so the window behaves the SAME on every Android the app installs on. targetSdk
   is 37, and from Android 15 (API 35) the system draws every app edge to edge whether it is asked to or not, and

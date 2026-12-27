@@ -1647,13 +1647,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // compared through localeMatchesParams; curLocale is not read
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " last " + paramsLocale!!.joinToString("_") + " (from the client's params)" }
             } else if (wrapper.voiceName.isNotEmpty()) {
-                // voiceNow(), not `wrapper.tts!!.voice` -- see the field for why that
-                // read is a full voice-set marshal and how this mirrors it exactly.
-                // (It also fixes a second defect: `!!` on a client that state == 2
-                // does NOT guarantee is non-null, because restoreEngine shuts the old
-                // one down and constructs a replacement without clearing state, and
-                // both init listeners assign cell[0], which is null on AOSP's
-                // inline-ERROR dispatch.)
+                // voiceNow(), not `wrapper.tts!!.voice`: that read marshals the engine's whole voice set, and `!!` is not
+                // safe on a client at state 2, which restoreEngine can leave behind (CODE_NOTES: SERVICE SLICE Z).
                 val curVoice = wrapper.voiceNow()
                 if (curVoice != null) {
                     curLocale = curVoice.locale
