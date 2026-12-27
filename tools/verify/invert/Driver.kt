@@ -136,14 +136,11 @@ class Svc {
         var loadVoices: MutableSet<Voice>? = null
         var loadVoicesRead = false
         @Volatile var voicesSeen: Boolean = false
-        // A CLIENT HAS BEEN BUILT SINCE THE RELEASE (2026-12-24): the release's own answer, and the only thing
-        // that may refuse the next rebuild. See releasedEngineRefusesRebuild.
-        @Volatile var newClientAfterRelease: Boolean = false
-        // THE ENGINE'S LAST ANSWER (2026-12-24, the owner's 1227 log): the app's field, in the fake, because the
-        // lifted refusal reads it. "Answering" is a voice list or a setLanguage SUCCESS, never a connection.
-        @Volatile var answered: Boolean = false
-        // THE FAILED EPISODE (2026-12-24): the app's fields, in the fake, because the lifted release and the lifted
-        // refusal read them. FAILED_BUILDS_MAX is the app's companion constant, restated below.
+        // `newClientAfterRelease` AND `answered` ARE GONE FROM THIS FAKE (2026-12-27), with the app's fields: the
+        // lifted refusal that read them was deleted, and the app records the engine's answer where it happens
+        // instead of on the wrapper. Nothing lifted reads either name now.
+        // THE FAILED EPISODE (2026-12-24): the app's fields, in the fake, because the lifted release reads them.
+        // FAILED_BUILDS_MAX is the app's companion constant, restated below.
         @Volatile var failedBuilds: Int = 0
         @Volatile var releaseWanted: Boolean = false
         @Volatile var wedged: Boolean = false

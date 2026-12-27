@@ -1817,7 +1817,8 @@ fi
 # scan's lists. What those lists are for is elsewhere and is allowed - which voice NAME to try (loadVoiceImpl,
 # loadVoiceDedicated), which engine a language was set up on (LangStore.engineFor), the language list and every
 # screen - because each of those ends in a call the engine itself answers. The engine's own two proofs are a voice
-# list and a setLanguage SUCCESS, and EngineWrapper.answered is where they are recorded; since 2026-12-27 nothing
+# list and a setLanguage SUCCESS. (EngineWrapper.answered, which recorded them, was deleted on 2026-12-27 with its
+# only reader; the decisions act on the answer itself.) Since 2026-12-27 nothing
 # in this file READS that field (its one reader was the guard deleted that day), so the decisions above act on the
 # answers directly rather than on the record.
 fail60=$(python3 - <<'EOF'

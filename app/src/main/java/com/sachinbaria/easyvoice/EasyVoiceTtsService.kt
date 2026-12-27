@@ -902,12 +902,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //                 onStart), and NOT cleared by forgetClientState: the question is about the engine INSTANCE
         //                 the release let go of, and a new client on that instance does not change what the engine
         //                 last answered.
-        // NOBODY IN THIS FILE READS `answered` ANY MORE (2026-12-27): its one reader was
-        // releasedEngineRefusesRebuild, which is gone. It is kept because the proofs read it
-        // (tools/verify/restore, tools/verify/invert) and because invariant #60's reasoning names it, and it is
-        // still the right record of the engine's own two proofs. Deleting it means editing those proofs' stubs in
-        // the same change; that is a follow-up, and until then this field is a record with no reader here.
-        @Volatile var answered: Boolean = false
+        // `answered` IS GONE (2026-12-27). It recorded the engine's own two proofs - a voice list, or a setLanguage
+        // SUCCESS - and it was written at seven places and read at none: its only reader was
+        // releasedEngineRefusesRebuild, deleted the same day. What it was for is answered where it happens: each
+        // decision below reads the engine's answer at the moment it arrives and acts on that value, rather than on
+        // a field recording that some answer once came back. Nothing here is left to record.
         // THE REFUSAL CACHE. Describes this client, so forgetClientState clears it;
         // a load of the same language ends it (loadSucceeded). Set by
         // setLanguageFailed. See docs/CODE_NOTES.md.
@@ -1373,15 +1372,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     private fun clientListsNoVoices(wrapper: EngineWrapper): Boolean {
         if (wrapper.voicesSeen) return false
-        // BOTH SIDES (2026-12-24): the tracing's read and answer line, and the liveness rule's record of whether the
-        // engine ANSWERED. Taking either alone would be a silent revert of the other - the tracing without
-        // EngineWrapper.answered is the pre-fix app with new log lines, and the liveness rule without the read is
-        // a rule with nothing to read.
+        // ONE READ, AND THE ANSWER IS THIS VALUE (2026-12-24, simplified 2026-12-27). A list with voices in it is
+        // an answer; a list that came back EMPTY is the engine saying "I have none", which is not one; a read that
+        // could not answer at all is neither, and returns false so nothing is concluded from it.
         val voicesRead = voicesOf(wrapper)
         val voices = voicesRead ?: return false
-        if (voices.isNotEmpty()) { wrapper.voicesSeen = true; wrapper.answered = true; return false }
-        // IT LISTED NOTHING: the opposite of an answer, and the same rule (EngineWrapper.answered).
-        wrapper.answered = false
+        if (voices.isNotEmpty()) { wrapper.voicesSeen = true; return false }
         return true
     }
     // THE EPISODE'S RESTORE, BOUGHT BY EVIDENCE (G2/G3, 2026-12-23). One place, because there are TWO shapes
@@ -1412,10 +1408,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun languageLoaded(wrapper: EngineWrapper, locale: java.util.Locale, appLoaded: Boolean) {
         wrapper.localeSet = true
         wrapper.loadSucceeded(locale)
-        // IT ANSWERED: setLanguage returned SUCCESS, which is one of the two proofs (EngineWrapper.answered). The
-        // list read below is the other, and the later of the two wins - a client that answers SUCCESS and lists
-        // NOTHING is the stale client, not an engine that answered.
-        wrapper.answered = true
+        // IT ANSWERED: setLanguage returned SUCCESS, which is one of the two proofs. The list read below is the
+        // other, and the later of the two wins - a client that answers SUCCESS and lists NOTHING is the stale
+        // client, not an engine that answered.
         wrapper.currentVoiceKnown = false
         wrapper.namedBy = 0
         wrapper.appLoaded = appLoaded
@@ -1481,10 +1476,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // load already asked, and this is that answer.
             val voices = voicesOf(wrapper)
             val forLang = voices?.count { v -> try { v.locale.cachedIso3Language() == locale.cachedIso3Language() } catch (_: Exception) { false } }
-            // THE ENGINE'S ANSWER, RECORDED WHERE IT IS READ (owner, 2026-12-24). This is the read that says whether
-            // the engine answered - a voice list - or refused: -2 or an empty list is COLD, and the restore guard
-            // asks exactly this (EngineWrapper.answered). A list that could not be read is neither.
-            wrapper.answered = voices != null && voices.isNotEmpty()
+            // THE ENGINE'S ANSWER (owner, 2026-12-24): a voice list is one, and -2 or an empty list is COLD. A list
+            // that could not be read is neither. The value is used below, where it decides what happens next.
             val engineSays = "isLanguageAvailable = " + available +
                 ", voices = " + (voices?.size?.toString() ?: "null (no connection)") +
                 (if (forLang != null) ", for this language = " + forLang else "")
@@ -1632,8 +1625,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // back from the engine refusing that name OR from an engine with no voices to load - the cold Google in that
         // very log. So the answer is read the way setLanguageFailed reads it: the voice list. One read, on a path
         // that has already failed, never per utterance - INVARIANT #32 names this function as one of the places
-        // allowed to ask. What it answers is recorded on the wrapper (EngineWrapper.answered), which is what the
-        // restore guard asks.
+        // allowed to ask. What it answers is the voice list below, and that value is used on the spot.
         val client = wrapper.tts
         val returned = result != null && result >= TextToSpeech.ERROR
         // THE LOAD'S ONE READ (see voicesOf): the first read of this load answers here
@@ -1641,7 +1633,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // marshals the list once instead of twice.
         val voices = voicesOf(wrapper)
         val answered = voices != null && voices.isNotEmpty()
-        wrapper.answered = answered
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setVoice(" + voice.name + ") = " + result +
             (if (returned) "; the engine refused this name" else "; no client answered") +
             "; engine says voices = " + (voices?.size?.toString() ?: "null (no connection)"))
@@ -1712,8 +1703,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         try {
             if (wrapper.tts !== client || wrapper.state != 2) return
             val voices = try { client.voices } catch (_: Exception) { null }
-            // THE ENGINE'S ANSWER, RECORDED (owner, 2026-12-24): a voice list is one, nothing back is not.
-            wrapper.answered = voices != null && voices.isNotEmpty()
             if (voices != null && isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {
                 // A SENTENCE THAT DID NOT SPEAK IS THE PLAINEST EVIDENCE OF A STALE CLIENT (owner, 2026-12-23: "whatever
                 // happens ... the client should restore again, meaning refresh again"; and his phone: "Hindi does not
@@ -5483,9 +5472,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             wrapper.failedBuilds = 0; wrapper.wedged = false
                             EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " spoke: it is not a wedged engine any more")
                         }
-                        // AND IT HAS ANSWERED: the plainest proof there is, and the restore guard's question. Not
-                        // gated on the utterance, for the same reason the reset above is not.
-                        wrapper.answered = true
                         if (id != expectedId) return
                         // No callback.start() here any more: see finishCallback.
                         // The engine has begun audio, so the whole of this chunk is
