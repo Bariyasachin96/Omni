@@ -568,26 +568,23 @@ class PiperSpeakTest {
     @Test
     fun t4e_aFileClientOnTheLateStopPathWithNoVoiceIsToldWhy() {
         awaitTheEngineScan()
-        // THE PREMISE, ASSERTED RATHER THAN ASSUMED (2026-12-27, run 52095998379). This test's name claims "with no
-        // voice of ours to speak it", and until now nothing established it: t4d points eng at the app's own voice
-        // and restores the list in its finally, and if that restore has not reached the store when THIS request is
-        // planned, the guard's weSynthesize is still true, the request is let through, the stop returns with nothing
-        // written, and the client is told nothing - which reads exactly like the app being silent. Seven of twelve
-        // levels failed on that window. So ask the store the question the guard asks, and fail naming the routing
-        // rather than with a client that waited and heard nothing.
-        // THE RESTORE ABOVE IS SYNCHRONOUS IN MEMORY AND ASYNCHRONOUS IN EFFECT (2026-12-27, run 52099680415). The
-        // test before this one points eng at the app's own voice and puts it back in its finally, but the rebuild
-        // that LangStore.persistLanguages schedules is asynchronous and OVERWRITES the list - t4c's own comment
-        // records the same race against run#78. t4c and t4d wait for the app's record of a rebuild; this test did
-        // not, so whether it saw the restored routing depended on timing, which is why the failing levels moved
-        // between run #86 and #87 with no platform boundary to explain it. Bounded and non-fatal, exactly as there.
-        val rebuildsBefore = rebuildsLogged()
-        awaitRebuildAfter(rebuildsBefore)
-        val routedTo = LangStore.engineFor("eng", EasyVoiceTtsService.modeInt)
-        assertTrue("eng routes to '" + routedTo + "' at mode " + EasyVoiceTtsService.modeInt + ": this test's " +
-            "premise is that no voice of ours speaks this utterance, so it cannot ask its question while the " +
-            "routing still points at one (or at a refusal)",
-            routedTo.isNotEmpty() && routedTo != "Disable" && !InAppVoices.isInApp(routedTo))
+        // THE FIRST UTTERANCE MUST BE ONE THE APP CAN SPEAK (2026-12-27, matrix #88, read from the run's own
+        // artifacts). This test's mechanism is to STOP an utterance and then ask again, and a language the app
+        // refuses never starts - so with eng unserved, which this test's premise demands, there was nothing to stop.
+        // The helper returned at its precondition and the client's silence was then reported as the app's. The
+        // artifacts say it in one line each way: on api33 the playback request was stopped 2 ms after it arrived and
+        // the file request followed 13 ms later; on api24 the first request reached the app at +30.0 s, exactly when
+        // the latch expired, so the stop was never issued and the second request was never sent at all. Twelve
+        // levels: the note that says so was present on all seven reds and absent on all five greens.
+        //
+        // SO THE TEST MAKES BOTH STATES ITSELF, in this order: eng pointed at the app's own voice, so the utterance
+        // starts and the stop is real; the stop; then eng put BACK to an engine we do not serve, before the file
+        // request. The premise assertion did not go away - it moved to the moment it is about, which is the request
+        // that must be refused. Where it sat before, it was true of a state the request was never made in.
+        installVoice()
+        val restore = pointEngAtTheAppVoice()
+        assertTrue("the app's own voice could not be pointed at eng, so this test cannot start the utterance it " +
+            "means to stop", restore != null)
         val file = clientFile()
         if (file.exists()) file.delete()
         var run = ClientRun()
@@ -598,9 +595,27 @@ class PiperSpeakTest {
             assertTrue("a client could not initialise the app (" + status + "), so the late-stop path was never asked",
                 ready.await(60, TimeUnit.SECONDS) && status == TextToSpeech.SUCCESS)
             tts.setLanguage(Locale.US)
-            run = lateStopThenFile(tts, file, SHORT, SHORT, 180)
+            run = lateStopThenFile(tts, file, SHORT, SHORT, 180) {
+                // THE PREMISE, ASSERTED AT THE MOMENT IT APPLIES (2026-12-27). eng was pointed at our own voice so
+                // the utterance could start; it is put back here, before the file request, and the store is asked
+                // the question the guard asks. If the restore has not reached the app when the request is planned,
+                // the guard's weSynthesize is still true and the request would be SERVED - a different test, whose
+                // answer would mean nothing here. So this fails naming the routing rather than reading a green.
+                val rebuildsBefore = rebuildsLogged()
+                restore?.invoke()
+                awaitRebuildAfter(rebuildsBefore)
+                val routedTo = LangStore.engineFor("eng", EasyVoiceTtsService.modeInt)
+                assertTrue("eng routes to '" + routedTo + "' at mode " + EasyVoiceTtsService.modeInt + ": this " +
+                    "test's premise is that no voice of ours speaks the file client's request, so it cannot ask " +
+                    "its question while the routing still points at one (or at a refusal)",
+                    routedTo.isNotEmpty() && routedTo != "Disable" && !InAppVoices.isInApp(routedTo))
+            }
         } finally {
             try { tts.shutdown() } catch (_: Throwable) {}
+            // IDEMPOTENT, AND THE between STEP ABOVE HAS USUALLY DONE IT ALREADY: restore is a plain closure over the
+            // saved rows, so a second call writes the same values back. It is here for the failure paths that never
+            // reach the between step, which must not leave eng pointed at our voice for the next test.
+            restore?.invoke()
         }
         results.put("late_stop_novoice_error", run.errorCode?.let { "onError " + it } ?: if (run.done) "none" else "no callback")
         note("a file client on the late-stop path, no in-app voice for it: onStart=" + run.started + ", done=" +
@@ -1053,7 +1068,15 @@ class PiperSpeakTest {
     // stopsAtLastEnd only when the client did not stop it), so the next utterance on the same client begins with
     // stoppedBeforeStart true. ONE client, no sleep, no second bind: binding a new client delivers the stop long
     // before the next utterance exists, the path is never entered, and the test would pass without asking anything.
-    private fun lateStopThenFile(tts: TextToSpeech, file: File, first: String, second: String, waitSeconds: Long): ClientRun {
+    // A PRECONDITION MAY WAIT AS LONG AS IT LIKES; AN ANSWER MAY NOT BE WAITED FOR LONGER THAN IT IS WORTH
+    // (2026-12-27). The wait for the FIRST utterance to start sets up the question and measures nothing about the
+    // app, so it is generous: api24 showed the app's own entry arriving at +30.0 s on a slow runner, and a bound
+    // that has to beat the platform's dispatch is a race with a stopwatch. The wait for the SECOND request's answer
+    // is the measurement and stays exactly where it was.
+    private val PRELUDE_SECONDS = 180L
+
+    private fun lateStopThenFile(tts: TextToSpeech, file: File, first: String, second: String, waitSeconds: Long,
+                                 between: (() -> Unit)? = null): ClientRun {
         val run = ClientRun()
         val firstId = "late-stop-before"
         val secondId = "late-stop-file"
@@ -1085,21 +1108,26 @@ class PiperSpeakTest {
         // THE STOP IS ISSUED ONLY ONCE THE UTTERANCE HAS BEGUN. A stop before onStart would still leave the gap the
         // guard reads, but it would also leave open whether the app had an utterance to stop at all, and this test is
         // about the guard rather than about the platform's dispatch.
-        if (!firstStarted.await(30, TimeUnit.SECONDS)) {
+        if (!firstStarted.await(PRELUDE_SECONDS, TimeUnit.SECONDS)) {
             // THE HELPER MUST NOT ANSWER FOR THE TEST IT COULD NOT RUN (2026-12-27, run 52101598635). Returning a
             // ClientRun here left errorCode null and started false, which is character for character what a client
             // the app never answered looks like - so the assertion that reports "the client was told null
             // (file=absent, onStart=false)" could not tell an app that stayed silent from a test that never asked.
-            // Seven levels red on that sentence, and the note below went only to the instrument log where nobody
-            // reads it. The note stays, and the failure now names the state it is in.
+            // Seven levels red on that sentence, and the note below goes to the logcat under PIPER-EMULATOR, where
+            // nobody was looking - it was grepped for in the instrument log first and read as absent on all twelve
+            // levels, reds included, which is exactly what the app being silent would have looked like. The note
+            // stays, and the failure now names the state it is in.
             note("the utterance this test stops never began, so no stop was issued and the late-stop path was not entered")
             org.junit.Assert.fail("the late-stop path was never entered: the utterance this test stops never " +
-                "began within 30 s, so no stop was issued and nothing has been asked about the client's silence. " +
-                "This is the test's own premise failing, not the app's answer.")
+                "began within " + PRELUDE_SECONDS + " s, so no stop was issued and nothing has been asked about " +
+                "the client's silence. This is the test's own premise failing, not the app's answer.")
             return run
         }
         tts.stop()
         firstEnded.await(waitSeconds, TimeUnit.SECONDS)
+        // THE CALLER'S STEP BETWEEN THE STOP AND THE QUESTION (2026-12-27): t4e changes the routing here, so the
+        // file request it then makes is for a language this app does not serve. t4d passes nothing.
+        between?.invoke()
         run.callAt = System.currentTimeMillis()
         if (tts.synthesizeToFile(second, android.os.Bundle(), file, secondId) != TextToSpeech.SUCCESS) {
             run.errorCode = -1001
