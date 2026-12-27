@@ -103,7 +103,7 @@ object HebrewNumbers {
     private val DIGIT_NAMES_F = listOf("אפס", "אחת", "שתיים", "שלוש", "ארבע", "חמש", "שש", "שבע", "שמונה", "תשע")
 
     private fun digitByDigit(digits: String, feminine: Boolean): String =
-        digits.filter { it.isDigit() }.map { d -> (if (feminine) DIGIT_NAMES_F else DIGIT_NAMES)[d - '0'] }.joinToString(" ")
+        digits.filter { it.isDigit() }.map { d -> (if (feminine) DIGIT_NAMES_F else DIGIT_NAMES)[d.digitToInt()] }.joinToString(" ")
 
     private val NUMBER = Regex("\\d+(?:[.,]\\d+)?")
 
