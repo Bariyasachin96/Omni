@@ -5110,6 +5110,28 @@ comment lines out, 44 in, no code line touched.
   every version with one call). Re-read on every resume, because the permission is granted or refused in a system
   dialog this screen does not see.
 
+SERVICE SLICE H (2026-12-28): EasyVoiceTtsService.kt, a chunk's own sliders and its utterance id. 2 comment blocks, 30
+comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+the values a chunk is spoken with, read for the chunk's own language, and the id it is spoken under.
+
+- EVERY CHUNK READS WITH ITS OWN LANGUAGE'S SLIDERS (2026-11-21). The first chunk used to take another language's: in
+  Dual mode the request's language (the screen reader's, English), so a Hindi label was read at English's speed, pitch
+  and volume and Hindi's sliders did nothing for it; in Auto mode with locale spans, the LAST chunk's - AutoTTS's
+  behaviour, and wrong. The Test button's chunk (bypassed) is its own language whatever the mode: in Dual mode
+  effectiveLang would read its type, which a Test chunk does not have, as English. The three values come from one walk
+  (owner, 2026-10-01: speed, pitch, volume).
+- THE UTTERANCE ID IS UNIQUE, AND IT WAS NOT (owner, 2026-09-09: "speech interruption ka problem"). It used to be
+  "${utteranceId}_${chunkCounter}", and neither half separates one utterance from the next: `utteranceId` is a static
+  read from the caller's params and is literally the string "null" whenever the caller sets none, and `chunkCounter`
+  is reset to 1 for every utterance - so two consecutive screen-reader utterances, one chunk each, both spoke under
+  the id "null_1". That is why the 2026-09-03 attempt to drop stale callbacks with `id != expectedId` broke
+  explore-by-touch instead of fixing it: the check was right and the id was not (the full history is in the onStop
+  wait entry above). The generation makes the id genuinely unique, and the guards below then mean what they say.
+- THE FRAMEWORK HANDS THIS STRING BACK VERBATIM AND CANNOT ALTER IT: TextToSpeech.speak() passes it as its own AIDL
+  argument, not inside params; TextToSpeechService stores it in UtteranceSpeechItemWithParams.mUtteranceId, which is
+  protected final on a PRIVATE class of the framework; and every dispatchOn* sends getUtteranceId(). An engine
+  implementation overrides onSynthesizeText, never those.
+
 SIXTY-NINTH SLICE (2026-12-26): LanguagesActivity.kt: the heading, the row and the filter chip, 76 comment lines out,
 44 in, no code line touched.
 - The documented way to mark a heading, and nothing more: a Text with Modifier.semantics { heading() }. A Text is a

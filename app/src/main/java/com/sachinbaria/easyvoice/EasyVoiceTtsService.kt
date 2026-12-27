@@ -6083,14 +6083,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // line per enabled language, and the result) in the log for every
             // chunk, which AutoTTS never emits at this point.
             val pkg = wrapper.pkg
-            // EVERY CHUNK READS WITH ITS OWN LANGUAGE'S SLIDERS (2026-11-21). The
-            // first chunk used to take another language's: in Dual mode the
-            // request's language (the screen reader's, English), so a Hindi label
-            // was read at English's speed, pitch and volume and Hindi's sliders did
-            // nothing for it; in Auto mode with locale spans the LAST chunk's.
-            // AutoTTS's, and wrong. The Test button's chunk (bypassed) is its own
-            // language whatever the mode: in Dual mode effectiveLang would read
-            // its type, which a Test chunk does not have, as English.
+            // EVERY CHUNK READS WITH ITS OWN LANGUAGE'S SLIDERS (2026-11-21): the first chunk used to take another
+            // language's, and a Test chunk is its own language whatever the mode (CODE_NOTES: SERVICE SLICE H).
             val paramLang = if (bypassed) chunk.iso3() else effectiveLang
             // One walk for all three (owner, 2026-10-01): speed, pitch, volume.
             val voiceParams = chunkAppVoice?.let { intArrayOf(it.speed, it.pitch, it.volume) } ?: LangStore.voiceParamsFor(paramLang)
@@ -6102,28 +6096,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val finalVolume = requestVolume * appVolume
             tts.setSpeechRate(finalRate); tts.setPitch(finalPitch)
             if (currentChunk == 1) chunkCounter = 1
-            // THE UTTERANCE ID IS NOW UNIQUE, AND IT WAS NOT (owner, 2026-09-09:
-            // "speech interruption ka problem").
-            //
-            // It used to be "${utteranceId}_${chunkCounter}", and neither half
-            // separates one utterance from the next: `utteranceId` is a static
-            // read from the caller's params and is literally the string "null"
-            // whenever the caller sets none, and `chunkCounter` is reset to 1 for
-            // every utterance by the line above -- so two consecutive
-            // screen-reader utterances, which are one chunk each, both spoke
-            // under the id "null_1".
-            //
-            // That is why the 2026-09-03 attempt to drop stale callbacks with
-            // `id != expectedId` broke explore-by-touch instead of fixing it: the
-            // check was right and the id was not. The generation makes the id
-            // genuinely unique, and the guards below then mean what they say.
-            //
-            // The framework hands this string back verbatim and cannot alter it:
-            // TextToSpeech.speak() passes it as its own AIDL argument, not inside
-            // params; TextToSpeechService stores it in UtteranceSpeechItemWith-
-            // Params.mUtteranceId, which is protected final on a PRIVATE class of
-            // the framework; and every dispatchOn* sends getUtteranceId(). An
-            // engine implementation overrides onSynthesizeText, never those.
+            // THE UTTERANCE ID IS UNIQUE (owner, 2026-09-09) - the generation makes it so - and the framework hands it
+            // back verbatim, so the guards below mean what they say (CODE_NOTES: SERVICE SLICE H).
             val expectedId = callbackId(utteranceId, myGeneration, chunkCounter, retryCount)
             // THE MOMENT THE ENGINE'S FIRST BUFFER ARRIVES. Nothing reads it since
             // the log went, and it stays for one named owner: the latency
