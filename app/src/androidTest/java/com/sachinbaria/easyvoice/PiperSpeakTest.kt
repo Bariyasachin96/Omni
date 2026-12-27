@@ -141,10 +141,21 @@ class PiperSpeakTest {
         results.put("fresh_file", run.errorCode?.let { "file client onError " + it } ?: if (run.done) "file client done" else "file client, no callback")
         note("a fresh install, FILE client (synthesizeToFile): onStart=" + run.started + ", done=" + run.done +
             ", error=" + run.errorCode + ", file=" + describeFile(run.fileBytes))
+        // THE CODE IS NOT OBSERVABLE BELOW API 31, AND THE PLATFORM IS WHAT DROPS IT (2026-12-27, run 52081864051).
+        // Six of the twelve matrix levels answered -1 and six answered -5, split exactly at 31, and the split is in
+        // AOSP, not in this app: TextToSpeech.Connection.onError(utteranceId, errorCode) calls the DEPRECATED
+        // listener.onError(utteranceId) on android-11.0.0_r1 :2136-2141, and listener.onError(utteranceId, errorCode)
+        // on android-12.0.0_r1 :2195-2200. The engine's code reaches the framework and is thrown away there.
+        // The app's own log on the API 30 job says it answered -5 - 08:39:08.113 "exit finish error -5 then done (file
+        // client, no audio written): ... callback FileSynthesisCallback" - and the client recorded its no-code
+        // listener's -1 three milliseconds later. So below 31 this asserts the fact a client and a user can act on:
+        // the client was told an error. From 31 it asserts the exact code, as before. This is a gate on what the
+        // platform CARRIES, not a loosened expectation: nothing here excuses an app that says done, or says nothing.
+        val owedCode: Int? = if (Build.VERSION.SDK_INT >= 31) TextToSpeech.ERROR_OUTPUT else null
         assertTrue("a file client on a fresh install should be told " + TextToSpeech.ERROR_OUTPUT +
             " (the sound went to a device this client did not ask for, so its file is empty) and was told " + run.errorCode +
             " - onStart=" + run.started + ", done=" + run.done + ", file=" + describeFile(run.fileBytes),
-            run.errorCode == TextToSpeech.ERROR_OUTPUT)
+            if (owedCode != null) run.errorCode == owedCode else run.errorCode != null)
     }
 
     @Test
@@ -390,10 +401,14 @@ class PiperSpeakTest {
         // -5 is ERROR_OUTPUT - the sound went to a device this client did not ask for - which is the honest answer
         // here and is what t0b asserts on a fresh install. The path where a file client IS served has its own test
         // now (t4c), so this one does not have to pretend to be it.
+        // THE SAME GATE AS t0b's, FOR THE SAME REASON - read the comment there: below API 31 the framework hands the
+        // listener the deprecated no-code callback, so the exact code cannot reach a client and the observable fact
+        // is that it was told an error at all.
+        val owedCode: Int? = if (Build.VERSION.SDK_INT >= 31) TextToSpeech.ERROR_OUTPUT else null
         assertTrue("the client was told " + run.errorCode + " (file=" + describeFile(run.fileBytes) + ", onStart=" +
             run.started + "): a file client on this path is owed " + TextToSpeech.ERROR_OUTPUT +
             " (the sound went to a device it did not ask for, so its file is empty)",
-            run.errorCode == TextToSpeech.ERROR_OUTPUT)
+            if (owedCode != null) run.errorCode == owedCode else run.errorCode != null)
         assertTrue("the app told the client " + TextToSpeech.ERROR_OUTPUT + " and then wrote audio into its file " +
             "anyway (" + describeFile(run.fileBytes) + "), so one of the two answers is a lie",
             run.fileBytes <= 44)
