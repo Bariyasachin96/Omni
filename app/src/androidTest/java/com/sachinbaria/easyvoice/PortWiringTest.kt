@@ -311,8 +311,13 @@ class PortWiringTest {
         // within 25 ms and every one of them took an onStop (+1 "onStop calling") when the stop was issued the moment
         // that line appeared. This uses the longest of the three (183 characters), so the stop lands with the engine
         // still working rather than on a sentence already answered.
+        // COUNTED FROM BEFORE THIS UTTERANCE, NOT FROM ZERO (2026-12-27, port-wiring #132). #132 waited for "a Speak:
+        // line" and the control utterance had already written one, so the wait returned at once, the stop was issued
+        // before the first utterance had said anything, and the run proved nothing: its log has two Speak lines - the
+        // control's 5 chars and the 17-char utterance after the stop - and the 183-char text was never spoken at all.
+        val speaksBefore = countOf("Speak:")
         speakNoWait(tts, PROBE_TEXT, "port-wiring-gap-1")
-        val spokeAtOnce = awaitCount("Speak:", 1, 20_000)
+        val spokeAtOnce = awaitCount("Speak:", speaksBefore + 1, 20_000)
         val callsBefore = portCalls()
         // THE STOP AND THE NEXT SPEAK ARE ONE CLIENT, ONE AFTER THE OTHER (2026-12-25, run 51797512512). This
         // used to shut the client down, sleep 14 ms and bind a NEW client - and binding is a service
