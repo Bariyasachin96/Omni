@@ -3845,6 +3845,16 @@ install and the sherpa take-back, 101 comment lines out, 67 in, no code line tou
 - changed(): the voices on the phone changed - read them again, and put them in the language list
   (EngineFinder.inAppVoicesChanged).
 
+SERVICE SLICE L (2026-12-28): EasyVoiceTtsService.kt, the finisher tail. 1 comment block, 5 comment lines out, 2 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - who answers the end of an
+utterance the engine did not end.
+
+- ONE FINISHER PER UTTERANCE, AND IT IS endSynthesis WHEN THE ENGINE ENDED THE SENTENCE (2026-12-27). The tail still
+  answers every utterance that never reaches endSynthesis - stopped, engine gone, nothing spoken - because a
+  deterministic silence would be worse than the race. What it must not do is overwrite the answer of a sentence that
+  played. The mark is read AND CLEARED in the same block, so it cannot outlive its utterance, and a stale one cannot
+  silence a later tail even if a callback instance were ever reused.
+
 FIFTY-SIXTH SLICE (2026-12-26): the settings load and the write queue in LangStore.kt, 153 comment lines out, 60 in,
 no code line touched.
 - A VOICE WHOSE DOWNLOAD FINISHED IS INSTALLED HERE, not by a screen or the service (2026-12-24): this runs on every

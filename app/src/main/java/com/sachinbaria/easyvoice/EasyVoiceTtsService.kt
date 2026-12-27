@@ -6226,11 +6226,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         speakingPkg = null
         if (retryOnEngineDeath === retryOnDeath) retryOnEngineDeath = null
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onSynthesizeText ended" }
-        // ONE FINISHER PER UTTERANCE, AND IT IS endSynthesis WHEN THE ENGINE ENDED THE SENTENCE (2026-12-27). This tail
-        // still answers every utterance that never reaches endSynthesis - stopped, engine gone, nothing spoken -
-        // because a deterministic silence would be worse than the race. What it must not do is overwrite the answer of
-        // a sentence that played. The mark is read AND CLEARED in the same block, so it cannot outlive its utterance
-        // and a stale one cannot silence a later tail even if a callback instance were ever reused.
+        // ONE FINISHER PER UTTERANCE, AND IT IS endSynthesis WHEN THE ENGINE ENDED THE SENTENCE (2026-12-27): the tail
+        // still answers every utterance that never reaches it, but never overwrites the answer of a sentence that played
+        // (CODE_NOTES: SERVICE SLICE L).
         val endedHere = synchronized(syncLock) {
             val mine = endedByEngine === callback
             if (mine) endedByEngine = null
