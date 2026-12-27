@@ -2851,6 +2851,22 @@ touched.
   request over METERED_ASK_BYTES on a metered connection puts the voice in meteredWaiting for the screen to ask about,
   and the request is made only after the answer (downloadAnyway).
 
+SERVICE SLICE AC (2026-12-28): EasyVoiceTtsService.kt, the watchdog and what a silence means. 2 comment blocks, 17
+comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+why restoreEngineMain still runs a clock at all, and what it does with the answer when the clock fires.
+
+- THE WATCHDOG STAYS, AND IT IS NOT A CLOCK ON THE SPEAKING PATH. AOSP's initTts returns SUCCESS the moment bindService
+  does and dispatches NOTHING; the init callback comes later, from the connection. A bind that succeeds against a process
+  that never starts therefore never calls back, and TextToSpeech has no timeout of its own. EngineFinder's scan uses the
+  same 30 s. shutdown() on the abandoned client is AOSP's own way to prevent the late callback (it disconnects the
+  pending connection), and the one-shot flag is the belt to that brace for a callback already queued. The walk's own
+  watchdogs are accounted for in "and every step has a 30 s watchdog now".
+- TWO SILENCES, TWO ANSWERS (J-21, 2026-12-23). The clock is the only signal the platform gives for a bind that never
+  connects, but it does not have to be the answer: when it fires, the engine's own package says which silence this was.
+  An engine that is no longer installed cannot be restored by waiting for it, so that is not a timeout - the wrapper is
+  marked (notInstalled) and no later restore tries it until an event says it is back. An engine that is installed and
+  never connected is the engine's own failure, and stays a timeout.
+
 THIRTY-SEVENTH SLICE (2026-12-26): the header of `PiperVoices.kt`, 33 comment lines out, 15 in, no code line touched.
 - THE INBUILT PIPER VOICES: WHICH EXIST, AND WHICH ARE ON THE PHONE (owner, 2026-11-25: "inbuild hi Rakhna Hai ...
   more option ke andar Jo download Piper voices ... language ... voice ... quality ... preview button aur download

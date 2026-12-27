@@ -2614,26 +2614,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
             try { old?.shutdown() } catch (_: Exception) {}
             wrapper.tts = null; wrapper.forgetClientState()
             wrapper.voiceName = ""; wrapper.locale = null
-            // THE WATCHDOG STAYS, and it is not a clock on the speaking path.
-            // AOSP's initTts returns SUCCESS the moment bindService does and
-            // dispatches NOTHING; the init callback comes later, from the
-            // connection. A bind that succeeds against a process that never
-            // starts therefore never calls back, and TextToSpeech has no timeout
-            // of its own. EngineFinder's scan uses the same 30 s. shutdown() on
-            // the abandoned client is AOSP's own way to prevent the late callback
-            // (it disconnects the pending connection), and the one-shot flag is
-            // the belt to that brace for a callback already queued.
+            // THE WATCHDOG STAYS, and it is not a clock on the speaking path: initTts dispatches nothing when a bind
+            // succeeds and the process never starts, and TextToSpeech has no timeout (CODE_NOTES: SERVICE SLICE AC).
             val cell = arrayOfNulls<TextToSpeech>(1)
             val done = java.util.concurrent.atomic.AtomicBoolean(false)
             val armedAt = android.os.SystemClock.uptimeMillis()
-            // TWO SILENCES, TWO ANSWERS (J-21, 2026-12-23). The clock is the only
-            // signal the platform gives for a bind that never connects, but it does
-            // not have to be the answer: when it fires, the engine's own package
-            // says which silence this was. An engine that is no longer installed
-            // cannot be restored by waiting for it, so that is not a timeout -- the
-            // wrapper is marked and no later restore tries it until an event says
-            // it is back. An engine that is installed and never connected is the
-            // engine's own failure, and stays a timeout.
+            // TWO SILENCES, TWO ANSWERS (J-21, 2026-12-23): when the clock fires, the engine's own package says which
+            // silence this was - gone means marked and never retried until an event, installed means a real timeout.
             val watchdog = Runnable {
                 if (!done.compareAndSet(false, true)) return@Runnable
                 cell[0]?.let { pendingClients.remove(it) }
