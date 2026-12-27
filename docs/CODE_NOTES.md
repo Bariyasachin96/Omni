@@ -3708,6 +3708,30 @@ chooses, and what a failure says, 144 comment lines out, 72 in, no code line tou
   how a coroutine is told to stop, and swallowing it is a coroutine that keeps working after it was told to stop.
   runCatching was wrong here for exactly that reason - it catches Throwable - so the net is written out.
 
+SERVICE SLICE N (2026-12-28): EasyVoiceTtsService.kt, the release. 5 comment blocks, 20 comment lines out, 8 in, no code
+line touched: stripped of comments the file is identical to the tip. One behaviour - what releaseHeldEngine lets go of,
+in what order, and what it tells the person when the engine stays dead.
+
+- THE HOLD IS GONE, SO THE RELEASE IS THE CLIENT (2026-12-24, the research on the documented path). It used to drop
+  three things: its client, the engine service we started, and our binding. The last two existed only because of the
+  keep-alive, and the keep-alive is what made this release permanent - it started the engine's service again two
+  seconds later and the system handed back the same binder, so the engine was never rebuilt (his 1217 log). Now there
+  is nothing of ours to stop and nothing of ours to unbind, and the only thing that asks the system for an engine is a
+  new client's constructor.
+- THE ENGINE THAT IS SPEAKING IS RELEASED WHEN THE SENTENCE ENDS (2026-12-24, his "mTTSIndex refers null tts").
+  Shutting a client while the utterance using it is still running left the utterance holding a null client a moment
+  later. The release is remembered instead (releaseWanted), and endSynthesis performs it.
+- AND THE WRAPPER NO LONGER HOLDS A CLIENT (2026-12-24). A shut client left at state 2 is a wrapper that claims to be
+  ready and cannot speak: the language's next ask has to be the one that BUILDS the replacement, not a speak into a
+  client we shut a moment ago.
+- THE PERSON HEARS WHY (2026-12-24). The wedged mark used to be a log line and nothing else; the voice rows read it and
+  say the engine has stopped answering, so its voices cannot be used right now, and the log line says the same thing to
+  whoever reads the log he sends.
+- THE TRUTH, IN THE LOG HE WILL READ (owner via main, 2026-12-24): a client cannot force another app's process to die,
+  so when the engine keeps answering with nothing, something outside Easy Voice is keeping it alive. That is a fact
+  about the engine, not a reason to stop asking for it: nothing refuses a rebuild any more (the guard went on
+  2026-12-27), and this language is moved to another engine where one can take it.
+
 FIFTY-FOURTH SLICE (2026-12-26): the downloader half of `PiperVoices.kt` - the rows it reads, the one finishing pass
 and the app's own notification, 119 comment lines out, 63 in, no code line touched.
 - A VOICE'S IDENTITY IN THE DOWNLOADER IS ITS TWO URLS, NOT AN ID. enqueue() returns an id, but a process death between

@@ -1169,18 +1169,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // re-bound client is restored. Seam 1, the G2 voice-list read, the release and what bounds it: CODE_NOTES,
     // SERVICE SLICE M.
     private fun releaseHeldEngine(pkg: String, why: String): Boolean {
-        // THE HOLD IS GONE, SO THE RELEASE IS THE CLIENT (2026-12-24, the research on the documented path). It used
-        // to drop three things: its client, the engine service we started, and our binding. The last two existed
-        // only because of the keep-alive, and the keep-alive is what made this release permanent - it started the
-        // engine's service again two seconds later and the system handed back the same binder, so the engine was
-        // never rebuilt (his 1217 log). Now there is nothing of ours to stop and nothing of ours to unbind, and the
-        // only thing that asks the system for an engine is a new client's constructor.
+        // THE HOLD IS GONE, SO THE RELEASE IS THE CLIENT (2026-12-24): the last two things it dropped existed only
+        // because of the keep-alive, and a new client's constructor is now the only thing that asks for an engine
+        // (CODE_NOTES: SERVICE SLICE N).
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + why + " -- letting go of the client we hold for it, so" +
             " the system can build the engine fresh: no service of ours is started and no binding of ours is made" +
             " (2026-12-24), and a new client is the only thing that asks for an engine")
         // THE ENGINE THAT IS SPEAKING IS RELEASED WHEN THE SENTENCE ENDS (2026-12-24, his "mTTSIndex refers null tts").
-        // Shutting a client while the utterance that is using it is still running left the utterance holding a null
-        // client a moment later. The release is remembered instead, and endSynthesis performs it.
         val speakingNow = speakingPkgField
         if (speakingNow != null && isSameEnginePkg(speakingNow, pkg)) {
             for (w in ArrayList(enginePool)) if (w.rawPkg == pkg) w.releaseWanted = true
@@ -1193,23 +1188,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (w.rawPkg != pkg) continue
             try { w.stop() } catch (_: Throwable) {}
             try { w.shutdown() } catch (_: Throwable) {}
-            // AND THE WRAPPER NO LONGER HOLDS A CLIENT (2026-12-24). A shut client left at state 2 is a wrapper
-            // that claims to be ready and cannot speak: the language's next ask has to be the one that BUILDS the
-            // replacement, not a speak into a client we shut a moment ago.
+            // AND THE WRAPPER NO LONGER HOLDS A CLIENT: a shut client left at state 2 claims to be ready and cannot speak.
             w.tts = null; w.forgetClientState(); w.state = -1
             w.failedBuilds++
             if (w.failedBuilds >= FAILED_BUILDS_MAX && !w.wedged) {
                 w.wedged = true
-                // THE PERSON HEARS WHY (2026-12-24). This used to be a log line and nothing
-                // else; the voice rows read the mark and say the engine has stopped
-                // answering, so its voices cannot be used right now. The line below says the
-                // same thing to whoever reads the log he sends.
+                // THE PERSON HEARS WHY: the voice rows read the wedged mark and say the engine has stopped answering.
                 EngineFinder.markUnavailable(w.pkg, EngineFinder.Unavailable(EngineFinder.WHY_WEDGED, null))
-                // THE TRUTH, IN THE LOG HE WILL READ (owner via main, 2026-12-24): a client cannot force another
-                // app's process to die, so when the engine keeps answering with nothing, something outside Easy
-                // Voice is keeping it alive. That is a fact about the engine, not a reason to stop asking for it:
-                // nothing refuses a rebuild any more (the guard went on 2026-12-27), and this language is moved to
-                // another engine where one can take it.
+                // THE TRUTH, IN THE LOG HE WILL READ: a client cannot force another app's process to die, so a wedged engine
+                // is something outside Easy Voice keeping it alive - a fact about the engine, not a reason to stop asking
+                // (CODE_NOTES: SERVICE SLICE N).
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + w.failedBuilds + " clients have been built and" +
                     " none of them could answer -- the engine itself is wedged, and something outside Easy Voice is" +
                     " keeping its process alive. It is asked for a client again rather than never - a cold engine is" +
