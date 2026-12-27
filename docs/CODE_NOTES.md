@@ -4675,11 +4675,10 @@ defect. A range that restates a UCD category is; a range that encodes a decision
 the generator with its reason. Before deleting one as redundant, check which it is - the four above are all the
 second kind, and three of them would change behaviour if replaced by the category that looks equivalent.
 
-THE TAB LABEL'S SIZE IS CAPPED BY FIT, AND ONE LABEL IS ALREADY AT THE CAP (2026-12-27, corrected from measurement). The
-label is the largest size
-that fits its tab, whole words only, two lines (MainTab's WholeWordsAutoSize). The box it has to fit is PrimaryTabRow's
-equal share - a quarter of the width - minus the 8dp of padding MainTab puts around the text (4dp each side, NOT
-material3's 16dp; the comment above MainTab says why that slot was avoided).
+THE TAB LABEL'S SIZE IS CAPPED BY FIT, AND ONE LABEL IS ALREADY AT THE CAP (2026-12-27, corrected from measurement).
+The label is the largest size that fits its tab, whole words only, two lines (MainTab's WholeWordsAutoSize). The box
+it has to fit is PrimaryTabRow's equal share - a quarter of the width - minus the 8dp of padding MainTab puts
+around the text (4dp each side, NOT material3's 16dp; the comment above MainTab says why that slot was avoided).
 
 Three consequences, and they are arithmetic rather than opinion:
 
@@ -4692,10 +4691,11 @@ Three consequences, and they are arithmetic rather than opinion:
   Advanced 160 -> 209px (x1.31), System voice configuration 215 -> 289px (x1.34),
   App voice configuration 215 -> 289px (x1.34).
   What is true is narrower than "the setting is inert", and it is a wall rather than a property: each label grows until
-  its longest word reaches the tab's width, and then the auto-size gives back in sp exactly what the scale adds in px.
-  CONFIGURATION IS THE ONE THAT DOES NOT GROW, because its word was already at the wall at 1.0x - 208 of 214px - and
-  Download voices is within a pixel of the same wall at 1.3x (213 of 214). The gap for Configuration at 1.3x is about
-  56px, roughly a quarter of a tab's width, which no padding or letter-spacing buys.
+  its longest word reaches the tab's width, and then the auto-size gives back in sp roughly what the scale adds in px.
+  CONFIGURATION IS THE ONE THAT BARELY MOVES - 208 -> 209px, one pixel, against x1.25 to x1.35 for the rest - because
+  its word was already at the wall at 1.0x, 208 of 214px, and Download voices is within a pixel of the same wall at 1.3x
+  (213 of 214). The gap for Configuration at 1.3x is about 56px, roughly a quarter of a tab's width, which no padding or
+  letter-spacing buys.
 - RAISING THE FLOOR IS NOT THE LEVER. A floor does not give the label width, so above the point where the fit is below
   the new floor the label is CUT rather than shrunk: bigger and truncated, which is worse for the low-vision reader it
   is meant for than small and whole.
@@ -4704,23 +4704,25 @@ THE LEVERS CONSIDERED ON 2026-12-27, AND WHY EACH WAS REJECTED. Recorded so the 
 and so that none of them is quietly reintroduced as a fix:
 - padding 4dp -> 2dp: about a third of a point of size (4-8dp of 72), and it puts four labels nearly touching on the
   screen used most. Not worth a visible cost for a third of a point.
-- letter spacing 0.1sp -> 0: buys less than the auto-size's own 0.25sp step, so it buys nothing at all.
-- unequal tab widths, weighted by each label's longest word: the only lever that gives "Configuration" real width
-  (about 2-3sp). Rejected because it breaks invariant #40's equal-share PrimaryTabRow and makes the row harder to find
-  your way around by touch - which is the property the owner chose the fixed row for.
+- letter spacing 0.1sp -> 0: buys less than one step of the auto-size's search, which the log shows as about 0.2sp at
+  1.3x, so it buys nothing at all.
+- unequal tab widths, weighted by each label's longest word: the only lever here that gives "Configuration" width
+  WITHOUT making the row scroll, about 2-3sp of it. Rejected because it breaks invariant #40's equal-share PrimaryTabRow
+  and makes the row harder to find your way around by touch - which is the property the owner chose the fixed row for.
 - removing the icons: vertical room only; the constraint is a word's width, so it buys nothing here.
 - a scrollable row: it does give the width, and the owner declined it twice - 2026-12-03 and again 2026-12-27 19:20,
   "saare tabs dikhne chahiye, scroll wala nahi bhai" - because explore by touch finds a tab only where it is drawn.
 
-WHAT WAS TAKEN: `minFontSize` 6sp -> 10sp, and it is a GUARANTEE RATHER THAN A FIX - if it holds. Below 320dp it turns
-an unreadable 6sp fallback into an honest cut; at 320dp and above it changes nothing ONLY IF the picked size there is at
-or above 10sp, which is the measurement the paragraph above says is still owed. It does not address the wall above, and
-nobody should read it as having done so.
+WHAT WAS TAKEN: `minFontSize` 6sp -> 10sp, and it is a GUARANTEE RATHER THAN A FIX - with the guarantee now measured
+rather than hoped for. Below 320dp it turns an unreadable 6sp fallback into an honest cut; at 320dp and every wider
+shape it changes nothing, because the lowest of the 83 picks is 10.250001sp, a quarter of a point above the floor. It
+does not address the wall above, and nobody should read it as having done so.
 
 HOW TO READ THE MEASUREMENT, because these numbers are easy to misread: the accessibility run prints, per shape, each
-label's laid-out size and its longest word's width, under tag EVTABS
-(AccessibilityChecksTest.mainScreenTabsFitEveryWidth). Compare the WORD WIDTH against the tab's available width - that is
-the wall - and remember the auto-size works in PIXELS, so a smaller sp at 1.3x can be the same physical label.
+label's laid-out size and its longest word's width, on the app's ONE log tag with an "EVTABS" prefix in the message
+(AccessibilityChecksTest.mainScreenTabsFitEveryWidth) - invariant #14 allows a single tag, and a grep for the prefix is
+easier to keep true than a second tag. Compare the WORD WIDTH against the tab's available width, which is the wall, and
+remember the auto-size works in PIXELS, so a smaller sp at 1.3x can be the same physical label.
 
 A MEASUREMENT THAT NEVER MOVES IS MEASURING THE INPUT (2026-12-27 20:07, build 1298, and it is the reason this entry was
 corrected). The first instrument printed `layout.layoutInput.style.fontSize` - the style the test passed IN, not the size
@@ -4729,13 +4731,37 @@ the auto-size CHOSE - and reported 14.0sp for every label at every one of six sh
 is how they earned their place here: an instrument whose numbers do not change with its input is not measuring what it
 claims, and this entry said the opposite of the truth for an hour because of one.
 
-AND THE FLOOR'S OWN CLAIM IS STILL UNPROVEN, which is written here rather than left implied: 10sp is only a no-op if the
-size the auto-size PICKS at 1.3x is at or above it, and nobody has measured the picked size yet. The word widths above
-bound it - Configuration's word stays at about 208-209px at both scales, so the sp it is laid out at must DROP by about
-1.3x between them - which means a 1.0x pick near 12sp would put the 1.3x pick near 9.3sp, BELOW the floor, and the floor
-would then CUT that label instead of shrinking it: exactly the trade the bullet above calls worse. If the measurement
-comes back below 10sp, the floor goes down to just under it or comes out, and this entry says so. What must not happen is
-the floor staying at 10sp because "nothing reaches it" was assumed rather than measured.
+AND THE FLOOR IS A NO-OP ON EVERY SUPPORTED SHAPE TODAY, WHICH IS NOW MEASURED RATHER THAN ASSUMED (build #1302). The
+auto-size logs the size it actually picks: 83 picks across six configured shapes over eight tab widths (188, 214, 236,
+248, 398, 450, 494 and 518px), and not one of them carries the instrument's "AT THE FLOOR" marker. The decisive shape is
+Configuration at 360dp under fontScale 1.3, which picks 10.250001sp against the 10sp floor with its first line filling
+211 of the 214px that tab leaves for text: on none of the 83 picks does the floor bind, and none is cut.
+
+WHAT THE PICKS ACTUALLY ARE, because a range is not the shape of it. At 1.0x every label but Configuration picks
+14.0sp, and Configuration picks 14.0sp from 236px and wider, 13.25sp at 214px and 11.75sp at 188px. At 1.3x the picks
+run from 13.015625sp (Download voices at 360dp) to 13.828125sp, with Configuration at 12.0sp at the device's own width
+and 10.250001sp at 360dp. Configuration is the only label whose size moves with the tab's width at 1.0x, where every
+other label is pinned at 14.0sp; at 1.3x it moves furthest, 10.250001sp at 360dp against 12.0sp at the device's own
+width, with Download voices and Advanced moving too.
+
+AND THE MARGIN IS ONE AUTO-SIZE STEP, WHICH AT THE FLOOR IS A QUARTER OF A POINT. `stepSize` is 0.25sp (MainActivity's
+WholeWordsAutoSize), and the search returns a point on a grid of that step anchored at `minFontSize`: at 360dp/1.3x the
+grid is 34.125px - the 10sp floor - plus 0.853125px a step, and the decisive pick, 34.978127px, is the first point on
+it. So the next step down is the floor itself, 10.0sp, which still fits; the label is CUT only when it needs a size the
+floor will not allow, which is the next step of growth. What a step is worth in sp is not constant across the range -
+10.250001 -> 12.0 is exactly 0.25sp over eight steps, while 13.625001 -> 13.828125 is 0.203125sp - because the
+platform's font scaling is not linear in sp, the same effect the paragraph below describes. Configuration is one step
+from the floor and one step from being CUT instead of shrunk, which is the trade the bullet above calls worse. A wider
+word, a narrower tab, or a scale past 1.3 takes it there. The floor is safe as measured today and not as a promise about
+tomorrow: if that step ever goes, the floor comes down with it or comes out.
+
+AND THE INSTRUMENT'S TWO COLUMNS ARE NOT A STRAIGHT DIVISION AT 1.3x, WHICH IS THE SAME LESSON ONE LAYER DOWN (seen
+2026-12-27 in build #1302's own log). On four of the six 1.3x lines the sp and the px printed on the same line disagree:
+13.828125sp is printed with 48.628124px, which at density 2.625 x fontScale 1.3 is 14.25sp - above the 14.0sp ceiling
+that the same log reports. The pairs that decide the floor are exact (10.250001sp with 34.978127px, 12.0sp with
+40.95px), so nothing above changes, and the floor check itself runs in px, where nothing was flagged. The fix for the
+next pass is the same one that killed the derived sp column: print ONE number and derive the other, instead of printing
+two and letting them disagree.
 
 THE ADVANCED SCREEN, AUDITED FOR "USE THE PLATFORM" (2026-12-27). Sixteen interactive controls, and FIFTEEN were already
 on the platform before the audit touched anything - which is the answer, not a formality: it is what stops the next
