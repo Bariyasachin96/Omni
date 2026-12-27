@@ -86,7 +86,7 @@ CONFIG="$CACHE/he_IL-saspeech-medium.fp16.onnx.json"
 # --- the app's own files, compiled unmodified, beside the driver
 rm -f "$WORK/hebrewlatin.jar"
 "$KOTLINC" -nowarn -cp "${EV_APP_CP:-}$ORT:$JSON" \
-  "$APP/HebrewFrontend.kt" "$APP/HebrewRules.kt" "$APP/HebrewNumbers.kt" "$APP/HebrewLatin.kt" \
+  "$APP/HebrewFrontend.kt" "$APP/HebrewRules.kt" "$APP/HebrewNumbers.kt" \
   "$HERE/Driver.kt" -include-runtime -d "$WORK/hebrewlatin.jar" 2>&1 |
   grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/hebrewlatin.jar" ] || { echo "did not compile"; exit 1; }

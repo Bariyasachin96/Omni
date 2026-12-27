@@ -3,8 +3,8 @@
 //   Driver.kt <nakdimon.onnx> <he_IL-saspeech-medium.onnx.json> <texts.tsv> <out.tsv>
 //
 // The app's own files, compiled unmodified: HebrewFrontend.sentences, which is
-// Nakdimon through ONNX Runtime and then HebrewRules, with HebrewNumbers and
-// HebrewLatin in front of them exactly as PiperEngine.phonemize puts them. The
+// Nakdimon through ONNX Runtime and then HebrewRules, with HebrewNumbers in front
+// of it exactly as PiperEngine.phonemize puts it. The
 // model and the config are the real ones - the model from Piper's repository at
 // the commit Nakdimon.kt pins, the config from our own catalogue's entry for
 // this voice - so this is the frontend the phone runs, on the bytes the phone

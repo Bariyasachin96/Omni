@@ -3072,8 +3072,9 @@ FIFTY-FIRST SLICE (2026-12-26): the top of `PiperVoices.kt` - the header, the ca
   Piper's own algorithm, one sequence of the text's own length - NOT upstream Nakdimon's 80-character padded rows,
   which pointed the same sentence differently (tools/verify/hebrew caught "בישראל" as bejisʁaˈel against
   bejisʁeelˈe). A DIGIT is spelled as the Hebrew word before the model sees it (HebrewNumbers.kt), because Piper's
-  frontend drops it; a Latin word is still dropped by the THREE-ARGUMENT frontend, as Piper drops it, because
-  HebrewLatin.kt spells a letter at a time and reading a word needs a transliteration this tree does not have.
+  frontend drops it; a Latin word is still dropped by the THREE-ARGUMENT frontend, as Piper drops it. There used to
+  be a HebrewLatin.kt that spelled one a letter at a time by its name; it was never wired, and it was DELETED on
+  2026-12-27 (the paragraph below says what replaced it and why deleting was the answer rather than fixing it).
 - A LATIN WORD IN A HEBREW UTTERANCE IS SPOKEN BY eSPEAK, NOT DROPPED (2026-12-27). Piper's frontend answers
   "שָׁלוֹם iPhone" with "ʃˈalom ", which is not a mispronunciation but an absence, and an absence is silence - the
   one thing this app may not do, and for a text with no Hebrew in it at all (an English app label under the Hebrew

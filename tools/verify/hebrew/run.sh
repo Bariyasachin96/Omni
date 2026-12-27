@@ -4,9 +4,8 @@
 # he_IL-saspeech-medium's phonemes are not eSpeak's: Piper's Hebrew frontend is
 # Nakdimon (niqqud, a 21.3 MB ONNX model) and then hebrew_ipa.py, and the voice
 # was trained on that pair and on nothing else. Both halves are in this tree now
-# (HebrewFrontend.kt, HebrewRules.kt, HebrewNumbers.kt, HebrewLatin.kt, and the
-# model's address and hash in Nakdimon.kt), and this harness is where they are
-# measured:
+# (HebrewFrontend.kt, HebrewRules.kt, HebrewNumbers.kt, and the model's address
+# and hash in Nakdimon.kt), and this harness is where they are measured:
 #
 #   1. THE APP'S FILES, UNMODIFIED, ON THE REAL MODEL AND THE REAL CONFIG. Driver.kt
 #      compiles the four Kotlin files the app ships and calls HebrewFrontend.sentences
@@ -17,7 +16,7 @@
 #      is not spelled. expected.tsv is RECORDED from piper-tts by record.py, never
 #      typed: the expectation is the frontend the voice was trained on, not ours.
 #   3. EVERY PHONEME IS IN THE VOICE'S ID MAP, so no symbol is dropped in silence,
-#      and the digits and the Latin word speak (HebrewNumbers, HebrewLatin).
+#      and the digits speak (HebrewNumbers).
 #
 #   KOTLINC=<kotlinc>   else tools/.cache/kotlinc/bin/kotlinc (tools/bootstrap.sh)
 #   EV_NEG=ref          one expected IPA altered: the run MUST fail, naming that text
@@ -109,7 +108,7 @@ GOT=$(sha256sum "$CONFIG" | cut -d' ' -f1)
 python3 "$HERE/texts.py" > "$WORK/texts.tsv"
 rm -f "$WORK/hebrew.jar"
 "$KOTLINC" -nowarn -cp "${EV_APP_CP:-}$ORT:$JSON" \
-  "$APP/HebrewFrontend.kt" "$APP/HebrewRules.kt" "$APP/HebrewNumbers.kt" "$APP/HebrewLatin.kt" \
+  "$APP/HebrewFrontend.kt" "$APP/HebrewRules.kt" "$APP/HebrewNumbers.kt" \
   "$HERE/Driver.kt" -include-runtime -d "$WORK/hebrew.jar" 2>&1 |
   grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/hebrew.jar" ] || { echo "did not compile"; exit 1; }

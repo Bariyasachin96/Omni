@@ -154,12 +154,11 @@ object HebrewFrontend {
     // speaker says, and it then goes through Nakdimon like any other word, so the
     // phonemes stay the voice's own.
     //
-    // LATIN LETTERS ARE STILL DROPPED HERE, AS PIPER DROPS THEM, and HebrewLatin.kt is
-    // NOT wired here: it spells a letter at a time by its name ("iPhone" ->
-    // איי-פי-איי-או-אן-איי), which is how an acronym is read and not how a word is,
-    // and its own header says otherwise. Reading a Latin word properly is a
-    // transliteration this tree does not have; wiring the letter-by-letter one
-    // would put six Hebrew letter names where one word belongs.
+    // LATIN LETTERS ARE STILL DROPPED HERE, AS PIPER DROPS THEM. There used to be a HebrewLatin.kt beside this
+    // file that spelled a Latin word a letter at a time by its name ("iPhone" -> איי-פי-איי-או-אן-איי), which is
+    // how an acronym is read and not how a word is; it was never wired, and it was deleted on 2026-12-27 rather
+    // than fixed, because the answer to a Latin word is not a transliteration this tree does not have - it is the
+    // caller's own eSpeak voice, which is what the four-argument overload below does.
     //
     // WHAT CHANGED ON 2026-12-27: dropping them is still what THIS call does, and it
     // is no longer the end of the story, because a dropped word is a silent word.
