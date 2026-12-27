@@ -2251,6 +2251,19 @@ line touched.
   SecondaryEditable anchor; for a PrimaryNotEditable one - ours - it sets the DropdownList role and the click and
   nothing else. The menu that opens is its own window, and a screen reader announces a window as it appears.
 
+SERVICE SLICE AK (2026-12-28): EasyVoiceTtsService.kt, what handleInit does with the client it just built. 2 comment
+blocks, 10 comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - the two things this listener does to a fresh client before it is used.
+
+- DELIBERATE DEPARTURE (owner request, 2026-09-03): audio attributes live in the client's mParams, and this is a brand new
+  client, so whatever the old one carried is gone. AutoTTS never clears k0.h here, which left the force-accessibility
+  switch dead on this engine after a restore made while it was OFF. The flag itself, and why it is ours to clear, is in
+  "Do not copy AutoTTS's flag".
+- THE AOSP FALLBACK, REFUSED: the public constructor passes useFallback = true, so an engine missing at this instant -
+  exactly when a restore runs - binds the default engine, i.e. Easy Voice, and reports SUCCESS. The wrapper goes to -1 and
+  the client is left for the next event. The fallback itself is read out in the constructor-defect entry and in the
+  re-bind entry; this is the place that refuses it.
+
 TWENTY-FOURTH SLICE (2026-12-26): the SilentText block in `ComposeTheme.kt`, 32 comment lines out, 13 in, no code line
 touched.
 - SilentText: a label that is DRAWN and adds nothing to the semantics tree. Owner, 2026-09-30: "components use karo ...

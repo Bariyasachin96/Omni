@@ -2753,19 +2753,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val initializingTts = cell[0]
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Restore " + wrapper.pkg }
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "res " + status }
-                // DELIBERATE DEPARTURE (owner request, 2026-09-03). Audio
-                // attributes live in the client's mParams, and this is a brand new
-                // client, so whatever the old one carried is gone. AutoTTS never
-                // clears k0.h here, which left the force-accessibility switch dead
-                // on this engine after a restore made while it was OFF.
+                // DELIBERATE DEPARTURE (owner, 2026-09-03): a new client carries none of the old attributes, and AutoTTS
+                // never clears k0.h here, which left the force-accessibility switch dead after a restore (SLICE AK).
                 wrapper.audioAttrSet = false
                 val restoredPkg = if (status == TextToSpeech.SUCCESS) EngineFinder.boundEngineOf(initializingTts, wrapper.rawPkg) else wrapper.rawPkg
                 if (status == TextToSpeech.SUCCESS && !isSameEnginePkg(restoredPkg, wrapper.rawPkg)) {
-                    // THE AOSP FALLBACK: the public constructor passes
-                    // useFallback = true, so an engine missing at this instant --
-                    // exactly when a restore runs -- binds the default engine,
-                    // i.e. Easy Voice, and reports SUCCESS. Refused; -1 leaves it
-                    // for the next event.
+                    // THE AOSP FALLBACK: the public constructor passes useFallback = true, so a missing engine binds Easy Voice
+                    // and reports SUCCESS - refused, and -1 leaves it for the next event (CODE_NOTES: SERVICE SLICE AK).
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG,
                         "restore of " + wrapper.pkg + " came back bound to " + restoredPkg + " -- refusing it")
                     try { initializingTts?.shutdown() } catch (_: Throwable) {}
