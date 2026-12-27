@@ -39,7 +39,9 @@ fun main() {
         out.append(if (UnicodeData.inRanges(UnicodeData.mark, cp)) '1' else '0').append('\t')
         out.append(if (UnicodeData.valueOf(UnicodeData.digit, cp, -1) >= 0) '1' else '0').append('\t')
         out.append(if (UnicodeData.inRanges(UnicodeData.punctSpace, cp)) '1' else '0').append('\t')
-        out.append(if (UnicodeData.inRanges(UnicodeData.currency, cp)) '1' else '0').append('\n')
+        out.append(if (UnicodeData.inRanges(UnicodeData.currency, cp)) '1' else '0').append('\t')
+        out.append(if (UnicodeData.inRanges(UnicodeData.cased, cp)) '1' else '0').append('\t')
+        out.append(UnicodeData.valueOf(UnicodeData.lowerDelta, cp, 0)).append('\n')
         if (out.length > (1 shl 20)) { print(out); out.setLength(0) }
         cp++
     }

@@ -40,6 +40,12 @@ for lo, hi, v in rows("ScriptExtensions.txt"):
     for c in range(lo, hi + 1): scx[c] = set(v.split())
 for lo, hi, v in rows("DerivedGeneralCategory.txt"):
     for c in range(lo, hi + 1): gc[c] = v
+cased = setof("DerivedCoreProperties.txt", "Cased")
+ldelta = {}
+for line in open(os.path.join(ucd, "UnicodeData.txt"), encoding="utf-8"):
+    f = line.split(";")
+    if len(f) > 13 and f[13]:
+        ldelta[int(f[0], 16)] = int(f[13], 16) - int(f[0], 16)
 emoji = setof("emoji-data.txt", "Extended_Pictographic") | setof("emoji-data.txt", "Emoji_Component")
 bidi = setof("PropList.txt", "Bidi_Control")
 # the span slots, by name -- deliberately a different spelling of the same rule
@@ -127,7 +133,7 @@ nums = [int(x, 16) for x in re.findall(r"0x([0-9A-F]+)", open(kt).read().split("
 ktset = set()
 for a, b in zip(nums[::2], nums[1::2]): ktset.update(range(a, b + 1))
 bad = {k: 0 for k in ("fold", "emoji", "letter", "slot", "latinbuf", "bidi", "attach", "kotlin",
-                      "mark", "digit", "punctSpace", "currency")}
+                      "mark", "digit", "punctSpace", "currency", "cased", "lowerDelta")}
 first = {}
 def miss(k, c, got, want):
     bad[k] += 1
@@ -166,6 +172,11 @@ for line in sys.stdin:
         miss("punctSpace", c, f[10], int(cat.startswith("P") or cat == "Zs"))
     # the table is the Sc set OUTSIDE ASCII on purpose: U+0024 is named at its own call site.
     if (f[11] == "1") != (cat == "Sc" and c > 0x7F): miss("currency", c, f[11], int(cat == "Sc" and c > 0x7F))
+    # cased is DerivedCoreProperties' Cased property, which is what Final_Sigma asks.
+    if (f[12] == "1") != (c in cased): miss("cased", c, f[12], int(c in cased))
+    # lowerDelta is UnicodeData field 13 (simple Lowercase_Mapping) as a delta, 0 when
+    # there is none; SpecialCasing's U+0130 and Final_Sigma are applied in code, not here.
+    if int(f[13]) != ldelta.get(c, 0): miss("lowerDelta", c, f[13], ldelta.get(c, 0))
     if (c in ktset) != (sc.get(c) in ("Latin", "Common", "Inherited")):
         miss("kotlin", c, int(c in ktset), int(sc.get(c) in ("Latin", "Common", "Inherited")))
 print("Unicode predicates over %d code points, the Kotlin against UCD %s:" % (lines, ucdver))

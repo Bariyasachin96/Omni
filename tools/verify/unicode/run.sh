@@ -134,6 +134,8 @@ if [ -n "${EV_NEG:-}" ]; then
     digit)  neg UnicodeData.kt   '/DIGIT_D = /s/48,57,0/48,56,0/' ;;       # U+0039 lost
     pspace) neg UnicodeData.kt   '/PUNCTSPACE_D = /s/32,35/32,34/' ;;      # U+0023 NUMBER SIGN lost
     money)  neg UnicodeData.kt   '/CURRENCY_D = /s/162,165/163,165/' ;;    # U+00A2 CENT SIGN lost
+    cased)  neg UnicodeData.kt   '/CASED_D = /s/65,90/66,90/' ;;           # U+0041 A lost
+    ldelta) neg UnicodeData.kt   '/LOWERDELTA_D = /s/65,90,32/65,90,31/' ;; # A's delta moved
     table)  neg UnicodeTables.kt 's/0x0, 0x2E9,/0x0, 0x2E8,/' ;;                  # the app's Script table
     version) neg UnicodeData.kt  '/const val VERSION/s/18\.0\.0/17.0.0/' ;;       # the pin, not the data
     *) echo "unknown EV_NEG=$EV_NEG" >&2; exit 2 ;;
@@ -184,7 +186,7 @@ DIFFER=$(printf '%s\n' "$REPORT" | grep -cE ' [0-9]+ DIFFER' || true)
 # means the dump or a column went missing -- and differ is quality: a column that
 # disagrees with the UCD is red at any number above zero, because agreeing with the UCD
 # IS what this harness exists to hold.
-if [ "$RC" = 0 ] && [ "$DIFFER" = 0 ] && [ "$CODES" = 1112064 ] && [ "$CHECKS" = 12 ]; then
+if [ "$RC" = 0 ] && [ "$DIFFER" = 0 ] && [ "$CODES" = 1112064 ] && [ "$CHECKS" = 14 ]; then
   echo "HARNESS VERDICT: PASS unicode ucd=$UCDVER codepoints=$CODES checks=$CHECKS differ=0"
 else
   [ "$DIFFER" = 0 ] && DIFFER=1
