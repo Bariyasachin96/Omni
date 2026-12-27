@@ -5859,72 +5859,63 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         queueNextAheadRef = { queueNextAhead() }
         fun speakChunk(first: Boolean) {
-            // The one place that pops chunkQueue and speaks, and it is reached
-            // from two threads: the synthesis thread for the first chunk, and the
-            // speak thread for every chunk after it (and for the end). Once this utterance has ended the
+            // The one place that pops chunkQueue and speaks, and it is reached from two threads: the synthesis thread for the
+            // first chunk, and the speak thread for every chunk after it (and for the end). Once this utterance has ended the
             // queue belongs to the next one, so a late caller must not pop it.
             if (myGeneration != synthesisGeneration) return
             if (isStopped || isFlushed) { answerDropped("stopped before a chunk could be taken"); return }
-            // THE STOP THAT LANDED BETWEEN UTTERANCES IS ANSWERED HERE, ONCE (2026-12-25), and this is the first
-            // moment it can be: the utterance has a callback, and a track can be opened for the probe at a rate that
-            // is real (probeTrackRate). start() is the one call that answers it -- PlaybackSynthesisCallback has no
-            // getter for STOPPED, and once stop() has set it start() returns errorCodeOnStop() before it makes an
-            // AudioTrack or queues an item (AOSP main and android-7.0.0_r1).
-            //
-            // Asked BEFORE any engine is handed this text, not at the first piece of sound: on an utterance whose
-            // sound plays on the engine's or the player's own track, our callback never receives a piece, so a probe
-            // deferred to the first piece would never run on exactly the paths where speaking a stopped utterance is
-            // the 2026-11-04 report. Asked outside syncLock, because opening a track can take a moment and onStop()
-            // must never wait on it; a stop arriving during the probe is caught by the commit below, like any stop.
-            //
-            // hasStarted() means the callback was started while fresh -- start() after stop() is refused -- so an
-            // utterance whose callback has already started is this one, and is spoken.
+            // THE STOP THAT LANDED BETWEEN UTTERANCES IS ANSWERED HERE, ONCE (2026-12-25), and this is the first moment it can
+            // be: the utterance has a callback, and a track can be opened for the probe at a rate that is real
+            // (probeTrackRate). start() is the one call that answers it - PlaybackSynthesisCallback has no getter for STOPPED,
+            // and once stop() has set it, start() returns errorCodeOnStop() before it makes an AudioTrack or queues an item
+            // (AOSP main and android-7.0.0_r1).
+            // Asked BEFORE any engine is handed this text, not at the first piece of sound: on an utterance whose sound plays
+            // on the engine's or the player's own track, our callback never receives a piece, so a probe deferred to the first
+            // piece would never run on exactly the paths where speaking a stopped utterance is the 2026-11-04 report. Asked
+            // outside syncLock, because opening a track can take a moment and onStop() must never wait on it; a stop arriving
+            // during the probe is caught by the commit below. hasStarted() means the callback was started while fresh - start()
+            // after stop() is refused - so an utterance whose callback has already started is this one, and is spoken.
             if (first && stoppedBeforeStart && callback != null) {
                 if (callback.hasFinished()) {
-                    // A callback that is already finished cannot carry this utterance. Ended, not spoken, for the same
-                    // reason the stopped one is: the reader asked for silence and the utterance is not this one's to
-                    // speak. Said at INFO, like every ending of this kind.
+                    // A callback that is already finished cannot carry this utterance. Ended, not spoken, for the same reason the stopped
+                    // one is: the reader asked for silence and the utterance is not this one's to speak. Said at INFO, like every
+                    // ending of this kind.
                     EasyVoiceLogger.info(EasyVoiceLogger.TAG, "stopped before it began: the callback was already finished, not spoken, gen " + myGeneration)
                     synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
                     return
                 }
                 if (!callback.hasStarted()) {
-                    // CAN WE SERVE THIS CLIENT? (2026-12-27, the question this guard was always trying to ask.) It used to
-                    // ask what KIND of callback it had - `callback.javaClass.simpleName == "FileSynthesisCallback"` - and
-                    // answer -5 on that alone, before anything asked whether the app could serve the client at all. It
-                    // asks the capability question now, because the callback's class is AOSP's plumbing and whether we
-                    // can deliver is the app's own fact: a file client asked for bytes in its file, and only a voice we
-                    // synthesize ourselves puts bytes there - a wrapped engine plays on its own AudioTrack in its own
-                    // process and its audio never reaches this callback - while a playback client asked to hear the
-                    // sentence, which either kind of engine does.
-                    // WHAT WOULD HAVE HAPPENED WITHOUT THIS: a file client arriving on this path for a language an
-                    // in-app voice could serve was told -5, "the sound went to a device this client did not ask for",
-                    // for a service the app can provide - silently, and only on this path, because every other path
-                    // reaches the direct sink below and writes the sound into the file.
-                    // WHAT IS UNCHANGED: a file client we cannot serve is still answered -5 here, which is t0b's honest
-                    // answer on a fresh install. It is now reached by asking whether a voice of ours speaks this
-                    // utterance, not by asking what class the callback is.
+                    // CAN WE SERVE THIS CLIENT? (2026-12-27, the question this guard was always trying to ask.) It used to ask what KIND
+                    // of callback it had - `callback.javaClass.simpleName == "FileSynthesisCallback"` - and answer -5 on that alone,
+                    // before anything asked whether the app could serve the client at all. It asks the capability question now,
+                    // because the callback's class is AOSP's plumbing and whether we can deliver is the app's own fact: a file client
+                    // asked for bytes in its file, and only a voice we synthesize ourselves puts bytes there - a wrapped engine plays
+                    // on its own AudioTrack in its own process and its audio never reaches this callback - while a playback client
+                    // asked to hear the sentence, which either kind of engine does.
+                    // WHAT WOULD HAVE HAPPENED WITHOUT THIS: a file client arriving on this path for a language an in-app voice could
+                    // serve was told -5, "the sound went to a device this client did not ask for", for a service the app can provide -
+                    // silently, and only on this path. WHAT IS UNCHANGED: a file client we cannot serve is still answered -5 here,
+                    // which is t0b's honest answer on a fresh install; it is now reached by asking whether a voice of ours speaks
+                    // this utterance, not by asking what class the callback is.
                     val fileClient = callback.javaClass.simpleName == "FileSynthesisCallback"
                     val headChunk = synchronized(chunkQueue) { chunkQueue.firstOrNull()?.second }
                     val weSynthesize = headChunk != null && (appVoiceOf(headChunk) != null ||
                         (headChunk.forcedEngine?.let { InAppVoices.isInApp(it) } ?: false))
                     if (fileClient && !weSynthesize) {
-                        // THE SOUND WENT SOMEWHERE THIS CLIENT DID NOT ASK FOR, so its file will carry no audio:
-                        // ERROR_OUTPUT is the platform's own "a failure related to the output". The answer goes out
-                        // BEFORE the flags release the tail, which then finds a finished callback and no-ops.
+                        // THE SOUND WENT SOMEWHERE THIS CLIENT DID NOT ASK FOR, so its file will carry no audio: ERROR_OUTPUT is the
+                        // platform's own "a failure related to the output". The answer goes out BEFORE the flags release the tail, which
+                        // then finds a finished callback and no-ops.
                         finishCallback(callback, TextToSpeech.ERROR_OUTPUT)
                         synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
                         return
                     }
-                    // A PROBE START IS FOR A PLAYBACK CLIENT ONLY, AND THAT IS PLUMBING RATHER THAN AN ANSWER
-                    // (2026-12-27, run#78's t0b). The probe below exists to answer a stop that landed between
-                    // utterances: it opens a track that carries none of our sound, so the client is told the stream
-                    // began and the sentence is spoken on the engine's own track. On a file client the same call writes
-                    // a 44-byte WAV header into the client's file, and a started file callback that later ends in
-                    // done() is a VALID EMPTY WAV - run#78 measured exactly that: onStart=true, done=true, error null,
-                    // 44 bytes. It would also keep the direct sink off, because `direct` below requires
-                    // hasStarted() == false: a file client we CAN serve has to reach writeToCallback unstarted, which
-                    // is what starts it at the right rate and puts the sound in the file.
+                    // A PROBE START IS FOR A PLAYBACK CLIENT ONLY, AND THAT IS PLUMBING RATHER THAN AN ANSWER (2026-12-27, run#78's
+                    // t0b). The probe below exists to answer a stop that landed between utterances: it opens a track that carries none
+                    // of our sound, so the client is told the stream began and the sentence is spoken on the engine's own track. On a
+                    // file client the same call writes a 44-byte WAV header into the client's file, and a started file callback that
+                    // later ends in done() is a VALID EMPTY WAV - run#78 measured exactly that: onStart=true, done=true, error null,
+                    // 44 bytes. It would also keep the direct sink off, because `direct` below requires hasStarted() == false: a file
+                    // client we CAN serve has to reach writeToCallback unstarted, which is what starts it at the right rate.
                     if (!fileClient) {
                         val probe = try {
                             callback.start(probeTrackRate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1)
@@ -5933,11 +5924,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             TextToSpeech.ERROR
                         }
                         if (probe != TextToSpeech.SUCCESS) {
-                            // THIS utterance's stop, not the utterance before's: it must not be spoken. It ends here,
-                            // before any engine has the text, with the flags set and the parked synthesis thread
-                            // released so the reader's next utterance is not held behind it -- and with a line at
-                            // INFO, which logcat carries and the log file carries, because the reason this took a
-                            // whole evening to find is that the drop left no line a person could see.
+                            // THIS utterance's stop, not the utterance before's: it must not be spoken. It ends here, before any engine has the
+                            // text, with the flags set and the parked synthesis thread released so the reader's next utterance is not held
+                            // behind it - and with a line at INFO, which logcat carries and the log file carries, because the reason this took
+                            // a whole evening to find is that the drop left no line a person could see.
                             EasyVoiceLogger.info(EasyVoiceLogger.TAG, "stopped before it began: not spoken, gen " + myGeneration)
                             synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
                             return

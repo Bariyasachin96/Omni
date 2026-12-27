@@ -5191,6 +5191,46 @@ trap and pointing here. What follows is the reasoning that lived only in the cod
 - THE CLEAR BUTTON IS AN ACTION WITH A MESSAGE (2026-11-21): it changes nothing on screen, so without one a screen
   reader user heard nothing.
 
+SERVICE SLICE D (2026-12-28): EasyVoiceTtsService.kt, the chunk is answered before it is spoken. 7 comment blocks, 52
+comment lines out, 42 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+everything speakChunk decides between taking the head of the queue and handing the text to an engine - and almost every
+line of it is a trap, so this is the smallest net cut of the night (-10) and that is the honest size of it.
+
+- THE STOP THAT LANDED BETWEEN UTTERANCES IS ANSWERED HERE, ONCE (2026-12-25), and this is the first moment it can be:
+  the utterance has a callback, and a track can be opened for the probe at a rate that is real (probeTrackRate).
+  start() is the one call that answers it - PlaybackSynthesisCallback has no getter for STOPPED, and once stop() has set
+  it, start() returns errorCodeOnStop() before it makes an AudioTrack or queues an item (AOSP main and
+  android-7.0.0_r1). Asked BEFORE any engine is handed this text, not at the first piece of sound: on an utterance whose
+  sound plays on the engine's or the player's own track our callback never receives a piece, so a probe deferred to the
+  first piece would never run on exactly the paths where speaking a stopped utterance is the 2026-11-04 report. Asked
+  outside syncLock, because opening a track can take a moment and onStop() must never wait on it; a stop arriving during
+  the probe is caught by the commit. hasStarted() means the callback was started while fresh - start() after stop() is
+  refused - so an utterance whose callback has already started is this one, and is spoken.
+- A CALLBACK THAT IS ALREADY FINISHED CANNOT CARRY THIS UTTERANCE: ended, not spoken, for the same reason the stopped one
+  is, because the reader asked for silence and the utterance is not this one's to speak. Said at INFO, like every ending
+  of this kind - the reason this class of bug took an evening to find is that the drop left no line a person could see.
+- CAN WE SERVE THIS CLIENT? (2026-12-27, the question the guard was always trying to ask). It used to ask what KIND of
+  callback it had - `callback.javaClass.simpleName == "FileSynthesisCallback"` - and answer -5 on that alone, before
+  anything asked whether the app could serve the client at all. The callback's class is AOSP's plumbing; whether we can
+  deliver is the app's own fact: a file client asked for bytes in its file, and only a voice we synthesize ourselves puts
+  bytes there - a wrapped engine plays on its own AudioTrack in its own process and its audio never reaches this callback
+  - while a playback client asked to hear the sentence, which either kind of engine does. Without it, a file client
+  arriving on this path for a language an in-app voice could serve was told -5, "the sound went to a device this client
+  did not ask for", for a service the app can provide - silently, and only on this path. Unchanged: a file client we
+  cannot serve is still answered -5, which is t0b's honest answer on a fresh install.
+- A PROBE START IS FOR A PLAYBACK CLIENT ONLY, AND THAT IS PLUMBING RATHER THAN AN ANSWER (2026-12-27, run#78's t0b).
+  The probe opens a track that carries none of our sound so the client is told the stream began and the sentence is
+  spoken on the engine's own track. On a file client the same call writes a 44-byte WAV header into the client's file,
+  and a started file callback that later ends in done() is a VALID EMPTY WAV - run#78 measured exactly that:
+  onStart=true, done=true, error null, 44 bytes. It would also keep the direct sink off, because `direct` below requires
+  hasStarted() == false: a file client we CAN serve has to reach writeToCallback unstarted, which is what starts it at
+  the right rate and puts the sound in the file.
+- THE ANSWER GOES OUT BEFORE THE FLAGS RELEASE THE TAIL: the tail then finds a finished callback and no-ops, which is why
+  ERROR_OUTPUT for a client we cannot serve is dispatched first and not raced.
+- THE ONE PLACE THAT POPS THE QUEUE is reached from two threads - the synthesis thread for the first chunk, the speak
+  thread for every chunk after it and for the end - and once this utterance has ended the queue belongs to the next one,
+  so a late caller must not pop it.
+
 SEVENTIETH SLICE (2026-12-26): PerAppScreens.kt: the per-app tab, the app list and the usage-access page, 83 comment
 lines out, 42 in, no code line touched.
 - PER-APP VOICE: ITS OWN TAB AND ITS OWN SCREENS (owner, 2026-11-10: "per app voice iske liye Hamen Ek alag sa hi tab
