@@ -257,6 +257,36 @@ class PiperSpeakTest {
         note("Piper spoke: short ${short.first} ms, long ${long.first} ms (warmup ${warmup.first} ms)")
     }
 
+    // WHICH SILENT PATH THIS ROW IS (2026-12-27). A cell that says only "no callback in N s" cost this project a
+    // week: it appeared on all twelve API levels and was read as an emulator limitation. There are TWO paths that
+    // produce that silence, they have different causes, and the framework's own error lines tell them apart - the
+    // cell name never did. So a silent row now names itself, and the next person does not have to go back to AOSP to
+    // find out which defect it is looking at.
+    //   never-started : the engine ended an utterance it never began, so FileSynthesisCallback.done() built a WAV
+    //                   header from a sample rate and an audio format only start() sets. "Bad audio format 0" is
+    //                   AudioFormat.getBytesPerSample(0) throwing out of that header write. Fixed at 80aebee1; a
+    //                   "Duplicate call to done()" alongside it means two threads answered one client.
+    //   closed channel: done() found the file stream already closed ("Failed to write to output file descriptor"
+    //                   with a ClosedChannelException) and returned ERROR without dispatching anything. Removed by
+    //                   0006; it carries NO duplicate-done line, because mDone was set before the channel was touched.
+    // Neither signature present is its own answer, and says so rather than being folded into a generic failure.
+    private fun silentPath(): String {
+        val log = try { EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty() } catch (_: Throwable) { "" }
+        val neverStarted = log.contains("Bad audio format 0")
+        val closedChannel = log.contains("Failed to write to output file descriptor") ||
+            log.contains("ClosedChannelException")
+        val duplicateDone = log.contains("Duplicate call to done()")
+        return when {
+            neverStarted && duplicateDone ->
+                "never-started (Duplicate call to done() + Bad audio format 0)"
+            neverStarted -> "never-started (Bad audio format 0, no duplicate done())"
+            closedChannel && duplicateDone ->
+                "closed channel (Failed to write to output file descriptor + ClosedChannelException, plus a duplicate done())"
+            closedChannel -> "closed channel (Failed to write to output file descriptor + ClosedChannelException)"
+            else -> "silent, and NEITHER signature is in the app log - a third path that needs its own look"
+        }
+    }
+
     // A TTS CLIENT'S VIEW, WHICH IS A SCREEN READER'S VIEW: the platform asks our
     // engine to synthesize and writes the audio to a file, which is then measured.
     //
@@ -303,7 +333,8 @@ class PiperSpeakTest {
             val run = askAClient(ctx.packageName, SHORT, 60)
             results.put("service_refused_started", if (run.started) "yes" else "no")
             results.put("service_refused_file", describeFile(run.fileBytes))
-            results.put("service_refused_error", run.errorCode?.let { "onError $it" } ?: "no callback in 60 s")
+            results.put("service_refused_error", run.errorCode?.let { "onError $it" }
+                ?: "no callback in 60 s - " + silentPath())
             note("a client asked for a language the app has disabled: onStart=" + run.started +
                 ", error=" + run.errorCode + ", file=" + describeFile(run.fileBytes) +
                 ", " + run.elapsedMs + " ms")
@@ -325,7 +356,7 @@ class PiperSpeakTest {
         results.put("service_file", describeFile(run.fileBytes))
         results.put("service_wav", when {
             run.errorCode != null -> "onError " + run.errorCode
-            !run.done -> "no callback in 120 s"
+            !run.done -> "no callback in 120 s - " + silentPath()
             else -> "done in " + run.elapsedMs + " ms, " + describeFile(run.fileBytes)
         })
         val wav = if (run.fileBytes > 44) readWav(clientFile()) else null
@@ -594,6 +625,8 @@ class PiperSpeakTest {
         val run = askAClient(other, SHORT, 120)
         results.put("service_platform_wav", when {
             run.errorCode != null -> "onError " + run.errorCode
+            // NOT silentPath() HERE (2026-12-27). This is the PLATFORM engine's control: our signatures say nothing
+            // about it, and a row that named one of them would be worse than the generic wording.
             !run.done -> "no callback in 120 s"
             else -> "done in " + run.elapsedMs + " ms, " + describeFile(run.fileBytes)
         })
