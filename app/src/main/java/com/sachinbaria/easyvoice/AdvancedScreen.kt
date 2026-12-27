@@ -547,19 +547,20 @@ fun AdvancedScreen(
                             InAppMessage.show(resources.getString(R.string.toast_no_log))
                         } else {
                             val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", logFile)
-                            // ShareCompat.IntentBuilder sets the ClipData and the URI grant.
-                            // createChooserIntent() rather than startChooser(),
-                            // only so the FLAG_ACTIVITY_NEW_TASK this path has
-                            // always carried survives -- startChooser() would
-                            // call startActivity itself with no flags.
-                            val chooser = ShareCompat.IntentBuilder(context)
+                            // ShareCompat.IntentBuilder sets the ClipData and the URI grant, and startChooser() is the
+                            // library's own way to launch it: it builds the chooser and starts it, no flags of ours.
+                            // THE LONGER FORM IS GONE WITH THE FLAG THAT JUSTIFIED IT (2026-12-27). This used
+                            // createChooserIntent() and started it by hand for one reason, stated here: so that a
+                            // FLAG_ACTIVITY_NEW_TASK could be attached. The flag bought nothing from an Activity - it
+                            // is for starting an activity from outside a task - and on a chooser it only risked the
+                            // share landing in a different task from the screen that asked for it. With the flag gone
+                            // its reason is gone too, and what is left is the call the library exists to provide.
+                            ShareCompat.IntentBuilder(context)
                                 .setType("text/plain")
                                 .setStream(uri)
                                 .setSubject("Easy Voice Log")
                                 .setChooserTitle("Share Easy Voice Log")
-                                .createChooserIntent()
-                            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            context.startActivity(chooser)
+                                .startChooser()
                         }
                     } }
                 )
