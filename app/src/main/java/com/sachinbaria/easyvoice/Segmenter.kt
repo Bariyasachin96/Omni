@@ -62,11 +62,11 @@ internal object Segmenter {
     fun isDecimalDigit(cp: Int): Boolean = digitValue(cp) >= 0
     fun isCurrencySymbol(cp: Int): Boolean =
         DecisionSets.currencyBlock(cp) || UnicodeData.inRanges(UnicodeData.currency, cp)
-    // THE TABLE, NOT THE PLATFORM. UnicodeData.javaSpace was generated from exactly this
-    // test, and the answer must not move with the phone's Unicode version; asking
-    // Character here left the one decision in the text path that could.
-    // CODE_NOTES, "Unicode: the platform classes and our tables".
-    fun isJavaWhitespace(cp: Int): Boolean = UnicodeData.inRanges(UnicodeData.javaSpace, cp)
+    // THE PLATFORM'S CLASS, NOT THE TABLE, and this one was decided: the owner asked on
+    // 2026-12-26 for the documented function rather than a table standing in for it.
+    // UnicodeData.javaSpace is still emitted from this same test and nothing reads it -
+    // do not "fix" that by reading it here (CODE_NOTES, "Unicode: the platform classes").
+    fun isJavaWhitespace(cp: Int): Boolean = Character.isWhitespace(cp)
     // Ours, not the platform's: they disagree on 660 characters (CODE_NOTES, "Unicode: the platform classes").
     fun isEmoji(cp: Int): Boolean = UnicodeData.inRanges(UnicodeData.emoji, cp)
     // Platform first; our table where it says UNASSIGNED (CODE_NOTES, "Unicode: the platform classes").
