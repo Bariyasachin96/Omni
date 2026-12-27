@@ -1752,19 +1752,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // the engine to the right LANGUAGE, and we left it wherever it
                 // happened to be.
                 var matchedAVoice = false
-                // THE NAMED VOICE COMES FROM MEMORY (owner, 2026-11-19: "Ram mein le
-                // jaane layak ... purana wala kuchh nahin rakhna hai"). The engine was
-                // asked for its WHOLE voice list -- TextToSpeech.getVoices(), a binder
-                // call marshalling every Voice, hundreds on Google TTS -- to find one
-                // voice by name: at least once per client, and again for a variant
-                // that copy lacked. The scan is the one place engines' voices are read;
-                // it keeps them in memory (EngineFinder.knownVoices, saved with the
-                // scan, so a new process has them at once), and setVoice needs only
-                // what is kept -- read in AOSP: it sends the NAME to the engine and
-                // puts the ISO3 parts of the LOCALE in the client's params. A voice the
-                // engine refuses (gone since the scan, or not loadable now) leaves the
-                // language to the setLanguage below; a dead client does not (its
-                // restore is asked for in setVoiceFailed).
+                // THE NAMED VOICE COMES FROM MEMORY (owner, 2026-11-19): the scan's own record (EngineFinder.knownVoices),
+                // never getVoices()' whole-list marshal, and setVoice needs only the name and the locale's ISO3 parts
+                // (CODE_NOTES: SERVICE SLICE W).
                 val voiceObj = EngineFinder.knownVoice(wrapper.rawPkg, effectiveVariant)
                 if (voiceObj != null) {
                     val setVoiceResult = try { wrapper.tts?.setVoice(voiceObj) } catch (_: Exception) { null }

@@ -3151,6 +3151,19 @@ line touched.
   so its voice screen opened with the Configuration tab's values. That copy is gone from the writer, and the one-time
   undo of what it left on a phone went with it (owner, 2026-12-24: a guard for a build two days old is a pile).
 
+SERVICE SLICE W (2026-12-28): EasyVoiceTtsService.kt, where the named voice comes from. 1 comment block, 13 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - how
+loadVoiceImpl gets the Voice object for a variant, and why it does not ask the engine for the list.
+
+- THE NAMED VOICE COMES FROM MEMORY (owner, 2026-11-19: "Ram mein le jaane layak ... purana wala kuchh nahin rakhna
+  hai"). The engine was asked for its WHOLE voice list - TextToSpeech.getVoices(), a binder call marshalling every
+  Voice, hundreds on Google TTS - to find one voice by name: at least once per client, and again for a variant that copy
+  lacked. The scan is the one place engines' voices are read; it keeps them in memory (EngineFinder.knownVoices, saved
+  with the scan, so a new process has them at once), and setVoice needs only what is kept - read in AOSP: it sends the
+  NAME to the engine and puts the ISO3 parts of the LOCALE in the client's params. A voice the engine refuses (gone
+  since the scan, or not loadable now) leaves the language to the setLanguage below; a dead client does not (its restore
+  is asked for in setVoiceFailed).
+
 FORTY-FOURTH SLICE (2026-12-26): the captured-listener header in `EngineFinder.kt`, 44 comment lines out, 20 in, no
 code line touched.
 - ONE ENGINE, ONE LISTENER, ONE TIMEOUT, ONE CLIENT - all captured together (owner, 2026-09-09, explicitly overriding
