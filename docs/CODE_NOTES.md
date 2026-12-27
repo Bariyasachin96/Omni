@@ -2323,6 +2323,26 @@ touched.
   be placed on the leading side of the button, before the label text"), and it carries no description of its own
   because the label beside it already names the action.
 
+SERVICE SLICE AH (2026-12-28): EasyVoiceTtsService.kt, an engine's voice data was installed. 3 comment blocks, 18
+comment lines out, 5 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+the event that says voice data changed inside an engine that was already installed, and what it re-arms.
+
+- THE DOCUMENTED EVENT FOR "THIS ENGINE'S VOICES CHANGED" (owner, 2026-12-23, via main: "for detection too ... remove that
+  too"). A package event says an ENGINE was installed or updated; it says nothing about VOICE DATA being downloaded inside
+  an engine that was already there, which is the common case for a Google voice and the one that changes what getVoices()
+  answers. TextToSpeech.Engine.ACTION_TTS_DATA_INSTALLED is the platform's own broadcast for exactly that, so we stop
+  inferring it from a call that failed.
+- AN ENGINE'S VOICE DATA WAS INSTALLED, SO EVERY CLIENT'S ANSWER MAY HAVE CHANGED (2026-12-23). The broadcast carries no
+  package name - it is sent by the engine's own data-install screen - so this is deliberately every wrapper rather than
+  one: a client that listed no voices now lists some, and a client that refused a language may accept it. The restore
+  budget is handed back rather than spent, and the scan is asked to run again, because the voice list is what the voice
+  rows and the language list are built from. This is the documented event; the watchdog beside the restore stays as the
+  guard for the promise the platform does not always keep (onInit always arriving).
+- ONE WAY IN (2026-12-23). This used to mark the return (rescanWhenBack) AND ask for a scan now, so an event that arrived
+  while a scan was already owed ran one then and another when the main screen came back. The change is numbered and the
+  scan that runs covers it - now, or when the startup walk ends - which is easyVoiceChosen's own shape (see its note
+  above).
+
 TWENTY-SEVENTH SLICE (2026-12-26): the pager block in `MainActivity.kt`, 45 comment lines out, 14 in, no code line
 touched. It also carried the same paragraph twice, which is its own reason to trim it.
 - A plain Box, NOT a HorizontalPager, and this is a hard rule. A pager is a scroll container, and the Compose delegate
