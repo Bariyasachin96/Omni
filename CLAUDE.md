@@ -1,3 +1,28 @@
+# JAPANESE'S PORTABLE HALF IS IN AND MATCHES PIPER ON REAL OPENJTALK LABELS (2026-12-27)
+
+`JapaneseFrontend.kt` is the part of Piper's `phonemize_japanese.py` that is code rather than a native library: the
+full-context labels OpenJTalk returns, turned into the current phone, the accent phrase boundary, the accent nucleus,
+the rise, the pause and the sentence end, and the OpenJTalk phone -> IPA table with a devoiced vowel folded back. It is
+a port line for line, including the numeric-field sentinel (`-50`), the mora-final set and the question flag in the E
+field.
+
+**Proven on OpenJTalk's own labels, not on a stand-in.** `tools/verify/japanese` records the labels `pyopenjtalk`
+produces for eight sentences - a declarative, a question, a comma, a long vowel and a small っ, a ん, katakana, a
+number - and runs the app's file on them: `HARNESS VERDICT: PASS japanese sentences=8 checks=8 fails=0`, every phoneme
+identical to Piper's own frontend, pitch accents included. `EV_NEG=ref` alters one expected phoneme and the run fails
+naming sentence 0. The labels are checked in beside the harness, so the run needs no Python package and no network.
+
+**What is NOT done, said plainly: OpenJTalk itself.** MeCab and its dictionary have to be built for Android (an NDK
+build; the `pyopenjtalk-plus` wheel is 25-32 MB per platform for library, MeCab and dictionary together), the
+dictionary has to be downloaded beside the voice, and the labels have to reach this Kotlin from that native call. Until
+that lands, no Japanese voice is offered and `tools/verify/voicecatalogue/Driver.kt` still names both of them.
+
+**Thai's licence position is now settled, and the size is the finding.** `pythainlp/thaig2p-v2.0` is Apache-2.0 - no
+licence question left. It is a Marian NMT model, `pytorch_model.bin` at 186.9 MB in fp32, with two SentencePiece
+models (338 KB each) as its tokenizer. The app has ONNX Runtime and no PyTorch, so the path is: export to ONNX,
+quantise (fp32 to int8 is roughly 47 MB), and port or embed SentencePiece - a bigger piece than Japanese's, on a model
+that is bigger than any voice in the catalogue. Thai stays second, and it is now second with its licence answered.
+
 # THE THREE THAT ARE LEFT: WHAT EACH ONE COSTS, MEASURED RATHER THAN ESTIMATED (2026-12-27)
 
 Hebrew landed (e656df8a) and its Latin-run follow-up (cbf614a5), so 225 of 228 voices speak. The three that do not are

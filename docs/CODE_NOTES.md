@@ -3410,6 +3410,10 @@ FIFTY-FIRST SLICE (2026-12-26): the top of `PiperVoices.kt` - the header, the ca
   Nakdimon.kt and which is downloaded with the voice). A voice whose config names one of the remaining two - Japanese
   or Thai - is not offered; a download also reads the config itself, before the model is fetched, for a voice added to
   the catalogue later.
+- JAPANESE IS HALF PORTED (2026-12-27): JapaneseFrontend.kt is Piper's phonemize_japanese.py after OpenJTalk - the
+  label parser, the prosody rules and the phone -> IPA table - held against Piper's own output on the labels
+  pyopenjtalk produces (tools/verify/japanese, sentences=8 fails=0). OpenJTalk itself, MeCab and the dictionary are
+  still a native build.
 - THAI AND JAPANESE ARE NOT PORTABLE THE WAY HEBREW WAS, MEASURED 2026-12-27. TLTK, which Piper's
   phonemize_thai.py wraps, is a 45.0 MB pure-Python wheel whose data is a trigram segmentation model (sylseg.3g,
   15.8 MB), a dictionary (thdict, 2.4 MB) and pickled scikit-learn forests (chklevel_rf.npz 5.5 MB, chkgenre_rf.npz
