@@ -1669,14 +1669,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 }
             }
             var effectiveVariant = variant
-            // THE MAIN SETUP'S VARIANT REPLACED THE ONE ASKED FOR (per-app voice,
-            // owner 2026-11-11). AutoTTS's f0 looks the variant up again here --
-            // the first language entry on this engine and locale -- and loads
-            // THAT, whatever the caller asked. For a language's own load it is the
-            // same entry, so nothing changes; for an app's voice it was the main
-            // setup's variant, so WhatsApp's Samantha and Telegram's Lekha both
-            // spoke whatever the Configuration tab had for that language (and the
-            // app's Test button too). An exact load keeps what it asked for.
+            // THE MAIN SETUP'S VARIANT REPLACED THE ONE ASKED FOR (per-app voice, owner 2026-11-11); an exact load
+            // keeps what it asked for (CODE_NOTES: SERVICE SLICE R).
             if (!exact) run {
                 val localeTag = locale.toString()
                 val stored = parsedVoiceList().firstOfPkgLocale[Pair(normPkg, localeTag)]

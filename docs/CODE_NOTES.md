@@ -3271,6 +3271,17 @@ no code line touched.
   with its own voice again. The startup walk's own exemption (walkPending) is unchanged; Google mode never moves a
   setting. An in-app voice is gone for good when nothing of it is left on the phone (Piper: no voice).
 
+SERVICE SLICE R (2026-12-28): EasyVoiceTtsService.kt, the variant an engine is asked for. 1 comment block, 8 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which
+variant loadVoiceImpl loads when the caller did not ask for an exact one.
+
+- THE MAIN SETUP'S VARIANT REPLACED THE ONE ASKED FOR (per-app voice, owner 2026-11-11). AutoTTS's f0 looks the variant
+  up again at this point - the first language entry on this engine and locale - and loads THAT, whatever the caller
+  asked. For a language's own load it is the same entry, so nothing changes; for an app's voice it was the main setup's
+  variant, so WhatsApp's Samantha and Telegram's Lekha both spoke whatever the Configuration tab had for that language
+  (and the app's Test button too). An exact load keeps what it asked for, which is why the lookup runs only when
+  `exact` is false.
+
 FORTY-NINTH SLICE (2026-12-26): the startup-walk header in `EasyVoiceTtsService.kt`, 38 comment lines out, 28 in,
 no code line touched.
 - One step of the walk: construct the client for walkList[initializingIndex], skipping (at state -1) any engine whose
