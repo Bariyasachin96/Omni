@@ -30,6 +30,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okio.ByteString.Companion.toByteString
+import okio.Path.Companion.toOkioPath
 import org.json.JSONObject
 import org.tukaani.xz.XZInputStream
 
@@ -1009,7 +1010,10 @@ object PiperEngine {
                 }
             }
             if (size != need.size || digest.digest().toByteString().hex() != need.sha256) throw SetupReason(SetupFailure.FETCH_BYTES, null, "not the bytes the build wrote: " + url)
-            if (!part.renameTo(local)) throw IOException("could not write " + local)
+            // okio's atomicMove: Files.move(ATOMIC_MOVE) on API 26+, renameTo below, and it throws instead of
+            // answering a boolean. CODE_NOTES, "the voice install".
+            try { okio.FileSystem.SYSTEM.atomicMove(part.toOkioPath(), local.toOkioPath()) }
+            catch (ex: IOException) { throw IOException("could not write " + local, ex) }
         } catch (ex: SetupReason) {
             throw ex
         } catch (ex: IOException) {

@@ -873,6 +873,23 @@ site, and only the mechanism did.
 `tools/check/ktcheck.py`, `ktresolve.py`, `ktimports.py` and `invariants.sh` were run and report the same findings
 as the untouched landing tip (none from this change), and the first real compile is CI's.
 
+## The voice install: PiperVoices.kt, PiperSplit.kt, PiperEngine.kt
+
+**A voice's files move into place with okio's `atomicMove` (2026-12-27).** Every promotion of a `.part` file used
+`File.renameTo`, which answers a boolean and is not atomic anywhere: a marker half-written is a voice
+`readInstalled` cannot see, and `deleteUnfinished` then deletes it, so a language set up on that voice goes silent.
+`okio.FileSystem.SYSTEM.atomicMove` is `java.nio.file.Files.move(ATOMIC_MOVE)` where the platform has it (API 26
+and above) and `renameTo` below, and it answers by throwing. Each call site keeps its own message and its own
+`.part` delete, so a failure behaves exactly as before. `okio` is already a declared dependency (3.18.2), so the
+APK does not grow. The logger's rotation keeps `renameTo` on purpose: it rotates a file that is being appended to,
+where the atomic move buys nothing and a throw on a busy file would lose a log line.
+
+**The move is written out at each site rather than in one helper.** Three of the harnesses lift single functions
+out of these files and compile them on their own (`tools/verify/piperfiles`, `espeakunpack`, `voicepromote`), and
+a top-level helper is one more name every such lift would have to carry; `espeakunpack`'s own guard said so on the
+first attempt, reading the helper's extension receiver as a function named `File`. Two lines at each site cost
+less than a lift list that has to be kept in step from four places.
+
 ## Keeps: where hand-writing is the answer, and why
 
 The platform audit of 2026-12-26 listed fifteen places where a library, a generator or a framework call was

@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okio.ByteString.Companion.toByteString
+import okio.Path.Companion.toOkioPath
 import okio.blackholeSink
 import okio.buffer
 import org.json.JSONObject
@@ -223,7 +224,12 @@ object PiperVoices {
     @JvmStatic fun writeSplitInfo(ctx: Context, key: String, info: SplitInfo) {
         val tmp = File(voiceDir(ctx, key), "split.json.part")
         tmp.writeText(JSONObject().put("version", SPLIT_VERSION).put("peak", info.peak.toDouble()).put("float16", info.float16).toString())
-        if (!tmp.renameTo(splitInfoFile(ctx, key))) { tmp.delete(); throw IOException("could not write split.json") }
+        // THE MOVE INTO PLACE IS THE LIBRARY'S (2026-12-27): okio's atomicMove uses java.nio.file's
+        // Files.move(ATOMIC_MOVE) where the platform has it (API 26 and above) and renameTo below that, and
+        // answers by throwing instead of with a boolean; the .part file is deleted and the same message
+        // thrown, as the boolean version did. CODE_NOTES, "the voice install".
+        try { okio.FileSystem.SYSTEM.atomicMove(tmp.toOkioPath(), splitInfoFile(ctx, key).toOkioPath()) }
+        catch (ex: IOException) { tmp.delete(); throw IOException("could not write split.json", ex) }
     }
 
     private fun splitFailedFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "split.failed")
@@ -1229,7 +1235,8 @@ object PiperVoices {
         kotlin.coroutines.coroutineContext.ensureActive()
         val tmp = File(dir, "voice.json.part")
         tmp.writeText(voice.entry.toString())
-        if (!tmp.renameTo(markerFile(ctx, voice.key))) throw IOException("could not finish " + voice.key)
+        try { okio.FileSystem.SYSTEM.atomicMove(tmp.toOkioPath(), markerFile(ctx, voice.key).toOkioPath()) }
+        catch (ex: IOException) { throw IOException("could not finish " + voice.key, ex) }
         changed(ctx)
         // Split for streaming now, before its first word (PiperEngine).
         PiperEngine.prepare(ctx, voice.key)
@@ -1285,7 +1292,8 @@ object PiperVoices {
             part.delete()
             throw BadFileException("nakdimon.onnx: " + received + " bytes, SHA-256 " + hash)
         }
-        if (!part.renameTo(dest)) { part.delete(); throw IOException("could not save " + dest.name) }
+        try { okio.FileSystem.SYSTEM.atomicMove(part.toOkioPath(), dest.toOkioPath()) }
+        catch (ex: IOException) { part.delete(); throw IOException("could not save " + dest.name, ex) }
         downloadsFlow.update { it + (key to Progress(before + received, total)) }
         EasyVoiceLogger.info(EasyVoiceLogger.TAG, "Nakdimon installed: " + received + " bytes, SHA-256 " + hash)
     }
@@ -1336,7 +1344,8 @@ object PiperVoices {
             part.delete()
             throw BadFileException(info.path + ": " + received + " bytes, " + digest.algorithm + " " + hash)
         }
-        if (!part.renameTo(dest)) { part.delete(); throw IOException("could not save " + dest.name) }
+        try { okio.FileSystem.SYSTEM.atomicMove(part.toOkioPath(), dest.toOkioPath()) }
+        catch (ex: IOException) { part.delete(); throw IOException("could not save " + dest.name, ex) }
         downloadsFlow.update { it + (key to Progress(before + received, total)) }
     }
 
@@ -1407,10 +1416,14 @@ object PiperVoices {
                 val target = voiceDir(ctx, voice.key)
                 target.deleteRecursively()
                 target.mkdirs()
-                if (!model.renameTo(modelFile(ctx, voice.key)) || !config.renameTo(configFile(ctx, voice.key))) { target.deleteRecursively(); continue }
+                try {
+                    okio.FileSystem.SYSTEM.atomicMove(model.toOkioPath(), modelFile(ctx, voice.key).toOkioPath())
+                    okio.FileSystem.SYSTEM.atomicMove(config.toOkioPath(), configFile(ctx, voice.key).toOkioPath())
+                } catch (ex: IOException) { target.deleteRecursively(); continue }
                 val tmp = File(target, "voice.json.part")
                 tmp.writeText(entry.toString())
-                if (!tmp.renameTo(markerFile(ctx, voice.key))) { target.deleteRecursively(); continue }
+                try { okio.FileSystem.SYSTEM.atomicMove(tmp.toOkioPath(), markerFile(ctx, voice.key).toOkioPath()) }
+                catch (ex: IOException) { target.deleteRecursively(); continue }
                 adopted++
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + voice.key + " taken back from sherpa-onnx's folder" }
             } catch (ex: Exception) {

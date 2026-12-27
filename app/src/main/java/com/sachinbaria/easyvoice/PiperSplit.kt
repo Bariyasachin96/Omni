@@ -6,6 +6,7 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
+import okio.Path.Companion.toOkioPath
 
 // ==========================================================================
 //  A PIPER VOICE CUT IN TWO, SO ITS FIRST WORD DOES NOT WAIT FOR ITS LAST
@@ -209,7 +210,10 @@ object PiperSplit {
             }
             channel.force(false)
         }
-        if (!part.renameTo(out)) { part.delete(); throw IOException("could not write " + out.name) }
+        // okio's atomicMove: Files.move(ATOMIC_MOVE) on API 26+, renameTo below, and it throws instead of
+        // answering a boolean. CODE_NOTES, "the voice install".
+        try { okio.FileSystem.SYSTEM.atomicMove(part.toOkioPath(), out.toOkioPath()) }
+        catch (ex: IOException) { part.delete(); throw IOException("could not write " + out.name, ex) }
     }
 
     // ----- the cut ----------------------------------------------------------
