@@ -4674,3 +4674,42 @@ ranges were evaluated against each other over all 1,112,064 code points, 0 diffe
 defect. A range that restates a UCD category is; a range that encodes a decision is a decision that belongs in
 the generator with its reason. Before deleting one as redundant, check which it is - the four above are all the
 second kind, and three of them would change behaviour if replaced by the category that looks equivalent.
+
+THE TAB LABEL'S SIZE IS CAPPED BY FIT, AND THE FONT SETTING IS INERT FOR IT (2026-12-27). The label is the largest size
+that fits its tab, whole words only, two lines (MainTab's WholeWordsAutoSize). The box it has to fit is PrimaryTabRow's
+equal share - a quarter of the width - minus the 8dp of padding MainTab puts around the text (4dp each side, NOT
+material3's 16dp; the comment above MainTab says why that slot was avoided).
+
+Three consequences, and they are arithmetic rather than opinion:
+
+- THE CONSTRAINT IS ONE UNBREAKABLE WORD, not the label's length. A line may only break at whitespace, so
+  "Configuration" - thirteen characters - has to fit on ONE line inside a quarter of the screen. That word, not the
+  total text, sets the size for the whole row.
+- THE PHONE'S FONT SCALE CANNOT GROW THESE LABELS once the fit-capped size is below the style's maximum (titleSmall,
+  14sp). The auto-size tests fit in PIXELS, so at a larger font scale it picks a smaller sp that fits the same pixels:
+  the label's physical size stays where it was while the rest of the screen grows. That is not a defect a cleverer
+  floor will fix - it is what fitting a fixed box means.
+- RAISING THE FLOOR IS NOT THE LEVER. A floor does not give the label width, so above the point where the fit is below
+  the new floor the label is CUT rather than shrunk: bigger and truncated, which is worse for the low-vision reader it
+  is meant for than small and whole.
+
+THE LEVERS CONSIDERED ON 2026-12-27, AND WHY EACH WAS REJECTED. Recorded so the next person does not re-derive them,
+and so that none of them is quietly reintroduced as a fix:
+- padding 4dp -> 2dp: about a third of a point of size (4-8dp of 72), and it puts four labels nearly touching on the
+  screen used most. Not worth a visible cost for a third of a point.
+- letter spacing 0.1sp -> 0: buys less than the auto-size's own 0.25sp step, so it buys nothing at all.
+- unequal tab widths, weighted by each label's longest word: the only lever that gives "Configuration" real width
+  (about 2-3sp). Rejected because it breaks invariant #40's equal-share PrimaryTabRow and makes the row harder to find
+  your way around by touch - which is the property the owner chose the fixed row for.
+- removing the icons: vertical room only; the constraint is a word's width, so it buys nothing here.
+- a scrollable row: it does give the width, and the owner declined it twice - 2026-12-03 and again 2026-12-27 19:20,
+  "saare tabs dikhne chahiye, scroll wala nahi bhai" - because explore by touch finds a tab only where it is drawn.
+
+WHAT WAS TAKEN: `minFontSize` 6sp -> 10sp, and it is a GUARANTEE RATHER THAN A FIX. At every supported width the fit
+lands at or above 10sp, so nothing changes; below 320dp it turns an unreadable 6sp fallback into an honest cut. It does
+not address the font-scale finding above, and nobody should read it as having done so.
+
+HOW TO READ THE MEASUREMENT, because the numbers are easy to misread: the accessibility run logs the size each label
+was laid out at, six labels at six shapes, under tag EVTABS (AccessibilityChecksTest.mainScreenTabsFitEveryWidth). The
+auto-size tests fit in PIXELS, so compare sp x fontScale, or the px height - a smaller sp at 1.3x is the SAME physical
+label, not a smaller one. The figures from that run are the only measurement of this; anything else here is arithmetic.
