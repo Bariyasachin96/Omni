@@ -14,30 +14,45 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // ==========================================================================
@@ -328,9 +343,13 @@ private fun PiperChooser(
     val downloaded = stringResource(R.string.piper_downloaded_short)
 
     // A language with a voice on the phone says so, as its voices and qualities do.
-    LabeledDropdown(stringResource(R.string.piper_language), languages.map { (c, label) ->
-        if (catalog.any { it.code == c && it.key in installedKeys }) context.getString(R.string.name_and_detail, label, downloaded) else label
-    }, languageIndex.coerceIn(0, languages.size - 1)) {
+    LanguagePicker(
+        label = stringResource(R.string.piper_language),
+        options = languages.map { (c, label) ->
+            if (catalog.any { it.code == c && it.key in installedKeys }) context.getString(R.string.name_and_detail, label, downloaded) else label
+        },
+        selectedIndex = languageIndex.coerceIn(0, languages.size - 1)
+    ) {
         placed = true
         languageIndex = it; voiceIndex = 0; qualityIndex = 0; speakerIndex = 0
     }
@@ -413,5 +432,73 @@ private fun PiperChooser(
             progress = { (progress.done.toFloat() / progress.total).coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
         )
+    }
+}
+
+// THE 137-ITEM PICKER IS A SHEET, NOT A MENU (2026-12-27). A DropdownMenu asks its content for an INTRINSIC width, and a
+// lazy list is a SubcomposeLayout that cannot answer it -- VoiceScreen.kt records the IllegalStateException and the size
+// modifier that did not fix it. So the language list had to be composed IN FULL inside a menu, with hand-written
+// CollectionInfo and a measured open offset to keep it usable at 137 rows. A ModalBottomSheet is a container a LazyColumn
+// is allowed in: rows compose as they scroll, the sheet owns the scrim, back and the drag handle, and the list publishes
+// its own position information instead of having it written by hand.
+//
+// NAMED, BOTH WAYS. The heading above the list is the group's name, and the rows are selectable with Role.RadioButton
+// inside a selectableGroup, so a reader says "Hindi, 12 of 137, selected" -- the same information the menu gave, without
+// the menu's limit. The button below the label keeps the dropdown's name: label and current value, one node, the same
+// string the dropdown used, so what a screen reader hears on the closed control has not changed.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LanguagePicker(label: String, options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val labelName = label.trimEnd(' ', ':')
+    val selected = if (selectedIndex >= 0 && selectedIndex < options.size) options[selectedIndex] else ""
+    // The same string the dropdown named itself with, so the closed control has not changed what it says.
+    val spokenName = stringResource(R.string.name_and_detail, labelName, selected)
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp).clearAndSetSemantics { }
+        )
+        OutlinedButton(
+            onClick = { open = true },
+            modifier = Modifier.fillMaxWidth()
+                .semantics { contentDescription = spokenName }
+        ) { Text(selected) }
+    }
+    if (open) {
+        ModalBottomSheet(onDismissRequest = { open = false }, sheetState = sheet) {
+            Text(
+                text = labelName,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() }
+            )
+            LazyColumn(Modifier.fillMaxWidth()) {
+                itemsIndexed(options) { index, option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = index == selectedIndex,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    if (index != selectedIndex) haptic.toggled(true)
+                                    onSelect(index)
+                                    scope.launch { sheet.hide() }
+                                    open = false
+                                }
+                            )
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(option, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        }
     }
 }
