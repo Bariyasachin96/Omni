@@ -1742,15 +1742,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 }
             } else if (effectiveVariant != curVoiceName) {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Check voice 1" }
-                // f0 leaves the voice loop with `break block32` only when a voice
-                // MATCHED the variant -- success or failure. A list that holds no
-                // voice by that name falls straight through to the setLanguage
-                // below, and so does a null list. Making the fallback the `else`
-                // of `voices != null` cut off the first of those two: with a
-                // stored variant naming a voice the engine no longer has --
-                // renamed or dropped by an engine update -- AutoTTS still moves
-                // the engine to the right LANGUAGE, and we left it wherever it
-                // happened to be.
+                // f0 leaves the voice loop with `break block32` only when a voice MATCHED the variant - success or failure -
+                // and a list holding no voice by that name falls through to the setLanguage below
+                // (CODE_NOTES: SERVICE SLICE X).
                 var matchedAVoice = false
                 // THE NAMED VOICE COMES FROM MEMORY (owner, 2026-11-19): the scan's own record (EngineFinder.knownVoices),
                 // never getVoices()' whole-list marshal, and setVoice needs only the name and the locale's ISO3 parts

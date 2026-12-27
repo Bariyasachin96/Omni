@@ -3126,6 +3126,16 @@ FORTY-SECOND SLICE (2026-12-26): the header of `PiperText.kt`, 43 comment lines 
   produce, and tools/verify/speechtext, which phonemises both the raw and the prepared text with the real eSpeak NG
   and asserts the raw run gets the same cases wrong.
 
+SERVICE SLICE X (2026-12-28): EasyVoiceTtsService.kt, a variant the engine does not have. 1 comment block, 9 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
+loadVoiceImpl does when the stored variant names a voice the engine no longer has.
+
+- f0 LEAVES THE VOICE LOOP WITH `break block32` ONLY WHEN A VOICE MATCHED THE VARIANT - success or failure. A list that
+  holds no voice by that name falls straight through to the setLanguage below, and so does a null list. Making the
+  fallback the `else` of `voices != null` cut off the first of those two: with a stored variant naming a voice the engine
+  no longer has - renamed or dropped by an engine update - AutoTTS still moves the engine to the right LANGUAGE, and we
+  left it wherever it happened to be.
+
 FORTY-THIRD SLICE (2026-12-26): the PER-APP VOICE header in `LangStore.kt`, 40 comment lines out, 17 in, no code
 line touched.
 - PER-APP VOICE (owner, 2026-11-10, redesigned the same day: "per app voice iske liye Hamen Ek alag sa hi tab Rakhna
