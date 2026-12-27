@@ -199,6 +199,33 @@ karo properly TTS ka jo properly jo system hota hai na exactly A to Z."*
   finished; ours calls it whenever it has not finished, because nothing starts
   it. That is the one intended difference between the two.
 
+### The callback is answered before the synthesis thread is released (2026-12-27, piper #82)
+
+**The mechanism, read in AOSP (main and android16-release).** A `synthesizeToFile` request is served by
+`SynthesisToFileOutputStreamSpeechItem`: `playImpl()` runs our `onSynthesizeText`, then `SynthesisSpeechItem.playImpl`'s
+safety net (`if (hasStarted() && !hasFinished()) done()`), then closes `mFileOutputStream` as its last statement.
+`FileSynthesisCallback.closeFile()` only drops its own reference ("File will be closed by the SpeechItem in the speech
+service"), so the real channel belongs to the SpeechItem and is closed the moment our method returns. `done()` sets
+`mDone` under `mStateLock` and then, OUTSIDE the lock, does `fileChannel.position(0)` and writes the WAV header; on a
+closed channel that throws `ClosedChannelException`, the framework logs "Failed to write to output file descriptor",
+and returns ERROR without `dispatchOnSuccess`. The client therefore waits for an `onDone` that never comes while our
+own log says `done-audio-carried`.
+
+**So `done()` is reachable twice on one request and reachable after the close.** Twice: the framework's safety net and
+our own answer both call it (the loser gets "Duplicate call to done()"). After the close: whenever our answer is
+dispatched from a thread other than the synthesis thread, because the synthesis thread has already returned.
+
+**The fix, and what it does not change.** `endSynthesis` answered the client and then released the synthesis thread;
+the two are swapped, so the release cannot happen while `finishCallback` is still running and the framework cannot
+close the stream before `done()` has written it. Unchanged: the boundary (`stopsAtLastEnd`) is still written inside
+`finishCallback` before the release, the tail still answers `-3` when nothing spoke, and a playback client is
+unaffected because `PlaybackSynthesisCallback.done()` only enqueues.
+
+**History, because it is the reason this order was avoided before.** Port wiring #117 rejected answering before the
+notify. That was before #118 moved the boundary into `finishCallback`; at the time the boundary was written only in
+`onSynthesizeText`'s finally, so answering first moved it. It is not this order, and port wiring is the check that
+says so.
+
 ### Audio attributes, built once
 
 **Decisions**
