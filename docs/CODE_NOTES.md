@@ -4712,4 +4712,12 @@ not address the font-scale finding above, and nobody should read it as having do
 HOW TO READ THE MEASUREMENT, because the numbers are easy to misread: the accessibility run logs the size each label
 was laid out at, six labels at six shapes, under tag EVTABS (AccessibilityChecksTest.mainScreenTabsFitEveryWidth). The
 auto-size tests fit in PIXELS, so compare sp x fontScale, or the px height - a smaller sp at 1.3x is the SAME physical
-label, not a smaller one. The figures from that run are the only measurement of this; anything else here is arithmetic.
+label, not a smaller one.
+
+THE FIGURES ARE OWED, NOT IN HAND (2026-12-27 20:07, build 1298). The instrument was built and then found to read the
+wrong field: it prints `layout.layoutInput.style.fontSize`, which is the style the test passed IN, not the size the
+auto-size CHOSE. The proof is in its own output - 14.0sp for every label at every one of the six shapes, including
+320dp at font scale 1.0, where a 14sp "Configuration" cannot fit the 72dp a tab leaves for text and the same test
+asserts no label is cut short. A measurement that never moves across six widths is measuring the input. Until that is
+fixed, EVERYTHING ABOVE IS ARITHMETIC AND NONE OF IT IS MEASURED, and the 10sp floor waits for the figures rather than
+landing on the reasoning alone.
