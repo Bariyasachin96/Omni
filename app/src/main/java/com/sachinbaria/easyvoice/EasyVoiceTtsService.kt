@@ -4537,6 +4537,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
     @android.annotation.SuppressLint("UnclosedTrace")
     private fun onSynthesizeTextImpl(request: SynthesisRequest?, callback: SynthesisCallback?) {
         val workStart = System.nanoTime()
+        // WHAT ARRIVED, BEFORE ANYTHING CAN RETURN (2026-12-27, matrix #87). t4e's request produced no line of any kind
+        // on seven API levels, and every path in this service that answers a client or refuses one logs when it does -
+        // so a request that logs nothing either never reached this method or left it before the first line, and
+        // nothing outside the service can tell those two apart. This is that boundary, and it is here rather than
+        // deeper because every other line this path writes is downstream of it: a request that logs this line and then
+        // nothing has an early return to find, and a request that never logs it was never delivered to us at all.
+        // It names the id the client gave and the callback's class, which is the one fact that decides what the rest of
+        // the path will do with the request. workStart is read before it so the timing is not charged for the log.
+        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "onSynthesizeText entry: id " +
+            (request?.params?.getString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID) ?: "none") +
+            ", callback " + (callback?.javaClass?.simpleName ?: "none"))
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "\n-------------------------------\nonSynthesizeText" }
         traced("EV.langload") { reloadLanguagesIfMissing() }
         // AN ENGINE INSTALLED BEFORE ITS SCREEN WAS OPENED STILL SPEAKS (owner's outcome, 2026-12-26, t0): on a fresh
