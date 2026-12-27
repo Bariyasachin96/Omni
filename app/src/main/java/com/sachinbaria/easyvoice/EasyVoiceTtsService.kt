@@ -2793,11 +2793,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
     }
 
-    // ==========================================================================
-    //  THE TextToSpeechService API SURFACE
-    //  onIsLanguageAvailable answers only 0 or -2, which is why two whole branches
-    //  of AutoTTS's d0 are unreachable and must not be ported. See AUTOTTS_MAP.
-    // ==========================================================================
+    // THE TextToSpeechService API SURFACE: onIsLanguageAvailable answers only 0 or -2, which is why two whole
+    // branches of AutoTTS's d0 are unreachable and must not be ported (docs/AUTOTTS_MAP.md).
     override fun onGetLanguage(): Array<String> {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onGetLanguage" }
         val iso3 = localeIso3()
@@ -2811,14 +2808,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // queues another onLoadVoice, and what hands loadVoice its restore.
         if (calledFromOwnClient("onIsLanguageAvailable")) return TextToSpeech.LANG_NOT_SUPPORTED
         val raw = langCode ?: ""
-        // NOT SUPPORTED IS A CLAIM ABOUT A LIST, SO IT NEEDS ONE (2026-12-26). AOSP asks isLanguageAvailable FIRST and
-        // asks loadLanguage only when the answer is >= LANG_AVAILABLE (TextToSpeech.java, setLanguage), so a -2 here
-        // stops the client before loadLanguage's own empty-list answer (:3127, "answer AVAILABLE and let speak fail
-        // with a reason") is ever reached - and the client's speak() then returns its own -1 without our speak path
-        // running at all. That is t0: an engine installed before its screen was opened said "not supported" about a
-        // language it had never looked at. While no list exists in this process AND a scan is owed, the honest answer
-        // is the one loadLanguage already gives, so the client's setLanguage succeeds and the refusal, when there is
-        // one, carries a reason from the speak path. Nothing here waits: this is a binder call on the client's thread.
+        // NOT SUPPORTED IS A CLAIM ABOUT A LIST, SO IT NEEDS ONE (2026-12-26): AOSP asks this first and loadLanguage only
+        // when the answer is >= LANG_AVAILABLE, so a -2 here is t0 - a claim about a language never looked at
+        // (CODE_NOTES: SERVICE SLICE AL).
         val owed = EngineFinder.scanOwed() && synchronized(LangStore.languages) { LangStore.languages.isEmpty() }
         val result = if (owed || LangStore.isAvailable(raw)) TextToSpeech.LANG_AVAILABLE else TextToSpeech.LANG_NOT_SUPPORTED
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " -res: " + result }

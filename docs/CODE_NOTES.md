@@ -2219,6 +2219,22 @@ code line touched.
   more than the library does: a frozen ring says nothing, and the scan headline and the polite live region below it
   carry the whole message anyway.
 
+SERVICE SLICE AL (2026-12-28): EasyVoiceTtsService.kt, the TextToSpeechService API surface. 2 comment blocks, 13
+comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+what this service answers when a client asks whether a language is available, and why two of AutoTTS's branches have no
+counterpart here.
+
+- THE SURFACE'S SHAPE: onIsLanguageAvailable answers only 0 or -2, which is why two whole branches of AutoTTS's d0 are
+  unreachable and must not be ported. The correspondence between AutoTTS's code and ours is docs/AUTOTTS_MAP.md.
+- NOT SUPPORTED IS A CLAIM ABOUT A LIST, SO IT NEEDS ONE (2026-12-26). AOSP asks isLanguageAvailable FIRST and asks
+  loadLanguage only when the answer is >= LANG_AVAILABLE (TextToSpeech.java, setLanguage), so a -2 here stops the client
+  before loadLanguage's own empty-list answer (":3127, answer AVAILABLE and let speak fail with a reason") is ever reached
+  - and the client's speak() then returns its own -1 without our speak path running at all. That is t0: an engine
+  installed before its screen was opened said "not supported" about a language it had never looked at. While no list
+  exists in this process AND a scan is owed, the honest answer is the one loadLanguage already gives, so the client's
+  setLanguage succeeds and the refusal, when there is one, carries a reason from the speak path. Nothing here waits: this
+  is a binder call on the client's thread.
+
 TWENTY-THIRD SLICE (2026-12-26): the role/state/click block in `ComposeTheme.kt`, 52 comment lines out, 15 in, no code
 line touched.
 - ROLE, STATE AND CLICK COME FROM THE COMPONENTS, NEVER FROM US. Owner, 2026-09-29: "not selected, selected, switch on,
