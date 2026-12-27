@@ -247,8 +247,12 @@ run "#38 Piper is no longer an in-app engine" "#38" \
 # PURPOSE ... we no longer start it and no longer bind it"), so what had to change is the mutation.
 run "#39 start another app's engine service again" "#39" \
     "sed -i '\$i\    val evStart = startService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(null))' $K/EasyVoiceTtsService.kt"
+# THIS CASE USED TO INSERT A CALL TO keepEngineStarted, A FUNCTION DELETED WITH THE BINDING ON 2026-12-24, so the break
+# it made was code that cannot exist and no clause of #39 looks for that name: it went in and #39 stayed "ok". A case
+# that can never fire is the defect it exists to catch. It now starts the engine's service again on the accepted-speak
+# path, which is what the deleted keep-alive did there and what #39 pins by name.
 run "#39 an accepted speak asks to start the engine again" "#39" \
-    "sed -i 's/^                        if (first) reportSynthesisWork(System.nanoTime() - workStart)$/&\\n                        keepEngineStarted(wrapper.rawPkg)/' $K/EasyVoiceTtsService.kt"
+    "sed -i 's/^                        if (first) reportSynthesisWork(System.nanoTime() - workStart)$/&\\n                        startService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setPackage(wrapper.rawPkg))/' $K/EasyVoiceTtsService.kt"
 run "#39 bring a ServiceConnection back" "#39" \
     "sed -i '\$i\    val evConn: ServiceConnection? = null' $K/EasyVoiceTtsService.kt"
 run "#39 refuse a cold engine on its failed builds again" "#39" \
