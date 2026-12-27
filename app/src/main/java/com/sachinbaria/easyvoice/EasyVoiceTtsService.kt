@@ -5096,7 +5096,40 @@ class EasyVoiceTtsService : TextToSpeechService() {
             synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
             finishCallback(callback, code)
         }
-        // The app's voice a chunk is spoken with, or null: the language's main
+
+        // A REQUEST THAT IS DROPPED IS STILL A REQUEST (2026-12-27, t4e on seven of twelve API levels). Five places on
+        // a request's path used to `return` on isStopped/isFlushed or on a failed commit without answering: the top of
+        // speakChunk, the in-app voice's branch and its commit, the engine's branch and its commit. A client that
+        // reached one of them got no onStart, no onDone and no onError, and this app's log said nothing at all for that
+        // request while its neighbours logged normally - it waited thirty seconds and was told nothing. Silence is the
+        // one answer this app may not give: a client told nothing cannot retry, fail over or fall back.
+        // WHAT IT IS TOLD IS WHAT HAPPENED, decided in finishCallback rather than here. If the client itself stopped
+        // us, AOSP has already called its onStop and finishCallback answers done() with no error - an error there
+        // would overwrite STOPPED and hand a reader an onError for the interrupt it asked for. If the app dropped the
+        // utterance, nothing was spoken for this client, and -3 is this app's existing answer for exactly that (the
+        // same code t0b documents for "the synthesis produced nothing for this client"). The framework has no
+        // "cancelled": AOSP's answer to a stop is onStop, which only the framework can send. INVARIANTS #75 pins it.
+        fun answerDropped(why: String) {
+            // THE TWO CASES ARE NOT THE SAME CASE, and telling them apart is the point of this helper. A client that
+            // ASKED to stop has already been told: AOSP's stop() dispatches onStop to it before this code runs. A
+            // client whose utterance the APP dropped has been told nothing and is owed an answer.
+            val stopped = synchronized(syncLock) { stopsSeen > stopsAtUtteranceStart }
+            if (stopped) {
+                // NOTHING IS SENT, AND THAT IS NOT SILENCE: the client's own onStop is its answer. done() here would be
+                // inert rather than harmful - FileSynthesisCallback.done() and PlaybackSynthesisCallback.done() both
+                // return errorCodeOnStop() at their first STOPPED check, before mDone is set and before any dispatch,
+                // on android-11.0.0_r1 and on master alike - but calling it would record "answered" against a request
+                // the framework already answered. error() is the one that WOULD be harmful: it assigns mStatusCode, and
+                // the client would get onError for the interrupt it asked for.
+                EasyVoiceLogger.info(EasyVoiceLogger.TAG, "the utterance was dropped before it was served (" + why +
+                    "), and the client asked for the stop itself: its onStop is its answer, gen " + myGeneration)
+                synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
+                return
+            }
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "the utterance was dropped before it was served (" + why +
+                "): answering the client, gen " + myGeneration)
+            releaseWaitWithoutSpeaking(why, TextToSpeech.ERROR_SYNTHESIS)
+        }        // The app's voice a chunk is spoken with, or null: the language's main
         // voice, and the whole path exactly as it is without per-app voice.
         fun appVoiceOf(chunk: TextChunk): LangStore.AppLangVoice? =
             if (appChunkVoices.isEmpty()) null else appChunkVoices[chunk]
@@ -5157,7 +5190,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         fun prefetchNextLanguage() {
             if (myGeneration != synthesisGeneration) return
-            if (isStopped || isFlushed) return
+            if (isStopped || isFlushed) return // no-client: a prefetch for the next chunk, nobody is waiting on this load
             if (prefetchedLang.isNotEmpty() || prefetchedApp != null) return
             val next = synchronized(chunkQueue) { chunkQueue.firstOrNull()?.second } ?: return
             // An app's own voice: its own load, not the language's main voice.
@@ -5891,7 +5924,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // speak thread for every chunk after it (and for the end). Once this utterance has ended the
             // queue belongs to the next one, so a late caller must not pop it.
             if (myGeneration != synthesisGeneration) return
-            if (isStopped || isFlushed) return
+            if (isStopped || isFlushed) { answerDropped("stopped before a chunk could be taken"); return }
             // THE STOP THAT LANDED BETWEEN UTTERANCES IS ANSWERED HERE, ONCE (2026-12-25), and this is the first
             // moment it can be: the utterance has a callback, and a track can be opened for the probe at a rate that
             // is real (probeTrackRate). start() is the one call that answers it -- PlaybackSynthesisCallback has no
@@ -6037,7 +6070,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val ownId = callbackId(utteranceId, myGeneration, chunkCounter, retryCount)
                 val ownListener = makeListener(inAppWrapper(ownEngine), ownId, null, effectiveLang, chunkAppVoice)
                 currentListener = ownListener
-                if (isStopped || isFlushed) return
+                if (isStopped || isFlushed) { answerDropped("stopped before the in-app voice took the chunk"); return }
                 if (first) {
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Current engine: " + ownName }
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { ownId }
@@ -6054,7 +6087,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     if (live) speakingPkg = ownEngine
                     live
                 }
-                if (!ownCommitted) return
+                if (!ownCommitted) { answerDropped("stopped before the in-app voice committed the chunk"); return }
                 val ownRate = sysRate * (ownParams[0] / 100.0f)
                 val ownPitch = sysPitch * (ownParams[1] / 100.0f)
                 val ownVolume = requestVolume * (ownParams[2] / 100.0f)
@@ -6245,7 +6278,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             currentListener = listener
             tts.setOnUtteranceProgressListener(listener)
             val params = buildParams(wrapper, finalVolume)
-            if (isStopped || isFlushed) return
+            if (isStopped || isFlushed) { answerDropped("stopped before the engine was handed the chunk"); return }
             wrapper.listenerSet = true
             if (isForceAccessibility && !wrapper.audioAttrSet) {
                 try { tts.setAudioAttributes(accessibilitySpeech); wrapper.audioAttrSet = true } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.toString()) }
@@ -6270,7 +6303,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         if (myGeneration != synthesisGeneration || isStopped || isFlushed) false
                         else { speakingPkg = pkg; true }
                     }
-                    if (!committed) return@Runnable
+                    if (!committed) { answerDropped("stopped before the engine committed the chunk"); return@Runnable }
                     // Under the wrapper's speak lock, with the generation that
                     // flushed it: a late stop for an older utterance sees it and
                     // leaves this one alone (EngineWrapper.stop).

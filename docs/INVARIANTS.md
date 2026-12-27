@@ -3239,3 +3239,25 @@ the order mattered. The question "does the row still announce selected after tha
 **Gated by:** `tools/check/invariants.sh` #74 (a `clearAndSetSemantics` followed by any semantics-carrying modifier in
 the same chain, naming the file, the line and the modifier that came after), and `tools/check/selftest.sh` (a `.clickable`
 inserted after a clearing node must be caught).
+
+## 75. A request that is dropped is answered, never left silent
+
+**Rule.** Nothing on a request's path may return leaving the client with no callback at all. Where the utterance is
+stopped or flushed, the answer goes out before the return - `answerDropped` -> `finishCallback`, which decides from
+what happened: if the client itself stopped us, AOSP has already called its `onStop` and the answer is `done()` with no
+error; if the app dropped the utterance, nothing was spoken and the answer is `-3`, this app's existing code for "the
+synthesis produced nothing for this client".
+
+**Why.** Silence is the one answer this app may not give. A client told nothing cannot retry, fail over or fall back; it
+waits for its timeout, and the user hears nothing with no explanation. A wrong answer can be handled, and no answer
+cannot. The device log makes it worse: the dropped request logged nothing at all while its neighbours logged normally,
+so the app looked healthy while a client sat waiting thirty seconds.
+
+**What it looked like when it was broken.** Five places, found by t4e on seven of twelve API levels (run 52095998379):
+the top of `speakChunk`, the in-app voice's branch, its commit check, the engine's branch, and the engine's commit
+check - `if (isStopped || isFlushed) return` and `if (!committed) return` on the request's path. Each was correct about
+the flags and wrong about the client.
+
+**Gated by:** `tools/check/invariants.sh` #75 (a bare return on those conditions in `app/` or `sender/` Kotlin, naming
+the file and the line, with `no-client` as the declared exception for a place where nothing is waiting - the language
+prefetch is the only one), and `tools/check/selftest.sh` (both shapes must be caught).

@@ -2008,6 +2008,44 @@ EOF
   && ok "#74 a clearing node is the last semantics modifier in its chain" \
   || bad "#74 a clearing node erases what comes after it: $fail74"
 
+# #75 A REQUEST THAT IS DROPPED IS STILL ANSWERED (2026-12-27). The speak path used to leave a request on the floor at
+# five places - `if (isStopped || isFlushed) return`, and the two commit checks - and a client that reached one got no
+# onStart, no onDone and no onError while the app's log said nothing for that request at all. Silence is the one answer
+# this app may not give: a client told nothing cannot retry, fail over or fall back, and t4e found it on seven of twelve
+# API levels as a thirty-second wait. The shape is mechanical, so it is pinned mechanically: a bare return on those
+# conditions fails, and a place that genuinely has no client waiting says so on the line with `no-client`.
+fail75=$(python3 - <<'EOF'
+import pathlib, re
+# A bare return on either condition. `answerDropped(...)`/`finishCallback(...)` before the return, or a `no-client`
+# marker on the line, is what makes it legal - and the marker is deliberate: the prefetch has no client, and pretending
+# otherwise would put a done() on a request nobody made.
+BARE = (re.compile(r"if \(isStopped \|\| isFlushed\) return$"),
+        re.compile(r"if \(![A-Za-z_]*ommitted\) return(@Runnable)?$"))
+bad = []
+for root in ("app/src/main/java", "sender/src/main/java"):
+    for path in sorted(pathlib.Path(root).rglob("*.kt")):
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        for i, line in enumerate(lines):
+            if "no-client" in line:
+                continue
+            code = line.split("//")[0].rstrip()
+            for pat in BARE:
+                if pat.search(code):
+                    bad.append(path.as_posix() + ":" + str(i + 1) + ": a request is dropped here without an answer (" +
+                               code.strip() + ") - the client gets no onStart, no onDone and no onError: call "
+                               "finishCallback through answerDropped before returning, or mark the line no-client if "
+                               "nothing is waiting on it")
+                    break
+print("; ".join(bad))
+EOF
+) || fail75="the check itself did not run (python exited non-zero)"
+[ -z "$fail75" ] \
+  && ok "#75 a dropped request is answered, never left silent" \
+  || bad "#75 a request is left with no answer at all: $fail75"
+
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"
