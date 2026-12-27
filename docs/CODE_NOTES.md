@@ -2873,6 +2873,17 @@ THIRTY-SEVENTH SLICE (2026-12-26): the header of `PiperVoices.kt`, 33 comment li
   so it never enters the engine list, the engine pool or a scan's engine list, only the voice rows. The service speaks
   it itself (PiperEngine).
 
+SERVICE SLICE AB (2026-12-28): EasyVoiceTtsService.kt, the old client is closed before the new one exists. 1 comment
+block, 8 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - the order of stop(), shutdown() and the constructor in restoreEngineMain.
+
+- THE OLD CONNECTION IS CLOSED BEFORE THE NEW ONE EXISTS (2026-12-24). shutdown() used to be queued on the wrapper's stop
+  thread, so the constructor below could open a second connection to the same engine while the first was still closing -
+  two connections to one engine, one dying, one starting. It is called inline here, on the main thread, exactly as
+  TalkBack does it ("shutdown the old instance, then construct a NEW TextToSpeech"). stop() stays queued: it only
+  silences audio. Both capture the client at call time (see EngineWrapper.stop), so dropping it from the wrapper right
+  after is safe, and nothing can speak into it while the new one binds.
+
 THIRTY-EIGHTH SLICE (2026-12-26): the SectionHeader block in `LanguagesActivity.kt`, 76 comment lines out, 17 in, no
 code line touched.
 - The documented way to mark a heading, and nothing more: developer.android.com/develop/ui/compose/accessibility/

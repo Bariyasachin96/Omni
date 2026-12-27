@@ -2606,14 +2606,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             wrapper.state = if (quiet) -1 else 1
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + wrapper.pkg + " (" + why + ")" +
                 (if (via) " through the system" else "") + (if (quiet) ", not waited for" else ""))
-            // stop() and shutdown() capture the client at call time (see
-            // EngineWrapper.stop), so dropping it from the wrapper right after is
-            // safe, and nothing can speak into it while the new one binds.
-            // THE OLD CONNECTION IS CLOSED BEFORE THE NEW ONE EXISTS (2026-12-24). shutdown() used to be queued on the
-            // wrapper's stop thread, so the constructor below could open a second connection to the same engine while
-            // the first was still closing - two connections to one engine, one dying, one starting. It is called
-            // inline here, on the main thread, exactly as TalkBack does it ("shutdown the old instance, then construct
-            // a NEW TextToSpeech"). stop() stays queued: it only silences audio.
+            // THE OLD CONNECTION IS CLOSED BEFORE THE NEW ONE EXISTS (2026-12-24): shutdown() is inline here, on the main
+            // thread, as TalkBack does it, so the constructor cannot open a second connection beside a dying one; stop()
+            // stays queued because it only silences audio (CODE_NOTES: SERVICE SLICE AB).
             try { wrapper.stop() } catch (_: Exception) {}
             val old = wrapper.tts
             try { old?.shutdown() } catch (_: Exception) {}
