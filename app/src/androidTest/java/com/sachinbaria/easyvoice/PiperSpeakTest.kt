@@ -568,6 +568,18 @@ class PiperSpeakTest {
     @Test
     fun t4e_aFileClientOnTheLateStopPathWithNoVoiceIsToldWhy() {
         awaitTheEngineScan()
+        // THE PREMISE, ASSERTED RATHER THAN ASSUMED (2026-12-27, run 52095998379). This test's name claims "with no
+        // voice of ours to speak it", and until now nothing established it: t4d points eng at the app's own voice
+        // and restores the list in its finally, and if that restore has not reached the store when THIS request is
+        // planned, the guard's weSynthesize is still true, the request is let through, the stop returns with nothing
+        // written, and the client is told nothing - which reads exactly like the app being silent. Seven of twelve
+        // levels failed on that window. So ask the store the question the guard asks, and fail naming the routing
+        // rather than with a client that waited and heard nothing.
+        val routedTo = LangStore.engineFor("eng", EasyVoiceTtsService.modeInt)
+        assertTrue("eng routes to '" + routedTo + "' at mode " + EasyVoiceTtsService.modeInt + ": this test's " +
+            "premise is that no voice of ours speaks this utterance, so it cannot ask its question while the " +
+            "routing still points at one (or at a refusal)",
+            routedTo.isNotEmpty() && routedTo != "Disable" && !InAppVoices.isInApp(routedTo))
         val file = clientFile()
         if (file.exists()) file.delete()
         var run = ClientRun()
@@ -585,9 +597,19 @@ class PiperSpeakTest {
         results.put("late_stop_novoice_error", run.errorCode?.let { "onError " + it } ?: if (run.done) "none" else "no callback")
         note("a file client on the late-stop path, no in-app voice for it: onStart=" + run.started + ", done=" +
             run.done + ", error=" + run.errorCode + ", file=" + describeFile(run.fileBytes) + ", " + run.elapsedMs + " ms")
+        // THE SAME GATE AS t0b's AND t4's, FOR THE SAME REASON - this path has THREE assertions that ask for the
+        // exact code and 336 covered two of them (2026-12-27, run 52095998379: seven levels red on this line alone).
+        // Below API 31 the code cannot reach a client: TextToSpeech.Connection.onError(utteranceId, errorCode) calls
+        // the DEPRECATED listener.onError(utteranceId) on android-11.0.0_r1 :2136-2141, and listener.onError(
+        // utteranceId, errorCode) on android-12.0.0_r1 :2195-2200, so the engine's number is thrown away by the
+        // framework and not by this app. What a client and a user can act on below 31 is that it was told an error;
+        // from 31 it is the exact code, as before. Nothing here excuses done() or silence - a client told nothing
+        // still fails this assertion on every level, which is the case t4e exists for.
+        val owedCode: Int? = if (Build.VERSION.SDK_INT >= 31) TextToSpeech.ERROR_OUTPUT else null
         assertTrue("the file client was told " + run.errorCode + " (file=" + describeFile(run.fileBytes) + ", onStart=" +
             run.started + "): with no voice of ours to speak it, it is owed " + TextToSpeech.ERROR_OUTPUT +
-            " - the sound went to a device it did not ask for", run.errorCode == TextToSpeech.ERROR_OUTPUT)
+            " - the sound went to a device it did not ask for",
+            if (owedCode != null) run.errorCode == owedCode else run.errorCode != null)
         assertTrue("the app told the client " + TextToSpeech.ERROR_OUTPUT + " and then wrote audio into its file " +
             describeFile(run.fileBytes), run.fileBytes <= 44)
     }
