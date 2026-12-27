@@ -5984,12 +5984,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val forcedLocale = parseVoiceNameAsLocale(chunk.forcedLocale ?: "") ?: localeOf("")
                 loadVoice(chunk.forcedEngine ?: "", forcedLocale, chunk.forcedVariant ?: "", false, exact = chunkAppVoice != null)
             }
-            // A VOICE EASY VOICE SPEAKS ITSELF -- Piper's (owner, 2026-11-25):
-            // the chunk is spoken here, by
-            // PiperEngine, with the same id, listener, commit and rate, pitch and
-            // volume an engine's chunk gets; its end comes from its own track
-            // (onDone at the last frame), and a failure is handed over like an
-            // engine's (onError -> handOver -> another engine for this chunk).
+            // A voice Easy Voice speaks itself: Piper's chunk, spoken here with an engine's id, listener, commit,
+            // rate, pitch and volume (CODE_NOTES: SERVICE SLICE E).
             val piperVoice = piperChoice
             if (piperVoice != null) {
                 val ownEngine = piperVoice.engine
@@ -6006,12 +6002,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { ownId }
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "speak 1: " + EasyVoiceLogger.shape(chunkText) }
                 } else EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "speak 2: " + EasyVoiceLogger.shape(chunkText) }
-                // The same commit as an engine's speak: an interrupt before it and
-                // nothing is spoken; after it, onStop finds speakingPkg = this
-                // engine and stops it up to this utterance.
-                // Written as "live", not as the engine commit's "!= ... false" line:
-                // that line is the one tools/check/selftest.sh breaks to wake #30,
-                // and a twin of it here would take the hit instead (as 2026-11-19).
+                // The same commit as an engine's speak. Written as "live" so it is not a twin of the engine commit's
+                // line, which tools/check/selftest.sh breaks to wake #30 (CODE_NOTES: SERVICE SLICE E).
                 val ownCommitted = synchronized(syncLock) {
                     val live = myGeneration == synthesisGeneration && !isStopped && !isFlushed
                     if (live) speakingPkg = ownEngine
@@ -6022,40 +6014,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val ownPitch = sysPitch * (ownParams[1] / 100.0f)
                 val ownVolume = requestVolume * (ownParams[2] / 100.0f)
                 val ownAttributes = inAppAttributes(isForceAccessibility, isStripAudioAttr)
-                // THE SOUND GOES STRAIGHT OUT OF THE SERVICE (owner, 2026-12-22:
-                // "jo Piper direct player mein baj raha hai ... wo direct service
-                // ke through hona chahiye ... player mein latency aati hai").
-                //
-                // The callback is ONE stream at ONE rate for the whole utterance,
-                // and it has no "played" event, so it can carry Piper only when
-                // nothing else will be spoken in this utterance: the queue is
-                // empty after this chunk (a screen reader's label is exactly
-                // that), no chunk is queued ahead, and nobody has started the
-                // callback yet (a started one has its rate fixed -- the late-stop
-                // probe or an engine's keep-alive). A pitch other than the
-                // request's own stays on the player, which is the only one of the
-                // two that can bend it. Everything else is unchanged.
-                // The per-voice volume only: the request's own volume is applied by
-                // AOSP to the client's track (KEY_PARAM_VOLUME), and applying it
-                // here as well would square it.
-                //
-                // AT 100% THERE IS NOTHING TO MULTIPLY (owner, 2026-12-23: "stop
-                // processing the same audio twice"). The sink exists to apply the
-                // per-voice share to every sample, and at 100% that share is 1, so
-                // writeToCallback takes a branch with no multiply at all. Below 100%
-                // the multiply stays: on this path it is the ONLY place the per-voice
-                // share is applied (the request's own volume is AOSP's, KEY_PARAM_VOLUME),
-                // so it is not duplication and removing it would change the sound. The
-                // direct path is therefore NOT gated on the volume: a voice with its own
-                // volume keeps the fast path rather than being sent back to the player.
+                // THE SOUND GOES STRAIGHT OUT OF THE SERVICE (owner, 2026-12-22), on the conditions in CODE_NOTES:
+                // SERVICE SLICE E - one stream at one rate, so only when nothing else will be spoken in this utterance.
                 val voiceGain = (ownParams[2] / 100.0f).coerceIn(0f, 1f)
                 val direct = callback != null && callback.hasStarted() == false &&
                     kotlin.math.abs(ownPitch - 1f) < 0.001f &&
                     synchronized(chunkQueue) { first && !handingAhead && ahead.get() == null && chunkQueue.isEmpty() }
                 if (direct) callbackDirect = true
                 var sink: ((ShortArray, Int) -> Boolean)? = null
-                // At 100% the sink still carries the sound to the callback, but it has no gain to
-                // apply: writeToCallback skips the per-sample multiply when the gain is 1.
+                // At 100% the sink still carries the sound; writeToCallback skips the per-sample multiply when the gain is 1.
                 if (direct) sink = { pcm, rate -> writeToCallback(callback, pcm, rate, voiceGain) }
                 try {
                     PiperEngine.speak(this, PiperEngine.Request(piperVoice.key, chunkText,
@@ -6069,8 +6036,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // An interrupt between the commit and the hand-over: stopped again.
                 if (isFlushed) { InAppVoices.stop(ownEngine, orderOf(myGeneration)); return }
                 if (first) reportSynthesisWork(System.nanoTime() - workStart)
-                // As after an engine accepts a chunk: the next chunk's language
-                // loads while this one is made and played.
+                // As after an engine accepts a chunk: the next chunk's language loads while this one plays.
                 if (synchronized(chunkQueue) { chunkQueue.isNotEmpty() }) {
                     speakHandler.post { prefetchNextLanguage(); queueNextAheadRef() }
                 }
@@ -6078,13 +6044,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             val wrapper = enginePool.getOrNull(engineIndex)
             if (wrapper == null) {
-                // THE ENGINE THAT FAILED IS THE CHUNK'S OWN (2026-11-11). For a
-                // chunk spoken with an app's voice that is the APP's engine, the
-                // one the forced load above could not use. Naming the main
-                // setup's engine for the language instead kept the app's dead
-                // engine in the search, took the main engine -- often the best
-                // backup -- out of it, and for a language with no main engine
-                // (an app may have any language) was "" = no retry at all.
+                // The engine that failed is the chunk's own, never the main setup's for the language (CODE_NOTES: SERVICE
+                // SLICE E).
                 val failedPkg = if (chunkAppVoice != null) chunk.forcedEngine ?: "" else LangStore.engineFor(effectiveLang, modeInt)
                 if (retryChunkElsewhere(failedPkg, "no engine could take " + effectiveLang, FAIL_AWAY)) return
                 releaseWaitWithoutSpeaking("engine index out of range", TextToSpeech.ERROR_SERVICE)

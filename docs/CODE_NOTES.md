@@ -4859,6 +4859,42 @@ comment lines out, 53 in, no code line touched.
   example, evIsCompactHeight's 480dp and why the emulator test could not catch it: CODE_NOTES, "the bar is always
   composed".
 
+SERVICE SLICE E (2026-12-28): EasyVoiceTtsService.kt, the sound's route and the hand-over. 6 comment blocks, 49
+comment lines out, 10 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - which sink carries a Piper chunk, and which engine is named when a chunk cannot be spoken at all.
+
+- A VOICE EASY VOICE SPEAKS ITSELF - PIPER'S (owner, 2026-11-25): the chunk is spoken inside the service by
+  PiperEngine, with the same utterance id, listener, commit and rate, pitch and volume an engine's chunk gets; its
+  end comes from its own track (onDone at the last frame), and a failure is handed over exactly as an engine's is
+  (onError -> handOver -> another engine for this chunk). Nothing here is a second speaking path: what differs is
+  only who makes the sound.
+- THE SAME COMMIT AS AN ENGINE'S SPEAK, WRITTEN AS `live` AND NOT AS THE ENGINE COMMIT'S LINE. An interrupt before
+  it and nothing is spoken; after it, onStop finds speakingPkg = this engine and stops it up to this utterance. It
+  is written as `val live = ...` on purpose: the engine commit's `!= ... false` line is the line
+  tools/check/selftest.sh breaks to wake invariant #30, so a second copy of that exact expression here would take
+  the hit instead of the engine's line and the check would name the wrong site (as it did on 2026-11-19). A twin of
+  a line a check breaks is not that line.
+- THE SOUND GOES STRAIGHT OUT OF THE SERVICE (owner, 2026-12-22: "jo Piper direct player mein baj raha hai ... wo
+  direct service ke through hona chahiye ... player mein latency aati hai"). The callback is ONE stream at ONE rate
+  for the whole utterance and has no "played" event, so it can carry Piper only when nothing else will be spoken in
+  this utterance: the queue is empty after this chunk (a screen reader's label is exactly that), no chunk is queued
+  ahead, and nobody has started the callback yet - a started one has its rate fixed, by the late-stop probe or by an
+  engine's keep-alive. A pitch other than the request's own stays on the player, the only one of the two that can
+  bend it. The per-voice volume only: the request's own volume is applied by AOSP to the client's track
+  (KEY_PARAM_VOLUME), and applying it here as well would square it. Everything else about the Piper path is
+  unchanged.
+- AT 100% THERE IS NOTHING TO MULTIPLY (owner, 2026-12-23: "stop processing the same audio twice"). The sink exists
+  to apply the per-voice share to every sample; at 100% that share is 1, so writeToCallback takes a branch with no
+  multiply at all. Below 100% the multiply stays, because on this path it is the ONLY place the per-voice share is
+  applied, so it is not duplication and removing it would change the sound. The direct path is therefore NOT gated
+  on the volume: a voice with its own volume keeps the fast path rather than being sent back to the player.
+- AFTER A PIPER CHUNK IS TAKEN, THE NEXT CHUNK'S LANGUAGE LOADS WHILE THIS ONE IS MADE AND PLAYED - the same
+  prefetch an engine's chunk gets once speak() has returned (see the language prefetch entry).
+- THE ENGINE THAT FAILED IS THE CHUNK'S OWN (2026-11-11). For a chunk spoken with an app's voice that is the APP's
+  engine, the one the forced load could not use. Naming the main setup's engine for the language instead kept the
+  app's dead engine in the search, took the main engine - often the best backup - out of it, and for a language
+  with no main engine (an app may have any language) named "" and retried nothing at all.
+
 SIXTY-SIXTH SLICE (2026-12-26): MainActivity.kt: the tab row, the page and the tab label, 84 comment lines out, 47 in,
 no code line touched.
 - NOT DRAWN DURING THE SCAN (owner, 2026-09-17: "jab language aur voice scan hota hai ... tab to koi tab vagaira kuchh
