@@ -58,15 +58,11 @@ import java.util.Locale
 class LanguagesActivity : EvActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // This screen persists in onPause, so it must not run with unloaded
-        // statics: Android can restore it alone into a fresh process. No-op
-        // whenever anything is already loaded -- see LangStore.ensureLoaded.
+        // This screen persists in onPause, so it must not run with unloaded statics: Android can restore it alone into
+        // a fresh process.
         LangStore.ensureLoaded(this)
-        // PER-APP VOICE (owner, 2026-11-10: "add language per click karta hun ...
-        // Puri list aani chahie Jaise add language per click karte hain
-        // configuration Mein"): opened from an app's screen, this is that app's
-        // Add language -- the same screen and the same list, the ticks being the
-        // app's own languages.
+        // PER-APP VOICE (owner, 2026-11-10): opened from an app's screen this is that app's Add language - the same screen
+        // and the same list, the ticks being the app's own languages.
         val appPkg = intent.getStringExtra(IntentExtras.APP_PKG)?.takeIf { it.isNotEmpty() }
         val appName = if (appPkg != null) appLabel(packageManager, appPkg) else ""
         setContent { EasyVoiceTheme { LanguagesScreen(appPkg, appName) } }
@@ -76,19 +72,12 @@ class LanguagesActivity : EvActivity() {
         super.onPause()
     }
 }
-// The documented way to mark a heading, and nothing more: a Text with Modifier.semantics { heading() }. A Text is a
-// LEAF - the delegate sets info.text from it - so it is already named and focusable, and a contentDescription on it
-// only overrides the text it has. Contrast a merged clickable row, where the extra contentDescription IS needed
-// (INVARIANTS #7) because the node merges descendants AND has children: the two cases are opposite, so do not apply
-// one rule to the other.
-// THE SCREEN'S NAME IS SPOKEN ONCE: focusOnOpen gave the heading focus, and a reader has ALREADY put its initial
-// focus on the first element of a new window, so it was read twice (owner, 2026-09-04). It was added for a heading
-// drawn UNDER the status bar, which the insets fix in EasyVoiceTheme solved. DO NOT put it back without a report that
-// the heading is unreachable, and check the insets first.
-// THE LOOK IS A QUIET LABEL, NOT A BAR (owner, 2026-09-16): one plain Text, titleSmall 14sp Normal onSurfaceVariant,
-// with Material3's own 0.5.sp letterSpacing as the only thing separating it from body text. Padding is 16.dp; 16 above
-// and 4 below belongs to the break between sections. Contrast is the pair SettingDescription draws everywhere, and
-// AccessibilityChecksTest measures it in both schemes on every CI run. CODE_NOTES, "a heading and nothing more".
+// A heading is a Text with Modifier.semantics { heading() }: a Text is a LEAF and already named, so a
+// contentDescription on it only overrides its own text - the opposite of a merged clickable row, where the extra
+// name IS needed (INVARIANTS #7).
+// DO NOT put focusOnOpen back: a reader has already put its initial focus on the first element of a new window, so
+// the name was read twice (owner, 2026-09-04); the heading under the status bar was the insets fix. CODE_NOTES,
+// "a heading and nothing more".
 @Composable
 fun SectionHeader(title: String) {
     Text(
@@ -104,37 +93,26 @@ fun SectionHeader(title: String) {
             .semantics { heading() }
     )
 }
-// One row, used by both groups. `position` is the row's index across the WHOLE
-// list, not within its group, so the announced position stays continuous. The
-// per-app checklists (PerAppScreens.kt) use the same row for apps and languages.
+// `position` is the row's index across the WHOLE list, not within its group, so the announced position stays
+// continuous.
 @Composable
 fun LanguageCheckRow(label: String, checked: Boolean, position: Int, onToggle: (Boolean) -> Unit) {
     val haptic = LocalHapticFeedback.current
     ListItem(
-        // Small, regular weight, light purple -- the same option-label
-        // treatment every other selectable option in the app carries
-        // (owner, 2026-09-17). bodyMedium is Material's 14sp Normal role and
-        // `primary` is PaletteTokens.Primary80 #D0BCFF, 12.32:1 on the black
-        // page. Through ListItemDefaults' own contentColor hook rather than a
-        // colour on the Text, so the disabled treatment stays Material's.
+        // bodyMedium in `primary` (12.32:1), through ListItemDefaults' contentColor hook so the disabled treatment stays
+        // Material's (owner, 2026-09-17).
         leadingContent = { Checkbox(checked = checked, onCheckedChange = null) },
         colors = ListItemDefaults.colors(
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.primary
         ),
         modifier = Modifier
-            // MATERIAL3 1.5.0 (BOM 2026.11.01, 2026-11-20): the headlineContent ListItem is deprecated, and the new one
-            // puts its own semantics(mergeDescendants = true) AFTER the caller's modifier - read in 1.5.0's
-            // InteractiveListItem - where the clearing node below resets it (calculateSemanticsConfiguration walks
-            // tail to head and a clearing node starts the config afresh). The old ListItem's Surface carried the same
-            // merge node AHEAD of the caller's modifier, so it stays here, first: the row is the one merging, cleared
-            // node it always was.
+            // MATERIAL3 1.5.0 (2026-11-20): the headlineContent ListItem is deprecated and the new one puts its merge AFTER
+            // the caller's modifier, where the clearing node below resets it. The old ListItem's Surface carried the same
+            // merge node AHEAD of it, so it stays here, first.
             .semantics(mergeDescendants = true) {}
-            // `toggleable` is the control: the touch, the Checkbox role, the checked state and the click (owner,
-            // 2026-09-29). Added: the NAME (INVARIANTS #7) and the row's position - declared here because the section
-            // headings are `item {}` entries and a LazyColumn counts everything it holds, and because no component sets
-            // a position on a lazy item. Both go LAST, as a clearing node, so the row has no children and the Checkbox
-            // role, state and name all land on the one focused node (see SettingSwitch in AdvancedScreen.kt).
+            // `toggleable` is the control; added are the NAME (INVARIANTS #7) and the row's position, which no component sets
+            // on a lazy item. Both go LAST, as a clearing node, so the role, state and name land on the one focused node.
             .toggleable(
                 value = checked,
                 role = Role.Checkbox,
@@ -157,9 +135,7 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     val readingMode = remember { LangStore.readingMode() }
-    // An app in Dual languages mode is offered the two languages that mode
-    // reads (English and the dual language), the list the Configuration tab
-    // shows then; the main list itself is not used in that mode.
+    // An app in Dual languages mode is offered the two languages that mode reads.
     if (readingMode == "none" || (readingMode == "dual" && appPkg == null)) {
         ResponsiveContent {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -175,18 +151,12 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
     }
     val modeInt = when (readingMode) { "dual" -> 1; "auto" -> 2; "google" -> 3; "mix" -> 4; "multilingual" -> 5; else -> 0 }
     val loaded = remember {
-        // The list kept in memory (LangStore.ensureList builds it only when the
-        // scan, the mode, the languages the mode needs or the phone's language
-        // changed). An app in Dual languages mode is offered the two languages
-        // that mode reads, the Dual view of the same list -- not a second list
-        // put in its place.
         LangStore.ensureList(context, modeInt)
         val pkgFilter = if (readingMode == "google") EngineFinder.builtInEngine else null
         val dualPair = if (modeInt == 1) LangStore.voiceView(1) else null
         val loadedLabels = dualPair?.map { it.displayName + " (" + it.iso3 + ")" } ?: LangStore.languageLabelsFor(pkgFilter)
         val loadedCodes = dualPair?.map { it.iso3 } ?: LangStore.languageCodesFor(pkgFilter)
         val loadedChecked = if (appPkg != null) {
-            // The app's own ticks; the main list's flags are not touched.
             val mine = EasyVoiceTtsService.perAppSetups[appPkg]?.langs?.map { it.iso3 }?.toHashSet() ?: HashSet()
             ArrayList(loadedCodes.map { mine.contains(it) })
         } else LangStore.checkedStatesFor(pkgFilter, modeInt, EasyVoiceTtsService.autoLang,
@@ -196,15 +166,12 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
     val labels = loaded.first
     val codes = loaded.second
     val checked = remember { mutableStateListOf<Boolean>().also { it.addAll(loaded.third) } }
-    // Saveable: what was typed and the filter survive a rotation or a font
-    // change, the way Compose keeps UI state itself.
+    // Saveable: what was typed and the filter survive a rotation or a font change, as Compose keeps UI state.
     var query by rememberSaveable { mutableStateOf("") }
     var showSelectedOnly by rememberSaveable { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
-    // The region comes from the device, not from the scan: Locale.getDefault()
-    // is whatever the user has set. Which languages belong to it has to come
-    // from the voices, because LangEntry has no country -- rebuildFromScan
-    // de-duplicates on getDisplayLanguage(), so en_US and en_IN are one row.
+    // The region comes from the device; which languages belong to it has to come from the voices, because LangEntry
+    // has no country and rebuildFromScan de-duplicates on getDisplayLanguage(), so en_US and en_IN are one row.
     val deviceCountry = remember { Locale.getDefault().country }
     val regionName = remember(deviceCountry) {
         LangStore.countryName(deviceCountry)
@@ -221,8 +188,8 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
     fun requiredNow(): ArrayList<String> = LangStore.requiredLangs(modeInt,
         EasyVoiceTtsService.autoLang, EasyVoiceTtsService.dualLang,
         EasyVoiceTtsService.mixLatinLang, EasyVoiceTtsService.mixNonLatinLang)
-    // The app's languages from the ticks: those it had, in their order, then
-    // the new ones in list order. An app has no required languages.
+    // The app's languages from the ticks: those it had, in their order, then the new ones in list order. An app has
+    // no required languages.
     fun saveAppLanguages() {
         val pkg = appPkg ?: return
         val ticked = codes.indices.filter { it < checked.size && checked[it] }.map { codes[it] }
@@ -236,9 +203,8 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
             if (orig < checked.size) { checked[orig] = isChecked; saveAppLanguages() }
             return
         }
-        // Under the list monitor -- see LangStore.replaceAll. The bounds test
-        // and the read below it were two separate steps against a list another
-        // thread can replace between them.
+        // Under the list monitor (LangStore.replaceAll): the bounds test and the read below it were two steps against a
+        // list another thread can replace between them.
         val code = synchronized(LangStore.languages) {
             if (orig < LangStore.languages.size) LangStore.languages[orig].iso3 else null
         } ?: return
@@ -247,12 +213,9 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
             return
         }
         if (orig < checked.size) checked[orig] = isChecked
-        // AN ON TICK GOES THROUGH setLanguageOn, LIKE THE OTHER THREE PATHS (2026-12-25). This row used to write
-        // `entry.disabled = !isChecked` inline, and that is not the same thing as switching a language on: a
-        // language the Voice setup screen disabled carries the DISABLED_ENGINE sentinel, and only setLanguageOn
-        // replaces it with an engine that can speak it. So untick-then-tick here brought the row back ticked and
-        // left the language unable to speak - the Disable row could not be undone from this screen, which is the
-        // bug the owner reported. Select all at :389 has always called setLanguageOn; this is the path that did not.
+        // AN ON TICK GOES THROUGH setLanguageOn (2026-12-25): writing entry.disabled inline is not the same thing - a
+        // language the Voice setup screen disabled carries the DISABLED_ENGINE sentinel, and only setLanguageOn replaces
+        // it with an engine that can speak it. So untick-then-tick brought the row back ticked and unable to speak.
         var hit = false
         if (isChecked) {
             synchronized(LangStore.languages) {
@@ -277,8 +240,8 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
         }
         if (hit) LangStore.persistDisabled(context, later = true)
     }
-    // The search ignores case and accents as the phone's language does
-    // (NameSearch, owner 2026-11-20); the labels are read once per list.
+    // The search ignores case and accents as the phone's language does (NameSearch, owner 2026-11-20); the labels are
+    // read once per list.
     val nameMatch = rememberNameMatch(labels, query)
     val visibleIdx = labels.indices.filter { index ->
         val matches = nameMatch(index)
@@ -286,17 +249,13 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
         matches && selected
     }
     ResponsiveContent {
-        // The heading, the note, the three list actions and the search field are NOT members of the language
-        // collection, so they sit above the list instead of inside it: a LazyColumn publishes collectionInfo covering
-        // everything it holds, so as `item {}` entries they were counted as rows and shifted every language's reported
-        // position. Keeping them fixed also means search and select-all stay reachable without scrolling back up
-        // through 130 languages.
+        // The heading, the note, the three list actions and the search field are NOT members of the language collection:
+        // a LazyColumn publishes collectionInfo over everything it holds, so as item{} entries they were counted as rows
+        // and shifted every language's position. Keeping them fixed also keeps search and select-all reachable.
         Column(modifier = Modifier.fillMaxSize()) {
-            // Capped and independently scrollable, so a large font scale can never squeeze the list to nothing. Its
-            // natural height is about 235dp, so at the default scale the cap is never reached; past roughly 1.5x the
-            // header scrolls within itself and the list keeps the rest of the screen. The cap has to adapt: 280dp is
-            // most of a LANDSCAPE PHONE (compact height is anything under 480dp), so a fixed 280 left the list a sliver
-            // on exactly the window where it is hardest to use - on a short window the header keeps 140dp.
+            // Capped and independently scrollable, so a large font scale cannot squeeze the list to nothing; the cap adapts
+            // because 280dp is most of a LANDSCAPE phone (compact height is anything under 480dp), where the list became a
+            // sliver - on a short window the header keeps 140dp.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -317,12 +276,9 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                     stringResource(R.string.select_all),
                     Modifier.weight(1f),
                     onClick = {
-                        // ONLY THE ROWS ON SCREEN (2026-11-21). With a search or "My
-                        // languages" in force this ticked the rows shown and enabled
-                        // EVERY language in the store, the hidden ones too: the list
-                        // said one thing and the reading did another, which showed
-                        // only once the filter was taken off. Without a filter every
-                        // row is shown, so it is all of them, as before.
+                        // ONLY THE ROWS ON SCREEN (2026-11-21): with a search or "My languages" in force this ticked the rows shown and
+                        // enabled EVERY language in the store, the hidden ones too, so the list said one thing and the reading did
+                        // another. Without a filter every row is shown, so it is all of them.
                         val shownCodes = visibleIdx.filter { it < codes.size }.map { codes[it] }.toHashSet()
                         for (index in visibleIdx) if (index < checked.size) checked[index] = true
                         if (appPkg != null) { saveAppLanguages(); return@EvButton }
@@ -341,8 +297,6 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                     stringResource(R.string.clear_all),
                     Modifier.weight(1f),
                     onClick = {
-                        // Only the rows on screen, as Select all (2026-11-21). The
-                        // languages the mode needs stay ticked wherever they are.
                         val shownCodes = visibleIdx.filter { it < codes.size }.map { codes[it] }.toHashSet()
                         for (index in visibleIdx) if (index < checked.size) checked[index] = false
                         if (appPkg != null) { saveAppLanguages(); return@EvButton }
@@ -368,16 +322,10 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                         LangStore.persistDisabled(context, later = true)
                     }
                 )
-                // This one FILTERS the list, it does not perform an action. Material: "Filter chips use tags or
-                // descriptive words to filter content... a good alternative to toggle buttons or checkboxes." As a
-                // Button whose label flipped between "Show selected" and "Show all", nothing announced whether the
-                // filter was ON; a chip carries a real selected state, so TalkBack says "selected".
-                // The label is "My languages", NOT "Show selected", and the reason is the state word: a FilterChip
-                // already publishes `selected`, so a label that also contains "selected" announces it twice - exactly
-                // what Google's RedundantDescriptionCheck reports. WCAG 2.5.3 forbids fixing that by changing only the
-                // contentDescription, so the visible text changes with it and the two stay identical. "My languages"
-                // also says what the filter leaves on screen. (Owner asked for the accessibility attributes to be put
-                // right everywhere, 2026-09-02.)
+                // A FilterChip, not a Button whose label flipped: a chip carries a real selected state, so a reader says
+                // "selected". The label is "My languages", NOT "Show selected", because a chip already publishes `selected`
+                // and a label carrying the state word announces it twice (RedundantDescriptionCheck); WCAG 2.5.3 forbids fixing
+                // that by changing only the contentDescription, so the visible text changed with it.
                 val myLanguages = stringResource(R.string.my_languages)
                 FilterChip(
                     selected = showSelectedOnly,
@@ -385,16 +333,10 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                         showSelectedOnly = !showSelectedOnly
                         haptic.toggled(showSelectedOnly)
                     },
-                    // THE CHECK SITS IN THE LABEL SLOT, not in `leadingIcon`
-                    // (2026-09-30). Material animates `leadingIcon` in and out with
-                    // AnimatedVisibility, whose fade is a `graphicsLayer` -- and
-                    // graphicsLayer is a semantics node (GraphicsLayerModifier.kt,
-                    // Compose UI 1.12.1). So a SELECTED chip had a semantics child,
-                    // its role and name went to fake child nodes, and a reader that
-                    // looks only at the focused node lost both. The label slot is a
-                    // plain Row: the icon (no description, no semantics) and the
-                    // drawn label add nothing, and the chip stays ONE node. Same
-                    // icon, same size, Material's 8dp label spacing.
+                    // THE CHECK SITS IN THE LABEL SLOT, not leadingIcon (2026-09-30): Material animates leadingIcon in and out with
+                    // AnimatedVisibility, whose fade is a graphicsLayer - a semantics node - so a SELECTED chip had a semantics child
+                    // and a reader that looks only at the focused node lost its role and name. The label slot is a plain Row, so the
+                    // chip stays ONE node.
                     label = {
                         if (showSelectedOnly) {
                             Icon(
@@ -406,10 +348,8 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                         }
                         SilentText(myLanguages)
                     },
-                    // FilterChip itself sets Role.Checkbox, the selected state and
-                    // the click; the delegate turns that state into "Selected" /
-                    // "Not selected" from androidx's own strings, which is why the
-                    // label stays free of a state word. Only the name is added.
+                    // FilterChip itself sets the Checkbox role, the selected state and the click; the delegate turns the state into
+                    // "Selected" / "Not selected" from androidx's own strings, so the label stays free of a state word.
                     modifier = Modifier.weight(1f).semantics { contentDescription = myLanguages }
                 )
             }
@@ -418,27 +358,17 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                 onValueChange = { query = it },
                 label = { Text(stringResource(R.string.search_languages)) },
                 singleLine = true,
-                // THE KEYBOARD'S OWN SEARCH KEY DOES WHAT THE FIELD IS FOR (2026-12-27). With no IME action, the action key
-                // on a soft keyboard and enter on a hardware one both did nothing, so the only way out of the field was to
-                // reach for the list. Search closes the keyboard and leaves the filtered list under the cursor.
+                // THE KEYBOARD'S OWN SEARCH KEY DOES WHAT THE FIELD IS FOR (2026-12-27): with no IME action, the action key and
+                // enter did nothing, so the only way out of the field was to reach for the list.
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-                // A search field is the one place in this app where an icon is
-                // genuinely load-bearing rather than decoration: Material's own
-                // search pattern leads with the magnifier, and it is what makes
-                // the field readable as "search" at a glance instead of "some
-                // text box". contentDescription is null on purpose -- the field
-                // is already named by its label, and naming the icon as well
-                // would add a second speakable string to the same control.
+                // The magnifier is load-bearing rather than decoration: Material's search pattern leads with it, and
+                // contentDescription is null on purpose - the field is already named by its label.
                 leadingIcon = {
                     Icon(painterResource(R.drawable.ic_search), contentDescription = null)
                 },
-                // Only offered once there is something to clear, so it is not a
-                // dead stop for a screen reader on an empty field. The name goes
-                // on the IconButton and the Icon is left null: the button merges
-                // its children, so a description on the icon alone never reaches
-                // the node a screen reader focuses. The FIELD itself must stay
-                // without a contentDescription -- EditableContentDescCheck.
+                // Only offered once there is something to clear, so it is not a dead stop on an empty field. The name goes on the
+                // IconButton and the FIELD must stay without a contentDescription (EditableContentDescCheck).
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         val clearSearch = stringResource(R.string.clear_search)
@@ -453,12 +383,9 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
             )
             }
-            // An empty result was silent: a blind user who mistypes in the
-            // search field heard nothing at all and could not tell the filter
-            // from a frozen screen. This is the only state on the screen with
-            // nothing to perceive, so it gets a message.
-            // Nothing to list at all is its own state (2026-12-16): it read "No
-            // languages match your search." with nothing typed.
+            // An empty result was silent: a blind user who mistypes heard nothing and could not tell the filter from a frozen
+            // screen. Nothing to list at all is its own state (2026-12-16), where it read "No languages match your search."
+            // with nothing typed.
             if (visibleIdx.isEmpty()) {
                 Text(
                     text = if (labels.isEmpty()) stringResource(R.string.no_languages_found)
@@ -468,19 +395,16 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
-            // The device region's languages first, everything else below.
-            // Splitting AFTER the search/filter means both groups follow it.
+            // The device region's languages first, everything else below; splitting AFTER the search and filter means both
+            // groups follow it.
             val regionIdx = visibleIdx.filter { it < codes.size && regionLangs.contains(codes[it]) }
             val otherIdx = visibleIdx.filter { !(it < codes.size && regionLangs.contains(codes[it])) }
-            // Only group when there is something on both sides -- otherwise the
-            // headings would just add noise to a single flat list.
+            // Only group when there is something on both sides, otherwise the headings are noise on a flat list.
             val grouped = regionName.isNotEmpty() && regionIdx.isNotEmpty() && otherIdx.isNotEmpty()
-            // A ROW IS ITS LANGUAGE, NOT ITS POSITION (2026-12-26). Without keys the
-            // row at position N is position N, so a tick, a reader's focus and the
-            // scroll anchor all stay at the position when the search or a filter adds
-            // or drops a language above them -- and a tick that lands on another
-            // language turns one off while turning another on. rowKeysOf() (see
-            // ConfigurationScreen.kt) is the same key the configuration list uses.
+            // A ROW IS ITS LANGUAGE, NOT ITS POSITION (2026-12-26): without keys the row at position N is position N, so a
+            // tick, a reader's focus and the scroll anchor all stay at the position when the search or a filter adds or drops
+            // a language above them - and a tick lands on another language. rowKeysOf() is the same key the configuration
+            // list uses.
             val regionKeys = remember(regionIdx) { rowKeysOf(regionIdx.map { codes.getOrElse(it) { "" } }) }
             val otherKeys = remember(otherIdx) { rowKeysOf(otherIdx.map { codes.getOrElse(it) { "" } }) }
             val visibleKeys = remember(visibleIdx) { rowKeysOf(visibleIdx.map { codes.getOrElse(it) { "" } }) }
@@ -488,8 +412,7 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    // Overrides the count LazyColumn publishes for itself, which
-                    // would include the two headings.
+                    // Overrides the count LazyColumn publishes for itself, which would include the two headings.
                     .semantics { collectionInfo = CollectionInfo(rowCount = visibleIdx.size, columnCount = 1) }
             ) {
                 if (grouped) {

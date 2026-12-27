@@ -4203,6 +4203,80 @@ SIXTY-THIRD SLICE (2026-12-26): VoiceScreen.kt: the language dropdown's menu, it
   "Not selected" on all 136 other languages (the 2026-09-29 complaint). An item with no Selected property says nothing
   about selection at all.
 
+LANGUAGES SCREEN SLICE (2026-12-27): LanguagesActivity.kt, 31 comment blocks, 145 comment lines out, 68 in, no code
+line touched. Stripped of comments the file is identical to the tip. "A heading and nothing more" already carries the
+heading argument here; everything else in this file was recorded nowhere else.
+
+- A HEADING IS A LEAF, A ROW IS MERGED, AND THE TWO ARE OPPOSITE: a Text with Modifier.semantics { heading() } is
+  already named and focusable, so a contentDescription on it only overrides the text it has - where a merged clickable
+  row NEEDS the extra name (INVARIANTS #7) because it merges descendants and has children. One rule does not apply to
+  the other. AND DO NOT PUT focusOnOpen BACK: a reader has already put its initial focus on the first element of a new
+  window, so the screen's name was read twice (owner, 2026-09-04); it was added for a heading drawn under the status
+  bar, which the insets fix in EasyVoiceTheme solved. If the heading is ever reported unreachable, check the insets
+  first.
+- PER-APP VOICE (owner, 2026-11-10: "add language per click karta hun ... Puri list aani chahie Jaise add language per
+  click karte hain configuration Mein"): opened from an app's screen, this is that app's Add language - the same
+  screen and the same list, with the ticks being the app's own languages and the main list's flags untouched.
+- THE ROW'S POSITION IS ACROSS THE WHOLE LIST, not within its group, so the announced position stays continuous; and
+  it is declared by hand because the section headings are item {} entries, a LazyColumn counts everything it holds,
+  and no component sets a position on a lazy item.
+- THE SAME MERGE-ORDER TRAP AS AdvancedScreen.kt: material3 1.5.0's new ListItem puts its own mergeDescendants AFTER
+  the caller's modifier, where the clearing node at the tail resets it, so the old ListItem shape - whose Surface
+  carried the merge node ahead of the modifier - is the one kept.
+- AN ON TICK GOES THROUGH setLanguageOn (2026-12-25). This row used to write `entry.disabled = !isChecked` inline, and
+  that is not the same thing: a language the Voice setup screen disabled carries the DISABLED_ENGINE sentinel, and
+  only setLanguageOn replaces it with an engine that can speak it. Untick-then-tick here brought the row back ticked
+  and left the language unable to speak - the Disable row could not be undone from this screen, which is the bug the
+  owner reported. Select all has always called setLanguageOn; this was the path that did not.
+- ONLY THE ROWS ON SCREEN, for Select all and for Clear all (2026-11-21). With a search or "My languages" in force,
+  Select all ticked the rows shown and enabled EVERY language in the store, the hidden ones too: the list said one
+  thing and the reading did another, which showed only once the filter was taken off. Without a filter every row is
+  shown, so it is all of them, as before. Clear all leaves the languages the mode needs ticked wherever they are.
+- THE FILTER IS A FilterChip, NOT A BUTTON WHOSE LABEL FLIPPED (2026-09-30). Material's guidance is that filter chips
+  filter content and are a good alternative to toggle buttons; as a Button whose label flipped between "Show selected"
+  and "Show all", nothing announced whether the filter was ON, where a chip carries a real selected state and a reader
+  says "selected". The label is "My languages", NOT "Show selected", because the chip already publishes `selected` and
+  a label containing the state word announces it twice - what Google's RedundantDescriptionCheck reports - and WCAG
+  2.5.3 forbids fixing that by changing only the contentDescription, so the visible text changed with it. "My
+  languages" also says what the filter leaves on screen.
+- THE CHIP'S CHECK SITS IN THE LABEL SLOT, not in leadingIcon (2026-09-30). Material animates leadingIcon in and out
+  with AnimatedVisibility, whose fade is a graphicsLayer, and graphicsLayer is a semantics node: a SELECTED chip had a
+  semantics child, its role and name went to fake child nodes, and a reader that looks only at the focused node lost
+  both. The label slot is a plain Row - icon with no description, label drawn - so the chip stays ONE node. Same icon,
+  same size, Material's 8dp label spacing.
+- THE KEYBOARD'S OWN SEARCH KEY DOES WHAT THE FIELD IS FOR (2026-12-27): with no IME action, the action key on a soft
+  keyboard and enter on a hardware one both did nothing, so the only way out of the field was to reach for the list.
+  The magnifier is the one icon in this app that is load-bearing rather than decoration - Material's own search
+  pattern - and its contentDescription is null on purpose, because the field is already named by its label. The clear
+  button is offered only once there is something to clear, and its name goes on the IconButton while the FIELD stays
+  without a contentDescription (EditableContentDescCheck).
+- THE EMPTY RESULT IS A STATE, NOT SILENCE: a blind user who mistyped heard nothing at all and could not tell the
+  filter from a frozen screen. Nothing to list at all is its own state (2026-12-16), which used to read "No languages
+  match your search." with nothing typed.
+- THE HEADING, THE NOTE, THE THREE ACTIONS AND THE SEARCH FIELD ARE NOT MEMBERS OF THE LANGUAGE COLLECTION: a
+  LazyColumn publishes collectionInfo covering everything it holds, so as item {} entries they were counted as rows
+  and shifted every language's reported position. Keeping them fixed also keeps search and select-all reachable
+  without scrolling back through 130 languages.
+- THE HEADER IS CAPPED AND INDEPENDENTLY SCROLLABLE, so a large font scale cannot squeeze the list to nothing. Its
+  natural height is about 235dp, so the cap is never reached at the default scale; past roughly 1.5x the header
+  scrolls within itself. The cap adapts because 280dp is most of a LANDSCAPE phone - compact height is anything under
+  480dp - where a fixed 280 left the list a sliver on exactly the window where it is hardest to use; on a short
+  window the header keeps 140dp.
+- THE REGION COMES FROM THE DEVICE, NOT THE SCAN: Locale.getDefault() is what the user set, and which languages belong
+  to it has to come from the voices, because LangEntry has no country and rebuildFromScan de-duplicates on
+  getDisplayLanguage(), so en_US and en_IN are one row. The device region's languages are listed first and everything
+  else below, splitting AFTER the search and filter so both groups follow them, and grouping happens only when there
+  is something on both sides.
+- A ROW IS ITS LANGUAGE, NOT ITS POSITION (2026-12-26). Without keys the row at position N is position N, so a tick, a
+  reader's focus and the scroll anchor all stay at the position when the search or a filter adds or drops a language
+  above them - and a tick that lands on another language turns one off while turning another on. rowKeysOf() is the
+  same key the configuration list uses.
+- THE LIST'S ANNOUNCED COUNT IS OVERRIDDEN, because the count LazyColumn publishes for itself would include the two
+  group headings.
+- AN APP IN DUAL LANGUAGES MODE is offered the two languages that mode reads, the Dual view of the same list kept in
+  memory rather than a second list put in its place; an app's ticks are its own, and an app has no required languages,
+  so its languages are those it had in their order followed by the new ones in list order.
+
 SIXTY-FOURTH SLICE (2026-12-26): VoiceScreen.kt: the slider, its buttons and the app's own screen, 83 comment lines
 out, 48 in, no code line touched.
 - Why the label is spelled out as a contentDescription here, and why the children are silenced, read from the androidx
