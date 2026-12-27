@@ -23,6 +23,14 @@ callbacks:
 The corpus is a TalkBack label ("Settings"), a sentence, and a paragraph, so a
 baseline covers the three shapes a person actually hears.
 
+Each row also carries a `stages` object (`PiperEngine.Stages`, 2026-12-27), and
+`report.py` prints it as a second table: the voice's load, the phonemes, the
+chunker's pieces, the encoder, the first chunk, the chunks' total decode, the
+hand-off to the player, and the latent frames of context those chunks re-decoded
+(decoder work that is not sound). Those are the numbers that say whether a slow
+utterance is the load, the first chunk or the rest of the decoder on this device
+and build; the rows above them are unchanged, so a baseline still compares.
+
 **Cold** is the steady state a user meets with the engine not loaded -- the
 voice on the phone, `PiperEngine.trim()` just evicted it -- so it carries the
 model load. **Warm** is the same words again, loaded. A warmup utterance pays

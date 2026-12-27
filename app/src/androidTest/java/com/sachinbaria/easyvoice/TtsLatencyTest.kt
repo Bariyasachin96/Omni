@@ -261,10 +261,29 @@ class TtsLatencyTest {
         val audioMs: Double = if (m.firstAt.get() == 0L || m.doneAt.get() == 0L) -1.0
             else (m.doneAt.get() - m.firstAt.get()) / 1e6
         val error: String? = m.error.get()
+        // WHERE THE TIME WENT INSIDE THIS UTTERANCE (PiperEngine.Stages, 2026-12-27). Read after the
+        // utterance's end, so it is this request's record: the engine keeps one per request and this
+        // harness speaks one at a time. The three numbers the row above cannot separate - the voice's
+        // load, the first chunk and the rest of the chunks - are here, in milliseconds, and so is the
+        // context each chunk re-decoded, which is the part of the decoder's cost that is not sound.
+        private val stage = PiperEngine.lastStages()
+        private fun ms(ns: Long): Double = ns / 1e6
 
         fun json(): JSONObject = JSONObject()
             .put("case", case).put("phase", phase).put("run", run)
             .put("ttfaMs", ttfaMs).put("totalMs", totalMs).put("audioMs", audioMs)
+            .put("stages", JSONObject()
+                .put("order", stage.order)
+                .put("loadMs", ms(stage.loadNs))
+                .put("phonemesMs", ms(stage.phonemesNs))
+                .put("pieces", stage.pieces)
+                .put("encoderMs", ms(stage.encoderNs))
+                .put("firstChunkMs", ms(stage.firstChunkNs))
+                .put("decodeMs", ms(stage.decodeNs))
+                .put("deliverMs", ms(stage.deliverNs))
+                .put("chunks", stage.chunks)
+                .put("ownFrames", stage.ownFrames)
+                .put("contextFrames", stage.contextFrames))
             .apply { if (error != null) put("error", error) }
     }
 

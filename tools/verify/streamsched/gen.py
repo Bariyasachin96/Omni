@@ -25,7 +25,9 @@ def block(text, header):
 
 BOOKKEEPING = [
     "clock.secondsPerFrame = (decodeEnd - decodeStart) / 1e9 / contextFrames.coerceAtLeast(1)",
-    "if (!clock.started) { clock.started = true; clock.startNanos = decodeEnd }",
+    # The first chunk's mark also carries the stage record's first-chunk time (2026-12-27): the
+    # driver does not track stages, so the line is checked for the clock's own two assignments.
+    "if (!clock.started) { clock.started = true; clock.startNanos = decodeEnd",
     "clock.audioSeconds += sound.size.toDouble() / config.sampleRate",
     "clock.nextFrames(",
 ]

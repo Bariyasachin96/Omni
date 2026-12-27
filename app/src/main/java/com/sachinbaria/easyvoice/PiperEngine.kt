@@ -177,6 +177,33 @@ object PiperEngine {
     // (InAppPlayer.kt), on its own thread.
     private val player = InAppPlayer("EasyVoicePiperPlay")
 
+    // THE STAGES OF ONE REQUEST, MEASURED WHERE THEY HAPPEN (2026-12-27). The latency lane could say, from a desktop,
+    // that the decoder is most of what the producer does; it could not say what the producer costs on HIS phone, and
+    // the two levers it has (a faster execution provider, fewer chunk boundaries) cannot be chosen between without
+    // that. So every stage a request already passes is recorded: the voice's load, the phonemes, the chunker's pieces,
+    // the encoder, the first chunk, every later chunk's decode, how many latent frames of context those re-decoded,
+    // and the hand-off to the player. Every number is a nanoTime pair the engine already takes; nothing new is timed
+    // on the path, no flag chooses a different program, and a shipped build fills the record exactly as a measured one
+    // does. Read it after the utterance's end (TtsLatencyTest writes it into its report): it is the LAST request's.
+    class Stages {
+        @Volatile var order = Long.MIN_VALUE
+        @Volatile var loadNs = 0L
+        @Volatile var phonemesNs = 0L
+        @Volatile var pieces = 0
+        @Volatile var encoderNs = 0L
+        @Volatile var firstChunkNs = 0L
+        @Volatile var decodeNs = 0L
+        @Volatile var deliverNs = 0L
+        @Volatile var chunks = 0
+        @Volatile var ownFrames = 0
+        @Volatile var contextFrames = 0
+    }
+    @Volatile private var stages = Stages()
+
+    // The last request's stages. One request at a time is what a measurement reads, and a
+    // screen reader's utterances are ordered: the record says which order it belongs to.
+    @JvmStatic fun lastStages(): Stages = stages
+
     // Everything up to this order is stopped.
     private fun stopped(order: Long) = player.stopped(order)
     // A request stopped with its utterance, or taken back alone (cancel).
@@ -1606,7 +1633,7 @@ object PiperEngine {
     // so the first word is heard while the rest is still being made. The last
     // chunk of a request's last piece (`lastPiece`) gives a kept decoder memory
     // back (sessionOptions).
-    private fun streamPiece(voice: Loaded, ids: LongArray, lengthScale: Float, request: Request, clock: StreamClock, speaker: Long, lastPiece: Boolean, deliver: (FloatArray) -> Unit) {
+    private fun streamPiece(voice: Loaded, ids: LongArray, lengthScale: Float, request: Request, clock: StreamClock, speaker: Long, lastPiece: Boolean, stage: Stages, deliver: (FloatArray) -> Unit) {
         val encoder = voice.encoder ?: throw IllegalStateException("not a split voice")
         val decoder = voice.decoder ?: throw IllegalStateException("not a split voice")
         val config = voice.config
@@ -1615,6 +1642,7 @@ object PiperEngine {
             runStoppable(encoder, inputsFor(config, ids, floatArrayOf(config.noiseScale, lengthScale, config.noiseW), made, speaker), request)
                 .use { Latent.of(it, voice.float16) }
         }
+        stage.encoderNs += System.nanoTime() - encodeStart
         clock.frameSeconds = config.hopLength.toDouble() / config.sampleRate
         var pos = 0
         while (pos < z.frames) {
@@ -1627,10 +1655,15 @@ object PiperEngine {
             clock.secondsPerFrame = (decodeEnd - decodeStart) / 1e9 / contextFrames.coerceAtLeast(1)
             // The slowest this voice has been, kept for the next request's first chunk (firstFrames).
             if (clock.secondsPerFrame > voice.secondsPerFrame) voice.secondsPerFrame = clock.secondsPerFrame
-            if (!clock.started) { clock.started = true; clock.startNanos = decodeEnd }
+            if (!clock.started) { clock.started = true; clock.startNanos = decodeEnd; stage.firstChunkNs = decodeEnd - decodeStart }
+            stage.decodeNs += decodeEnd - decodeStart
+            stage.chunks++
+            stage.ownFrames += end - pos
+            stage.contextFrames += contextFrames - (end - pos)
             clock.audioSeconds += sound.size.toDouble() / config.sampleRate
             val deliverStart = System.nanoTime()
             deliver(sound)
+            stage.deliverNs += System.nanoTime() - deliverStart
             pos = end
         }
     }
@@ -1873,8 +1906,13 @@ object PiperEngine {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
             "Piper speaking " + request.key + " on " + Runtime.getRuntime().availableProcessors() + " cores"
         }
+        val stage = Stages()
+        stage.order = request.order
+        stages = stage
         try {
+            val loadStart = System.nanoTime()
             val voice = load(ctx, request.key)
+            stage.loadNs = System.nanoTime() - loadStart
             if (voice == null) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + request.key + " is not on the phone")
                 request.listener.onError(request.id, TextToSpeech.ERROR_NOT_INSTALLED_YET)
@@ -1882,18 +1920,24 @@ object PiperEngine {
             }
             val lengthScale = voice.config.lengthScale / request.rate.coerceIn(0.1f, 6f)
             val clock = StreamClock(voice.secondsPerFrame)
+            val phonemesStart = System.nanoTime()
             val phonemes = phonemize(ctx, voice.config, request.text, voice.key)
             val pieces = pieces(voice.config, phonemes)
+            stage.phonemesNs = System.nanoTime() - phonemesStart
+            stage.pieces = pieces.size
             for ((index, piece) in pieces.withIndex()) {
                 if (dead(request)) return
                 if (voice.decoder != null) {
-                    streamPiece(voice, piece, lengthScale, request, clock, request.speaker, index == pieces.lastIndex) { sound ->
+                    streamPiece(voice, piece, lengthScale, request, clock, request.speaker, index == pieces.lastIndex, stage) { sound ->
                         val pcm = level(voice, sound)
                         if (!playPiece(request, voice.config.sampleRate, pcm)) { stopRequest(request); throw InterruptedException() }
                     }
                     continue
                 }
+                val inferStart = System.nanoTime()
                 val pcm = infer(voice, piece, lengthScale, request, request.speaker)
+                stage.decodeNs += System.nanoTime() - inferStart
+                stage.chunks++
                 if (!playPiece(request, voice.config.sampleRate, pcm)) { stopRequest(request); return }
             }
             endRequest(request)

@@ -1,3 +1,39 @@
+# THE ENGINE SAYS WHERE AN UTTERANCE'S TIME WENT, AND A DEVICE RUN CAN NOW READ IT (2026-12-27)
+
+The latency lane could say from a desktop that the decoder is 79-80% of what the producer does (measured on
+`en_US-amy-low`'s fp16 file, the app's session options, one thread: label 33.5 ms of decoder per second of audio,
+sentence 54.9, three-piece paragraph 53.8, against 14-28 for the encoder, and 26.6% of the decoder's work is the
+context each chunk boundary re-decodes). It could not say what any of that costs on the owner's phone, and the two
+levers it has -- a faster execution provider (onnxruntime-android ships XNNPACK; the app runs the default CPU EP) and
+fewer chunk boundaries -- cannot be chosen between without that number.
+
+**What was added.** `PiperEngine.Stages`: one record per request, filled where the work already happens --
+`loadNs` (the voice's load, which is the cold number), `phonemesNs`, `pieces` (the chunker's count), `encoderNs`,
+`firstChunkNs`, `decodeNs` and `deliverNs` (the sum over the chunks), `chunks`, `ownFrames` and `contextFrames` (the
+latent frames each chunk re-decoded on both sides, i.e. decoder work that is not sound). Read with
+`PiperEngine.lastStages()` after the utterance's end.
+
+**It changes no program.** Every number is a `System.nanoTime()` pair the engine already took (`streamPiece` has
+timed its encoder, its chunks and its hand-off since the trace layer was removed; the first-sound stamp was deleted
+twice because it had no reader). Nothing is timed on the request path that was not timed before, no flag chooses a
+different branch, and a shipped build fills the record exactly as a measured one -- which is the rule that took
+`SynthTrace` out of the tree.
+
+**The consumer, and its own test.** `TtsLatencyTest` writes the record into each row's `stages` object in the report
+JSON, and `tools/verify/ttslatency/report.py` prints it as a second table (load, phonemes, pieces, encoder, first
+chunk, chunks, decode, own, ctx, deliver). The rows above it are unchanged, so `baseline.json` still compares.
+
+**What it is for.** One emulator run of `tools/verify/ttslatency/run.sh` now answers, on that device and build: how
+much of an utterance is the voice's load, how much the first chunk, how much the rest of the decoder, and how much of
+the decoder is context rather than sound. That is the measurement the execution-provider question needs, and until it
+exists nothing may be claimed about XNNPACK on this app.
+
+**Not verified here:** the Android test was not compiled or run in this sitting (no Android SDK, no device). The gates
+that were run on the patch, each unpiped with its own exit code: `tools/verify/streamsched/run.sh 200` exit 0
+(`gen.py` was taught the one changed bookkeeping line and still checks that the driver follows `streamPiece`),
+`tools/check/invariants.sh` exit 0 (ALL MECHANICAL INVARIANTS HOLD), `tools/verify/ttslatency/report.py` exit 0 on the
+committed baseline and on a report carrying `stages`, with and without `--baseline`.
+
 # A LATIN WORD INSIDE A HEBREW SENTENCE WAS SILENT, AND NOW IT IS SPOKEN (2026-12-27)
 
 The Hebrew voice's frontend is Piper's, and Piper's frontend says Hebrew and nothing else: `hebrew_to_ipa("שָׁלוֹם
