@@ -1,0 +1,10 @@
+# tag<TAB>text. Every line must break IDENTICALLY with and without the locale: that is the finding this harness keeps,
+# and a line that starts differing is the day PiperText needs the argument.
+th-TH	ประเทศไทยมีประชากรมากและมีวัฒนธรรมที่ยาวนาน
+ja-JP	東京都に住んでいます
+zh-CN	我住在北京市
+km-KH	ខ្ញុំស្តីកនៅប្រទេសកម្ពុជា
+lo-LA	ສະບາຍດີ
+my-MM	မြန်မာပြည်
+hi-IN	डॉ. शर्मा जी 22.12.2026 को आए और ₹1,00,000 का भुगतान किया।
+en-US	Dr. Smith met Mr. Rao on 22.12.2026 at 5 p.m. and paid ₹500.

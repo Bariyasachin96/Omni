@@ -226,6 +226,22 @@ notify. That was before #118 moved the boundary into `finishCallback`; at the ti
 `onSynthesizeText`'s finally, so answering first moved it. It is not this order, and port wiring is the check that
 says so.
 
+### The word iterator's locale changes nothing (2026-12-27, item withdrawn)
+
+The audit item: `PiperText.expandAbbreviations` asks for `BreakIterator.getWordInstance()` with no argument, which is
+the phone's default locale rather than the voice's, and it should pass `ULocale.forLocale(locale)` so the
+dictionary-based scripts get their dictionaries. It was measured instead of assumed, and it is not true of the ICU that
+ships now: in ICU 79.1 the dictionary break engines are in the default word rules, so Thai, Lao, Khmer, Burmese,
+Japanese, Chinese, Han and the two scripts the app actually ships break **identically** with and without the locale --
+8 cases, 0 differences. The change would have been a no-op on the text path, so it was withdrawn rather than landed.
+
+`tools/verify/icuwords` holds the measurement and fails the day a future ICU makes the locale matter for any of those
+scripts, because then `PiperText` really does need the argument.
+
+**What it looked like.** The item was written from ICU's own documentation, which describes dictionary breaking as
+chosen by the locale. That was true of the older BreakIterator configuration and is not true of the rule set the library
+ships now. Reading the documentation is not measuring the library.
+
 ### Audio attributes, built once
 
 **Decisions**
