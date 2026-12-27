@@ -333,16 +333,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         NotificationManagerCompat.from(this).createNotificationChannel(channel)
     }
     // A callback that never started must be ended with error(), not done(): see CODE_NOTES, "start()/finishCallback".
-    // NOT INLINE, AND THAT IS A LINT FACT RATHER THAN A STYLE ONE (2026-12-26). beginSection and endSection are in
-    // one try/finally here, so no early return and no throw can leave the section open - but lint cannot see across an
-    // inline boundary and reported "the code in between may return early / may throw an exception" on both call
-    // sites. Making it a plain function puts the pair in a single method where the check can see the finally, and the
-    // cost is one lambda object at each of its two call sites, both once per utterance.
-    // NO VALUE, AND NO RETURN BETWEEN THE PAIR (2026-12-26). This was `<T> ... : T` and returned block() from inside
-    // the try, which is the one thing lint's UnclosedTrace cannot model: it does not follow try/finally for a RETURN,
-    // so the pair read as "not always closed" however it was arranged. Both call sites return Unit, so the helper does
-    // too and nothing is returned from between the two calls. The end stays unconditional in the finally, so a throw
-    // inside the block still closes the section.
+    // NOT INLINE, AND THAT IS A LINT FACT RATHER THAN A STYLE ONE (2026-12-26): beginSection and endSection are in one
+    // try/finally here, but lint cannot see across an inline boundary and reported "may return early / may throw" on
+    // both call sites. NO VALUE, AND NO RETURN BETWEEN THE PAIR: lint's UnclosedTrace does not follow try/finally for
+    // a RETURN, so the helper returns Unit and the end stays unconditional in the finally.
     private fun traced(name: String, block: () -> Unit) {
         android.os.Trace.beginSection(name)
         try {
@@ -353,26 +347,20 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
 
     // WHAT THE CLIENT WAS TOLD, AND WHAT WAS DONE ABOUT IT (2026-12-26, t0). t0 cost a night because its row said "-9" and
-    // three different things answer -9; the first version of this line then reported the ARGUMENT - "exit finish error -3"
-    // for an utterance whose client was handed done() - which is the same defect one level up: a line that reports an error
-    // nobody received. So the outcome is decided first, in one variable, and logged once at the end. The callback's own class
-    // name is the fact that matters most: AOSP creates FileSynthesisCallback for synthesizeToFile and PlaybackSynthesisCallback
-    // for speak, and nothing in the platform API says which one an engine was handed. The file's SIZE is deliberately absent -
-    // the file belongs to the client and we never see it - so a size here would be a guess dressed as a measurement.
-    //
-    // A FILE CLIENT'S ANSWER IS WHETHER AUDIO WENT IN, NOT WHETHER THE CALLBACK WAS OPENED (2026-12-26, and this one was
-    // reachable): a file callback that was STARTED - by the late-stop probe, or by the keep-alive - but into which no audio was
-    // ever written used to skip both branches below and fall through to a bare done(), so the client got onDone and a 44-byte
-    // WAV header with error null. That is the original lie, back through a side door. callbackCarriesAudio is the input that
-    // closes it: it is set in writeToCallback when our PCM actually goes into the callback, and nothing else sets it.
-    //
-    // THE MATRIX, and every branch ends in exactly one of these:
-    //   no callback / already finished / the client stopped us  -> no-op, nothing dispatched
-    //   file client, audio written                              -> done(), the file has the sound
-    //   file client, no audio written                           -> error(-5) then done(), started or not
-    //   playback client, audio written                          -> done(), done-audio-carried
-    //   playback client, spoken (a wrapped engine plays its own track) -> done(), success
-    //   nothing spoken                                          -> error(<family code>) then done()
+    // three different things answer -9; the first version of this line then reported the ARGUMENT - "exit finish error
+    // -3" for an utterance whose client was handed done() - which is the same defect one level up: a line that
+    // reports an error nobody received. So the outcome is decided first, in one variable, and logged once at the end.
+    // The callback's own class name is the fact that matters most: AOSP creates FileSynthesisCallback for
+    // synthesizeToFile and PlaybackSynthesisCallback for speak, and nothing in the platform API says which one an
+    // engine was handed. The file's SIZE is deliberately absent - the file belongs to the client and we never see it.
+    // A FILE CLIENT'S ANSWER IS WHETHER AUDIO WENT IN, NOT WHETHER THE CALLBACK WAS OPENED (2026-12-26): one that was
+    // STARTED by the late-stop probe or the keep-alive but into which no audio was written fell through to a bare
+    // done(), so the client got onDone and a 44-byte WAV header with error null. callbackCarriesAudio is the input
+    // that closes it: it is set in writeToCallback when our PCM actually goes into the callback, and nothing else.
+    // THE MATRIX, and every branch ends in exactly one of these: no callback / already finished / the client stopped
+    // us -> no-op; file client, audio written -> done(); file client, no audio written -> error(-5) then done();
+    // playback client, audio written -> done(), done-audio-carried; playback client, spoken -> done(), success;
+    // nothing spoken -> error(<family code>) then done().
     private fun finishCallback(callback: SynthesisCallback?, code: Int = TextToSpeech.ERROR_SYNTHESIS, spoken: Boolean = false) {
         var outcome: String
         if (callback == null) {
@@ -380,24 +368,19 @@ class EasyVoiceTtsService : TextToSpeechService() {
         } else if (callback.hasFinished()) {
             outcome = "no-op already finished"
         } else {
-            // NOT WHEN THE CLIENT ALREADY STOPPED US. AOSP's stop() sets the callback's status to STOPPED and has already told
-            // the client onStop; error() would overwrite that status (FileSynthesisCallback.error and PlaybackSynthesisCallback
-            // .error both assign it) and the client would get onError for an interrupt it asked for. stopsSeen counts onStop
-            // calls and stopsAtUtteranceStart is its value when this utterance began, so a stop arriving during it is stopsSeen
-            // being above that. Both are read under syncLock, as everywhere else in this class.
+            // NOT WHEN THE CLIENT ALREADY STOPPED US. AOSP's stop() sets the callback's status to STOPPED and has already told the
+            // client onStop; error() would overwrite that status and the client would get onError for an interrupt it asked
+            // for. stopsSeen counts onStop calls and stopsAtUtteranceStart is its value when this utterance began, so a stop
+            // arriving during it is stopsSeen being above that. Both are read under syncLock.
             val stopped = synchronized(syncLock) { stopsSeen > stopsAtUtteranceStart }
             val fileClient = callback.javaClass.simpleName == "FileSynthesisCallback"
             val started = callback.hasStarted()
-            // THE BOUNDARY BETWEEN UTTERANCES IS HERE, WHERE THE CLIENT IS TOLD (2026-12-27, port wiring #118). It used
-            // to be recorded only in the finally at the end of onSynthesizeText, which is where the synthesis thread
-            // happens to return - and a stop that arrived between the client's onDone and that finally was absorbed by
-            // the refresh, so the next utterance read stoppedBeforeStart false and the late-stop guard was skipped.
-            // That made PortWiringTest:299 a race against the emulator's speed: it passed on 722f359d (#116) and failed
-            // on the tree whose guard path was byte-identical (#118), because nothing in that window was decided by the
-            // app at all. This is the choke point every answering path goes through, so the boundary is recorded the
-            // moment an answer is about to be dispatched, and a stop counted from here on is unambiguously the gap's.
-            // NOT WHEN THE CLIENT STOPPED US: that branch is a no-op, not an answer, and recording there would move the
-            // boundary for a stop that IS this utterance's.
+            // THE BOUNDARY BETWEEN UTTERANCES IS HERE, WHERE THE CLIENT IS TOLD (2026-12-27, port wiring #118). Recorded only in
+            // the finally at the end of onSynthesizeText, a stop that arrived between the client's onDone and that finally was
+            // absorbed by the refresh, so the next utterance read stoppedBeforeStart false and the late-stop guard was skipped
+            // - which made PortWiringTest:299 a race against the emulator's speed. This is the choke point every answering
+            // path goes through. NOT WHEN THE CLIENT STOPPED US: that branch is a no-op, not an answer, and recording there
+            // would move the boundary for a stop that IS this utterance's.
             if (!stopped) synchronized(syncLock) { stopsAtLastEnd = stopsSeen }
             if (stopped) {
                 try { callback.done() } catch (_: Throwable) {}
@@ -407,8 +390,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     try { callback.done() } catch (_: Throwable) {}
                     outcome = "done-audio-carried (file client)"
                 } else {
-                    // THE SOUND WENT TO A DEVICE THIS CLIENT DID NOT ASK FOR, so its file has no audio in it: ERROR_OUTPUT (-5)
-                    // is the platform's own "a failure related to the output", and it is more exact than a synthesis failure.
+                    // THE SOUND WENT TO A DEVICE THIS CLIENT DID NOT ASK FOR, so its file has no audio in it: ERROR_OUTPUT (-5) is the
+                    // platform's own "a failure related to the output", and it is more exact than a synthesis failure.
                     try { callback.error(TextToSpeech.ERROR_OUTPUT) } catch (_: Throwable) {}
                     try { callback.done() } catch (_: Throwable) {}
                     outcome = "error " + TextToSpeech.ERROR_OUTPUT + " then done (file client, no audio written" +
@@ -418,18 +401,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 try { callback.done() } catch (_: Throwable) {}
                 outcome = "done-audio-carried (playback client)"
             } else if (spoken) {
-                // SPOKEN, AND THE CLIENT IS A PLAYBACK CLIENT: a wrapped engine never receives the wrapped engine's sound - our
-                // service calls Google TTS's speak() as an ordinary client, Google plays through its own AudioTrack in its own
-                // process and hands its client progress callbacks only - so hasStarted() false is the NORMAL shape here, not a
-                // failure. done() alone is success: the person heard the sentence, and telling the client error() after that is
-                // the worst thing this method can do.
+                // SPOKEN, AND THE CLIENT IS A PLAYBACK CLIENT: a wrapped engine never receives its own sound - our service calls
+                // Google TTS's speak() as an ordinary client, Google plays through its own AudioTrack in its own process and hands
+                // its client progress callbacks only - so hasStarted() false is the NORMAL shape here, not a failure. done() alone
+                // is success: the person heard the sentence, and telling the client error() after that is the worst thing this
+                // method can do.
                 try { callback.done() } catch (_: Throwable) {}
                 outcome = "done-success-playback"
             } else {
-                // NOTHING WAS SPOKEN, and the code is the family's own: -9 the language or voice cannot be spoken here, -4 the
-                // engine is the failure (threw, not ready, re-bound, could not take the chunk), -3 the synthesis produced
-                // nothing for this client and no engine fault explains it. SynthesisCallback.error(int) permits exactly
-                // ERROR_SYNTHESIS, ERROR_SERVICE, ERROR_OUTPUT, ERROR_NETWORK, ERROR_NETWORK_TIMEOUT, ERROR_INVALID_REQUEST and
+                // NOTHING WAS SPOKEN, and the code is the family's own: -9 the language or voice cannot be spoken here, -4 the engine
+                // is the failure (threw, not ready, re-bound, could not take the chunk), -3 the synthesis produced nothing for this
+                // client and no engine fault explains it. SynthesisCallback.error(int) permits exactly ERROR_SYNTHESIS,
+                // ERROR_SERVICE, ERROR_OUTPUT, ERROR_NETWORK, ERROR_NETWORK_TIMEOUT, ERROR_INVALID_REQUEST and
                 // ERROR_NOT_INSTALLED_YET; the generic TextToSpeech.ERROR (-1) is none of them, which lint rejects and a client
                 // cannot act on.
                 try { callback.error(code) } catch (_: Throwable) {}
@@ -445,61 +428,44 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 ", callback " + (callback?.javaClass?.simpleName ?: "none"))
         } catch (_: Throwable) { }
     }
-    // The rate of the sound actually written, and NO BARE NUMBER IS A RATE (owner, 2026-12-23: "remove the
-    // 16 kHz line itself"). 0 means NOT KNOWN YET, and nothing starts a callback at an unknown rate: the rate
-    // comes from the voice that produced the sound - the Piper voice's own sample_rate, or the rate a piece
-    // arrives with - and until one of those exists there is nothing to play at any rate.
+    // The rate of the sound actually written, and NO BARE NUMBER IS A RATE (owner, 2026-12-23: "remove the 16 kHz line
+    // itself"). 0 means NOT KNOWN YET, and nothing starts a callback at an unknown rate: the rate comes from the voice
+    // that produced the sound - the Piper voice's own sample_rate, or the rate a piece arrives with.
     @Volatile private var callbackRate = 0
     @Volatile private var callbackDirect = false
     @Volatile private var callbackCarriesAudio = false
-    // TWO NOTIONS OF "THE UTTERANCE ENDED" LIVE IN THIS PAIR OF FUNCTIONS, ON PURPOSE (2026-12-27). This one, the mark
-    // below, decides WHO ANSWERS the client, by callback identity. stopsAtLastEnd decides what the NEXT utterance
-    // believes about a stop, by a counter gated on hasFinished(). One answers a client; the other answers a boundary.
-    // They are not two spellings of one idea and they must not be unified: unifying them is precisely the change that
-    // made port wiring #117 red twice in one night, because a boundary that moves when a client is answered is not a
-    // boundary any more. If a later hand wants one of them gone, read the two commit messages first - 13813426 for
-    // this one and 2d92ca0f for the boundary.
-    // WHICH UTTERANCE THE ENGINE ITSELF ENDED, HELD AS THAT UTTERANCE'S OWN CALLBACK (2026-12-27, t0's race). The tail
-    // of onSynthesizeText answers -3 when nothing spoke, and it is woken by endSynthesis's notify - so without this
-    // mark it can answer a sentence that played (run#72: 2 of 5 clients told -3 after 60,960 frames were delivered).
-    // THE IDENTITY IS THE CALLBACK INSTANCE AND THE COMPARISON IS `!==` (main, 2026-12-27: "the comparison must be
-    // identity and only identity"). A callback is per utterance by construction, so no utterance can silence another's
-    // tail and no service-wide flag can be set by the wrong one; nothing here may become equals() or a hash, because a
-    // platform override of either would make two different utterances look like one.
+    // TWO NOTIONS OF "THE UTTERANCE ENDED" LIVE IN THIS PAIR OF FUNCTIONS, ON PURPOSE (2026-12-27). This one decides WHO
+    // ANSWERS the client, by callback identity; stopsAtLastEnd decides what the NEXT utterance believes about a stop,
+    // by a counter gated on hasFinished(). They must not be unified: that is precisely the change that made port wiring
+    // #117 red twice in one night. WHICH UTTERANCE THE ENGINE ITSELF ENDED is held as that utterance's own callback
+    // (2026-12-27, t0's race): the tail answers -3 when nothing spoke, so without this mark it can answer a sentence
+    // that played (run#72: 2 of 5 clients told -3 after 60,960 frames were delivered). THE IDENTITY IS THE CALLBACK
+    // INSTANCE AND THE COMPARISON IS `!==` - nothing here may become equals() or a hash.
     @Volatile private var endedByEngine: SynthesisCallback? = null
-    // THE RATE THE LATE-STOP PROBE OPENS THE UTTERANCE'S OWN TRACK AT, AND WHY IT IS NOT A RATE OF OURS (2026-12-25).
-    // The probe has to call start(), which takes a rate, and it is asked before any sound of this utterance exists:
-    // the rate of the sound is the voice's and is not known until its first piece (callbackRate is 0 until then, and
-    // the owner's rule of 2026-12-23 is that nothing starts a callback at an unknown rate). What the probe opens is a
-    // track that carries NONE of our sound -- the sound of such an utterance plays on the engine's own track, or on
-    // the player's -- so the only honest rate for it is the device's own output rate, read from the platform, never a
-    // bare number standing in for a voice's.
-    // AND requestRate IS NOT THIS, which is the change a careful person would otherwise make (2026-12-25): it is
-    // `(request?.speechRate ?: 100) / 100.0f` - the client's speech-rate PERCENTAGE, a speed multiplier, 1.0 at
-    // normal - so it names no Hz at all. SynthesisRequest has no sample-rate field; the platform's API there is
-    // getSpeechRate() and getPitch(), both percentages. 1.0f passed here is one frame per second, and multiplying it
-    // into range is the bare-number species the owner removed on 2026-12-23 wearing a more convincing disguise. The
-    // sound's rate is the voice's, and this track carries none of the sound.
-    // It cannot become a playback rate later: once the callback has been started, the direct sink is excluded by its
-    // own condition (it requires hasStarted() == false), so every piece of this utterance's sound still goes to the
-    // track that carries it, at the voice's own rate.
+    // THE RATE THE LATE-STOP PROBE OPENS THE UTTERANCE'S OWN TRACK AT, AND WHY IT IS NOT A RATE OF OURS (2026-12-25). The
+    // probe has to call start(), which takes a rate, before any sound of this utterance exists - and the track carries
+    // NONE of our sound (it plays on the engine's own track or the player's), so the only honest rate for it is the
+    // device's own output rate. requestRate IS NOT THIS: it is `(request?.speechRate ?: 100) / 100.0f`, the client's
+    // speech-rate PERCENTAGE, a speed multiplier that names no Hz - 1.0f passed here is one frame per second.
+    // SynthesisRequest has no sample-rate field. It cannot become a playback rate later either: once the callback has
+    // been started the direct sink is excluded by its own condition, so every piece still goes to the track that
+    // carries it, at the voice's own rate.
     private val probeTrackRate: Int by lazy {
         val asked = try {
             getSystemService<android.media.AudioManager>()
                 ?.getProperty(android.media.AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull()
         } catch (_: Throwable) { null }
-        // The platform's own ceiling, used only when it will not answer: still in the range start() accepts, and still
-        // not a claim about the sound, which is what the rate above is for.
+        // The platform's own ceiling, used only when it will not answer: still in the range start() accepts, and still not a
+        // claim about the sound, which is what the rate above is for.
         if (asked != null && asked in 4000..48000) asked else 48000
     }
     private fun startCallback(callback: SynthesisCallback?) {
-        // Nothing to start at an unknown rate: the caller writes its first piece and writeToCallback starts the
-        // callback with that piece's own rate.
+        // Nothing to start at an unknown rate: the caller writes its first piece and writeToCallback starts the callback with
+        // that piece's own rate.
         if (callbackRate <= 0) return
         if (callback?.hasStarted() == false) callback.start(callbackRate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1)
     }
-    // The rate is the voice's, never a constant: 22,050 played as 16,000 is
-    // three quarters of the pitch.
+    // The rate is the voice's, never a constant: 22,050 played as 16,000 is three quarters of the pitch.
     private fun writeToCallback(callback: SynthesisCallback?, pcm: ShortArray, rate: Int, gain: Float): Boolean {
         val cb = callback ?: return false
         if (isStopped || isFlushed) return false
@@ -508,8 +474,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (cb.hasStarted()) return false
             callbackRate = rate
             if (cb.start(rate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1) != TextToSpeech.SUCCESS) {
-                // A TRACK THAT WILL NOT START IS NOT A SILENCE (2026-12-25): the chunk's listener ends the utterance
-                // with an error, and this line is what says, in logcat and in the log file, why it was not heard.
+                // A TRACK THAT WILL NOT START IS NOT A SILENCE (2026-12-25): the chunk's listener ends the utterance with an error, and
+                // this line is what says, in logcat and in the log file, why it was not heard.
                 EasyVoiceLogger.info(EasyVoiceLogger.TAG, "the callback refused to start at " + rate + " Hz: this utterance is not spoken")
                 return false
             }
@@ -522,13 +488,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (isStopped || isFlushed) return false
             val n = kotlin.math.min(maxBytes / 2, pcm.size - offset)
             val bytes = ByteArray(n * 2)
-            // THE SAMPLES ARE WRITTEN AS SHORTS, NOT AS TWO BYTES BY HAND (2026-12-24). The
-            // callback's stream is 16-bit little-endian mono (see startCallback above), which is
-            // exactly what a LITTLE_ENDIAN ShortBuffer writes: low byte, then high byte, signed.
-            // The ByteArray stays because SynthesisCallback has only the byte[] overload.
+            // THE SAMPLES ARE WRITTEN AS SHORTS, NOT AS TWO BYTES BY HAND (2026-12-24): the callback's stream is 16-bit
+            // little-endian mono (see startCallback), which is exactly what a LITTLE_ENDIAN ShortBuffer writes - low byte, then
+            // high byte, signed. The ByteArray stays because SynthesisCallback has only the byte[] overload.
             val shorts = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-            // At 1.0 the multiply is exact, so the samples are identical either way;
-            // below 1.0 it is the only place the per-voice share is applied.
+            // At 1.0 the multiply is exact, so the samples are identical either way; below 1.0 it is the only place the per-voice
+            // share is applied.
             if (scaled == 1f) {
                 shorts.put(pcm, offset, n)
             } else {
@@ -557,9 +522,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 releaseHeldEngine(w.rawPkg, "released now that its sentence has ended")
             }
         } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "deferred release: " + ex.toString()) }
-        // THE RECOVERY A FAILED LOAD DEFERRED (2026-12-24): it happens here, once, and not before the sentence it
-        // would have cut. A failure that is set aside for the sentence and then forgotten is worse than the
-        // tear-down it replaced, so it is performed on the same main thread the immediate path used.
+        // THE RECOVERY A FAILED LOAD DEFERRED (2026-12-24): it happens here, once, and not before the sentence it would have
+        // cut. A failure that is set aside for the sentence and then forgotten is worse than the tear-down it replaced, so
+        // it is performed on the same main thread the immediate path used.
         val deferredRecover = recoverAfterSentence
         if (deferredRecover != null) {
             recoverAfterSentence = null
@@ -569,8 +534,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "deferred recovery: " + ex.toString())
             }
         }
-        // AND THE ENGINE A FAILED LOAD DECIDED TO LET GO OF (2026-12-24): performed here, once, after the sentence
-        // that was speaking on it. Swallowed would be worse than the tear-down it replaced.
+        // AND THE ENGINE A FAILED LOAD DECIDED TO LET GO OF (2026-12-24): performed here, once, after the sentence that was
+        // speaking on it. Swallowed would be worse than the tear-down it replaced.
         val deferredStuck = stuckAfterSentence
         if (deferredStuck != null) {
             stuckAfterSentence = null
