@@ -11585,7 +11585,7 @@ never an exception.
   older file is therefore a first run, not a failure - and it must not throw, or the read would break instead of starting fresh.
 - The harness asserts the same thing (SCANMEMORY SLICE UT); this entry records why the caller needs it.
 
-PINYIN SLICE YC (2026-12-29): Pinyin.kt, the record over what the file is. 1 comment block, 7 comment lines out, 2 in, no code
+PINYIN SLICE YC (2026-12-29): Pinyin.kt, the record over what the file is. 1 comment block, 6 comment lines out, 2 in, no code
 line touched: stripped of comments the file is identical to 45d7edd. One behaviour - which voices this frontend exists for.
 
 - THE CHINESE PINYIN VOICES (phoneme_type "pinyin", 2026-12-23): zh_CN-chaowen and zh_CN-xiao_ya are not trained on eSpeak's IPA
