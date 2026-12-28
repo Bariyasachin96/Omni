@@ -3806,6 +3806,14 @@ both of the ways a language is off.
 - Every ON path calls this, so a fourth ON path added later cannot forget the sentinel, which is the failure mode that
   produced the bug.
 
+LANGSTORE SLICE OU (2026-12-28): LangStore.kt, the record over loadPlan. 1 comment block, 4 comment lines out, 1 in, no code
+line touched: stripped of comments the file is identical to the tip. One behaviour - what one language load needs, under one
+lock.
+
+- What one language load needs, under ONE lock (owner, 2026-10-06: "double double ... ek hi bar mein"): available =
+  isAvailable(raw), rawEngine = engineFor(raw, modeInt), and locale / engine / variant from voiceTargetFor(lang, modeInt).
+- `raw` is the code as the caller passed it, `lang` its iso3; they are usually the same string.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

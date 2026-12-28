@@ -1221,10 +1221,7 @@ object LangStore {
         val entry = indexed().byIso3[lang]?.get(0)
         if (entry == null) intArrayOf(100, 100, 100) else intArrayOf(entry.speed, entry.pitch, entry.volume)
     }
-    // What one language load needs, under ONE lock (owner, 2026-10-06: "double double ... ek hi bar mein"):
-    //   available = isAvailable(raw), rawEngine = engineFor(raw, modeInt), and locale / engine / variant from
-    //   voiceTargetFor(lang, modeInt). `raw` is the code as the caller passed it, `lang` its iso3; they are usually the
-    //   same string.
+    // What one language load needs, under one lock (owner, 2026-10-06). CODE_NOTES, LANGSTORE SLICE OU.
     class LoadPlan(@JvmField val available: Boolean, @JvmField val rawEngine: String,
                    @JvmField val locale: String, @JvmField val engine: String, @JvmField val variant: String)
     @JvmStatic
