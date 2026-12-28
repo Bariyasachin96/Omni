@@ -2009,15 +2009,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun startNextInitEngine() {
         val count = walkList.size
         for (myIndex in 0 until count) enginePool.add(EngineWrapper(walkList[myIndex]))
-        // TWO WAVES (owner, 2026-10-01: "process over kar raha ho ... latency").
-        // Every installed engine used to be bound and built at once at a cold
-        // start, the ones no language uses included, so the first utterance
-        // waited behind that crowd. The engines a language is set up on start
-        // now; the rest start the moment the last of those has answered (its
-        // init, its failure or its 30 s watchdog -- initFinished counts them).
-        // An EVENT, not a clock. No language maps to a second-wave engine, so
-        // nothing waits for one; until it starts it is state 0, which only
-        // awaitEngineStarting reads, and only for a language's own engine.
+        // TWO WAVES (owner, 2026-10-01): the engines a language is set up on start first, the rest when the last of
+        // those has answered - an event, not a clock. Why, and what waits on it: CODE_NOTES, SERVICE SLICE BI.
         // EVERY ENGINE IS HELD AGAIN (owner, 2026-12-10: "binding wala jo hai vah
         // sahi tarike se nahin hua hai ... application update ke bad Google TTS kam
         // kar raha tha but ab ... fir se gadbadi"). Build 1042 held only the

@@ -2106,6 +2106,17 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BI (2026-12-28): EasyVoiceTtsService.kt, the two waves. 1 comment block, 9 comment lines out, 2 in, no code
+line touched: stripped of comments the file is identical to the tip. One behaviour - which engines start at a cold start,
+and what starts the rest.
+
+- TWO WAVES (owner, 2026-10-01: "process over kar raha ho ... latency"). Every installed engine used to be bound and built
+  at once at a cold start, the ones no language uses included, so the first utterance waited behind that crowd. The
+  engines a language is set up on start now; the rest start the moment the last of those has answered - its init, its
+  failure or its 30 s watchdog, which initFinished counts. An EVENT, not a clock. No language maps to a second-wave
+  engine, so nothing waits for one; until it starts it is state 0, which only awaitEngineStarting reads, and only for a
+  language's own engine.
+
 SERVICE SLICE BH (2026-12-28): EasyVoiceTtsService.kt, the startup-walk banner over startNextInitEngine. 1 comment block,
 28 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 one step of the walk and the three decisions behind it.
