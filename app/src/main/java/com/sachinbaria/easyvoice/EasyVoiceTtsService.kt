@@ -1273,13 +1273,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             voiceLoadLasting = true
             return
         }
-        // THE "AGAIN -- KEPT" SHORT CUT IS GONE (owner, 2026-12-23: "whatever happens -- update, or restore, or closed,
-        // or anything at all -- the client should restore again, meaning refresh again"). It existed because the test
-        // below reads the engine's whole voice list, and a refused language fails on every chunk of it. But it also
-        // meant that only the FIRST refusal of a given client could ever refresh it: every later one was answered
-        // from the memory of the first, with the client stale the whole time. His phone's shape is exactly that - the
-        // same refusal nine times in 22 s - so each refusal is examined now, and the cheap answers (-1, a call, a
-        // session) still cost no read.
+        // THE "AGAIN -- KEPT" SHORT CUT IS GONE (owner, 2026-12-23): only the first refusal of a client could ever
+        // refresh it, and his phone showed the same refusal nine times in 22 s. Each refusal is examined now; the
+        // cheap answers (-1, a call, a session) still cost no read. CODE_NOTES, SERVICE SLICE BS.
         // A LIVE ENGINE THAT SAYS NO IS NOT RESTORED (2026-09-23, owner's log): speak() on the same client answered
         // SUCCESS, so the client was alive, and -2 also covers an engine that is up but has not loaded its voices.
         // Restoring it cost a session per attempt and never settled it. The test is getVoices()'s runAction error

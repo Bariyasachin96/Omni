@@ -2106,6 +2106,17 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BS (2026-12-28): EasyVoiceTtsService.kt, the "again -- kept" short cut. 1 comment block, 7 comment lines
+out, 3 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why a refusal is
+examined every time instead of being answered from the first.
+
+- THE "AGAIN -- KEPT" SHORT CUT IS GONE (owner, 2026-12-23: "whatever happens -- update, or restore, or closed, or
+  anything at all -- the client should restore again, meaning refresh again"). It existed because the test below reads the
+  engine's whole voice list, and a refused language fails on every chunk of it. But it also meant that only the FIRST
+  refusal of a given client could ever refresh it: every later one was answered from the memory of the first, with the
+  client stale the whole time. His phone's shape is exactly that - the same refusal nine times in 22 s - so each refusal
+  is examined now, and the cheap answers (-1, a call, a session) still cost no read.
+
 SERVICE SLICE BR (2026-12-28): EasyVoiceTtsService.kt, a live engine that says no. 1 comment block, 25 comment lines out,
 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the test that decides
 whether a refused setLanguage costs the engine its client.
