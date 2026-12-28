@@ -12110,3 +12110,10 @@ line was a comment. One behaviour - where this answer comes from.
 
 - THE LOAD'S ONE READ (see voicesOf): a refused setVoice earlier in this same load already asked, and this is that answer rather
   than a second read.
+
+SERVICE SLICE ACB (2026-12-29): EasyVoiceTtsService.kt, the record over a load whose setVoice and setLanguage are both
+refused. 1 comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every
+removed line was a comment. One behaviour - the list is marshalled once, not twice.
+
+- THE LOAD'S ONE READ (see voicesOf): the first read of this load answers here too, so a load whose setVoice is refused AND
+  whose setLanguage is refused marshals the list once instead of twice.

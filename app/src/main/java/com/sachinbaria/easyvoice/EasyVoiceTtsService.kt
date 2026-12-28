@@ -1014,9 +1014,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // return value. CODE_NOTES, SERVICE SLICE CG.
         val client = wrapper.tts
         val returned = result != null && result >= TextToSpeech.ERROR
-        // THE LOAD'S ONE READ (see voicesOf): the first read of this load answers here
-        // too, so a load whose setVoice is refused and whose setLanguage is refused
-        // marshals the list once instead of twice.
+    // THE LOAD'S ONE READ (see voicesOf): the first read of this load answers here too, so a load whose setVoice is refused and whose setLanguage is refused marshals the list once instead of twice. CODE_NOTES, SERVICE SLICE ACB.
         val voices = voicesOf(wrapper)
         val answered = voices != null && voices.isNotEmpty()
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setVoice(" + voice.name + ") = " + result +
