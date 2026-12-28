@@ -4,6 +4,12 @@
 #   bash tools/verify/latency/record.sh                  record, twice, and compare
 #   EV_COMPILE_ONLY=1 bash tools/verify/latency/record.sh  build, then stop
 #
+# IT CANNOT RUN ANY MORE, AND IT IS KEPT ON PURPOSE (2026-12-28). tts_engine_core.cpp is deleted, so the
+# guard below exits with "no $CORE: the core is gone, so this reference can no longer be recorded". The
+# script stays because the reference it produced is live evidence in a workstream that is still open: it is
+# how a reader learns what those numbers were recorded from and what a re-record would have needed. A guard
+# that explains itself is worth more here than a deletion.
+#
 # WHY THIS EXISTS. The harness times OUR KOTLIN and compares it against a file. That
 # file is what the C++ core answered for the same texts, and it can only be taken while
 # tts_engine_core.cpp is still in the tree -- which is exactly what oldnew/record.sh

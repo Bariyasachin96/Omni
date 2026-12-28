@@ -1,3 +1,8 @@
+// STILL HERE FOR ONE RECORDER THAT CANNOT RUN (2026-12-28). Its users were autottslog's recorder, which is
+// deleted, and latency's record.cpp, which is kept but exits at its own guard because the core it recorded
+// from is gone. The header stays because latency's recorder still includes it, and a header two files
+// included is not deleted to make a tidy-up: when that recorder goes, this goes with it.
+//
 // processDirect AS IT WAS CALLED BEFORE 2026-11-20 -- the reading settings with
 // every call -- for the harnesses that drive the native core's real JNI entry
 // points. The core now takes them through setReadingSettings and keeps them

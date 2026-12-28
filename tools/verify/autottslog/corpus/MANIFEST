@@ -1,5 +1,19 @@
-# THE AUTOTTSLOG REFERENCE, AND WHAT IS IN IT. Regenerate with tools/verify/autottslog/record.sh;
-# do not edit. The .tsv is these rows' subject: T (a text) and C (one chunk) lines, header first.
+# THE AUTOTTSLOG REFERENCE, AND WHAT IS IN IT. Do not edit.
+#
+# THE RECORDER IS DELETED AND RE-RECORDING IS IMPOSSIBLE (2026-12-28). record.sh and record.cpp built the
+# C++ core, drove its real JNI entry points over stress.txt and wrote what came out. tts_engine_core.cpp is
+# deleted - the app reads through the Kotlin port - so there is no vehicle left to record from, and this
+# file is the only record of what the core answered. It was recorded on 2026-12-26 at app commit d341bb53
+# with core sha256 e2570b48, and recorded twice to prove the run is deterministic.
+#
+# WHAT THE ROWS MEAN: `arm` names what was recorded (the tree's C++ core, not AutoTTS's Java); `app-commit`
+# and `core` pin the source it came from; `cld2-commit` pins the CLD2 clone it linked; `texts` and `chunks`
+# are how many of each the corpus produced; `rows-bytes` and `rows-sha256` are the .tsv's own size and
+# hash; `file-sha256` is this file's; `recorder` gives the sha256 of record.sh and record.cpp AS THEY WERE
+# when they produced it - both files are now deleted and those hashes are provenance, not paths;
+# `recorded-twice` is the determinism proof.
+#
+# The .tsv is these rows' subject: T (a text) and C (one chunk) lines, header first.
 arm	tree-core (the C++ core in this tree at the app commit below, the core the Kotlin port was written against)
 app-commit	d341bb5372061141ab951f8dea5a3e06fb5ee113
 core	tts_engine_core.cpp	e2570b480c5db848eb5a95ebd64a2f16a0f392008a094000ff068480dc76d69f
