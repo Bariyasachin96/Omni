@@ -1951,10 +1951,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Package " + changed + ": " + intent.action)
         enginePackageChanged(wrapper, intent.action?.substringAfterLast('_')?.lowercase() ?: "changed")
     }
-    // An engine's package was installed, replaced or changed: the restore it gives back goes through the system
-    // at once, because the binding that used to report the return was deleted on 2026-12-24 (SLICE AI).
-    // AN ENGINE'S VOICE DATA WAS INSTALLED, SO EVERY CLIENT'S ANSWER MAY HAVE CHANGED (2026-12-23): the broadcast
-    // carries no package, so it is every wrapper, and the restore budget is handed back (SLICE AH).
+    // Installed or changed: through the system at once (SLICE AI); voice data installed: every wrapper (SLICE AH).
     private fun voiceDataInstalled() {
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, "TTS data installed: every engine's voices may have changed")
         for (wrapper in ArrayList(enginePool)) {
