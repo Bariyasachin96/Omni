@@ -183,10 +183,7 @@ private fun ReadingSettings(codes: List<String>, labels: List<String>) {
     // what d0.t re-types a segment with: 0 auto, 1 primary, 2 secondary, 3 specific. Neither may be reordered.
     val modeOptions = listOf(stringResource(R.string.reading_auto_language), stringResource(R.string.reading_primary_language),
         stringResource(R.string.reading_secondary_language), stringResource(R.string.reading_specific_language))
-    // NO SectionHeader here (owner, 2026-09-03: "yah dono heading ko hata do"): the three groups below each carry
-    // their own heading already, so a heading on top of them was a second level for the same content and heading
-    // navigation stopped on it before every group. That is about the NAVIGATION, not the look, so the 2026-09-16
-    // change to how a SectionHeader is drawn does not reopen it.
+    // NO SectionHeader here (owner, 2026-09-03): the three groups carry their own headings, so it was a second level for the same content. About the NAVIGATION, not the look. CODE_NOTES, MODES SCREEN SLICE.
     var numberMode by remember { mutableIntStateOf(EasyVoiceTtsService.numberModeInt) }
     var puncMode by remember { mutableIntStateOf(EasyVoiceTtsService.punctuationModeInt) }
     var emojiMode by remember { mutableIntStateOf(EasyVoiceTtsService.emojiModeInt) }
