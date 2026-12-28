@@ -4497,10 +4497,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     override fun onDestroy() {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onDestroy" }
-        // Each step on its own, for the same reason onCreate's steps are: they are independent, and a failure in one must not
-        // skip the others. Shutting the engine clients down and releasing the bindings is what stops this process leaking a
-        // connection into every TTS engine on the phone, and until 2026-09-11 a throw from stopForeground skipped the pool
-        // walk that follows.
+        // Each step on its own, so a throw cannot skip the pool walk. CODE_NOTES, SERVICE SLICE A.
         try { stopForegroundNow() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "stopForeground: " + ex.toString()) }
         // Every client the pool still holds, not only the ready ones: a wrapper at -1 can still hold the client that failed,
         // and shutdown() is what releases its session with the system's TTS manager.
