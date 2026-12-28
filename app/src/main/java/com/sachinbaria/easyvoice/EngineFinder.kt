@@ -1159,11 +1159,7 @@ object EngineFinder {
                 } catch (ex: Exception) { applyRead(null) }
                 return@startEngine
             }
-            // THE CONSTRUCTOR IS GUARDED (2026-09-10): `new TextToSpeech(...)` reads
-            // Settings.Secure, resolves the engine and binds it, so it can throw
-            // when that engine is mid-update. The recovery is what the timeout
-            // does: mark this engine failed and advance the walk.
-            //
+            // The constructor is guarded: it can throw when the engine is mid-update. CODE_NOTES, SERVICE SLICE NN.
             // THE APPLICATION CONTEXT, NOT THE SCREEN (2026-09-24). Up to Android
             // 11 a TextToSpeech binds the engine with the context it is given; the
             // main screen scans with ITSELF as that context, so rotating the phone

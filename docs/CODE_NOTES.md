@@ -3475,6 +3475,14 @@ client answered nothing.
 - A ready client of the service that answers nothing is dead (see EasyVoiceTtsService.onLiveClientFailed); told before this
   read retries with a fresh client, so that client's answer gives the engine's restore back.
 
+SERVICE SLICE NN (2026-12-28): EngineFinder.kt, the record over the guarded constructor. 1 comment block, 5 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the constructor call that
+can throw.
+
+- THE CONSTRUCTOR IS GUARDED (2026-09-10): `new TextToSpeech(...)` reads Settings.Secure, resolves the engine and binds it,
+  so it can throw when that engine is mid-update.
+- The recovery is what the timeout does: mark this engine failed and advance the walk.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
