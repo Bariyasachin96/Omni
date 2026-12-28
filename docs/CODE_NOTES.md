@@ -10393,3 +10393,16 @@ before the model sees them.
   model as the token "5" and comes back as nothing.
 - A screen reader that reads "יש לי 3 תפוחים" as "יש לי תפוחים" has lost the number, so the number is spelled as the Hebrew
   word a speaker says, and it then goes through Nakdimon like any other word, so the phonemes stay the voice's own.
+
+HEBREWFRONTEND SLICE PR (2026-12-28): HebrewFrontend.kt, the record over Latin letters in a Hebrew text. 1 comment block, 11
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a Latin
+word is not transliterated and no longer goes silent.
+
+- LATIN LETTERS ARE STILL DROPPED HERE, AS PIPER DROPS THEM. There used to be a HebrewLatin.kt beside this file that spelled a
+  Latin word a letter at a time by its name ("iPhone" -> איי-פי-איי-או-אן-איי), which is how an acronym is read and not how a
+  word is; it was never wired, and it was deleted on 2026-12-27 rather than fixed, because the answer to a Latin word is not a
+  transliteration this tree does not have - it is the caller's own eSpeak voice, which is what the four-argument overload
+  does.
+- WHAT CHANGED ON 2026-12-27: dropping them is still what THIS call does, and it is no longer the end of the story, because a
+  dropped word is a silent word. The four-argument overload cuts the text at the script change and hands each Latin run to the
+  caller (eSpeak, in PiperEngine), which is the app's own English voice saying the word instead of nobody saying it.

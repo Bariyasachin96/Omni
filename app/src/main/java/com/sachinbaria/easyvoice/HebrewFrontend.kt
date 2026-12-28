@@ -113,17 +113,7 @@ object HebrewFrontend {
     //
     // Numbers are spelled before the model sees them, because Piper drops a digit. CODE_NOTES, HEBREWFRONTEND SLICE PQ.
     //
-    // LATIN LETTERS ARE STILL DROPPED HERE, AS PIPER DROPS THEM. There used to be a HebrewLatin.kt beside this
-    // file that spelled a Latin word a letter at a time by its name ("iPhone" -> איי-פי-איי-או-אן-איי), which is
-    // how an acronym is read and not how a word is; it was never wired, and it was deleted on 2026-12-27 rather
-    // than fixed, because the answer to a Latin word is not a transliteration this tree does not have - it is the
-    // caller's own eSpeak voice, which is what the four-argument overload below does.
-    //
-    // WHAT CHANGED ON 2026-12-27: dropping them is still what THIS call does, and it
-    // is no longer the end of the story, because a dropped word is a silent word.
-    // The four-argument overload below cuts the text at the script change and hands
-    // each Latin run to the caller (eSpeak, in PiperEngine), which is the app's own
-    // English voice saying the word instead of nobody saying it.
+    // A Latin word is not transliterated: the caller's own eSpeak says it. CODE_NOTES, HEBREWFRONTEND SLICE PR.
     // WHERE THE SCRIPT CHANGES, AND WHAT LEAVES THE HEBREW SIDE (2026-12-27). The Hebrew voice's frontend says
     // Hebrew and nothing else -- Piper's own hebrew_to_ipa turns "שָׁלוֹם iPhone" into "ʃˈalom " -- so a Latin word
     // inside a Hebrew utterance was not mispronounced, it was absent, and the sentence was read with a hole in it.
