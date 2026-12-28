@@ -49,10 +49,7 @@ object ScanMemory {
         if (wire.v != VERSION) null else wire.saved
     } catch (_: Exception) { null }
 
-    // A LOCALE IS ITS FOUR PARTS (the same four the old encoder wrote): the library has no
-    // serializer for Locale, and a well-formed four are rebuilt with Locale.Builder so a script
-    // survives; anything Builder refuses - engines name locales like "hin"/"IND" - falls back to
-    // the constructor, exactly as before.
+    // A locale is kept as its four parts: Builder rebuilds a well-formed one so a script survives, the constructor the rest. CODE_NOTES, SCANMEMORY SLICE UO.
     object LocaleSerializer : KSerializer<Locale> {
         private val parts = ListSerializer(String.serializer())
         override val descriptor: SerialDescriptor = SerialDescriptor("easyvoice.Locale", parts.descriptor)
