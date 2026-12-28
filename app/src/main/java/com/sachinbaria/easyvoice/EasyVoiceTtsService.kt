@@ -4971,12 +4971,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // Read by EngineFinder's scan: which engine is holding the utterance right now, or null. Written only by
         // speakingPkg's setter above.
         @Volatile @JvmStatic var speakingNowForScan: String? = null
-        // THE RUNNING SERVICE, WEAKLY, for the settings scan (EngineFinder, same
-        // process): it reads engines through our live clients, hands their voices
-        // over, reports a live client that does not answer, and says when it has
-        // finished. Weak and cleared in onDestroy, so
-        // it never keeps the service alive (the 2026-09-10 appCtx leak was a
-        // STRONG static reference to it).
+        // THE RUNNING SERVICE, WEAKLY, for the settings scan: weak and cleared in onDestroy, so it never keeps the
+        // service alive. CODE_NOTES, SERVICE SLICE EQ.
         @Volatile private var running: java.lang.ref.WeakReference<EasyVoiceTtsService>? = null
         // THE TEST BUTTON WAITS ON ITS OWN SCREEN (2026-12-11): a tick every time an engine answers, collected by
         // Voice setup, so the synthesis thread never waits. CODE_NOTES, SERVICE SLICE EK.

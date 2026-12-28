@@ -2121,6 +2121,15 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EQ (2026-12-28): EasyVoiceTtsService.kt, the record over the running service. 1 comment block, 6 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what the
+running reference is for, and why it is weak.
+
+- THE RUNNING SERVICE, WEAKLY, for the settings scan (EngineFinder, same process): it reads engines through our live
+  clients, hands their voices over, reports a live client that does not answer, and says when it has finished. Weak and
+  cleared in onDestroy, so it never keeps the service alive - the 2026-09-10 appCtx leak was a STRONG static reference to
+  it.
+
 SERVICE SLICE EP (2026-12-28): EasyVoiceTtsService.kt, the record where the first-sound stamp used to be. 1 comment
 block, 6 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One
 behaviour - the first sound is not timed here any more, and why.
