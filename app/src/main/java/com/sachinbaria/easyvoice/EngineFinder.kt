@@ -436,12 +436,7 @@ object EngineFinder {
         }
         override fun onPause(owner: LifecycleOwner) { mainScreenInFront = false }
     }
-    // OURS, ASKED OF THE SYSTEM: our own package, or any package signed with our
-    // own certificate -- an older install of this app under its previous package
-    // name is one, and a package-name fragment could never say so reliably.
-    // PackageManager.checkSignatures compares the signing certificates; the
-    // answer is cached per package, since a certificate changes only with a
-    // reinstall.
+    // Ours: our own package, or any package signed with our certificate - not a name fragment. CODE_NOTES, SERVICE SLICE LL.
     private val selfCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     @JvmStatic fun isSelfEngine(pkg: String): Boolean {
         if (pkg == BuildConfig.APPLICATION_ID) return true

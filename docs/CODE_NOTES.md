@@ -2915,6 +2915,15 @@ does.
   is showing), or that return.
 - NOTHING IS OWED ON AN ORDINARY OPEN, so a resume that follows a finished scan reads nothing.
 
+SERVICE SLICE LL (2026-12-28): EngineFinder.kt, the record over isSelfEngine. 1 comment block, 6 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - which packages count as ours.
+
+- OURS, ASKED OF THE SYSTEM: our own package, or any package signed with our own certificate. An older install of this app
+  under its previous package name is one of those, and a package-name fragment could never say so reliably.
+- PackageManager.checkSignatures compares the signing certificates, and the answer is cached per package because a
+  certificate changes only with a reinstall. Why a cached answer is re-asked when a package changes: "a package that
+  changed is asked again", above.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
