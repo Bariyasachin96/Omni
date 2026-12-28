@@ -3370,13 +3370,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 for (spanChunk in localeChunks) {
                     if (isFlushed) break
                     if (!spanChunk.lang.equals("unknown", ignoreCase = true) && spanChunk.lang != "") {
-                        // THE SPAN'S LANGUAGE, AS THE LIST KEYS IT (2026-11-11). A
-                        // LocaleSpan names its language with the locale's two-letter
-                        // code ("hi"); the language list, the engines and
-                        // appRoutedLangs are keyed by three ("hin"). The check below
-                        // compared the two-letter code with that list (AutoTTS's
-                        // Q(e0.b()) does the same), so it never matched and EVERY
-                        // span was read in the auto-mode language, whatever it said.
+                        // The list keys ISO3: a span's two-letter code is converted first. CODE_NOTES, SERVICE SLICE HH.
                         val spanLang = iso3OfCode(spanChunk.lang.lowercase())
                         val resolved = if (hasEngineForLang(spanLang)) spanLang else autoModeF
                         joiner.separate(TextChunk(spanChunk.text, resolved))

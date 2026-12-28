@@ -2408,6 +2408,15 @@ chunk's type code to the language a dual-mode chunk loads.
 - Three copies of one rule is how the rule drifts, and a drift here loads the wrong language before the chunk that needs
   it. One function; the callers keep their own comments about WHEN the load runs, which is what actually differs.
 
+SERVICE SLICE HH (2026-12-28): EasyVoiceTtsService.kt, the record over a span's language. 1 comment block, 7 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - converting
+a LocaleSpan's language before the language list is asked about it.
+
+- THE SPAN'S LANGUAGE, AS THE LIST KEYS IT (2026-11-11). A LocaleSpan names its language with the locale's two-letter
+  code ("hi"); the language list, the engines and appRoutedLangs are keyed by three ("hin").
+- The check compared the two-letter code with that list (AutoTTS's Q(e0.b()) does the same), so it never matched and
+  every span was read in the auto-mode language, whatever it said.
+
 SERVICE SLICE HE (2026-12-28): EasyVoiceTtsService.kt, the record over enabledIso2. 1 comment block, 7 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the enabled
 set is one HashSet for the life of the process.
