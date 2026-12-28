@@ -4543,11 +4543,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @JvmStatic fun startupWalkPending(): Boolean = try {
             running?.get()?.let { !it.destroyed && it.initializingIndex < it.walkList.size } ?: false
         } catch (_: Throwable) { false }
-        // THE NATIVE METHODS LIVE HERE, NOT IN A CLASS OF THEIR OWN (owner, 2026-09-09),
-        // and @JvmStatic on a companion `external fun` is the one form that works - the
-        // other two were compiled and read back with javap, not reasoned about. Why the
-        // object did not survive R8, the three forms, and why System.loadLibrary is
-        // safe where it is: CODE_NOTES, "the native methods live here".
+        // THE NATIVE METHODS LIVE HERE, NOT IN A CLASS OF THEIR OWN (owner, 2026-09-09), and @JvmStatic on a companion `external fun`
+        // is the one form that works - the other two were compiled and read back with javap, not reasoned about.
+        // Why the object did not survive R8, and why System.loadLibrary is safe where it is: CODE_NOTES, "the native methods live here".
         init { System.loadLibrary("easyvoice") }
 
         // codes = the seven codes, values = the ten settings, positional: CODE_NOTES, SERVICE SLICE HC.
