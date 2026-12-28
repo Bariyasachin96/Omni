@@ -162,8 +162,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
     }
 }
 
-// The engine's ACTION_INSTALL_TTS_DATA activity, or null when it has none (or no engine is set up). Exactly what
-// AOSP's TTS settings open for "Install voice data".
+// The engine's ACTION_INSTALL_TTS_DATA activity, or null - exactly what AOSP's TTS settings open for "Install voice data". CODE_NOTES, CONFIGURATION SCREEN SLICE.
 private fun voiceDataIntent(context: Context, enginePkg: String): Intent? {
     if (enginePkg.isEmpty()) return null
     val intent = Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).setPackage(enginePkg)
