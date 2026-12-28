@@ -11447,3 +11447,50 @@ position.
   focus and the scroll anchor all stay at the position when the search or a filter moves a language above them - and a tick lands
   on another language.
 - rowKeysOf() is the same key the configuration list uses.
+
+LANGUAGESACTIVITY SLICE UG (2026-12-28): LanguagesActivity.kt, the record over where the merge node sits. 1 comment block, 3
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to d464405. One behaviour - the merge node
+is placed first, in the caller's modifier.
+
+- MATERIAL3 1.5.0 (2026-11-20): the headlineContent ListItem is deprecated and the new one puts its merge AFTER the caller's
+  modifier, where the clearing node below resets it. The old ListItem's Surface carried the same merge node AHEAD of it, so it stays
+  here, first.
+
+LANGUAGESACTIVITY SLICE UH (2026-12-28): LanguagesActivity.kt, the record over an on tick. 1 comment block, 3 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to d464405. One behaviour - an on tick goes through
+setLanguageOn.
+
+- AN ON TICK GOES THROUGH setLanguageOn (2026-12-25): writing entry.disabled inline is not the same thing - a language the Voice
+  setup screen disabled carries the DISABLED_ENGINE sentinel, and only setLanguageOn replaces it with an engine that can speak it.
+  So untick-then-tick brought the row back ticked and unable to speak.
+
+LANGUAGESACTIVITY SLICE UI (2026-12-28): LanguagesActivity.kt, the record over the header outside the collection. 1 comment block,
+3 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to d464405. One behaviour - the heading,
+the note, the list actions and the search field are not members of the language collection.
+
+- They are NOT members of the language collection: a LazyColumn publishes collectionInfo over everything it holds, so as item{}
+  entries they were counted as rows and shifted every language's position.
+- Keeping them fixed also keeps search and select-all reachable.
+
+LANGUAGESACTIVITY SLICE UJ (2026-12-28): LanguagesActivity.kt, the record over the header's cap. 1 comment block, 3 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to d464405. One behaviour - the header is capped and
+scrolls on its own, and the cap adapts.
+
+- Capped and independently scrollable, so a large font scale cannot squeeze the list to nothing; the cap adapts because 280dp is
+  most of a LANDSCAPE phone (compact height is anything under 480dp), where the list became a sliver - on a short window the header
+  keeps 140dp.
+
+LANGUAGESACTIVITY SLICE UK (2026-12-28): LanguagesActivity.kt, the record over select-all with a filter. 1 comment block, 3 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to d464405. One behaviour - only the rows on
+screen are ticked.
+
+- ONLY THE ROWS ON SCREEN (2026-11-21): with a search or "My languages" in force this ticked the rows shown and enabled EVERY
+  language in the store, the hidden ones too, so the list said one thing and the reading did another.
+- Without a filter every row is shown, so it is all of them.
+
+LANGUAGESACTIVITY SLICE UL (2026-12-28): LanguagesActivity.kt, the record over an empty result. 1 comment block, 3 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to d464405. One behaviour - an empty result speaks, and
+nothing-to-list is its own state.
+
+- An empty result was silent: a blind user who mistypes heard nothing and could not tell the filter from a frozen screen.
+- Nothing to list at all is its own state (2026-12-16), where it read "No languages match your search." with nothing typed.

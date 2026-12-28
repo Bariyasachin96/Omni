@@ -105,9 +105,7 @@ fun LanguageCheckRow(label: String, checked: Boolean, position: Int, onToggle: (
             contentColor = MaterialTheme.colorScheme.primary
         ),
         modifier = Modifier
-            // MATERIAL3 1.5.0 (2026-11-20): the headlineContent ListItem is deprecated and the new one puts its merge AFTER
-            // the caller's modifier, where the clearing node below resets it. The old ListItem's Surface carried the same
-            // merge node AHEAD of it, so it stays here, first.
+            // The merge node stays first in the caller's modifier: Material3 1.5.0 puts its own after it (2026-11-20). CODE_NOTES, LANGUAGESACTIVITY SLICE UG.
             .semantics(mergeDescendants = true) {}
             // `toggleable` is the control; added are the NAME (INVARIANTS #7) and the row's position, which no component sets
             // on a lazy item. Both go LAST, as a clearing node, so the role, state and name land on the one focused node.
@@ -211,9 +209,7 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
             return
         }
         if (orig < checked.size) checked[orig] = isChecked
-        // AN ON TICK GOES THROUGH setLanguageOn (2026-12-25): writing entry.disabled inline is not the same thing - a
-        // language the Voice setup screen disabled carries the DISABLED_ENGINE sentinel, and only setLanguageOn replaces
-        // it with an engine that can speak it. So untick-then-tick brought the row back ticked and unable to speak.
+        // An on tick goes through setLanguageOn, or a disabled language comes back ticked and unable to speak (2026-12-25). CODE_NOTES, LANGUAGESACTIVITY SLICE UH.
         var hit = false
         if (isChecked) {
             synchronized(LangStore.languages) {
@@ -247,13 +243,9 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
         matches && selected
     }
     ResponsiveContent {
-        // The heading, the note, the three list actions and the search field are NOT members of the language collection:
-        // a LazyColumn publishes collectionInfo over everything it holds, so as item{} entries they were counted as rows
-        // and shifted every language's position. Keeping them fixed also keeps search and select-all reachable.
+        // The header is not part of the language collection, so it is not counted as rows. CODE_NOTES, LANGUAGESACTIVITY SLICE UI.
         Column(modifier = Modifier.fillMaxSize()) {
-            // Capped and independently scrollable, so a large font scale cannot squeeze the list to nothing; the cap adapts
-            // because 280dp is most of a LANDSCAPE phone (compact height is anything under 480dp), where the list became a
-            // sliver - on a short window the header keeps 140dp.
+            // The header is capped and scrolls on its own, and the cap adapts to a short window. CODE_NOTES, LANGUAGESACTIVITY SLICE UJ.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -274,9 +266,7 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                     stringResource(R.string.select_all),
                     Modifier.weight(1f),
                     onClick = {
-                        // ONLY THE ROWS ON SCREEN (2026-11-21): with a search or "My languages" in force this ticked the rows shown and
-                        // enabled EVERY language in the store, the hidden ones too, so the list said one thing and the reading did
-                        // another. Without a filter every row is shown, so it is all of them.
+                        // Select all ticks only the rows on screen, not every language in the store (2026-11-21). CODE_NOTES, LANGUAGESACTIVITY SLICE UK.
                         val shownCodes = visibleIdx.filter { it < codes.size }.map { codes[it] }.toHashSet()
                         for (index in visibleIdx) if (index < checked.size) checked[index] = true
                         if (appPkg != null) { saveAppLanguages(); return@EvButton }
@@ -375,9 +365,7 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
             )
             }
-            // An empty result was silent: a blind user who mistypes heard nothing and could not tell the filter from a frozen
-            // screen. Nothing to list at all is its own state (2026-12-16), where it read "No languages match your search."
-            // with nothing typed.
+            // An empty result speaks, and nothing-to-list is its own state (2026-12-16). CODE_NOTES, LANGUAGESACTIVITY SLICE UL.
             if (visibleIdx.isEmpty()) {
                 Text(
                     text = if (labels.isEmpty()) stringResource(R.string.no_languages_found)
