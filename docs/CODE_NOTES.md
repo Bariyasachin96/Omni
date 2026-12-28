@@ -2106,6 +2106,22 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CD (2026-12-28): EasyVoiceTtsService.kt, the banner over splitByLocaleSpans. 1 comment block, 21 comment
+lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - where the
+text is cut into chunks when locale spans are on.
+
+- LOCALE SPANS (began as AutoTTS e0.g). The text is cut where a LocaleSpan begins and ends. Until 2026-11-11 it carried
+  e0.g's two quirks, and with them three faults (ours now, rule 5 retired on 2026-11-03): `prevEnd = end + 1` dropped the
+  character right after every span (a span's end is exclusive, so that character belongs to what follows); spans were
+  taken in the order they were SET, not in the order of the text (SpannableString.getSpans), so one set out of order
+  repeated or skipped text, and a span inside another repeated it; and LocaleSpan.getLocale() is null for a span built
+  from an empty LocaleList, where `!!` threw the whole utterance away.
+- Now: spans in text order, an overlap spoken once, the gap between two spans kept whole, a span with no locale detected
+  like unmarked text. A piece of only white space - a gap or a span - says nothing and is no chunk (it was an empty
+  speak() to an engine); a text that is nothing else stays one chunk, as before. Proof: tools/verify/localespans.
+- The callers' half of this is in the mix and multilingual branches: the span's language is the locale's TWO-letter code
+  and the language list is keyed by three letters - see spanLang there.
+
 SERVICE SLICE CC (2026-12-28): EasyVoiceTtsService.kt, the banner over startupScan. 1 comment block, 23 comment lines
 out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the service
 starts no scan of its own, and the one thing it cannot do.

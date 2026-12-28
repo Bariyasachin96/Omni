@@ -2906,24 +2906,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
 
     // ==========================================================================
     //  LOCALE SPANS                began as AutoTTS e0.g
-    //  The text is cut where a LocaleSpan begins and ends. Until 2026-11-11 it
-    //  carried e0.g's two quirks, and with them three faults (ours now, rule 5
-    //  retired on 2026-11-03):
-    //   - `prevEnd = end + 1`: the character right after every span was DROPPED
-    //     (a span's end is exclusive, so that character belongs to what follows);
-    //   - spans were taken in the order they were SET, not in the order of the
-    //     text (SpannableString.getSpans), so one set out of order repeated or
-    //     skipped text; a span inside another repeated it;
-    //   - LocaleSpan.getLocale() is null for a span built from an empty
-    //     LocaleList, and `!!` threw the whole utterance away.
-    //  Now: spans in text order, an overlap spoken once, the gap between two
-    //  spans kept whole, a span with no locale detected like unmarked text. A
-    //  piece of only white space -- a gap or a span -- says nothing and is no
-    //  chunk (it was an empty speak() to an engine); a text that is nothing
-    //  else stays one chunk, as before. Proof: tools/verify/localespans.
-    //  The callers' half of this is in the mix and multilingual branches: the
-    //  span's language is the locale's TWO-letter code and the language list is
-    //  keyed by three letters -- see spanLang there.
+    //  The three faults e0.g carried and what replaced them: CODE_NOTES, SERVICE SLICE CD. Proof: tools/verify/localespans.
     // ==========================================================================
     // plainText is input.toString(), which the caller already made: with locale
     // spans off the chunk is that string, not a second copy (owner, 2026-10-01).
