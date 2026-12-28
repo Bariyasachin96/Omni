@@ -51,9 +51,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
     val context = LocalContext.current
     val resources = LocalResources.current
     ResponsiveContent {
-        // The heading and the instruction sit ABOVE the list, not inside it. A LazyColumn publishes collectionInfo covering
-        // everything it holds, so as `item {}` entries they counted as members of the language collection and shifted every
-        // row's position.
+        // The heading and the instruction sit ABOVE the list, not inside it: a LazyColumn's collectionInfo would count them as members and shift every row. CODE_NOTES, CONFIGURATION SCREEN SLICE.
         Column(modifier = Modifier.fillMaxSize()) {
             // NOT "Languages": that is the heading of the screen the Add language button opens, so a screen reader announced the
             // same word on both and there was no way to tell them apart by heading alone. This page is the one described by the
