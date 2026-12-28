@@ -780,8 +780,7 @@ object LangStore {
     fun storedListName(iso3: String): String =
         (try { languageNames(localeOf(iso3)).listName } catch (_: Exception) { "" }).ifEmpty { iso3 }
     // Advanced detection arrives OFF, against AutoTTS's default; do not restore it. CODE_NOTES, LANGSTORE SLICE OG.
-    // BACKUP TTS IS A PER-LANGUAGE SETTING (owner, 2026-10-06): the set of iso3 codes it is on for, one comma-separated
-    // key, read into EasyVoiceTtsService.backupLangs, the static every reader uses. Nothing stored means off everywhere.
+    // Backup TTS is a per-language set in one key; nothing stored means off everywhere. CODE_NOTES, LANGSTORE SLICE OH.
     const val BACKUP_KEY = "backup_languages"
     private fun backupLanguagesIn(settings: Preferences): Set<String> =
         (settings[stringPreferencesKey(BACKUP_KEY)] ?: "").split(",").filter { it.isNotEmpty() }.toHashSet()

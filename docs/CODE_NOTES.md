@@ -3679,6 +3679,12 @@ advanced-detection switch arrives OFF, against AutoTTS.
   the user enabled, and no script-family fallback; OFF, the answer must be in the enabled set or a.e(cp, n.f) resolves the
   window by its script. ON is the cruder path and can route a span to a language never ticked.
 
+LANGSTORE SLICE OH (2026-12-28): LangStore.kt, the record over backupLanguagesIn. 1 comment block, 2 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to the tip. One behaviour - where the backup-TTS set lives.
+
+- BACKUP TTS IS A PER-LANGUAGE SETTING (owner, 2026-10-06): the set of iso3 codes it is on for, one comma-separated key, read
+  into EasyVoiceTtsService.backupLangs, the static every reader uses. Nothing stored means off everywhere.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
