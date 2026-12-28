@@ -3117,18 +3117,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //  synthesis path. INVARIANTS #4 -- prefs hold what was last persisted, the
     //  statics hold what the user has just chosen.
     // ==========================================================================
-    // ONE SNAPSHOT PER LOADER (2026-10-08): LangStore's loaders -- the same
-    // functions the screens load with (ensureSettings), same keys, same defaults.
-    //
-    // ONCE PER PROCESS (owner, 2026-11-19: "Ram mein le jaane layak"). The mode
-    // and the flags were read again here even when the app had loaded them, and
-    // the language list was replaced by the file's: a change the app had made
-    // but not yet saved (writeLater) went back to the older copy the moment the
-    // service started -- the Test button starts it. What memory already holds
-    // is kept: ensureSettings reads only in a process that has read nothing, and
-    // the language list is read only when there is none. The engine order is
-    // still built here (the device language's engine first), and the voice list
-    // has always been read only when empty.
+    // ONE SNAPSHOT PER LOADER, AND ONCE PER PROCESS (owner, 2026-11-19: "Ram mein le jaane layak"): a change
+    // the app made but has not saved is not replaced here. Why, and what each loader reads: CODE_NOTES, THE
+    // SNAPSHOT and THE ONE LOAD, FOR EVERYONE.
     private fun loadAllSettings(given: androidx.datastore.preferences.core.Preferences?) {
         val settings = given ?: LangStore.prefs(this)
         // The language list never reads the onCreate snapshot: the rebuild writes its flags after that read.

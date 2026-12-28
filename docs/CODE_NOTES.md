@@ -2109,6 +2109,19 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CQ (2026-12-28): EasyVoiceTtsService.kt, the prose under the SETTINGS banner. 1 comment block, 12 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. NOTHING MOVED - both halves
+are already recorded, and the block's own subject was the banner's.
+- ONE SNAPSHOT PER LOADER is CODE_NOTES' THE SNAPSHOT entry: the language list must not be loaded from the onCreate
+  settings read, because the rebuild writes its `_disabled` flags after that read.
+- ONCE PER PROCESS (owner, 2026-11-19: "Ram mein le jaane layak") is that entry's THE ONE LOAD, FOR EVERYONE paragraph:
+  the mode and the flags were read again here even when the app had loaded them, and the language list was replaced by
+  the file's, so a change the app had made but not yet saved (writeLater) went back to the older copy the moment the
+  service started - the Test button starts it; ensureSettings now reads only in a process that has read nothing, and the
+  language list only when there is none.
+- The banner itself stays: SETTINGS, loaded once into the companion statics and never re-read from prefs on the synthesis
+  path, with INVARIANTS #4 as the reason.
+
 SERVICE SLICE CP (2026-12-28): EasyVoiceTtsService.kt, the record over clientIsDead. 1 comment block, 18 comment lines
 out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - taking a client out
 of use, and when its session is shut down.
