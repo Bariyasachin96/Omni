@@ -569,11 +569,7 @@ object LangStore {
                 entry.variant = settings[stringPreferencesKey(iso3 + "_variant")] ?: "*Default"
                 entry.enginePkg = ""
                 entry.localeTag = ""
-                // Default TRUE = start cleared. AutoTTS defaults this to false, so every scanned language arrived ticked
-                // and the Languages screen opened with all ~137 boxes checked; the user asked for the opposite. The line
-                // below already re-enables whatever the mode requires, so the default language stays ticked and nothing
-                // else does. Only where the key has never been written: an install with choices saved keeps them.
-                // this same state on demand.
+                // A scanned language starts cleared, against AutoTTS's default. CODE_NOTES, LANGSTORE SLICE OD.
                 val storedDisabled = settings[booleanPreferencesKey(iso3 + "_disabled")]
                 entry.disabled = storedDisabled ?: true
                 // WHAT STARTS ON, IN ONE PLACE: what the reading mode requires, and - on a phone that has never been set

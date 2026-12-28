@@ -3636,6 +3636,15 @@ worked out once per phone language.
   afresh. getDisplayLanguage() names in the DISPLAY category's default locale, so that is the key (tools/verify/rebuild runs
   under four default locales).
 
+LANGSTORE SLICE OD (2026-12-28): LangStore.kt, the record over the disabled flag's default. 1 comment block, 5 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a scanned language
+starts cleared.
+
+- Default TRUE = start cleared. AutoTTS defaults this to false, so every scanned language arrived ticked and the Languages
+  screen opened with all ~137 boxes checked; the user asked for the opposite.
+- The line below already re-enables whatever the mode requires, so the default language stays ticked and nothing else does.
+  Only where the key has never been written: an install with choices saved keeps them.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
