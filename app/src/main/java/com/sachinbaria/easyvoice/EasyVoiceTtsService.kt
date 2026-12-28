@@ -67,12 +67,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // those steps share state without locks. CODE_NOTES, SERVICE SLICE EY.
     private val speakThread = android.os.HandlerThread("EasyVoiceSpeak", android.os.Process.THREAD_PRIORITY_AUDIO).also { it.start() }
     private val speakHandler: android.os.Handler = androidx.core.os.HandlerCompat.createAsync(speakThread.looper)
-    // NO KEEP-ALIVE, NO COMPONENTS (2026-12-24). engineComponents, engineServicesStarted and
-    // engineStartRefused described the engine service we used to resolve, start and watch; with the hold gone
-    // there is nothing to resolve and nothing to start. See the commit and the note where the binding used to be.
-    // Only a thread that sets this may wait: the synthesis thread, or the speak
-    // thread's next-chunk load. Never the main thread, never with a lock held.
-    // See docs/CODE_NOTES.md, "The speech service".
+    // NO KEEP-ALIVE, NO COMPONENTS (2026-12-24): with the hold gone there is nothing to resolve and nothing to start; see the commit
+    // and the note where the binding used to be. Only a thread that sets this may wait: the synthesis thread, or the speak thread's
+    // next-chunk load. Never the main thread, never with a lock held. See docs/CODE_NOTES.md, "The speech service".
     private val mayAwaitEngine = java.lang.ThreadLocal<Boolean>()
     private fun engineSettled() {
         synchronized(syncLock) { syncLock.notifyAll() }
