@@ -2152,6 +2152,14 @@ utterance listener is built over when an in-app voice speaks.
   branch.
 - One per engine: the wrapper is keyed by that name, so a second chunk in the same voice reuses the same wrapper.
 
+SERVICE SLICE FX (2026-12-28): EasyVoiceTtsService.kt, the record over a failed load's teardown. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+when a failed load's engine is stopped and shut.
+
+- NOT UNDER THE SENTENCE HE IS HEARING (owner via main, 2026-12-24). This is a load that failed, and the chunk in his ear
+  belongs to this same engine: stopping and shutting it here cuts that chunk to fix a load for the NEXT one.
+- So the decision is recorded now and the teardown waits: endSynthesis performs it when the sentence ends.
+
 SERVICE SLICE FR (2026-12-28): EasyVoiceTtsService.kt, the record over the entry line. 1 comment block, 8 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what arrives is
 logged before anything can return, so a request that leaves no line can be placed.

@@ -1095,10 +1095,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, "ACTION: " + wrapper.rawPkg + " is stuck (no voices for" +
                         " any language). Force-stop it in Android Settings > Apps > " + wrapper.rawPkg + " > Force stop." +
                         " That clears it; nothing inside Easy Voice can.")
-                    // NOT UNDER THE SENTENCE HE IS HEARING (owner via main, 2026-12-24). This is a load that
-                    // failed, and the chunk in his ear belongs to this same engine: stopping and shutting it
-                    // here cuts that chunk to fix a load for the NEXT one. The decision is recorded now, the
-                    // teardown waits for the end of the sentence, and endSynthesis performs it.
+                    // Recorded now, torn down at the end of the sentence: endSynthesis performs it. CODE_NOTES, SERVICE SLICE FX.
                     val speakingNow = speakingPkgField
                     if (speakingNow != null && isSameEnginePkg(speakingNow, wrapper.rawPkg)) {
                         stuckAfterSentence = wrapper
