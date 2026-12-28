@@ -881,11 +881,7 @@ object EngineFinder {
             // opened after it find it built.
             LangStore.ensureList(ctx, EasyVoiceTtsService.modeInt)
             LangStore.persistAll(ctx)
-            // The result is saved whole, so the next process starts with it in
-            // memory. Only the snapshot is taken here (each row's names copied);
-            // the JSON is built, compared and written on the write queue.
-            // A name recorded for an engine that is gone goes with it, so the memory does not grow
-            // names for engines the phone no longer has.
+            // The result is saved whole: a snapshot here, the JSON built and written on the write queue. CODE_NOTES, SERVICE SLICE MV.
             defaultVoiceNames = defaultVoiceNames.filterKeys { it.substringBefore('\u0000') in surviving }
             val saved = ScanMemory.Saved(lastScanEngines,
                 lastScanVoices.filter { !InAppVoices.isInApp(it.pkg) }

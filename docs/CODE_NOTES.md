@@ -3289,6 +3289,14 @@ block, 9 comment lines out, 1 in, no code line touched: stripped of comments the
   how Google's configuration used to vanish. The service does the same at speaking time for an engine that dies while it
   runs.
 
+SERVICE SLICE MV (2026-12-28): EngineFinder.kt, the record over the scan memory write. 1 comment block, 5 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - how the result is saved.
+
+- The result is saved whole, so the next process starts with it in memory. Only the snapshot is taken here (each row's names
+  copied); the JSON is built, compared and written on the write queue.
+- A name recorded for an engine that is gone goes with it, so the memory does not grow names for engines the phone no longer
+  has.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
