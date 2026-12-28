@@ -204,9 +204,59 @@ compile_app() {  # $1 = classpath, $2 = where the error lines go, $3 = output di
     | grep ": error:" > "$WORK/$2" || true
 }
 
+# THE COMPILESDK PLATFORM JAR, FETCHED IF IT IS NOT STAGED (2026-12-29). tools/ci/app-classpath.sh stages it from the
+# SDK in the job that has one, and that is the fast path. But a check whose correctness depends on another job's cache
+# goes red for reasons that are not the code - a cache saved before the staging existed, or a cache miss - and a step
+# that is red for scheduling is a step people learn to ignore. So the staged jar is used when it is there and this
+# check fetches the platform itself when it is not, which is exactly what it already does for the API-$MIN jar beside
+# it: the same repository index, the same platform package, the same unzip. It owns its inputs; nothing about the
+# judgement changes.
+fetch_platform_jar() {  # $1 = API level, $2 = where to put android.jar. Sets FETCH_REASON when it fails.
+  FETCH_REASON=""
+  mkdir -p "$WORK" "$(dirname "$2")"
+  curl -sSf -m 180 -o "$WORK/repo-platform.xml" \
+    https://dl.google.com/android/repository/repository2-3.xml 2>/dev/null || {
+      FETCH_REASON="dl.google.com is unreachable, so the compileSdk platform cannot be found"; return 1; }
+  local zip
+  zip=$(python3 - "$WORK/repo-platform.xml" "$1" <<'PYEOF'
+import re, sys
+s = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+api = sys.argv[2]
+for path in ('platforms;android-%s' % api, 'platforms;android-%s.0' % api, 'platforms;android-%s' % api.split('.')[0]):
+    m = re.search(r'<remotePackage path="%s".*?</remotePackage>' % re.escape(path), s, re.S)
+    if m:
+        u = re.search(r'<url>([^<]+)</url>', m.group(0))
+        if u:
+            print(u.group(1)); break
+PYEOF
+)
+  [ -n "$zip" ] || { FETCH_REASON="Google's repository index has no platform package for android-$1"; return 1; }
+  curl -sSf -m 600 -o "$WORK/platform.zip" "https://dl.google.com/android/repository/$zip" || {
+    FETCH_REASON="the platform package $zip could not be downloaded"; return 1; }
+  rm -rf "$WORK/platform-x" && mkdir -p "$WORK/platform-x"
+  unzip -q -o -j "$WORK/platform.zip" "*/android.jar" -d "$WORK/platform-x" || {
+    FETCH_REASON="the platform package $zip could not be unpacked"; return 1; }
+  [ -s "$WORK/platform-x/android.jar" ] || { FETCH_REASON="the platform package $zip carries no android.jar"; return 1; }
+  cp "$WORK/platform-x/android.jar" "$2" && [ -s "$2" ] || {
+    FETCH_REASON="the platform jar could not be placed at $2"; return 1; }
+}
+
 PLATFORM_JAR="$CACHE/app-cp/platform.jar"
 PLATFORM_FROM=$(cat "$CACHE/android-platform.txt" 2>/dev/null || true)
-[ -s "$PLATFORM_JAR" ] || skip "no compileSdk platform jar is staged at $PLATFORM_JAR (tools/ci/app-classpath.sh stage copies it from the SDK), so this check cannot tell a compile fault from an API $MIN gap"
+if [ ! -s "$PLATFORM_JAR" ]; then
+  CS=$(grep -oE '^\s*compileSdk\s*=\s*[0-9]+' "$ROOT/app/build.gradle.kts" | grep -oE '[0-9]+$')
+  CSM=$(grep -oE '^\s*compileSdkMinor\s*=\s*[0-9]+' "$ROOT/app/build.gradle.kts" | grep -oE '[0-9]+$')
+  PLATFORM_API="$CS${CSM:+.$CSM}"
+  echo "minsdk-api  no compileSdk platform jar is staged; fetching platforms;android-$PLATFORM_API from dl.google.com"
+  if fetch_platform_jar "$PLATFORM_API" "$PLATFORM_JAR"; then
+    # THE FILE IS A PATH AND ONLY A PATH. Where it came from is a log line, printed here, so a reader of the file never
+    # has to parse a sentence and the message that prints it never nests one sentence inside another.
+    echo "  fetched platforms;android-$PLATFORM_API from dl.google.com into $PLATFORM_JAR"
+    printf '%s\n' "$PLATFORM_JAR" > "$CACHE/android-platform.txt" 2>/dev/null || true
+  else
+    skip "no compileSdk platform jar is staged at $PLATFORM_JAR and it could not be fetched: $FETCH_REASON"
+  fi
+fi
 compile_app "$PLATFORM_JAR:$CP" err1.txt out1
 BUILD_ERRORS=$(grep ": error:" "$WORK/err1.txt" | grep -vcE "unresolved reference '(R|BuildConfig)'" || true)
 COMPILE1_FAILED=0
