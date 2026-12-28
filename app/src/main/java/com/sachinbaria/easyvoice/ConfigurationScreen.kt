@@ -94,8 +94,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                     val setUpLabel = clickLabel ?: stringResource(R.string.config_click_label)
                     val moreActions = stringResource(R.string.config_more_actions, labels[index])
                     val spokenRow = stringResource(R.string.name_and_detail, labels[index], status)
-                    // Replaces the long press: a hidden gesture is a poor way to reach anything destructive, and a named button is
-                    // discoverable by everyone and gets its own focus stop.
+                    // Replaces the long press: a hidden gesture is a poor way to reach anything destructive. CODE_NOTES, CONFIGURATION SCREEN SLICE.
                     var menuOpen by remember { mutableStateOf(false) }
                     // TWO SIBLINGS, NOT A ROW WITH A BUTTON INSIDE IT (owner, 2026-09-30: every reader, fast swipes read in full). The
                     // language row and its three-dot button used to be parent and child, so the row had a semantics child and its name
