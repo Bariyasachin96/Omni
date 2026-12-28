@@ -3199,6 +3199,13 @@ speech.
   does not wait for speech.
 - Its watchdog counts walking time only.
 
+SERVICE SLICE MN (2026-12-28): EngineFinder.kt, the record over voiceWeights in publishScan. 1 comment block, 4 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - when the
+weights are cleared.
+
+- Cleared when the result is applied, not when the scan starts: a scan can start while Voice setup is open (2026-11-19), and
+  the order a pick there just set must not go from under it. Applying happens only while no such screen is in front.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

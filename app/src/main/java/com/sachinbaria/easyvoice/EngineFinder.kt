@@ -764,10 +764,7 @@ object EngineFinder {
         // saving again and calling the caller back twice.
         var finalized = false
         fun publishScan() {
-            // Cleared when the result is applied, not when the scan starts: a scan
-            // can start while Voice setup is open (2026-11-19), and the order a
-            // pick there just set must not go from under it. Applying happens only
-            // while no such screen is in front.
+            // Cleared when the result is applied, not when the scan starts. CODE_NOTES, SERVICE SLICE MN.
             voiceWeights.clear()
             scanRunning = false
             if (startSeq > coveredSeq) coveredSeq = startSeq
