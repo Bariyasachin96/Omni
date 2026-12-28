@@ -338,16 +338,7 @@ object PiperEngine {
             val decoderFile = PiperVoices.decoderFile(ctx, key)
             val enc = arrayOfNulls<OrtSession>(1)
             val dec = arrayOfNulls<OrtSession>(1)
-            // THE TWO HALVES ARE STILL OPENED TOGETHER; THE FUTURES CARRY THE FAILURE AND THE WAIT
-            // (2026-12-24). Same two loads in parallel, same files, same options, same threads.
-            // Two things change, and both are about what happens when one of them fails or the
-            // caller is interrupted: the failure is the future's instead of a Throwable cell under
-            // a lock, and the wait is join(), which is not interruptible. The old join() was: an
-            // interrupt threw out of here with one session already made and nobody left to close
-            // it, and a session is 20-140 MB resident. Now the load finishes and is handed back,
-            // and the caller's own isStopped / dead(request) checks are what stop the utterance,
-            // exactly as before. tools/verify/pipersplitload drives this block with a fake
-            // createSession: both succeed, either one fails, both fail, and an interrupt.
+            // THE TWO HALVES ARE STILL OPENED TOGETHER; THE FUTURES CARRY THE FAILURE AND THE WAIT: the failure is the future's instead of a Throwable cell under a lock, and the wait is join(), which is not interruptible - an interrupt used to throw out with one session made and nobody left to close it, and a session is 20-140 MB resident. CODE_NOTES, PIPERENGINE SLICE ACM.
             val halvesStartNs = System.nanoTime()
             val pool = java.util.concurrent.Executors.newFixedThreadPool(2) { r ->
                 Thread(r, "EasyVoicePiperLoad").apply { isDaemon = true }

@@ -12242,3 +12242,16 @@ comment. One behaviour - how that run is spoken.
   field split, which is where the format is.
 - An eSpeak that will not answer costs the Latin word and not the Hebrew one: this returns nothing rather than throwing, so the
   rest of the utterance still speaks.
+
+PIPERENGINE SLICE ACM (2026-12-29): PiperEngine.kt, the record over the futures the two loads report through. 1 comment block,
+10 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - what happens when one half fails or the caller is interrupted.
+
+- THE TWO HALVES ARE STILL OPENED TOGETHER; THE FUTURES CARRY THE FAILURE AND THE WAIT (2026-12-24). Same two loads in parallel,
+  same files, same options, same threads. Two things change, and both are about what happens when one of them fails or the caller
+  is interrupted: the failure is the future's instead of a Throwable cell under a lock, and the wait is join(), which is not
+  interruptible. The old join() was: an interrupt threw out of here with one session already made and nobody left to close it, and
+  a session is 20-140 MB resident. Now the load finishes and is handed back, and the caller's own isStopped / dead(request) checks
+  are what stop the utterance, exactly as before.
+- tools/verify/pipersplitload drives this block with a fake createSession: both succeed, either one fails, both fail, and an
+  interrupt.
