@@ -57,11 +57,7 @@ object EngineFinder {
         // Not a name derived from the package (J-55): say the name is unknown and name the package. CODE_NOTES, SERVICE SLICE KS.
         return ctx.getString(R.string.engine_name_unknown, pkg)
     }
-    // A PACKAGE THAT CHANGED IS ASKED AGAIN (2026-09-24). Both caches above and
-    // below were kept for the life of the process: an engine updated to a new
-    // label kept its old name, and a package removed and installed again signed
-    // by someone else kept its old "is it ours" answer. The service's package
-    // receiver calls this on every add, replace, change and removal.
+    // A package change forgets both caches: CODE_NOTES, SERVICE SLICE KT.
     @JvmStatic fun forget(pkg: String) {
         labelCache.remove(pkg)
         selfCache.remove(pkg)

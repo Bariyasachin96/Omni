@@ -2775,6 +2775,15 @@ an engine's name is unknown.
   drew it as the engine's own name, so a reader heard a name the engine never called itself.
 - The row now says the name is unknown and names the package, which is the one fact here.
 
+SERVICE SLICE KT (2026-12-28): EngineFinder.kt, the record over forget. 1 comment block, 5 comment lines out, 1 in, no code
+line touched: stripped of comments the file is identical to the tip. One behaviour - when the name and "is it ours" caches
+are dropped.
+
+- A PACKAGE THAT CHANGED IS ASKED AGAIN (2026-09-24). Both caches were kept for the life of the process: an engine updated
+  to a new label kept its old name, and a package removed and installed again signed by someone else kept its old "is it
+  ours" answer.
+- The service's package receiver calls this on every add, replace, change and removal.
+
 SERVICE SLICE JH (2026-12-28): EasyVoiceTtsService.kt, the record over appVoiceMemo. 1 comment block, 4 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - where the app's
 voice for a language is decided.
