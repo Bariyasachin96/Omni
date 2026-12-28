@@ -2106,6 +2106,21 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BN (2026-12-28): EasyVoiceTtsService.kt, the language list reloaded at the point of use. 1 comment block,
+24 comment lines out, 3 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+why reloadLanguagesIfMissing exists and why the reload runs outside the list monitor.
+
+- AutoTtsService.P(), new in 5.7.7.26 and called from exactly here - after the opening log line and before anything else:
+  `synchronized (c3.n.c) { if (!this.w || c.isEmpty()) { log(...); this.e0(); } }`. `w` is set at the end of e0(), the
+  loader. So the list is reloaded at the point of use if it was never loaded or has come back empty, rather than
+  synthesising with nothing to route by. Ours loaded once in onCreate and never looked again, so a service that started
+  before the scan had written anything kept an empty list for the rest of its life.
+- THE GUARD IS READ UNDER THE LIST'S MONITOR AND THE RELOAD RUNS OUTSIDE IT, deliberately. Holding the list monitor across
+  loadLanguages would take `this` while holding `languages`, and onLoadLanguage takes them the other way round - `this`
+  first, then `languages` inside LangStore.loadPlan / engineFor. Android calls onLoadLanguage on binder threads, so the
+  two orders can meet and deadlock, and speech would stop with no error at all. AutoTTS has no such hazard: its P() holds
+  only the list monitor and e0() re-enters the same one.
+
 SERVICE SLICE BM (2026-12-28): EasyVoiceTtsService.kt, the dedicated-engine guard. 1 comment block, 38 comment lines out,
 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what the guard before
 a dedicated load pins, and the defect that used to sit in the flag it reads.

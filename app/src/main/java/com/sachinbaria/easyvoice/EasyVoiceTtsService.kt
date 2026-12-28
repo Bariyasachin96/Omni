@@ -3646,30 +3646,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         feedPortSettings("setReadingSettings") { EngineSettings.setReadingSettings(readingCodes, readingValues) }
         coreReading = key
     }
-    // AutoTtsService.P(), new in 5.7.7.26 and called from exactly here -- after
-    // the opening log line and before anything else:
-    //
-    //     synchronized (c3.n.c) {
-    //         if (!this.w || c.isEmpty()) { log(...); this.e0(); }
-    //     }
-    //
-    // w is set at the end of e0(), the loader. So the list is reloaded at the
-    // point of use if it was never loaded or has come back empty, rather than
-    // synthesising with nothing to route by. Ours loaded once in onCreate and
-    // never looked again, so a service that started before the scan had written
-    // anything kept an empty list for the rest of its life.
-    //
-    // The guard is read under the list's monitor and the reload then runs
-    // OUTSIDE it, which is deliberate. Holding the list monitor across
-    // loadLanguages would take `this` while holding `languages`, and
-    // onLoadLanguage takes them the other way round -- `this` first, then
-    // `languages` inside LangStore.loadPlan / engineFor. Android
-    // calls onLoadLanguage on binder threads, so the two orders can meet and
-    // deadlock, and speech would stop with no error at all. AutoTTS has no such
-    // hazard: its P() holds only the list monitor and e0() re-enters the same
-    // one.
-    // THE FIRST UTTERANCE WAITS FOR THE FIRST SCAN, BOUNDED (owner's outcome, 2026-12-26: "an engine installed before
-    // its screen is opened still speaks"). t0 measured the other order: a fresh install, a client that speaks before
+    // THE LIST IS RELOADED AT THE POINT OF USE (AutoTtsService.P() parity): loaded once in onCreate and never looked
+    // again, a service that started before the scan wrote anything kept an empty list for life. The guard is read
+    // under the list monitor and the reload runs outside it, or the two lock orders deadlock. CODE_NOTES, SLICE BN.
     // anything has scanned, an empty language list, no engine, and a -4 for a list that does not exist yet. The scan's
     // own result is the event - resultApplied() rebuilds and saves the lists, then moves scanState.applied - so this
     // waits on exactly that, and on nothing else.
