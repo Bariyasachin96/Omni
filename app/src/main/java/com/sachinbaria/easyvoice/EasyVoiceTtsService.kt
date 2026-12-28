@@ -972,9 +972,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     return
                 }
                 if (voices.isEmpty()) {
-                    // AN EMPTY LIST IS THE ONE PIECE OF EVIDENCE (owner, 2026-12-24). Let go of the engine
-                    // before deciding anything else: a client rebuilt over a connection we never dropped is
-                    // what kept Google dead behind a live binder on his phone.
+                    // An empty list is the one piece of evidence: let go of the engine before deciding anything else, because a client rebuilt over a connection we never dropped is what kept Google dead behind a live binder. CODE_NOTES, SERVICE SLICE M.
                     if (releaseHeldEngine(wrapper.rawPkg, "setLanguage(" + locale + ") refused and the engine lists" +
                             " NO voices at all (voices = 0)")) {
                         wrapper.refusedLocale = locale.toString()
