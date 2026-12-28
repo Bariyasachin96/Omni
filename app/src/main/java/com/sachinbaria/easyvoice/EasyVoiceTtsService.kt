@@ -4203,14 +4203,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " spoke: it is not a wedged engine any more")
                         }
                         if (id != expectedId) return
-                        // No callback.start() here any more: see finishCallback.
-                        // The engine has begun audio, so the whole of this chunk is
-                        // free time to load the next one, on this engine or any
-                        // other. Posted rather than run here: this is a binder callback.
-                        // Then the next chunk, if it goes to this same engine, is handed
-                        // to it now with QUEUE_ADD, so it starts the moment this one ends.
-                        // Not for a queued chunk that was taken back: it started only
-                        // because the chunk in front failed, and it is spoken again later.
+                        // The engine has the chunk, so all of it is free time: posted, not run on this binder callback, and never for
+                        // a chunk that was taken back. CODE_NOTES, THE POST AFTER A TAKEN CHUNK IS MADE ONLY WHEN A CHUNK IS WAITING.
                         //
                         // ONLY FOR A CHUNK QUEUED AHEAD: a chunk spoken the ordinary way starts this work the moment its speak()
                         // is accepted. Why, and what owns the prefetch slot: CODE_NOTES, "the post after a taken chunk is made only

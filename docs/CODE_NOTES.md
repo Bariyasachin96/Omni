@@ -6745,7 +6745,9 @@ behaviour - the order between this chunk's speak and an interrupt of it, and wha
   chunk. prefetchNextLanguage and queueNextAhead both return at once on an empty queue, so for the last (or only)
   chunk - every swipe over a one-language label - the post woke the speak thread to do nothing at the moment the
   engine starts speaking. Nothing can refill the queue behind this check without posting itself: retryChunkElsewhere
-  speaks (and so posts) the chunk it puts back, and a chunk queued ahead exists only when one was waiting.
+  speaks (and so posts) the chunk it puts back, and a chunk queued ahead exists only when one was waiting. A chunk that
+  was TAKEN BACK is not one of these: it started only because the chunk in front of it failed, and it is spoken again
+  later, so nothing is loaded ahead of it.
 
 SIXTY-SEVENTH SLICE (2026-12-26): VoiceRows.kt: the rows, the configured voice first and the sample, 91 comment lines
 out, 47 in, no code line touched.
