@@ -1151,10 +1151,7 @@ object EngineFinder {
                             EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: ""); null
                         }
                         mainHandler.post {
-                            // A ready client of the service that answers nothing is
-                            // dead (see EasyVoiceTtsService.onLiveClientFailed); told
-                            // before this read retries with a fresh client, so that
-                            // client's answer gives the engine's restore back.
+                            // A ready client of the service that answers nothing is dead; told before this read retries. CODE_NOTES, SERVICE SLICE NM.
                             if (voices == null) EasyVoiceTtsService.liveClientFailed(pkg, live)
                             applyRead(voices, threw = threw)
                         }

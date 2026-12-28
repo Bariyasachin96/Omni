@@ -3468,6 +3468,13 @@ uses when the service already holds one.
 - cell[0] stays null, so release() never shuts the service's client down; a retry (no voices) builds its own, exactly as
   before.
 
+SERVICE SLICE NM (2026-12-28): EngineFinder.kt, the record over a dead ready client. 1 comment block, 4 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - telling the service its ready
+client answered nothing.
+
+- A ready client of the service that answers nothing is dead (see EasyVoiceTtsService.onLiveClientFailed); told before this
+  read retries with a fresh client, so that client's answer gives the engine's restore back.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
