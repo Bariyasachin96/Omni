@@ -10365,3 +10365,14 @@ sequence.
 - PADDING HERE WAS NOT HARMLESS: the harness caught the same sentence pointed differently from Piper's ("בישראל" ->
   bejisʁaˈel against bejisʁeelˈe), because a padded attention window is a different context for every letter in it. The ids
   are the model's alphabet, in its own order.
+
+HEBREWFRONTEND SLICE PO (2026-12-28): HebrewFrontend.kt, the record over the three casts. 1 comment block, 7 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the unchecked cast
+is the honest way to say what ORT returns.
+
+- The pointed text, for one row at a time.
+- THE THREE CASTS BELOW CANNOT BE CHECKED AT COMPILE TIME, because ORT's Java API hands back Object and the shape is the
+  model's, not the type system's: each of the three outputs is a float tensor [1, length, 3] and getValue() returns
+  float[][][], which Kotlin spells Array<Array<FloatArray>>.
+- The suppression is the honest way to say that - the alternative is a build that fails on -Werror for a cast the library
+  makes unavoidable, or a run-time wrapper that adds nothing.

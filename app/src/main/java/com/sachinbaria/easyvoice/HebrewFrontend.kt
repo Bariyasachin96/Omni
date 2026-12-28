@@ -61,13 +61,7 @@ object HebrewFrontend {
         return out
     }
 
-    // The pointed text, for one row at a time.
-    // THE THREE CASTS BELOW CANNOT BE CHECKED AT COMPILE TIME, because ORT's Java API
-    // hands back Object and the shape is the model's, not the type system's: each of the
-    // three outputs is a float tensor [1, length, 3] and getValue() returns
-    // float[][][], which Kotlin spells Array<Array<FloatArray>>. The suppression is the
-    // honest way to say that -- the alternative is a build that fails on -Werror for a
-    // cast the library makes unavoidable, or a run-time wrapper that adds nothing.
+    // The three unchecked casts are the honest way to say what ORT returns. CODE_NOTES, HEBREWFRONTEND SLICE PO.
     @Suppress("UNCHECKED_CAST")
     fun diacritize(text: String, session: OrtSession, env: OrtEnvironment): String {
         val undotted = removeNiqqud(text)
