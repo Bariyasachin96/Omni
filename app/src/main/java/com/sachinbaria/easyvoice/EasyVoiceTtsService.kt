@@ -263,9 +263,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 ", callback " + (callback?.javaClass?.simpleName ?: "none"))
         } catch (_: Throwable) { }
     }
-    // The rate of the sound actually written, and NO BARE NUMBER IS A RATE (owner, 2026-12-23: "remove the 16 kHz line
-    // itself"). 0 means NOT KNOWN YET, and nothing starts a callback at an unknown rate: the rate comes from the voice
-    // that produced the sound - the Piper voice's own sample_rate, or the rate a piece arrives with.
+    // The rate of the sound actually written, and NO BARE NUMBER IS A RATE: 0 means NOT KNOWN YET and nothing starts a callback at an unknown rate - the rate comes from the voice that produced the sound. CODE_NOTES, SERVICE SLICE B.
     @Volatile private var callbackRate = 0
     @Volatile private var callbackDirect = false
     @Volatile private var callbackCarriesAudio = false
