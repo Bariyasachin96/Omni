@@ -1,3 +1,18 @@
+# THE JAPANESE VOICES: THE PLAN IS IN docs/JAPANESE-FRONTEND-PLAN.md (2026-12-28)
+
+Two voices are left that this app could speak and does not, and the plan for them is now written down
+rather than carried in a message: `docs/JAPANESE-FRONTEND-PLAN.md`. It records the decision (vendor
+Piper's `libpiper/src/japanese_phonemizer.cpp` and build OpenJTalk and MeCab ourselves, rather than wrap
+another library's phonemize output and prove a second frontend equal to the first), the measured cost
+(23.6 MB to download and 103 MB extracted for the dictionary, ~180 KB per ABI for the library, all
+permissive licences), the ABIs this app actually builds (armeabi-v7a and arm64-v8a always, x86_64 only
+under `-PevLatencyX86`), the files and their places, the JNI signature, the dictionary's four files, the
+seven checks a device run has to show, and what would make the work wrong.
+
+**Nothing native starts until the owner has said yes to 23.6 MB of download and 103 MB on disk for two
+voices.** That is his phone and his download. Until then the count is 225 of 228 and the three that do
+not speak are named in `tools/verify/voicecatalogue/Driver.kt`.
+
 # JAPANESE'S PORTABLE HALF IS IN AND MATCHES PIPER ON REAL OPENJTALK LABELS (2026-12-27)
 
 `JapaneseFrontend.kt` is the part of Piper's `phonemize_japanese.py` that is code rather than a native library: the
