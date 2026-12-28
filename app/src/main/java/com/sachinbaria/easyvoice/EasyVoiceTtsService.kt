@@ -341,9 +341,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 releaseHeldEngine(w.rawPkg, "released now that its sentence has ended")
             }
         } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "deferred release: " + ex.toString()) }
-        // THE RECOVERY A FAILED LOAD DEFERRED (2026-12-24): it happens here, once, and not before the sentence it would have
-        // cut. A failure that is set aside for the sentence and then forgotten is worse than the tear-down it replaced, so
-        // it is performed on the same main thread the immediate path used.
+    // THE RECOVERY A FAILED LOAD DEFERRED happens here, once, and not before the sentence it would have cut: a failure set aside for the sentence and then forgotten is worse than the tear-down it replaced, so it runs on the same main thread the immediate path used. CODE_NOTES, SERVICE SLICE ABQ.
         val deferredRecover = recoverAfterSentence
         if (deferredRecover != null) {
             recoverAfterSentence = null

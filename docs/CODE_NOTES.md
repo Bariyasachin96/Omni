@@ -12027,3 +12027,11 @@ behaviour - what a span with no resume in it means.
 
 - ONLY THE IDLE FALLBACK HAS A SPAN, AND IT IS NOT A FOREGROUND SIGNAL: "no resume anywhere in the store" means the app was
   foregrounded before the store's own retention, so the answer is the most recently used app.
+
+SERVICE SLICE ABQ (2026-12-29): EasyVoiceTtsService.kt, the record over a load's recovery being deferred to the end of the
+sentence. 1 comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every
+removed line was a comment. One behaviour - when the deferred tear-down runs.
+
+- THE RECOVERY A FAILED LOAD DEFERRED HAPPENS HERE, ONCE, AND NOT BEFORE THE SENTENCE IT WOULD HAVE CUT. A failure that is set
+  aside for the sentence and then forgotten is worse than the tear-down it replaced, so it is performed on the same main thread
+  the immediate path used.
