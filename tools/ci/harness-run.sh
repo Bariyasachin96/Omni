@@ -128,13 +128,18 @@ export EV_APP_CP
 #   retired 2026-12-26  replay, BUT NOT ITS CORPUS: replay compiled the C++ core, drove it over a corpus and
 #            compared the answers with the recording it had made - so its two sides are the C++ and a recording
 #            of the C++, and the C++ is going. What survives is what two live harnesses read: corpus/replay.corpus
-#            (1,806 recorded cases) and stub/RecordedCld2.kt are portreplay's and selfcheck's reference, and they
-#            stay exactly where they are. The directory keeps those two and nothing else.
+#            (1,806 recorded cases) and stub/RecordedCld2.kt are portreplay's reference, and they stay exactly where
+#            they are. The directory keeps those two and nothing else.
 #   retired 2026-12-26  readers: it compared HEAD's processDirect answer readers with the working tree's,
 #            over oldnew's 54,000 real core answers, and it got those answers by RUNNING oldnew. Both sides of
 #            that comparison are the port now - oldnew's C++ is being deleted - so there is nothing left for it
 #            to compare. Its subject was the reader layer of the core, which the Kotlin port replaced, and
 #            portreplay covers the same functions against a recording that outlives the C++.
+#   retired 2026-12-28  selfcheck: its only subject was DetectorChecks.kt, the three checks the app used to show on a
+#            screen, and both halves measured that one file: the checks run against the recorded detector, and the pinned
+#            constants re-derived from the records they came from. The owner had the checks removed on 2026-12-28 (the
+#            Advanced tab's row, its screen, then the checks themselves), so there is nothing left to check. Its PUSH_SET
+#            name went with the directory; the recording it shared with portreplay stays for portreplay.
 #   re-pointed 2026-12-26  speechtext, 26 s here, green: its subject is the app's KOTLIN chunker now
 #            (MixChunker.kt compiled by kotlinc and run on a JVM) instead of a slice of tts_engine_core.cpp, so
 #            it is no longer one of the harnesses holding the C++ alive. The 26 s includes eSpeak NG's own build
@@ -205,7 +210,7 @@ export EV_APP_CP
 #            line, Clear, shape() never carrying the words. It was in NO list before this commit, so its
 #            eleven seconds of assertions ran only when someone remembered to run them by hand - and it
 #            printed no HARNESS VERDICT line either, so the one job that could have run it called it red.
-PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chars chunkiso3 cld2tables coldstart endsynth enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick hebrew hebrewlatin inappplayer invert isocache japanese keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter selfcheck sender setters settingsread sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
+PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chars chunkiso3 cld2tables coldstart endsynth enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick hebrew hebrewlatin inappplayer invert isocache japanese keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter sender setters settingsread sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
 HELD_OUT="allscripts autottslog icuwords oldnewreplay registernatives ttslatency voicecatalogue"
 # icuwords IS HELD OUT, NOT FORGOTTEN (2026-12-27, harness compile on 1521dd17). It was in no list at all, and it

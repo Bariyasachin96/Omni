@@ -9428,11 +9428,13 @@ trap and pointing here. What follows is the reasoning that lived only in the cod
   Group size dropdown as well, which is why it is not passed through SettingOption.
 - THE PUNCTUATION CHECKBOX MIRRORS AutoTTS (c3.k.D0), which re-runs setEnabled(K != 3) when the punctuation mode
   changes: deciding once at composition left the switch stale after a trip to Mode settings.
-- THE DETECTOR CHECKS ROW IS GONE FROM THIS SCREEN (owner, 2026-12-28: it "is not needed at all", and the things
-  inside it go with it). The checks themselves stay in DetectorChecks.kt, where they were already asked twice without
-  the screen: the service writes their summary into the log at start, and tools/verify/selfcheck runs them against
-  recorded detectors and re-derives the pinned constants. The row's own map went with it - the log's call passes
-  iso3OfCode, and initIsoMaps still pushes IsoCodes.iso2Pairs through setIsoMap for the detector.
+- THE DETECTOR CHECKS ARE GONE, NOT ONLY THEIR ROW (owner, 2026-12-28: the option "is not needed at all", and the
+  things inside it go with it). DetectorChecks.kt went after the screen. Its two callers were the checks' own surface,
+  not a feature that used them: the startup log line in EasyVoiceTtsService, and tools/verify/selfcheck, whose only
+  subject was that file - the checks run against a recorded detector, and its pinned constants re-derived from the
+  records they came from. So the log line went with it, the harness went with it, and the harness's PUSH_SET name went
+  with the directory. The row's own map had gone with the row; initIsoMaps still pushes IsoCodes.iso2Pairs through
+  setIsoMap for the detector, which is untouched.
 - WHAT THE FOREGROUND SWITCH SHOWS IS THE SERVICE, NOT THE NOTIFICATION (2026-12-27). Its subject used to include
   notificationsAllowed, so a person who had turned notifications off for Easy Voice saw it OFF while the service was
   running and speech was protected - the reverse of the promise, and a control that cannot fix what it displays,
