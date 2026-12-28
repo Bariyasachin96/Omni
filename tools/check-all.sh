@@ -38,6 +38,12 @@ step "kotlin imports"          python3 tools/check/ktimports.py
 step "kotlin imports selftest" python3 tools/check/ktimports.py --selftest
 step "xml resources"           python3 tools/check/xmlcheck.py
 step "invariants"              bash    tools/check/invariants.sh
+# THE TWO NUMBERINGS, RECONCILED (2026-12-29). The checker labels its checks with numbers of its own and the
+# document numbers its rules separately, 39 rows apart; the table in INVARIANTS.md is what turns a citation in
+# code into the rule it means. Nothing compared the two until this line existed, which is how they drifted that
+# far. It fails when the table stops matching either side - a checker label with no row, a row pointing at a
+# heading that is not there, or a row whose stated rule is not the heading it points at.
+step "invariant numbers"       bash    tools/check/invariant-numbers.sh
 step "unicode tables current"  python3 tools/unicode/gen_tables.py --check
 step "unicode character table current" python3 tools/unicode/gen_chars.py --ucd tools/unicode/ucd --out app/src/main/java/com/sachinbaria/easyvoice/CharactersData.kt --check
 step "decided character sets current" python3 tools/unicode/gen_decisions.py --out app/src/main/java/com/sachinbaria/easyvoice/DecisionSets.kt --check
