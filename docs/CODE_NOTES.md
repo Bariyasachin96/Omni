@@ -12279,3 +12279,16 @@ comment. One behaviour - the delete moves after the loop.
   first language had compiled. Deleting after the loop costs the same disk and one download instead of two.
 - A failed compile still deletes that language's own sources in its own catch, which is where a retry should start from bytes the
   catalogue vouches for.
+
+PIPERENGINE SLICE ACP (2026-12-29): PiperEngine.kt, the record over the check that a language's sources are still on disk. 1
+comment block, 9 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line
+was a comment. One behaviour - what is checked, and what is deliberately not.
+
+- ARE ITS SOURCES STILL THERE? (2026-12-24). The fetch that ran before this checked them and found them; another language's
+  install can have deleted them since - fetched, saw them present, fetched nothing, and then its own compile cleaned up after
+  itself. Checked here, against the catalogue's own sizes, BEFORE the compiler is handed anything: a file at the wrong size counts
+  as missing, and nothing is compared that the fetch does not already carry (no mtimes, no checksums).
+- A path the manifest has no size for is NOT checked at all, so an entry it does not know still reaches the compiler and fails
+  there, as it did before - the check cannot invent a refusal for a file it knows nothing about.
+- Outside the dictionary branch below on purpose: it is a fact about the files, not about compiling, and it has to be checkable
+  without a compiler.

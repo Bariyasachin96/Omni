@@ -912,15 +912,7 @@ object PiperEngine {
             // the claim has to go now: the next utterance must re-select rather than
             // trust a voice whose data has just been freed (2026-12-22).
             espeakVoiceSet = null
-            // ARE ITS SOURCES STILL THERE? (2026-12-24). The fetch that ran before this checked them and found
-            // them; another language's install can have deleted them since - fetched, saw them present, fetched
-            // nothing, and then its own compile cleaned up after itself. Checked here, against the catalogue's own
-            // sizes, BEFORE the compiler is handed anything: a file at the wrong size counts as missing, and
-            // nothing is compared that the fetch does not already carry (no mtimes, no checksums). A path the
-            // manifest has no size for is not checked at all, so an entry it does not know still reaches the
-            // compiler and fails there, as it did before - the check cannot invent a refusal for a file it knows
-            // nothing about. Outside the dictionary branch below on purpose: it is a fact about the files, not
-            // about compiling, and it has to be checkable without a compiler.
+            // ARE ITS SOURCES STILL THERE? Checked against the catalogue's own sizes BEFORE the compiler is handed anything - a file at the wrong size counts as missing, and a path the manifest has no size for is not checked at all, so the check cannot invent a refusal for a file it knows nothing about. CODE_NOTES, PIPERENGINE SLICE ACP.
             if (one.dict != "-") {
                 catalogLoaded?.let { cat ->
                     val gone = one.sources.firstOrNull { path ->
