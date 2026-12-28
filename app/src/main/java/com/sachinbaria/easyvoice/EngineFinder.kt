@@ -201,28 +201,7 @@ object EngineFinder {
         return found.isNotEmpty()
     }
 
-    // EVERY CALL INTO ANOTHER ENGINE THAT CAN BLOCK RUNS HERE, NOT ON THE MAIN
-    // THREAD (2026-09-24). TextToSpeech.getVoices, isLanguageAvailable,
-    // setLanguage and synthesizeToFile are binder calls into the engine's own
-    // process and wait for its answer; an engine that is wedged answers never.
-    // On the main thread that froze the screen -- and the 30 s timeout that is
-    // meant to give up on such an engine runs on that same thread, so it could
-    // not fire: "Easy Voice isn't responding". shutdown() takes the same lock
-    // those calls hold (TextToSpeech.mStartLock), so it goes here too.
-    // kotlinx.coroutines' IO dispatcher (owner, 2026-10-07: the library's pool,
-    // not one of ours): it is made for blocking calls and grows a thread per
-    // waiting call, so an engine that never answers keeps only its own thread
-    // and every other engine is still read -- what the hand-made cached pool did.
-    //
-    // ITS OWN ELASTIC VIEW, NOT Dispatchers.IO ITSELF (2026-10-08). Plain IO is
-    // capped at 64 threads SHARED by everything on it -- and DataStore runs its
-    // file work on Dispatchers.IO too. Engines that never answer would hold IO
-    // threads and could starve the settings read the TTS service waits for. The
-    // library's own rule for this ("Elasticity for limited parallelism": a view
-    // from Dispatchers.IO.limitedParallelism is NOT counted against IO's 64) is
-    // the answer; a parallelism at or above the scheduler's maximum returns the
-    // unlimited IO scheduler itself under the given name (read in kotlinx-
-    // coroutines 1.11.0's Dispatcher.kt, UnlimitedIoScheduler.limitedParallelism).
+    // Every blocking call into another engine runs here, off the main thread. CODE_NOTES, SERVICE SLICE KY.
     @JvmStatic val engineCalls: java.util.concurrent.Executor =
         kotlinx.coroutines.Dispatchers.IO.limitedParallelism(Int.MAX_VALUE, "EasyVoiceEngineCall").asExecutor()
     @JvmStatic fun shutdownLater(client: TextToSpeech?) {

@@ -2806,6 +2806,24 @@ engine answers are read.
 - getEngines() is filtered by package visibility under our uid, so it can only ever be a SUBSET of installedEngines():
   never present it as more.
 
+SERVICE SLICE KY (2026-12-28): EngineFinder.kt, the record over engineCalls. 1 comment block, 22 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - where every blocking call into
+another engine runs, and which dispatcher it runs on.
+
+- EVERY CALL INTO ANOTHER ENGINE THAT CAN BLOCK RUNS HERE, NOT ON THE MAIN THREAD (2026-09-24). getVoices,
+  isLanguageAvailable, setLanguage and synthesizeToFile are binder calls into the engine's own process and wait for its
+  answer; an engine that is wedged answers never. On the main thread that froze the screen - and the 30 s timeout meant to
+  give up on such an engine runs on that same thread, so it could not fire: "Easy Voice isn't responding". shutdown() takes
+  the same lock those calls hold (TextToSpeech.mStartLock), so it goes here too.
+- kotlinx.coroutines' IO dispatcher (owner, 2026-10-07: the library's pool, not one of ours): made for blocking calls, it
+  grows a thread per waiting call, so an engine that never answers keeps only its own thread and every other engine is
+  still read - what the hand-made cached pool did.
+- ITS OWN ELASTIC VIEW, NOT Dispatchers.IO ITSELF (2026-10-08). Plain IO is capped at 64 threads SHARED with everything on
+  it, and DataStore runs its file work there too: engines that never answer would hold IO threads and could starve the
+  settings read the TTS service waits for. A view from Dispatchers.IO.limitedParallelism is NOT counted against IO's 64,
+  and a parallelism at or above the scheduler's maximum returns the unlimited IO scheduler under the given name (read in
+  kotlinx-coroutines 1.11.0, UnlimitedIoScheduler.limitedParallelism).
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
