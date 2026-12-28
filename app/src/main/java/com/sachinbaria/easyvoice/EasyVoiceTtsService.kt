@@ -3719,13 +3719,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             synchronized(this) {
                 switchToAlternative(currentPairLang, failedThisUtterance, mayMoveSetting(currentPairLang, failedRawPkg, kind), why)
             } ?: return false
-            // A prefetch is "the last load", and it is only reusable while it still
-            // is: switchToAlternative has just loaded this chunk's language on
-            // another engine and moved engineIndex there. Kept, the next chunk would
-            // be spoken (or queued ahead) on the engine this retry chose, with the
-            // language loaded on a different one. Dropped, the next chunk loads
-            // again -- and the retry's own speak() starts that load at once. The
-            // same for an app's voice loaded ahead (prefetchAppVoice).
+            // Not the last load any more after a switch: dropped, so the next chunk loads again. CODE_NOTES, SERVICE SLICE HZ.
             prefetchedLang = ""
             prefetchedApp = null
             retryCount++

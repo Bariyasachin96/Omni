@@ -2530,6 +2530,16 @@ per-utterance push is skipped when the core already holds the same sets.
   HashSet refilled in place whose iteration order may move. A push that throws is not remembered, so the next utterance
   tries again; pushLanguageSets (= s0) always sends, as AutoTTS's s0 does, and records what it sent.
 
+SERVICE SLICE HZ (2026-12-28): EasyVoiceTtsService.kt, the record over the prefetch after a switch. 1 comment block, 7
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+why a prefetch is dropped when the retry has just loaded the language elsewhere.
+
+- A PREFETCH IS "THE LAST LOAD", and it is only reusable while it still is: switchToAlternative has just loaded this
+  chunk's language on another engine and moved engineIndex there.
+- Kept, the next chunk would be spoken (or queued ahead) on the engine this retry chose, with the language loaded on a
+  different one. Dropped, the next chunk loads again - and the retry's own speak() starts that load at once. The same for
+  an app's voice loaded ahead (prefetchAppVoice).
+
 SERVICE SLICE HO (2026-12-28): EasyVoiceTtsService.kt, the record over the span's resolved type. 1 comment block, 8
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 how a chunk's type decides which language it is read in.
