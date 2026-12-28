@@ -2616,6 +2616,16 @@ the detect sets are pushed per utterance and never the hints.
 - Since 2026-11-20 it is one list, built only when its inputs change (LangStore.ensureList), and the rule stands. AutoTTS
   rebuilds its hint set (c3.n.f) only inside s0(), which it never calls from onSynthesizeText.
 
+SERVICE SLICE IJ (2026-12-28): EasyVoiceTtsService.kt, the record over this utterance's identity. 1 comment block, 8
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+where the identity is taken, and where a stop from before it is answered.
+
+- THIS UTTERANCE'S IDENTITY, for the rest of this method and for every closure it creates, taken in the SAME monitor
+  entry that resets the flags (owner, 2026-11-04). Separately, a late step of the utterance before (a posted next chunk)
+  could run between the two, find the flags cleared and the generation still its own, and speak.
+- stoppedBeforeStart: an onStop() came after the last utterance ended and before this line - see stopsSeen. It is
+  answered in speakChunk, at the first chunk, where the callback can be asked (2026-12-25).
+
 SERVICE SLICE HZ (2026-12-28): EasyVoiceTtsService.kt, the record over the prefetch after a switch. 1 comment block, 7
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 why a prefetch is dropped when the retry has just loaded the language elsewhere.

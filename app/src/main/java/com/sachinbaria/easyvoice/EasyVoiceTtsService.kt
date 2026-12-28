@@ -3057,14 +3057,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // the value 1 this once passed by hand.
             stopForegroundNow()
         }
-        // THIS utterance's identity, for the rest of this method and for every
-        // closure it creates, taken in the SAME monitor entry that resets the
-        // flags (owner, 2026-11-04). Separately, a late step of the utterance
-        // before (a posted next chunk) could run between the two, find the
-        // flags cleared and the generation still its own, and speak.
-        // stoppedBeforeStart: an onStop() came after the last utterance ended
-        // and before this line -- see stopsSeen. It is answered in speakChunk,
-        // at the first chunk, where the callback can be asked (2026-12-25).
+        // Identity taken with the flags reset, in one monitor entry; stoppedBeforeStart answers in speakChunk. CODE_NOTES, SERVICE SLICE IJ.
         val myGeneration: Int
         val stoppedBeforeStart: Boolean
         val stopsWhenThisBegan: Long
