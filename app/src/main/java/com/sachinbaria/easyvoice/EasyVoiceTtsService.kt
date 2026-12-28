@@ -2992,9 +2992,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val appChunkVoices = java.util.IdentityHashMap<TextChunk, LangStore.AppLangVoice>()
         var bypassed = false
         if (bypassPrefix) {
-            // limit = 2 (2026-11-11): only the FIRST "]" ends the prefix. A sample
-            // sentence that itself holds a "]" made three parts, the test was not
-            // recognised and the prefix was read aloud as text.
+    // limit = 2, so only the FIRST "]" ends the prefix: a sample sentence that itself holds a "]" made three parts, the test was not recognised, and the prefix was read aloud as text. CODE_NOTES, SERVICE SLICE AAR.
             val splitParts = trimmedText.split("]", limit = 2).dropLastWhile { it.isEmpty() }
             if (splitParts.size == 2) {
                 var forcedEng = ""

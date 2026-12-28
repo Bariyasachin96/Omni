@@ -11868,3 +11868,10 @@ comparison that decides whether the core has to be told anything.
 
 - Everything the core's segmenter reads, as the service has it, kept RAW so the comparison costs no conversion; equal to the
   last key means the core holds exactly these settings already.
+
+SERVICE SLICE AAR (2026-12-29): EasyVoiceTtsService.kt, the record over where the sample sentence's prefix ends. 1 comment
+block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - the split that takes the prefix off a sample.
+
+- limit = 2 (2026-11-11), so ONLY THE FIRST "]" ends the prefix: a sample sentence that itself holds a "]" made three parts, the
+  test was not recognised, and the prefix was read aloud as text.
