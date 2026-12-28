@@ -5125,12 +5125,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // playback without one, so the switch starts ON there. CODE_NOTES, SERVICE SLICE EW.
         @JvmStatic fun notificationDefaultOn(): Boolean = android.os.Build.VERSION.SDK_INT >= 37
         @Volatile @JvmField var showNotificationFlag = notificationDefaultOn()
-        // THE REFUSAL, WHERE A SCREEN CAN READ IT (2026-12-24). foregroundRefused is per instance
-        // and decides whether an utterance retries the start; this is the same fact made
-        // observable, so the switch on the Advanced screen can stop claiming ON while the start
-        // is being refused. A StateFlow, not a re-read on resume: the refusal happens on this
-        // process's main thread while that screen is in front, and the screen has to be honest
-        // the moment it latches.
+        // The refusal made observable, so the switch cannot claim ON. CODE_NOTES, ADVANCED SCREEN SLICE.
         private val foregroundRefusedFlow = MutableStateFlow(false)
         @JvmStatic val foregroundRefusedState: StateFlow<Boolean> = foregroundRefusedFlow.asStateFlow()
         @JvmStatic fun noteForegroundRefused(refused: Boolean) {
