@@ -2121,6 +2121,15 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EK (2026-12-28): EasyVoiceTtsService.kt, the record over the engine-settled ticks. 1 comment block, 6
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a
+Test waits on its own screen for its engine, and the synthesis thread never does.
+
+- THE TEST BUTTON WAITS ON ITS OWN SCREEN (2026-12-11). Ticks every time an engine of the running service answers
+  (engineSettled); Voice setup collects it with coroutines and asks engineStarting again on each tick, so a Test of a
+  voice whose engine is still starting is spoken once that engine has answered, and the synthesis thread - which the
+  screen reader shares - never waits for it.
+
 SERVICE SLICE EJ (2026-12-28): EasyVoiceTtsService.kt, the record over the prefetch's engine check. 1 comment block, 6
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 the prefetch loads a language only on the engine that is speaking.

@@ -4996,12 +4996,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // it never keeps the service alive (the 2026-09-10 appCtx leak was a
         // STRONG static reference to it).
         @Volatile private var running: java.lang.ref.WeakReference<EasyVoiceTtsService>? = null
-        // THE TEST BUTTON WAITS ON ITS OWN SCREEN (2026-12-11). Ticks every
-        // time an engine of the running service answers (engineSettled); Voice
-        // setup collects it with coroutines and asks engineStarting again on
-        // each tick, so a Test of a voice whose engine is still starting is
-        // spoken once that engine has answered, and the synthesis thread --
-        // which the screen reader shares -- never waits for it.
+        // THE TEST BUTTON WAITS ON ITS OWN SCREEN (2026-12-11): a tick every time an engine answers, collected by
+        // Voice setup, so the synthesis thread never waits. CODE_NOTES, SERVICE SLICE EK.
         private val engineEventsFlow = kotlinx.coroutines.flow.MutableStateFlow(0L)
         @JvmStatic val engineEvents: kotlinx.coroutines.flow.StateFlow<Long> get() = engineEventsFlow
         @JvmStatic fun engineStarting(rawPkg: String): Boolean {
