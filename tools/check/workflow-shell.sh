@@ -21,17 +21,26 @@
 set -u
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT"
-WF=.github/workflows/build.yml
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
-echo "workflow shell syntax ($WF)"
-[ -f "$WF" ] || { echo "  no workflow file -- nothing to check"; exit 0; }
+# EVERY WORKFLOW, NOT ONE OF THEM (2026-12-29). This half was pinned to build.yml, so every other workflow's run
+# blocks were parsed by nothing at all - and the steps that keep arriving in them (the invariants gate, the
+# invariant numbering check, the structural checks that had no step of their own) are exactly the ones whose typo
+# nobody would see until a runner refused the file. The second half of this script already reads every workflow
+# for the emulator rule; the syntax half now matches it, and each label carries the workflow so two jobs with the
+# same name in different files cannot be confused.
+fail=0
+WFS=$(ls .github/workflows/*.yml 2>/dev/null || true)
+[ -n "$WFS" ] || { echo "workflow shell syntax (.github/workflows)"; echo "  no workflow files -- nothing to check"; exit 0; }
 
-python3 - "$WF" "$WORK" <<'PY'
+for WF in $WFS; do
+  echo "workflow shell syntax ($WF)"
+  python3 - "$WF" "$WORK" <<'PY'
 import sys, os, yaml
 wf, work = sys.argv[1], sys.argv[2]
-doc = yaml.safe_load(open(wf))
+base = os.path.basename(wf)
+doc = yaml.safe_load(open(wf)) or {}
 n = 0
 for jobname, job in (doc.get('jobs') or {}).items():
     for i, step in enumerate(job.get('steps') or []):
@@ -43,11 +52,19 @@ for jobname, job in (doc.get('jobs') or {}).items():
         else:
             continue
         n += 1
-        path = os.path.join(work, f'{n:02d}.{kind}.sh')
+        path = os.path.join(work, f'{base}.{n:02d}.{kind}.sh')
         open(path, 'w').write(body)
-        open(path + '.label', 'w').write(f'{jobname} / {name}')
+        open(path + '.label', 'w').write(f'{base} / {jobname} / {name}')
 print(f'  {n} shell fragments extracted')
 PY
+  # A WORKFLOW THAT DOES NOT PARSE HAS ZERO FRAGMENTS, and zero fragments is indistinguishable from "nothing to
+  # check" in the summary. That is the same green that measured nothing this whole script exists to prevent, so the
+  # extractor's own status is a result: if it could not read the file, the file is the finding.
+  if [ $? -ne 0 ]; then
+    printf '  FAIL  %-16s %s  (the workflow file itself does not parse)\n' "[yaml]" "$WF"
+    fail=1
+  fi
+done
 
 # A SYNTAX CHECK ALONE IS NOT ENOUGH, and finding that out is the reason this
 # script has a second half. `dash -n` PARSES every one of these happily:
@@ -65,7 +82,6 @@ PY
 # on it: dash implements it, and Ubuntu's /bin/sh IS dash.
 BASHISMS='set -o pipefail|set -o posix|\[\[|^\s*function [A-Za-z_]|<<<|\$\(\(.*\*\*|=\(\)|source |\$\{[A-Za-z_][A-Za-z0-9_]*\^\^|\$\{[A-Za-z_][A-Za-z0-9_]*,,|echo -e|&>'
 
-fail=0
 for f in "$WORK"/*.bash.sh "$WORK"/*.dash.sh; do
   [ -e "$f" ] || continue
   label=$(cat "$f.label")
