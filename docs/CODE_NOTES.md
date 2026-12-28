@@ -10799,3 +10799,84 @@ and why that is not a rule 5 violation.
   became its own screen in the 2026-08-13 departure, and the client is ours.
 - shutdown() on an already-dead client is harmless, and the field is cleared so a late speakTest cannot reach a shut-down
   engine.
+
+VOICESETUP SLICE RH (2026-12-28): VoiceSetupActivity.kt, the record over the test sentence. 1 comment block, 3 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - the test sentence is this
+app's own sound.
+
+- THE TEST SENTENCE IS THIS APP'S OWN SOUND (2026-12-22, AudioFocus): it takes the audio while it is said, stops when a call or
+  another app takes it, and is said again from its start when the audio comes back.
+- `inFront` is the answer to "is this still the screen the user is on": a sentence is said again only here.
+
+VOICESETUP SLICE RI (2026-12-28): VoiceSetupActivity.kt, the record over the per-app voice. 1 comment block, 3 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - the same screen, walking
+one app's languages.
+
+- PER-APP VOICE (owner, 2026-11-10: "voice setup wali Jo screen Hai vaise hi aani chahie"): opened from an app's screen this is
+  that app's voice for its languages - the same screen with every option, walking the app's own list and saving into the app's
+  setup.
+- Null: the language's own (main) voice, exactly as before.
+
+VOICESETUP SLICE RJ (2026-12-28): VoiceSetupActivity.kt, the record over the rows this screen writes. 1 comment block, 3
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - only rows
+it loaded itself are written.
+
+- This screen writes only rows it loaded itself (owner, 2026-11-20): rows an earlier visit left in memory are dropped before the
+  first frame, so a pause before it - when VoiceRows.load has not run yet - writes none of them over a configuration changed
+  since.
+
+VOICESETUP SLICE RK (2026-12-28): VoiceSetupActivity.kt, the record over the test's attributes. 1 comment block, 3 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - the Test speaks
+with the reader's own attributes.
+
+- THE TEST SPEAKS WITH THE READER'S OWN ATTRIBUTES (2026-12-22): a client that asks for none speaks on the MEDIA route, so the
+  Test was heard on Bluetooth while the reader's voice was on the phone.
+- readerAsksAccessibility sees these, so the "force" switch no longer has to stand in for them.
+
+VOICESETUP SLICE RL (2026-12-28): VoiceSetupActivity.kt, the record over restoring the language on screen. 1 comment block, 3
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - the
+language on screen survives the recreation, clamped to the list.
+
+- THE LANGUAGE ON SCREEN SURVIVES THE RECREATION, and only when there is a saved state to restore from: on entry the intent's
+  own index is the answer, and the restore must not fight it.
+- Clamped to the list, because the list is rebuilt here and could have shrunk.
+
+VOICESETUP SLICE RM (2026-12-28): VoiceSetupActivity.kt, the record over key(). 1 comment block, 3 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to e62fc67. One behaviour - a language change rebuilds the
+subtree.
+
+- key() throws away the whole subtree when the language changes: VoiceScreen holds the voice rows, the variant and the three
+  slider values in plain remember blocks, which would otherwise survive the switch and show the previous language's settings.
+- One screen for both: with an app it sets that app's voice (VoiceScreen's appPkg).
+
+VOICESETUP SLICE RN (2026-12-28): VoiceSetupActivity.kt, the record over an in-app voice's sample. 1 comment block, 3 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - which sentence an
+in-app voice's Test asks for.
+
+- An in-app voice (Piper's): Piper's own test sentence for the language, shipped with the app (InAppVoices.sample); there is no
+  engine app to ask.
+- For a language Piper has none for (Marathi, Urdu ...), the phone's built-in engine's sentence for it, asked the usual way.
+
+VOICESETUP SLICE RO (2026-12-28): VoiceSetupActivity.kt, the record over a press that lands while a launch is in flight. 1
+comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One
+behaviour - a press during a launch waits for it.
+
+- A LAUNCH ALREADY IN FLIGHT (2026-11-21): this press waits for it, because it answered "" - "the engine has none" - and a
+  second press of Test while the sentence was on its way said "This voice engine has no sample sentence".
+- Its replay takes the place of the first one's, so the latest press is the one spoken.
+
+VOICESETUP SLICE RP (2026-12-28): VoiceSetupActivity.kt, the record over the kept Test. 1 comment block, 3 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - when the Test is kept and
+asked again.
+
+- Answers false to speak now; true when the Test is kept, to be said (retry) once the test client is up and the voice's engine
+  is no longer starting.
+- Asked again at every engine event, so an engine that goes from its start into a restore is waited for again.
+
+VOICESETUP SLICE RQ (2026-12-28): VoiceSetupActivity.kt, the record over setTitle. 1 comment block, 3 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - how the language just moved to is
+announced.
+
+- setTitle fires a window-state-changed event, which is what announces the language you just moved to.
+- ONLY FROM Previous/Next, never on entry: there the window is not changing, so this is the whole announcement, and on entry the
+  window's own title is already spoken.

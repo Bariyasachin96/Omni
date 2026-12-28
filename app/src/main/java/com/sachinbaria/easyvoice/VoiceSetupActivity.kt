@@ -27,9 +27,7 @@ import kotlinx.coroutines.launch
 // Where the screen is comes from the framework's saved state, not the intent (owner, 2026-12-24). CODE_NOTES, VOICESETUP SLICE QZ.
 private const val SAVED_LANG_INDEX = "lang_index_now"
 class VoiceSetupActivity : EvActivity() {
-    // THE TEST SENTENCE IS THIS APP'S OWN SOUND (2026-12-22, AudioFocus): it takes the audio while it is said, stops when
-    // a call or another app takes it, and is said again from its start when the audio comes back. `inFront` is the
-    // answer to "is this still the screen the user is on": a sentence is said again only here.
+    // The Test is this app's own sound: it takes the audio, stops and resumes with it, and repeats only while inFront. CODE_NOTES, VOICESETUP SLICE RH.
     private var inFront = false
     private val sentence by lazy {
         AudioFocus.Sentence(
@@ -46,9 +44,7 @@ class VoiceSetupActivity : EvActivity() {
     // State now, not a local, so Previous/Next can move within this one screen.
     private var langIndex by mutableIntStateOf(-1)
     private var total by mutableIntStateOf(0)
-    // PER-APP VOICE (owner, 2026-11-10: "voice setup wali Jo screen Hai vaise hi aani chahie"): opened from an app's
-    // screen this is that app's voice for its languages - the same screen with every option, walking the app's own
-    // list and saving into the app's setup. Null: the language's own (main) voice, exactly as before.
+    // Per-app voice: the same screen walking one app's languages and saving into that app's setup; null is the main voice (owner, 2026-11-10). CODE_NOTES, VOICESETUP SLICE RI.
     private var appPkg: String? = null
     private var appName = ""
     // The sample is asked for by this Activity only; the launcher is registered in onCreate, before STARTED. CODE_NOTES, VOICESETUP SLICE RA.
@@ -64,14 +60,10 @@ class VoiceSetupActivity : EvActivity() {
         // This screen persists in onPause, so it must not run with unloaded statics: Android can restore it alone into a
         // fresh process (LangStore.ensureLoaded).
         LangStore.ensureLoaded(this)
-        // This screen writes only rows it loaded itself (owner, 2026-11-20): rows an earlier visit left in memory are dropped
-        // before the first frame, so a pause before it - when VoiceRows.load has not run yet - writes none of them over a
-        // configuration changed since.
+        // Only rows this screen loaded are written; memory left by an earlier visit is dropped before the first frame (owner, 2026-11-20). CODE_NOTES, VOICESETUP SLICE RJ.
         LangStore.currentVoiceRows = emptyList()
         testTts = android.speech.tts.TextToSpeech(this, { testClientReady.value = true }, BuildConfig.APPLICATION_ID)
-        // THE TEST SPEAKS WITH THE READER'S OWN ATTRIBUTES (2026-12-22): a client that asks for none speaks on the MEDIA
-        // route, so the Test was heard on Bluetooth while the reader's voice was on the phone. readerAsksAccessibility
-        // sees these, so the "force" switch no longer has to stand in for them.
+        // The Test speaks with the reader's own attributes, so it is heard where the reader is (2026-12-22). CODE_NOTES, VOICESETUP SLICE RK.
         try { testTts?.setAudioAttributes(AppSpeech.accessibility) }
         catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "test client attributes: " + ex.toString()) }
         // WHEN THE SENTENCE IS OVER THE AUDIO GOES BACK, on every ending - done, error, or this screen leaving - because a
@@ -113,9 +105,7 @@ class VoiceSetupActivity : EvActivity() {
             // same list to walk.
             total = voiceLanguageLabels(this, modeInt).size
         }
-        // THE LANGUAGE ON SCREEN SURVIVES THE RECREATION, and only when there is a saved state to restore from: on entry the
-        // intent's own index is the answer, and the restore must not fight it. Clamped to the list, because the list is
-        // rebuilt here and could have shrunk.
+        // The language on screen survives recreation, only from a saved state, clamped to the rebuilt list. CODE_NOTES, VOICESETUP SLICE RL.
         savedInstanceState?.getInt(SAVED_LANG_INDEX)?.let { if (it in 0 until total) langIndex = it }
         // applyTitle() is deliberately NOT called here: on entry the window already announces the manifest title, and setting
         // a second one during startup meant the screen introduced itself twice.
@@ -149,9 +139,7 @@ class VoiceSetupActivity : EvActivity() {
                             }
                         )
                 ) {
-                    // key() throws away the whole subtree when the language changes: VoiceScreen holds the voice rows, the variant and
-                    // the three slider values in plain remember blocks, which would otherwise survive the switch and show the previous
-                    // language's settings. One screen for both: with an app it sets that app's voice (VoiceScreen's appPkg).
+                    // key() rebuilds the subtree on a language change, or the previous language's remembered rows would show. CODE_NOTES, VOICESETUP SLICE RM.
                     key(langIndex) {
                         VoiceScreen(langIndex, total, goTo, ::engineSample, appPkg = appPkg, appName = appName,
                             testWhenReady = { enginePkg, retry -> testWhenReady(testScope, enginePkg, retry) },
@@ -163,9 +151,7 @@ class VoiceSetupActivity : EvActivity() {
     }
     // engineSample's three answers: asked already, the engine's sentence, or gone to ask and `retry` lands it. CODE_NOTES, VOICESETUP SLICE RF.
     private fun engineSample(asked: String, locale: java.util.Locale, retry: () -> Unit): String? {
-        // An in-app voice (Piper's): Piper's own test sentence for the language, shipped with the app (InAppVoices.sample);
-        // there is no engine app to ask. For a language Piper has none for (Marathi, Urdu ...), the phone's built-in
-        // engine's sentence for it, asked the usual way.
+        // An in-app voice's Test asks Piper's shipped sentence, else the phone engine's. CODE_NOTES, VOICESETUP SLICE RN.
         var pkg = asked
         if (InAppVoices.isInApp(pkg)) {
             val own = InAppVoices.sample(this, locale)
@@ -176,9 +162,7 @@ class VoiceSetupActivity : EvActivity() {
         val hit = EngineSample.cached(key)
         if (hit != null) return hit
         val launcher = sampleLauncher ?: return ""
-        // A LAUNCH ALREADY IN FLIGHT (2026-11-21): this press waits for it, because it answered "" - "the engine has none" -
-        // and a second press of Test while the sentence was on its way said "This voice engine has no sample sentence".
-        // Its replay takes the place of the first one's, so the latest press is the one spoken.
+        // A press during a launch waits for it, and its replay takes the first one's place (2026-11-21). CODE_NOTES, VOICESETUP SLICE RO.
         if (pendingSampleKey != null) { pendingSampleRetry = retry; return null }
         return try {
             pendingSampleKey = key
@@ -192,9 +176,7 @@ class VoiceSetupActivity : EvActivity() {
             ""
         }
     }
-    // Answers false to speak now; true when the Test is kept, to be said (retry) once the test client is up and the
-    // voice's engine is no longer starting - asked again at every engine event, so an engine that goes from its start
-    // into a restore is waited for again.
+    // The kept Test is said once the client is up and the engine is no longer starting; asked again at every engine event. CODE_NOTES, VOICESETUP SLICE RP.
     private fun testWhenReady(scope: CoroutineScope, enginePkg: String, retry: () -> Unit): Boolean {
         pendingTest?.cancel()
         pendingTest = null
@@ -207,9 +189,7 @@ class VoiceSetupActivity : EvActivity() {
         }
         return true
     }
-    // setTitle fires a window-state-changed event, which is what announces the language you just moved to. ONLY FROM
-    // Previous/Next, never on entry: there the window is not changing, so this is the whole announcement, and on entry
-    // the window's own title is already spoken.
+    // setTitle announces the language moved to, and only from Previous/Next, never on entry. CODE_NOTES, VOICESETUP SLICE RQ.
     private fun applyTitle() {
         val forApp = appPkg
         if (forApp != null) {
