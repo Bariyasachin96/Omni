@@ -40,6 +40,26 @@ cp_key() {
       "$ROOT/app/build.gradle.kts" | sha256sum | cut -c1-64
 }
 
+# THE COMPILESDK PLATFORM JAR, STAGED WITH THE REST (2026-12-29). tools/check/minsdk-api.sh answers two questions and
+# it can only answer the first one with a real platform: "does the app compile against its own API level" needs
+# android-<compileSdk>/android.jar, and this job is the one that has an SDK to take it from. It is staged as its own
+# file (app-cp/platform.jar) and NOT added to the classpath file the harnesses read, because the harnesses stub the
+# app symbols they do not lift and a real platform jar on their classpath would resolve android.* behind those stubs.
+# A job that stages nothing leaves the minSdk check's first compile unable to run, and it says so rather than passing.
+platform_jar() {
+  local sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}" cs minor f
+  [ -n "$sdk" ] || return 1
+  cs=$(grep -oE '^\s*compileSdk\s*=\s*[0-9]+' "$ROOT/app/build.gradle.kts" | grep -oE '[0-9]+$')
+  minor=$(grep -oE '^\s*compileSdkMinor\s*=\s*[0-9]+' "$ROOT/app/build.gradle.kts" | grep -oE '[0-9]+$')
+  [ -n "$cs" ] || return 1
+  for f in "$sdk/platforms/android-$cs${minor:+.$minor}/android.jar" \
+           "$sdk/platforms/android-$cs.0/android.jar" \
+           "$sdk/platforms/android-$cs/android.jar"; do
+    [ -s "$f" ] && { printf '%s\n' "$f"; return 0; }
+  done
+  return 1
+}
+
 # One line, always ending with what it means for the run. In CI it is an annotation so it lands in the run's summary
 # where a person actually looks.
 say() {
@@ -80,6 +100,16 @@ case "${1:-check}" in
     mv -f "$CP_FILE.tmp" "$CP_FILE"
     cp_key > "$KEY_FILE"
     echo "app classpath: staged $n jar(s), $((bytes / 1024 / 1024)) MB in tools/.cache/app-cp (fingerprint $(cat "$KEY_FILE"))"
+    if pj=$(platform_jar); then
+      if cp "$pj" "$STAGE/platform.jar" && [ -s "$STAGE/platform.jar" ]; then
+        printf '%s\n' "$pj" > "$CACHE/android-platform.txt"
+        echo "app classpath: staged the compileSdk platform jar from $pj ($(( $(wc -c < "$STAGE/platform.jar") / 1024 / 1024 )) MB)"
+      else
+        echo "app-classpath: could not copy the compileSdk platform jar from '$pj'" >&2
+      fi
+    else
+      echo "app classpath: no compileSdk platform jar under ANDROID_HOME, so the minSdk check's first compile cannot run in a job that restores this cache" >&2
+    fi
     ;;
 
   check)
@@ -114,7 +144,11 @@ case "${1:-check}" in
       say "$missing of the $total jar(s) it names are not on this machine (first: $first), so none of it is used and each harness compiles against only the jars it names"
       exit 1
     fi
-    ok "$total jar(s) staged from Gradle, fingerprint $got, prepended to every harness's own"
+    if [ -s "$STAGE/platform.jar" ]; then
+      ok "$total jar(s) staged from Gradle, fingerprint $got, prepended to every harness's own; compileSdk platform jar staged too"
+    else
+      say "the classpath is staged but the compileSdk platform jar is not, so tools/check/minsdk-api.sh cannot compile the app against its own API level in this job"
+    fi
     ;;
 
   value)
