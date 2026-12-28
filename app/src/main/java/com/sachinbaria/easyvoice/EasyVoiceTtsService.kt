@@ -4183,10 +4183,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             TextToSpeech.ERROR
                         }
                         if (probe != TextToSpeech.SUCCESS) {
-                            // THIS utterance's stop, not the utterance before's: it must not be spoken. It ends here, before any engine has the
-                            // text, with the flags set and the parked synthesis thread released so the reader's next utterance is not held
-                            // behind it - and with a line at INFO, which logcat carries and the log file carries, because the reason this took
-                            // a whole evening to find is that the drop left no line a person could see.
+                            // This utterance's own stop: ends here, thread released, and a line at INFO. CODE_NOTES, SERVICE SLICE IS.
                             EasyVoiceLogger.info(EasyVoiceLogger.TAG, "stopped before it began: not spoken, gen " + myGeneration)
                             synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
                             return

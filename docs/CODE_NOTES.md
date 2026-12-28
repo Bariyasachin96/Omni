@@ -2680,6 +2680,15 @@ source says whether this service is in the foreground.
   starts without it, so the flag alone is exact.
 - ServiceCompat.stopForeground with STOP_FOREGROUND_REMOVE, the value 1 this once passed by hand.
 
+SERVICE SLICE IS (2026-12-28): EasyVoiceTtsService.kt, the record over a stop that belongs to this utterance. 1 comment
+block, 4 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - what happens when the stop that ended the wait is this utterance's own.
+
+- THIS UTTERANCE'S STOP, NOT THE UTTERANCE BEFORE'S: it must not be spoken. It ends here, before any engine has the text,
+  with the flags set and the parked synthesis thread released so the reader's next utterance is not held behind it.
+- And with a line at INFO, which logcat carries and the log file carries, because the reason this took a whole evening to
+  find is that the drop left no line a person could see.
+
 SERVICE SLICE IJ (2026-12-28): EasyVoiceTtsService.kt, the record over this utterance's identity. 1 comment block, 8
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 where the identity is taken, and where a stop from before it is answered.
