@@ -1024,11 +1024,7 @@ object EngineFinder {
                     val answeredEmpty = engineVoices != null && engineVoices.isEmpty()
                     if (answeredEmpty) {
                         if (!takeOver()) return
-                        // ONE BINDING MUST SURVIVE (owner via main, 2026-12-24). A client may be shut when another
-                        // binding to that engine survives it, and never when it is the last one: shutting the last
-                        // one lets the process die, which is exactly what put Google back to sleep. So the scan's
-                        // temporary client is shut only when the app still holds a live client of its own for this
-                        // engine; when it does not, the temporary one IS the last binding and it stays open.
+                        // One binding must survive: the temporary client stays open when it is the last. CODE_NOTES, SERVICE SLICE NH.
                         val heldElsewhere = try { EasyVoiceTtsService.liveClientFor(pkg) } catch (_: Throwable) { null }
                         val lastBinding = heldElsewhere == null || heldElsewhere === cell[0]
                         if (lastBinding) {

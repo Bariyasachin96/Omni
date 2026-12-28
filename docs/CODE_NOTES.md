@@ -3422,6 +3422,16 @@ lists no voices yet is asked once and left alone.
 - release() here shuts only the temporary client THIS scan built for the read; it is not the engine's own client and it is
   not the release that put Google back to sleep.
 
+SERVICE SLICE NH (2026-12-28): EngineFinder.kt, the record over the last binding. 1 comment block, 5 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - when the scan's temporary
+client may be shut.
+
+- ONE BINDING MUST SURVIVE (owner via main, 2026-12-24). A client may be shut when another binding to that engine survives
+  it, and never when it is the last one: shutting the last one lets the process die, which is exactly what put Google back to
+  sleep.
+- So the scan's temporary client is shut only when the app still holds a live client of its own for this engine; when it does
+  not, the temporary one IS the last binding and it stays open.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
