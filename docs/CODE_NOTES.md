@@ -3725,6 +3725,15 @@ each.
 - A new shape is one line here. "[a-z]{3}" is the language code as the settings key it: three letters, which is what every
   stored row and every engine uses (IsoCodes.toIso3).
 
+LANGSTORE SLICE OM (2026-12-28): LangStore.kt, the record over the engine list's guard. 1 comment block, 4 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - no scan in this process
+means nothing is written.
+
+- NO SCAN IN THIS PROCESS, NOTHING TO WRITE (2026-09-23). lastScanEngines is filled only by a finished scan, and four screens
+  persist in onPause without scanning. Writing then put "end" at engine_0 and handed the running service an EMPTY engine
+  list, so the next service start bound only the device language's engine and every other engine - Google on the owner's
+  phone - was never bound again. persistVoiceList has always had this guard.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

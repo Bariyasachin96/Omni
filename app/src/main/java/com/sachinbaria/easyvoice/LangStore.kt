@@ -1053,10 +1053,7 @@ object LangStore {
     // The engine list the service should hold and the file should list; null
     // when there is nothing to write.
     private fun enginesToWrite(): ArrayList<String>? {
-        // NO SCAN IN THIS PROCESS, NOTHING TO WRITE (2026-09-23). lastScanEngines is filled only by a finished scan, and
-        // four screens persist in onPause without scanning. Writing then put "end" at engine_0 and handed the running
-        // service an EMPTY engine list, so the next service start bound only the device language's engine and every
-        // other engine - Google on the owner's phone - was never bound again. persistVoiceList has always had this guard.
+        // No scan in this process, nothing to write: writing put "end" at engine_0 and emptied the list. CODE_NOTES, LANGSTORE SLICE OM.
         if (EngineFinder.lastScanEngines.isEmpty()) return null
         val newEngineList = ArrayList<String>()
         for (pkg in EngineFinder.lastScanEngines) {
