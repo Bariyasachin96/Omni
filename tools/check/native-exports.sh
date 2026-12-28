@@ -48,10 +48,18 @@ for so in "$work"/lib/*/libeasyvoice.so; do
     echo "FAIL $abi exports $(echo "$extra" | wc -l) symbol(s) beyond Java_*/JNI_OnLoad, e.g.:"; echo "$extra" | head -5
     fail=1
   else echo "ok   $abi exports only Java_* and JNI_OnLoad"; fi
-  printf '%s\n' "$syms" | grep -qx 'JNI_OnLoad' || { echo "FAIL $abi lost JNI_OnLoad"; fail=1; }
-  [ "$(printf '%s\n' "$syms" | grep -c '^Java_')" -ge 6 ] || { echo "FAIL $abi exports fewer than 6 Java_ entry points"; fail=1; }
-  # THE NAMES THE KOTLIN SIDE CALLS, ASSERTED PRESENT (2026-12-25). The floor above
-  # counts, and a count can see a symbol that is EXTRA but never one that is
+  # WHAT THIS USED TO ASSERT, AND WHY IT NO LONGER DOES (2026-12-28). Until the C++
+  # core was deleted, this required libeasyvoice.so to export JNI_OnLoad and at least
+  # six Java_ entry points. Both are impossible now by design: the core's
+  # registerNatives table and the JNI_OnLoad that fed it went with tts_engine_core.cpp,
+  # and exports.map names no JNI_OnLoad because nothing in the library defines one any
+  # more. That is the removal working rather than a regression - and a guard that goes
+  # on asserting the old world fails a library that linked correctly, which is what
+  # happened to build 1327. The entry points are therefore named below instead of
+  # counted, and the "only Java_*" rule above still holds for whatever is left.
+  #
+  # THE NAMES THE KOTLIN SIDE CALLS, ASSERTED PRESENT (2026-12-25). A count can see a
+  # symbol that is EXTRA but never one that is
   # MISSING - which is how build 1253 shipped on both ABIs with no Cld2Bridge
   # functions in any library at all, because app/src/main/cpp/CMakeLists.txt never
   # listed bridge/cld2_bridge.cpp. The Kotlin detector calls exactly these five, so
