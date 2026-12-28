@@ -732,11 +732,7 @@ object EngineFinder {
     // scanIfOwed starts it, and only when none is running.
     private fun runScan(ctx: Context) {
         attach(ctx)
-        // The built-in engine is NOT asked again here (owner, 2026-11-19: "Ram mein
-        // le jaane layak"): it changes only with a package, and the package
-        // receiver -- registered by the attach above, alive with the process --
-        // asks again on every one. A scan used to cost three more package-manager
-        // queries for an answer memory already held.
+        // The built-in engine is not asked again here: the package receiver does that. CODE_NOTES, SERVICE SLICE ML.
         val engines = ArrayList<EngineInfo>()
         val seen = HashMap<String, EngineInfo>()
         val startSeq = changeSeq.get()

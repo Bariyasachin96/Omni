@@ -3182,6 +3182,14 @@ counts as evidence that a package is gone.
   the package manager could not explain must still be numbered rather than swallowed as covered.
 - isInstalled stays as the probe the package-visibility harness asserts on.
 
+SERVICE SLICE ML (2026-12-28): EngineFinder.kt, the record over the built-in engine's place in runScan. 1 comment block, 5
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why a
+scan does not ask the built-in engine again.
+
+- The built-in engine is NOT asked again here (owner, 2026-11-19: "Ram mein le jaane layak"): it changes only with a
+  package, and the package receiver - registered by the attach above, alive with the process - asks again on every one.
+- A scan used to cost three more package-manager queries for an answer memory already held.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
