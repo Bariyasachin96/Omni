@@ -1938,13 +1938,7 @@ object PiperEngine {
         }
     }
 
-    // The service is going: nothing of its utterances is left playing, nothing
-    // kept loaded. `through`: the instance's own last order (the service's
-    // orderOf(-1)) -- not every order there is: the stop mark is the player's,
-    // for the life of the process, and a later service instance in the same
-    // process speaks with orders above this one's (until 2026-12-02 it stopped
-    // through Long.MAX_VALUE - 1, and every later instance's Piper chunks were
-    // taken as stopped: silent until the process died).
+    // The service is going: nothing of its utterances is left playing, nothing kept loaded, and `through` is the instance's own last order - not every order there is, because the stop mark is the player's for the life of the process and a later instance speaks with orders above this one's. CODE_NOTES, PIPERENGINE SLICE ADF.
     @JvmStatic fun release(through: Long) {
         stop(through)
         trim()

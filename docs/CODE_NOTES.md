@@ -12452,3 +12452,13 @@ One behaviour - where a preload goes when speech is waiting.
   not wait for the model. A PRELOAD STEPS ASIDE FOR SPEECH: the service starts with up to six of them queued on the synthesis
   thread, and a request that arrives meanwhile - the screen reader's first word after a restart - was queued behind every one (0.3
   to 1.1 s each, measured above). A preload that finds a request waiting goes back to the end of the queue, behind it.
+
+PIPERENGINE SLICE ADF (2026-12-29): PiperEngine.kt, the record over the order a stop covers. 1 comment block, 7 comment lines
+out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour -
+the bound on a service instance's stop.
+
+- The service is going: nothing of its utterances is left playing, nothing kept loaded. `through` is THE INSTANCE'S OWN LAST ORDER
+  (the service's orderOf(-1)) - not every order there is: the stop mark is the player's, for the life of the process, and a later
+  service instance in the same process speaks with orders above this one's.
+- UNTIL 2026-12-02 it stopped through Long.MAX_VALUE - 1, and every later instance's Piper chunks were taken as stopped: silent
+  until the process died.
