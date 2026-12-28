@@ -102,8 +102,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                             supportingContent = { Text(status) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             // A LIST ITEM, not a button: role stays null on purpose, and the row declares its own collectionItemInfo. CODE_NOTES, CONFIGURATION SCREEN SLICE.
-                            // NEVER put the clearing node on anything that CONTAINS an interactive child: clearing drops the whole subtree,
-                            // which is how builds 832 and 833 lost the three-dot menu. That is why the button is a sibling.
+                            // NEVER put the clearing node on anything that CONTAINS an interactive child - builds 832 and 833 lost the three-dot menu that way. CODE_NOTES, CONFIGURATION SCREEN SLICE.
                             modifier = Modifier
                                 // MATERIAL3 1.5.0 (BOM 2026.11.01): the headlineContent ListItem is deprecated, and the new one puts its own
                                 // semantics(mergeDescendants = true) AFTER the caller's modifier - read in 1.5.0's InteractiveListItem - where the
