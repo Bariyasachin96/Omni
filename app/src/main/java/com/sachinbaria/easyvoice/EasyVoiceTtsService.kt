@@ -3085,10 +3085,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     if (appStandInCache.isNotEmpty()) appStandInCache.remove(appSetup.pkg + "|" + iso3)
                     voice
                 }
-                // The app's Invert TTS: its engine is not one we can speak with now (not one we hold, or dead), so another engine
-                // that speaks the language takes over. The app's voice is moved to it only when its engine is gone for good
-                // (failureIsLasting); otherwise that engine stands in until the app's own is usable again. Not while the startup
-                // walk has simply not reached the engine.
+                // The app's engine is not one we can speak with: another takes over, the voice moves only if it is gone. CODE_NOTES, SERVICE SLICE EC.
                 else if (voice.backup && !walkPending(voice.enginePkg)) {
                     val standInKey = appSetup.pkg + "|" + iso3
                     val kept = appStandInCache[standInKey]
