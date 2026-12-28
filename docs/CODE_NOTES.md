@@ -11854,3 +11854,10 @@ line was a comment. One behaviour - the write, in the same two steps the main se
 
 - The app's voice for the language now NAMES THE ENGINE THAT TOOK OVER, written the way setUpAlternative writes the main one: at
   once in memory, which is the object the next utterance reads, and then queued to the file.
+
+SERVICE SLICE AAP (2026-12-29): EasyVoiceTtsService.kt, the record over the two things the synthesis thread reads and nobody
+else writes. 1 comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and
+every removed line was a comment. One behaviour - the cache the reading path checks before it tells the core anything.
+
+- What fallbacksFor worked out last, and what the core's segmenter was last told (tellCoreReading); both are used on the
+  synthesis thread only. A new service instance starts without them and tells the core once.

@@ -2682,9 +2682,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private class Fallbacks(val readingMode: String, val mixLatinRaw: String, val mixNonLatinRaw: String,
                             val dualRaw: String, val autoRaw: String,
                             val latin: String, val nonLatin: String, val autoIso3: String)
-    // What fallbacksFor worked out last, and what the core's segmenter was last
-    // told (tellCoreReading); both used on the synthesis thread. A new service
-    // instance starts without them and tells the core once.
+    // What fallbacksFor worked out last, and what the core's segmenter was last told (tellCoreReading); both are used on the synthesis thread, and a new service instance starts without them and tells the core once. CODE_NOTES, SERVICE SLICE AAP.
     @Volatile private var readingFallbacks: Fallbacks? = null
     @Volatile private var coreReading: CoreReadingKey? = null
     // The one mapping of type code to language: CODE_NOTES, SERVICE SLICE HG (J-29).
