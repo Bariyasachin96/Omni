@@ -775,9 +775,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // Whether the last load chose a voice Easy Voice speaks itself (not set when
     // an engine's client was chosen).
     private fun inAppChosen(): Boolean = piperChoice != null
-    // The order PiperEngine stops by: this instance's serial above every earlier
-    // instance's, then the utterance's generation (a new instance starts its
-    // generations at 0 again).
+    // The order a stop carries: this instance's serial above every earlier instance's, then the utterance's generation. CODE_NOTES, SERVICE SLICE AAF.
     private val instanceSerial = nextInstanceSerial.incrementAndGet()
     private fun orderOf(generation: Int): Long = (instanceSerial.toLong() shl 32) or (generation.toLong() and 0xffffffffL)
     // An in-app chunk's wrapper: no client, never in the pool, named as speakingPkg is. CODE_NOTES, SERVICE SLICE FW.

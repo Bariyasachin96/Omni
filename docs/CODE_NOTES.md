@@ -11803,3 +11803,11 @@ One behaviour - the load, and the log line that says whether the phone's CLD2 is
 - THE DETECTOR'S LIBRARY LOADS AT START, NOT ON FIRST USE (2026-12-25): Cld2Bridge.ensureLoaded() used to run on first use, so
   dlopen and the table warm landed on the first utterance; the core loaded at start. The answer is logged because it is the one
   line that says, in the log of a real build, whether the phone's CLD2 is there at all.
+
+SERVICE SLICE AAF (2026-12-29): EasyVoiceTtsService.kt, the record over how two stop orders are ordered against each other. 1
+comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed
+line was a comment. One behaviour - the comparison a stop order makes.
+
+- THE ORDER IS THIS INSTANCE'S SERIAL FIRST, THEN THE UTTERANCE'S GENERATION: the serial is above every earlier instance's,
+  because a new instance starts its generations at 0 again, so the generation alone would rank a new instance's first utterance
+  below an old instance's last.
