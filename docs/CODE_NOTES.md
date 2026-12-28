@@ -3065,6 +3065,14 @@ coming back into memory as the process starts.
   preload) and the apply (applyMemory, on the main thread). The preload posts the apply; a screen that opens before that post
   has run waits for the read and applies it itself (LangStore.ensureLoaded) - see there for why it must.
 
+SERVICE SLICE MC (2026-12-28): EngineFinder.kt, the record over the Restored fields. 1 comment block, 4 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the scan's read outcomes
+carried through the saved memory.
+
+- The scan's own read outcomes travel through the same round trip as everything else: which engines it could not read, and
+  which engine the platform bound us to instead. Without these the persistence added to ScanMemory would have nothing to
+  land in when a new process starts.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

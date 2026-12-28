@@ -581,10 +581,7 @@ object EngineFinder {
     class Restored(val text: String, val engines: List<String>, val groups: List<ScanVoice>,
                    val voices: Map<String, List<ScanMemory.SavedVoice>>,
                    val defaults: Map<String, String> = emptyMap(),
-                   // The scan's own read outcomes, carried through the same round trip as
-                   // everything else: which engines it could not read, and which engine the
-                   // platform bound us to instead. Without these the persistence added to
-                   // ScanMemory would have nothing to land in when a new process starts.
+                   // The scan's own read outcomes, carried through the same round trip. CODE_NOTES, SERVICE SLICE MC.
                    val unread: List<String> = emptyList(),
                    val bounds: Map<String, Pair<String, String>> = emptyMap())
     @JvmStatic fun readMemory(app: Context, text: String): Restored? {
