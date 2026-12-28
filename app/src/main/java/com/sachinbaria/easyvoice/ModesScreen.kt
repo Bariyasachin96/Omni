@@ -177,8 +177,7 @@ private fun LabeledRadioGroup(
 }
 @Composable
 private fun ReadingSettings(codes: List<String>, labels: List<String>) {
-    // The four options and their order are AutoTTS's number_mode_* strings, and the index written to each static is
-    // what d0.t re-types a segment with: 0 auto, 1 primary, 2 secondary, 3 specific. Neither may be reordered.
+    // The four options and their order are AutoTTS's number_mode_* strings, and the index written to each static is what d0.t re-types a segment with: 0 auto, 1 primary, 2 secondary, 3 specific. NEITHER MAY BE REORDERED. CODE_NOTES, MODES SCREEN SLICE.
     val modeOptions = listOf(stringResource(R.string.reading_auto_language), stringResource(R.string.reading_primary_language),
         stringResource(R.string.reading_secondary_language), stringResource(R.string.reading_specific_language))
     // NO SectionHeader here (owner, 2026-09-03): the three groups carry their own headings, so it was a second level for the same content. About the NAVIGATION, not the look. CODE_NOTES, MODES SCREEN SLICE.
