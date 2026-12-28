@@ -2313,6 +2313,15 @@ One behaviour - what a real speak says about an engine's episode.
   worked", instead of a "healthy for N seconds" clock.
 - True whichever utterance it belongs to, so it is not gated on the utterance.
 
+SERVICE SLICE GS (2026-12-28): EasyVoiceTtsService.kt, the record over a chunk the engine could not say. 1 comment
+block, 5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - which failures are handed to another engine and where the hand-over is posted.
+
+- THE ENGINE COULD NOT SAY THIS CHUNK. Unless the failure is not the engine's - ERROR_OUTPUT (-5) is the audio device and
+  ERROR_INVALID_REQUEST (-8) the request itself, and another engine would fail both the same way - the chunk goes to
+  another engine.
+- The hand-over is posted off this binder callback, because that may build a client.
+
 SERVICE SLICE GL (2026-12-28): EasyVoiceTtsService.kt, the record over findAppBackup. 1 comment block, 5 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which engine an
 app's backup TTS picks.

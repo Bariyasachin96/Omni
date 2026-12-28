@@ -4049,11 +4049,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         try { finishCallback(callback, TextToSpeech.ERROR_SERVICE) } catch (_: Throwable) {}
                     }
                 }
-                // The engine could not say this chunk. Unless the failure is not
-                // the engine's -- ERROR_OUTPUT (-5) is the audio device, and
-                // ERROR_INVALID_REQUEST (-8) the request itself, and another engine
-                // would fail both the same way -- the chunk goes to another engine,
-                // posted off this binder callback because that may build a client.
+                // -5 and -8 are not the engine's failure; anything else goes to another engine. CODE_NOTES, SERVICE SLICE GS.
                 fun handOver(code: Int, n: String) {
                     // THE SOUND IS ALREADY IN THE CLIENT'S OWN QUEUE (the direct
                     // path): another engine speaking this chunk again would play
