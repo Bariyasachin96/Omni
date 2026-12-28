@@ -441,6 +441,27 @@ object PiperEngine {
     // mixed-language reader from rewriting 57 MB every time the language changes under it.
     private val spokenThisProcess: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet<String>())
     @Volatile private var ortOwner: String? = null
+    // ONE ATTEMPT PER VOICE PER PROCESS, AND NEVER WHILE SOMETHING IS WAITING TO SPEAK (2026-12-28, from a run that
+    // measured the cost of forgetting both). A copy written right after an utterance collides with the next one: the
+    // write is a full session open (~400 ms) plus 57 MB, and on a phone that is the synthesis thread's own CPU. The
+    // run of 52221535838 read cold load 2054.6 ms and warm medians 64.9 / 130.5 / 185.7 against 444.1 and 47.6 / 83.4
+    // / 116.3 - because every utterance re-posted an attempt that the next utterance then raced. So: attempted once,
+    // three seconds after a voice has spoken, re-posted while speech is waiting, never retried after a failure.
+    private val ortTried: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    // WHEN A VOICE THAT HAS ALREADY SPOKEN GETS ITS COPY, IF IT WAS SPLIT BEFORE THIS EXISTED: once per process,
+    // three seconds after the utterance, and not at all while anything is waiting to speak - the attempt is put back
+    // two seconds at a time until the engine is idle. A failed attempt is not retried in this process.
+    private fun scheduleEncoderOrt(ctx: Context, key: String) {
+        if (!ortTried.add(key)) return
+        val attempt = object : Runnable {
+            override fun run() {
+                if (speaksWaiting.get() > 0) { splitThread.postDelayed(this, 2000); return }
+                if (!PiperVoices.encoderOrtIsCurrent(ctx, key, runtimeId())) writeEncoderOrt(ctx, key)
+            }
+        }
+        splitThread.postDelayed(attempt, 3000)
+    }
 
     // ONE OFF PER VOICE, ON THE SPLIT THREAD: serialise the encoder's optimised graph, prove the file opens from
     // where it will live, and only then stamp it (PiperVoices.encoderOrtFile). A failure writes nothing, says why,
@@ -543,11 +564,15 @@ object PiperEngine {
             var worst = 0f
             for (i in whole.indices) worst = maxOf(worst, kotlin.math.abs(whole[i] - atOnce[i]), kotlin.math.abs(atOnce[i] - inChunks[i]))
             if (worst > tolerance) throw IllegalStateException("split sound differs by " + worst)
+            // THE COPY IS MADE WHERE THE HALVES ARE MADE, BEFORE split.json SAYS THE SPLIT IS DONE (2026-12-28). This
+            // is the quiet moment - a download or a split, not an utterance - and writing it before the marker means
+            // the first utterance after a split cannot race it: whatever waits for split.json (the latency harness
+            // does) waits for the copy too. A voice split and never used can still take the copy from another voice;
+            // that is a download the owner asked for, and the alternative was paying for the copy on the utterance
+            // path, which cost 1.6 s (run 52221535838).
+            writeEncoderOrt(ctx, key)
             PiperVoices.writeSplitInfo(ctx, key, PiperVoices.SplitInfo(peak, result.float16))
             model.delete()
-            // A JUST-SPLIT VOICE GETS NO COPY YET (see the budget): it has not been spoken, and a download that is
-            // never used must not evict the copy of the voice that is. The copy is made after the first utterance
-            // (synthesize -> writeEncoderOrt), which is also the first cold load that could have used it.
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + key + " split for streaming in " + (android.os.SystemClock.uptimeMillis() - started) + " ms (largest difference " + worst + ")" }
             // A HELD VOICE STAYS HELD ACROSS ITS SPLIT (2026-12-23). Holding a voice that has
             // not been split yet holds the WHOLE model, and this step used to close it and
@@ -2009,7 +2034,7 @@ object PiperEngine {
             // cold load as it always did, and the copy is ready for the next one (and for the next process start,
             // which is where a cold load is met).
             spokenThisProcess.add(request.key)
-            if (!PiperVoices.encoderOrtIsCurrent(ctx, request.key, runtimeId())) splitThread.post { writeEncoderOrt(ctx, request.key) }
+            if (!PiperVoices.encoderOrtIsCurrent(ctx, request.key, runtimeId())) scheduleEncoderOrt(ctx, request.key)
             endRequest(request)
         } catch (ex: InterruptedException) {
             // stopped while it ran

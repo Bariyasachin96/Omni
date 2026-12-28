@@ -195,7 +195,11 @@ class TtsLatencyTest {
                 .put("abis", JSONArray(Build.SUPPORTED_ABIS.toList())))
             .put("engine", "PiperEngine direct (no TTS service, no other engine)")
             .put("voice", JSONObject().put("key", key).put("bytes", voiceBytes)
-                .put("quality", voice.quality))
+                .put("quality", voice.quality)
+                // WHETHER THE ENCODER'S PRE-OPTIMISED COPY EXISTS, in bytes (0 = none). The run that measured the
+                // budget's cost could not tell, because the app's own log is off unless the switch is on: this says
+                // it in the report instead of in a line nobody could see.
+                .put("encoderOrtBytes", PiperVoices.encoderOrtFile(ctx, key).length()))
             .put("rounds", rounds)
             // Whether this run spoke the split halves or the whole model: a voice that
             // cannot be cut reads whole, and two runs on different paths are not a
