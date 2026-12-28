@@ -11700,3 +11700,10 @@ copied under the list's lock and what is resolved outside it.
 - The entries are COPIED under the list's lock and RESOLVED OUTSIDE IT: nothing else is taken while LangStore.languages is held
   (INVARIANTS), because resolve() reads PiperVoices and a voice directory, and holding the list's lock across that would put file
   work inside the one lock every language reader shares.
+
+PIPERSPLIT SLICE ZH (2026-12-29): PiperSplit.kt, the record over what the file is for. 1 comment block, 2 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to c62a3a0. One behaviour - a voice is cut in two so its first
+word does not wait for its last.
+
+- A PIPER VOICE CUT IN TWO, SO ITS FIRST WORD DOES NOT WAIT FOR ITS LAST (owner, 2026-11-25: "swiping ke time per ... latency a
+  raha hai"). The latency the owner hit is a long sentence: nothing plays until the whole sentence has been through the decoder.

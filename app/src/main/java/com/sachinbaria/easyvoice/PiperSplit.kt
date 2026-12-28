@@ -9,8 +9,7 @@ import java.nio.channels.FileChannel
 import okio.Path.Companion.toOkioPath
 
 // ==========================================================================
-//  A PIPER VOICE CUT IN TWO, SO ITS FIRST WORD DOES NOT WAIT FOR ITS LAST
-//  (owner, 2026-11-25: "swiping ke time per ... latency a raha hai").
+// A PIPER VOICE CUT IN TWO, SO ITS FIRST WORD DOES NOT WAIT FOR ITS LAST (owner, 2026-11-25: "swiping ke time per ... latency a raha hai"). CODE_NOTES, PIPERSPLIT SLICE ZH.
 //
 //  Piper's own answer, read in OHF-Voice/piper1-gpl: docs/STREAMING.md ("for
 //  long sentences this means waiting several seconds for the first sound, which
