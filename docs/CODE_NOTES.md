@@ -3668,6 +3668,17 @@ not by itself a reason to leave Google mode.
 - attach() asks again on the next screen, on the service's start and on every package change, and until one answers an empty
   built-in engine means "no forced engine": the utterance is spoken with the engine its language loaded, the path Auto takes.
 
+LANGSTORE SLICE OG (2026-12-28): LangStore.kt, the record over the advanced-detection default. 1 comment block, 6 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the
+advanced-detection switch arrives OFF, against AutoTTS.
+
+- "Disable advanced language detection" arrives OFF (owner, 2026-09-02: "already by default off hona chahie, hamare mein on
+  rahata hai") - the `?: false` loadFlags reads it with. A DELIBERATE DEPARTURE: AutoTTS's own default is ON (c3/n.java:
+  getBoolean("disable_advanced_detection", true)). Do not "restore" it to true.
+- With it ON, detectWindowOrSpans takes the detector's first reliable answer and stops - no check that the language is one
+  the user enabled, and no script-family fallback; OFF, the answer must be in the enabled set or a.e(cp, n.f) resolves the
+  window by its script. ON is the cruder path and can route a span to a language never ticked.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

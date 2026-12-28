@@ -779,12 +779,7 @@ object LangStore {
     @JvmStatic
     fun storedListName(iso3: String): String =
         (try { languageNames(localeOf(iso3)).listName } catch (_: Exception) { "" }).ifEmpty { iso3 }
-    // "Disable advanced language detection" arrives OFF (owner, 2026-09-02: "already by default off hona chahie, hamare
-    // mein on rahata hai") -- the `?: false` loadFlags reads it with. A DELIBERATE DEPARTURE: AutoTTS's own default is ON
-    // (c3/n.java: getBoolean("disable_advanced_detection", true)). Do not "restore" it to true.
-    // With it ON, detectWindowOrSpans takes the detector's first reliable answer and stops - no check that the language
-    // is one the user enabled, and no script-family fallback; OFF, the answer must be in the enabled set or a.e(cp, n.f)
-    // resolves the window by its script. ON is the cruder path and can route a span to a language never ticked.
+    // Advanced detection arrives OFF, against AutoTTS's default; do not restore it. CODE_NOTES, LANGSTORE SLICE OG.
     // BACKUP TTS IS A PER-LANGUAGE SETTING (owner, 2026-10-06): the set of iso3 codes it is on for, one comma-separated
     // key, read into EasyVoiceTtsService.backupLangs, the static every reader uses. Nothing stored means off everywhere.
     const val BACKUP_KEY = "backup_languages"
