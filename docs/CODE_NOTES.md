@@ -2605,6 +2605,17 @@ behaviour - why nothing is restored through the system at that point.
 - The events that restore it afterwards are a language that needs it, its package changing, and Easy Voice being chosen
   in the settings.
 
+SERVICE SLICE II (2026-12-28): EasyVoiceTtsService.kt, the record over refreshEnabledLangs. 1 comment block, 8 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why only
+the detect sets are pushed per utterance and never the hints.
+
+- PER UTTERANCE, DETECT SETS ONLY - pushing the hints from here was a regression: LangStore.languages is a shared static
+  that the settings screens rebuilt then, and not always whole (a two-entry Dual list, an enabled-only list), so
+  re-deriving the hints on every utterance let a visit to the Configuration tab leave CLD2 hinting at two languages for
+  the rest of the process.
+- Since 2026-11-20 it is one list, built only when its inputs change (LangStore.ensureList), and the rule stands. AutoTTS
+  rebuilds its hint set (c3.n.f) only inside s0(), which it never calls from onSynthesizeText.
+
 SERVICE SLICE HZ (2026-12-28): EasyVoiceTtsService.kt, the record over the prefetch after a switch. 1 comment block, 7
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 why a prefetch is dropped when the retry has just loaded the language elsewhere.
