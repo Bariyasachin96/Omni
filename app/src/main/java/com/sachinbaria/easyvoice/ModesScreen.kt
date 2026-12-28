@@ -61,10 +61,7 @@ fun ModesScreen(
             SectionHeader(stringResource(R.string.modes_header))
             for (spec in modeRowSpecs) {
                 val mode = spec.first
-                // Google TTS is NEVER a row, exactly like None (AutoTTS's own radio is android:visibility="gone" and setVisibility
-                // is never called on it). It was briefly drawn while google was the mode in force, to keep its
-                // preferred-language setting reachable, and the owner rejected that. So when google IS the mode - the default on
-                // a fresh install - the list shows no checked radio at all.
+                // Google TTS is NEVER a row, like None: when google IS the mode - the default on a fresh install - the list shows no checked radio at all. CODE_NOTES, MODES SCREEN SLICE.
                 if (mode in HIDDEN_MODES) continue
                 val modeName = stringResource(spec.second)
                 val pick = {
