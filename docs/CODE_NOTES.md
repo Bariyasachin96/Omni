@@ -11612,3 +11612,12 @@ code line touched: stripped of comments the file is identical to 45d7edd. One be
 - The asset piper/zh_phrases.tsv.gz is pypinyin's own phrase dictionary (MIT, 47,152 phrases, 488 KB gzipped). LONGEST PHRASE
   FIRST is the contract, not a detail: the first match that fits is the reading, so a shorter entry must never win over a longer
   one that also matches.
+
+PINYIN SLICE YF (2026-12-29): Pinyin.kt, the record over the two fallbacks. 1 comment block, 6 comment lines out, 1 in, no code
+line touched: stripped of comments the file is identical to 45d7edd. One behaviour - what happens to a character the dictionary
+does not cover, and to the Latin letters this voice cannot say.
+
+- A CHARACTER THE DICTIONARY DOES NOT COVER gets its first reading from pinyin4j (BSD, 324 KB).
+- LATIN LETTERS ARE NOT SPOKEN, deliberately and visibly: this voice has no letter names in its phoneme set, and Piper's own
+  frontend drops them too (g2pW answers nothing for them). They are counted in droppedLatin so the choice is visible rather than
+  an accident of a loop.

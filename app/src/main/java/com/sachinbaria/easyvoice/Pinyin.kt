@@ -17,12 +17,7 @@ import net.sourceforge.pinyin4j.format.HanyuPinyinVCharType
 //  WHAT THIS FILE IS, in the order a text goes through it:
 // NUMBERS ARE SPOKEN, not dropped: the words are made here, because RuleBasedNumberFormat is @hide in AOSP and ICU4J is 14.5 MB. CODE_NOTES, PINYIN SLICE YD.
 // POLYPHONES COME FROM pypinyin's own phrase dictionary (piper/zh_phrases.tsv.gz), LONGEST PHRASE FIRST. CODE_NOTES, PINYIN SLICE YE.
-//   3. A CHARACTER THE DICTIONARY DOES NOT COVER gets its first reading from
-//      pinyin4j (BSD, 324 KB).
-//   4. LATIN LETTERS ARE NOT SPOKEN, deliberately and visibly: this voice has no
-//      letter names in its phoneme set, and Piper's own frontend drops them too
-//      (g2pW answers nothing for them). They are counted in droppedLatin so the
-//      choice is visible rather than an accident of a loop.
+// A character the dictionary does not cover takes its first reading from pinyin4j; LATIN LETTERS ARE NOT SPOKEN and are counted in droppedLatin. CODE_NOTES, PINYIN SLICE YF.
 //
 //  MEASURED (host, 2026-12-23): "你好，今天天气很好。", "我有3个苹果。" and
 //  "银行在哪里？" all transcribe back word for word through zh_CN-chaowen-medium.
