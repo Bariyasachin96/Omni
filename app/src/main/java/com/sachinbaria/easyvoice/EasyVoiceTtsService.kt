@@ -197,14 +197,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
     var requestPitch = 1.0f
     @Volatile var requestParams: android.os.Bundle? = null
     var initializingIndex = 0
-    // THE WALK OWNS ITS LIST (2026-09-23). The walk below indexes a list by
-    // initializingIndex across many main-looper messages, and it used to index
-    // the companion's engineList -- which LangStore.persistEngines REPLACES from
-    // the settings screens in this same process. A scan finishing mid-walk
-    // swapped the list under it, so the next step constructed the wrong engine
-    // at the wrong index, or ran off the end and left every later engine at
-    // state 0 for the life of the process. The walk takes a copy and reads
-    // only that.
+    // THE WALK OWNS ITS LIST (2026-09-23): it reads a copy, because persistEngines replaces the companion's list
+    // mid-walk. CODE_NOTES, SERVICE SLICE EZ.
     private var walkList: ArrayList<String> = ArrayList()
     // TRUE only once setIsoMap has actually reached the native side. It used to
     // be the emptiness of a scratch HashMap, and that was wrong twice -- see

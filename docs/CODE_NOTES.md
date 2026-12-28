@@ -2121,6 +2121,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EZ (2026-12-28): EasyVoiceTtsService.kt, the record over walkList. 1 comment block, 8 comment lines out,
+2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the startup walk
+indexes its own copy of the engine list, not the one the settings screens replace.
+
+- THE WALK OWNS ITS LIST (2026-09-23). The walk indexes a list by initializingIndex across many main-looper messages, and
+  it used to index the companion's engineList - which LangStore.persistEngines REPLACES from the settings screens in this
+  same process. A scan finishing mid-walk swapped the list under it, so the next step constructed the wrong engine at the
+  wrong index, or ran off the end and left every later engine at state 0 for the life of the process. The walk takes a
+  copy and reads only that.
+
 SERVICE SLICE EY (2026-12-28): EasyVoiceTtsService.kt, the record over the speak thread. 1 comment block, 7 comment
 lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - every step
 after an utterance's first chunk runs on one thread, and nothing else does.
