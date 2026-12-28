@@ -2106,6 +2106,24 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CJ (2026-12-28): EasyVoiceTtsService.kt, the record of `appCtx` and `googleEngineIndex` in the companion.
+1 comment block, 21 comment lines out, 3 in, no code line touched: stripped of comments the file is identical to the tip.
+One behaviour - two companion fields that nothing read, and why one of them leaked the service.
+
+- `appCtx` USED TO SIT HERE AND IT LEAKED THE WHOLE SERVICE (2026-09-10). It was `lateinit var appCtx: Context`,
+  assigned `appCtx = this` on the first line of onCreate, and read by NOTHING - swept for readers across the whole app
+  and there are none. It is the vestige of AutoTTS's `this.h = this`, and the difference is the whole defect: AutoTTS's
+  `h` is an INSTANCE field, so it dies with the service, and it exists because `c3.l0.b(this.h)` - the licence gate, which
+  is this project's standing carve-out (docs/jugaad.md J-32) - reads it. Ours was moved into the COMPANION during the
+  port, which makes it a static holding a strong reference to the Service object for the life of the process, surviving
+  onDestroy and every restart of the service. Our refactor's bug, not AutoTTS's, and with no reader there is nothing to
+  keep.
+- `googleEngineIndex` SAT HERE TOO, AND IT WAS THE SAME MISTAKE (J-03, 2026-12-23). AutoTTS's instance field `h` - the
+  index of the built-in engine in its walk - was moved into this companion by the port, where it was a static that
+  nothing ever read: the walk keeps `walkList` and `initializingIndex`, which is what it actually uses. Written once in
+  initFinished and read by no one, it only invited the next reader of the walk to keep it in step by hand. Deleted with
+  its one assignment.
+
 SERVICE SLICE CI (2026-12-28): EasyVoiceTtsService.kt, the note over the foreground-app read. 1 comment block, 22 comment
 lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - how the app
 in front is found for the per-app voice, and what that read costs.
