@@ -721,14 +721,7 @@ object EngineFinder {
         if (!info.enabled) return EnginePresence.INSTALLED_BUT_DISABLED
         return if (isTtsEngine(ctx, pkg)) EnginePresence.PRESENT_AS_TTS_ENGINE else EnginePresence.INSTALLED_NOT_A_TTS_ENGINE
     }
-    // AN ANSWER THAT COULD NOT BE READ IS NOT AN ANSWER (2026-12-24). UNKNOWN used to
-    // count as installed, so a package manager that threw made every engine look present.
-    //
-    // THE CALLERS ASK THE QUESTION THEY MEAN. Every one of them wants "is this package
-    // KNOWN to be gone", because only a NOT_INSTALLED answer is evidence - the rule that
-    // stopped Google vanishing after one bad read (2026-09-23) - and a change the package
-    // manager could not explain must still be numbered rather than swallowed as covered.
-    // isInstalled stays as the probe the package-visibility harness asserts on.
+    // Only a NOT_INSTALLED answer is evidence a package is gone. CODE_NOTES, SERVICE SLICE MK.
     @JvmStatic fun isInstalled(ctx: Context, pkg: String): Boolean = when (presenceOf(ctx, pkg)) {
         EnginePresence.NOT_INSTALLED, EnginePresence.UNKNOWN -> false
         else -> true

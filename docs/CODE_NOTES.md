@@ -3171,6 +3171,17 @@ system is concerned.
   is WORKING (a present engine can answer nothing at all - the owner's fault). Those stay where they are, with their own
   names.
 
+SERVICE SLICE MK (2026-12-28): EngineFinder.kt, the record over isInstalled and isKnownAbsent. 1 comment block, 8 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which answer
+counts as evidence that a package is gone.
+
+- AN ANSWER THAT COULD NOT BE READ IS NOT AN ANSWER (2026-12-24). UNKNOWN used to count as installed, so a package manager
+  that threw made every engine look present.
+- THE CALLERS ASK THE QUESTION THEY MEAN. Every one of them wants "is this package KNOWN to be gone", because only a
+  NOT_INSTALLED answer is evidence - the rule that stopped Google vanishing after one bad read (2026-09-23) - and a change
+  the package manager could not explain must still be numbered rather than swallowed as covered.
+- isInstalled stays as the probe the package-visibility harness asserts on.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
