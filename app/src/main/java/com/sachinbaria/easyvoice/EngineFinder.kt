@@ -577,22 +577,7 @@ object EngineFinder {
         }
         return byName[name]
     }
-    // THE SAVED SCAN, BACK IN MEMORY AS THE PROCESS STARTS (owner, 2026-11-19).
-    // LangStore.preload reads the settings file off the main thread the moment
-    // the process starts and hands the saved scan here, still off it: it is
-    // parsed, and engines no longer installed are left out (the package manager
-    // knows; a removal while the process was dead sent nobody a broadcast). It
-    // goes into memory on the main thread, where a scan's result is applied too,
-    // and only if no scan has been applied in this process by then -- a fresh
-    // result always wins. The screens then show it at once (scanState), the
-    // speaking path sets named voices from it, and the process-start scan still
-    // runs once, in the background, to bring it up to date.
-    //
-    // In two steps (2026-12-16), so a SCREEN can take it before it draws: the
-    // read (readMemory, off the main thread, inside the preload) and the apply
-    // (applyMemory, on the main thread). The preload posts the apply; a screen
-    // that opens before that post has run waits for the read and applies it
-    // itself (LangStore.ensureLoaded) -- see there for why it must.
+    // The saved scan, back in memory as the process starts, in two steps so a screen can take it before it draws. CODE_NOTES, SERVICE SLICE MB.
     class Restored(val text: String, val engines: List<String>, val groups: List<ScanVoice>,
                    val voices: Map<String, List<ScanMemory.SavedVoice>>,
                    val defaults: Map<String, String> = emptyMap(),

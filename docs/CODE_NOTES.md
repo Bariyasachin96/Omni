@@ -3051,6 +3051,20 @@ voice is found.
   upper case, or equal lower case of the upper case) - the first voice of a name winning, as the walk's first match did.
 - Each Voice is built once: setVoice reads only its name and Locale, so one object serves every switch.
 
+SERVICE SLICE MB (2026-12-28): EngineFinder.kt, the record over readMemory and applyMemory. 1 comment block, 16 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the saved scan
+coming back into memory as the process starts.
+
+- THE SAVED SCAN, BACK IN MEMORY AS THE PROCESS STARTS (owner, 2026-11-19). LangStore.preload reads the settings file off
+  the main thread the moment the process starts and hands the saved scan here, still off it: it is parsed, and engines no
+  longer installed are left out (the package manager knows; a removal while the process was dead sent nobody a broadcast).
+- It goes into memory on the main thread, where a scan's result is applied too, and only if no scan has been applied in this
+  process by then - a fresh result always wins. The screens then show it at once (scanState), the speaking path sets named
+  voices from it, and the process-start scan still runs once, in the background, to bring it up to date.
+- IN TWO STEPS (2026-12-16), so a SCREEN can take it before it draws: the read (readMemory, off the main thread, inside the
+  preload) and the apply (applyMemory, on the main thread). The preload posts the apply; a screen that opens before that post
+  has run waits for the read and applies it itself (LangStore.ensureLoaded) - see there for why it must.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
