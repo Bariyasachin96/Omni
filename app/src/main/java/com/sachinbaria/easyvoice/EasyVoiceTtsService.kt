@@ -1946,26 +1946,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         added.state = -1
                         enginePool.add(added)
                     }
-                    // THE POOL CHANGED, SO THE BINDINGS FOLLOW IT - one decision, after the loop, instead of
-                    // one bind per engine it happened to add.
-                    //
-                    // AND IT FOLLOWS THE SCAN IN THE OTHER DIRECTION TOO (owner, 2026-12-24). The loop above only
-                    // ADDS: an engine uninstalled while this process lived kept its wrapper for the rest of the
-                    // process, client and all, so a language still configured on it asked a package that is not
-                    // there on every utterance -- setLanguage -2, a restore, a bind that cannot connect, the 30 s
-                    // watchdog -- until the process died. The scan already knows which engines are gone: it drops
-                    // them from lastScanEngines and moves their languages to another engine (repointUninstalled),
-                    // and persistEngines has just replaced engineList with what it kept. So the pool is told the
-                    // same thing, once, when that result is applied.
-                    //
-                    // MARKED, NOT REMOVED. engineIndex and walkList are indexes into this list, and dropping an
-                    // entry would move every engine after it; `notInstalled` is the flag restoreEngine already
-                    // refuses on, and rearmRestore clears it the moment an event says the engine is back (an
-                    // install, a package change, Easy Voice being chosen).
-                    //
-                    // AND ONLY ON A LIST THAT NAMED SOMETHING: an applied scan that lists no engine at all is the
-                    // floor's own last word (see publishScan), and reading it as "every engine is gone" would
-                    // release the whole pool.
+                    // THE POOL CHANGED, SO THE BINDINGS FOLLOW IT, once after the loop rather than one bind per engine it
+                    // added; and it follows the scan in the other direction too, marking gone engines (notInstalled) rather than
+                    // removing them, because engineIndex and walkList index this list. Why, and the empty-list guard:
+                    // CODE_NOTES, SERVICE SLICE CM.
                     if (EngineFinder.lastScanEngines.isNotEmpty()) {
                         val kept = HashSet(EngineFinder.lastScanEngines)
                         for (wrapper in ArrayList(enginePool)) {
