@@ -72,8 +72,7 @@ fun ModesScreen(
                     LangStore.ensureList(context, modeIntOf(mode))
                     onModeChanged(mode)
                 }
-                // `selectable` is the control - the touch, the RadioButton role, the selected state and the click - inside the
-                // selectableGroup above that gives the position; only the NAME is added (INVARIANTS #7).
+                // `selectable` is the control and `selectableGroup` gives the position; only the NAME is added (INVARIANTS #7). CODE_NOTES, MODES SCREEN SLICE.
                 Row(
                     // The name goes LAST, as a clearing node - see SettingSwitch in AdvancedScreen.kt.
                     modifier = Modifier
