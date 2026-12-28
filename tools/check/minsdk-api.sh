@@ -181,6 +181,26 @@ grep -oE "[A-Za-z]+\.kt:[0-9]+:[0-9]+: error: unresolved reference '[A-Za-z_]+'"
 python3 "$ROOT/tools/check/minsdk-guards.py" "$SRC" "$WORK/hits_raw.txt" > "$WORK/hits.txt" || {
   echo "minsdk-api  FAILED -- the guard filter did not run"; exit 1; }
 
+# AN ERROR IT DOES NOT RECOGNISE IS NOT AN ABSENCE OF ERRORS (2026-12-29). Everything above keeps only
+# "unresolved reference" lines. Every other error kotlinc prints -- a type it cannot infer, a class that is private in
+# file, a syntax error, a file that did not parse -- was dropped on the floor, and a compile that failed for any of
+# those reasons produced an empty hits file and the line "compiled against API $MIN, 0 symbol(s) above it". That is a
+# green for a tree that did not compile, which is the same defect as the five skips and the kotlinc probe, one layer
+# further down. The two known-benign shapes are exempt and named here: R and BuildConfig are generated into the
+# scratch tree and their members are resolved by genr.py and the stub above, so an unresolved reference to them is
+# expected when the generator and the tree disagree.
+grep ": error:" "$WORK/err.txt" \
+  | grep -v "unresolved reference '[A-Za-z_]*'" \
+  | grep -vE "unresolved reference '(R|BuildConfig)'" > "$WORK/other_errors.txt" || true
+if [ -s "$WORK/other_errors.txt" ]; then
+  echo "minsdk-api  FAILED -- the tree did not compile, so this check cannot judge it:"
+  echo "  $(wc -l < "$WORK/other_errors.txt") error line(s) that are not an unresolved reference above API $MIN, first:"
+  head -3 "$WORK/other_errors.txt" | sed 's/^/    /'
+  echo "  An error this check does not recognise is not the same as no error. Fix the compile first; this check says"
+  echo "  nothing about minSdk until the tree builds."
+  exit 1
+fi
+
 echo "minsdk-api  compiled against API $MIN, $(wc -l < "$WORK/hits.txt") symbol(s) above it"
 sed -E 's/[[:space:]]*#.*//; /^[[:space:]]*$/d' "$ALLOW" | sort -u > "$WORK/allow.txt"
 NEW=$(comm -23 "$WORK/hits.txt" "$WORK/allow.txt")
