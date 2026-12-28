@@ -322,14 +322,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // that played (run#72: 2 of 5 clients told -3 after 60,960 frames were delivered). THE IDENTITY IS THE CALLBACK
     // INSTANCE AND THE COMPARISON IS `!==` - nothing here may become equals() or a hash.
     @Volatile private var endedByEngine: SynthesisCallback? = null
-    // THE RATE THE LATE-STOP PROBE OPENS THE UTTERANCE'S OWN TRACK AT, AND WHY IT IS NOT A RATE OF OURS (2026-12-25). The
-    // probe has to call start(), which takes a rate, before any sound of this utterance exists - and the track carries
-    // NONE of our sound (it plays on the engine's own track or the player's), so the only honest rate for it is the
-    // device's own output rate. requestRate IS NOT THIS: it is `(request?.speechRate ?: 100) / 100.0f`, the client's
-    // speech-rate PERCENTAGE, a speed multiplier that names no Hz - 1.0f passed here is one frame per second.
-    // SynthesisRequest has no sample-rate field. It cannot become a playback rate later either: once the callback has
-    // been started the direct sink is excluded by its own condition, so every piece still goes to the track that
-    // carries it, at the voice's own rate.
+    // THE RATE THE LATE-STOP PROBE OPENS THE TRACK AT IS THE DEVICE'S OWN OUTPUT RATE (2026-12-25): the track carries
+    // none of our sound, and requestRate is a percentage. CODE_NOTES, SERVICE SLICE FF.
     private val probeTrackRate: Int by lazy {
         val asked = try {
             getSystemService<android.media.AudioManager>()

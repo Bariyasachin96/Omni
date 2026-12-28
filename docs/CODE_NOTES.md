@@ -2121,6 +2121,18 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE FF (2026-12-28): EasyVoiceTtsService.kt, the record over probeTrackRate. 1 comment block, 8 comment lines
+out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the rate the
+late-stop probe opens its track at, and why it is not one of ours.
+
+- THE RATE THE LATE-STOP PROBE OPENS THE UTTERANCE'S OWN TRACK AT, AND WHY IT IS NOT A RATE OF OURS (2026-12-25). The probe
+  has to call start(), which takes a rate, before any sound of this utterance exists - and the track carries NONE of our
+  sound (it plays on the engine's own track or the player's), so the only honest rate for it is the device's own output
+  rate. requestRate IS NOT THIS: it is `(request?.speechRate ?: 100) / 100.0f`, the client's speech-rate PERCENTAGE, a
+  speed multiplier that names no Hz - 1.0f passed here is one frame per second. SynthesisRequest has no sample-rate field.
+  It cannot become a playback rate later either: once the callback has been started the direct sink is excluded by its own
+  condition, so every piece still goes to the track that carries it, at the voice's own rate.
+
 SERVICE SLICE FE (2026-12-28): EasyVoiceTtsService.kt, the record over done() for a playback client. 1 comment block, 5
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a
 playback client that never reported started is still a success, and done() alone answers it.
