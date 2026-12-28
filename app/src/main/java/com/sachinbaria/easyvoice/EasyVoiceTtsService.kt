@@ -883,12 +883,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //  An empty package means "keep the last one". The "do nothing" short-circuit
     //  fires when the current voice already matches language, country and name.
     // ==========================================================================
-    // EngineWrapper.pkg strips "-" and "_", so every comparison against it must
-    // strip them too. Comparing a RAW package name against a wrapper's is the
-    // exact defect that made onEngineProcessGone unable to match its own engine.
-    // Equal strings normalise equally, so the common case -- the client bound
-    // to exactly the package it was built for -- answers without the four
-    // String.replace allocations normPkg makes (owner, 2026-10-01).
+    // Both sides go through normPkg: a raw name against a wrapper's was the onEngineProcessGone defect.
+    // CODE_NOTES, "rawPkg beside pkg".
     private fun isSameEnginePkg(one: String, other: String): Boolean =
         one == other || normPkg(one) == normPkg(other)
 

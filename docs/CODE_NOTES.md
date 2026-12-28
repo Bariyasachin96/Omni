@@ -610,7 +610,13 @@ means ready.
   lookup in this file matches on it, so it must stay stripped. But it is NOT a
   package name any more: `_` is legal in an Android package, and `com.x.my_tts`
   normalises to `com.x.mytts`, which is not installed. Construct a
-  `TextToSpeech` with `rawPkg`; compare engines with `pkg`.
+  `TextToSpeech` with `rawPkg`; compare engines with `pkg`. Comparing a RAW
+  package name against a wrapper's is the exact defect that made
+  `onEngineProcessGone` unable to match its own engine, which is why
+  `isSameEnginePkg` strips both sides through `normPkg`. Equal strings
+  normalise equally, so the common case - the client bound to exactly the
+  package it was built for - answers without `normPkg`'s four `String.replace`
+  allocations (owner, 2026-10-01).
 - **`audioAttrSet` is ours, and it is cleared.** True means "the client currently
   in `tts` has had our `USAGE_ASSISTANCE_ACCESSIBILITY` attributes installed on
   it". It is cleared wherever `tts` is replaced, in `RestoreInitListener`.
