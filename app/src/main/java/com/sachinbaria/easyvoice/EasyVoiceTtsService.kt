@@ -2388,31 +2388,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun onMainThread(block: () -> Unit) {
         if (android.os.Looper.getMainLooper().isCurrentThread) block() else mainHandler.post { block() }
     }
-    // EACH INIT OWNS ITS CLIENT, and the shared field it replaces was a real
-    // cross-engine bug (2026-09-09). `initializingTts` was ONE field written by
-    // the pool walk here AND by restoreEngine, and read back by both listeners
-    // in their onInit -- with no mutual exclusion between them, because
-    // initAllEngines and restoreEngine each take `this` while the listeners do
-    // not. Both run on the main thread, so they interleave at message
-    // boundaries, which is exactly where this lands:
-    //
-    //   pool walk constructs TextToSpeech(engine3) and returns to the looper
-    //   engine5 dies -> onServiceDisconnected -> restoreEngine overwrites the field
-    //   engine3's onInit arrives and does enginePool[3].tts = <engine5's client>
-    //
-    // Engine 3's wrapper then holds a client bound to engine 5, so every
-    // utterance routed to engine 3 is spoken by engine 5 -- wrong voice, wrong
-    // language -- and once the restore lands too, two wrappers share one client
-    // and each one's setLanguage/setVoice clobbers the other's.
-    //
-    // The holder array is the same shape the engine scan uses, and for the same
-    // AOSP reason: onInit can fire INLINE on the constructing thread, but only
-    // ever with ERROR (TextToSpeech.java 871, 877, 907, 2385, 2476 -- the only
-    // dispatch that can carry SUCCESS is inside SetupConnectionAsyncTask.
-    // onPostExecute, which is always asynchronous). So on SUCCESS the
-    // constructor has long returned and cell[0] is set; on the inline ERROR path
-    // cell[0] is still null, and storing null there is strictly better than
-    // storing some other engine's client on a wrapper we are marking dead.
+    // EACH INIT OWNS ITS CLIENT: the shared `initializingTts` field this replaces was a cross-engine bug (2026-09-09),
+    // and the holder array is why onInit's inline path can only ever be ERROR. The sequence and the AOSP lines:
+    // CODE_NOTES, SERVICE SLICE AZ.
     inner class EngineInitListener(
         private val cell: Array<TextToSpeech?>,
         private val myIndex: Int,

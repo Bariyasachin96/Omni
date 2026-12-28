@@ -2106,6 +2106,25 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE AZ (2026-12-28): EasyVoiceTtsService.kt, each init owns its client. 1 comment block, 25 comment lines out,
+3 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what EngineInitListener
+captures, and the cross-engine bug the shared field it replaced caused.
+
+- EACH INIT OWNS ITS CLIENT, and the shared field it replaces was a real cross-engine bug (2026-09-09). `initializingTts`
+  was ONE field written by the pool walk here AND by restoreEngine, and read back by both listeners in their onInit - with
+  no mutual exclusion between them, because initAllEngines and restoreEngine each take `this` while the listeners do not.
+  Both run on the main thread, so they interleave at message boundaries, which is exactly where this landed: the pool walk
+  constructs TextToSpeech(engine3) and returns to the looper; engine5 dies, onServiceDisconnected runs restoreEngine, which
+  overwrites the field; engine3's onInit arrives and does enginePool[3].tts = <engine5's client>. Engine 3's wrapper then
+  holds a client bound to engine 5, so every utterance routed to engine 3 is spoken by engine 5 - wrong voice, wrong
+  language - and once the restore lands too, two wrappers share one client and each one's setLanguage/setVoice clobbers
+  the other's.
+- THE HOLDER ARRAY is the same shape the engine scan uses, and for the same AOSP reason: onInit can fire INLINE on the
+  constructing thread, but only ever with ERROR (TextToSpeech.java 871, 877, 907, 2385, 2476 - the only dispatch that can
+  carry SUCCESS is inside SetupConnectionAsyncTask.onPostExecute, which is always asynchronous). So on SUCCESS the
+  constructor has long returned and cell[0] is set; on the inline ERROR path cell[0] is still null, and storing null there
+  is strictly better than storing some other engine's client on a wrapper we are marking dead.
+
 SERVICE SLICE AY (2026-12-28): EasyVoiceTtsService.kt, where the pool walk's init listeners run. 1 comment block, 18
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 why the two listeners the walk constructs hand to onMainThread before touching anything.
