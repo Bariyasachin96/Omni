@@ -863,10 +863,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // generations at 0 again).
     private val instanceSerial = nextInstanceSerial.incrementAndGet()
     private fun orderOf(generation: Int): Long = (instanceSerial.toLong() shl 32) or (generation.toLong() and 0xffffffffL)
-    // What the utterance listener is built over for an in-app chunk: no client
-    // (tts null), never in the pool; its name -- the in-app engine's (Piper)
-    // -- is what speakingPkg holds while it speaks, so the
-    // listener's checks read it as they read an engine's. One per engine.
+    // An in-app chunk's wrapper: no client, never in the pool, named as speakingPkg is. CODE_NOTES, SERVICE SLICE FW.
     private val inAppWrappers = HashMap<String, EngineWrapper>()
     private fun inAppWrapper(engine: String): EngineWrapper =
         synchronized(inAppWrappers) { inAppWrappers.getOrPut(engine) { EngineWrapper(engine).also { it.state = 2 } } }
