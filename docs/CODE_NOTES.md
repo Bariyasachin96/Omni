@@ -2121,6 +2121,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE ED (2026-12-28): EasyVoiceTtsService.kt, the record over the stale-callback guard. 1 comment block, 9
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+why a callback for an interrupted utterance arrives at the next utterance's listener.
+
+- STALE CALLBACK. setOnUtteranceProgressListener stores ONE volatile listener per TextToSpeech and the framework reads it
+  at dispatch time, so a callback for the utterance we just interrupted is delivered to the listener the NEXT utterance
+  installed - carrying the next utterance's `callback` and `chunkQueue` in its closure. Acting on it spoke the new
+  utterance's chunk against the old, already finished callback, which is the text that gets cut off. The id is unique
+  now, so this tells the two apart.
+
 SERVICE SLICE EC (2026-12-28): EasyVoiceTtsService.kt, the record over backupLangs. 1 comment block, 12 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what the Backup
 TTS switch holds, per language, and who reads it.

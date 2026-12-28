@@ -4186,15 +4186,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 }
                 override fun onDone(id: String) {
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onDone " + id }
-                    // STALE CALLBACK. setOnUtteranceProgressListener stores ONE
-                    // volatile listener per TextToSpeech and the framework reads
-                    // it at dispatch time, so a callback for the utterance we
-                    // just interrupted is delivered to the listener the NEXT
-                    // utterance installed -- carrying the next utterance's
-                    // `callback` and `chunkQueue` in its closure. Acting on it
-                    // spoke the new utterance's chunk against the old, already
-                    // finished callback, which is the text that gets cut off.
-                    // The id is unique now, so this tells the two apart.
+                    // STALE CALLBACK: setOnUtteranceProgressListener keeps ONE listener and reads it at dispatch time, so an
+                    // interrupted utterance's callback lands on the next one's. The id tells them apart. CODE_NOTES, SLICE ED.
                     if (id != expectedId) return
                     // THE BINDER-THREAD HALF IS GUARDED TOO (2026-09-11). This is
                     // the engine's own oneway callback, so an escape is logged by
