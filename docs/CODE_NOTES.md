@@ -10354,3 +10354,14 @@ Hebrew frontend is and what it must not lose.
   rather than silent.
 - THE OUTPUT IS THREE CLASSIFICATIONS per input character (niqqud, dagesh, sin), put back on the letter dagesh first, then
   the sin dot, then the point, exactly as the Python does.
+
+HEBREWFRONTEND SLICE PN (2026-12-28): HebrewFrontend.kt, the record over ids(). 1 comment block, 8 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - the whole text goes in as one
+sequence.
+
+- THE WHOLE TEXT AS ONE SEQUENCE, of its own length (2026-12-26). This ONNX export takes a variable-length batch - Piper's own
+  diacritizer hands it `[[id for c in letters]]` and nothing else - while upstream Nakdimon pads every 80-character row,
+  because that is what ITS graph was trained to see.
+- PADDING HERE WAS NOT HARMLESS: the harness caught the same sentence pointed differently from Piper's ("בישראל" ->
+  bejisʁaˈel against bejisʁeelˈe), because a padded attention window is a different context for every letter in it. The ids
+  are the model's alphabet, in its own order.

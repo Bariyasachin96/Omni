@@ -54,14 +54,7 @@ object HebrewFrontend {
     private fun removeNiqqud(text: String): String =
         text.filter { it < NIQQUD_FIRST || it > NIQQUD_LAST }
 
-    // THE WHOLE TEXT AS ONE SEQUENCE, of its own length (2026-12-26). This ONNX
-    // export takes a variable-length batch - Piper's own diacritizer hands it
-    // `[[id for c in letters]]` and nothing else - while upstream Nakdimon pads
-    // every 80-character row, because that is what ITS graph was trained to see.
-    // Padding here was not harmless: the harness caught the same sentence pointed
-    // differently from Piper's ("בישראל" -> bejisʁaˈel against bejisʁeelˈe),
-    // because a padded attention window is a different context for every letter in
-    // it. The ids are the model's alphabet, in its own order.
+    // The whole text as one sequence of its own length; padding pointed the same sentence differently. CODE_NOTES, HEBREWFRONTEND SLICE PN.
     private fun ids(normalized: String): IntArray {
         val out = IntArray(normalized.length)
         for (i in normalized.indices) out[i] = TOKEN_INDEX[normalized[i].toString()] ?: TOKEN_INDEX["O"]!!
