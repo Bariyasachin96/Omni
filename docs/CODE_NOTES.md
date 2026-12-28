@@ -11564,3 +11564,14 @@ code line touched: stripped of comments the file is identical to b6408b9. One be
 - Without the version a mutated or foreign file that still parses structurally would come back as a scan - an empty or wrong one -
   and be applied as if a scan had run. It is the one field the old format had and it stays, with encodeDefaults so it is always
   written.
+
+SCANMEMORY SLICE UU (2026-12-28): ScanMemory.kt, the record over the wire type and the missing default. 1 comment block, 7 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to 73990eb. One behaviour - how the version sits
+in the JSON, and what a text without it does.
+
+- A WRAPPER RATHER THAN A FIELD ON Saved: Wire carries "v" beside the saved scan, so Saved's own constructor stays the one every
+  caller already uses and the version is not an argument every Saved has to be handed.
+- NO DEFAULT ON "v", deliberately: a text that does not carry it is not this build's, and the library then fails the decode instead
+  of filling the default in and handing back a scan.
+- The check itself - the harness assertion, and what a mutated or foreign file would do if it were ignored - is SCANMEMORY SLICE UT,
+  above.

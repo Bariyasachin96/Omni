@@ -39,13 +39,7 @@ object ScanMemory {
     // decoder did and what its caller relies on: the scan then starts from nothing, as before.
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    // THE VERSION IS AT THE ROOT, WHERE THE OLD FORMAT HAD IT, and it is CHECKED rather than
-    // ignored: the harness's own assertion is that a text this build did not write decodes to null
-    // and never throws. Without it a mutated or foreign file that still parses would come back as
-    // a scan - an empty or wrong one - and be applied as if a scan had run. A wrapper rather than a
-    // field on Saved, so Saved's own constructor stays the one every caller already uses.
-    // NO DEFAULT ON "v": a text that does not carry it is not this build's, and the library then
-    // fails the decode instead of filling the default in and handing back a scan.
+    // The version is at the root, in its own Wire type, and "v" has no default. CODE_NOTES, SCANMEMORY SLICE UU and UT.
     @Serializable private data class Wire(@SerialName("v") val v: Int, val saved: Saved)
 
     fun encode(saved: Saved): String = json.encodeToString(Wire.serializer(), Wire(VERSION, saved))
