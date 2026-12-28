@@ -39,6 +39,14 @@ appBad=0; exportedBad=0; appJvm=0; piperBad=0; pexportedBad=0; piperJvm=0
 JH=${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")}
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-registernatives${EV_NEG:+-$EV_NEG}
 
+# AND THE ONE FILE IT CREATED THAT THE PHASE BELOW STILL READS (2026-12-28). The retired app phase created
+# six things under $WORK: obj/ (its objects), core-neg.cpp (only under EV_NEG=noregister), the .o files, this
+# version script, libeasyvoice.so and cls/ (the compiled stub). Of those the Piper phase reads exactly one -
+# only-onload.map, at the -Wl,--version-script below - and the other five went with the block that made them.
+# It is written here, before it is used, with the same contents: the Piper test library must export
+# JNI_OnLoad and nothing else, which is what this script says.
+printf '{ global: JNI_OnLoad; local: *; };\n' > "$WORK/only-onload.map"
+
 # ---- the Piper bridge (2026-12-09) ------------------------------------------
 PCLS=$(find "$ROOT/app/build/intermediates" -path "*compileDebugKotlin/classes/com/sachinbaria/easyvoice/PiperNative.class" | head -1)
 [ -n "$PCLS" ] || { echo "no compiled PiperNative.class -- run tools/check/gradle-compile.sh"; exit 2; }
