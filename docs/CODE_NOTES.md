@@ -2247,6 +2247,15 @@ why preflightLanguage takes the type and language from the segmenter alone.
   had already applied them exactly as c3.d0.t does. The resolved type and language now come straight from the segmenter,
   which is what AutoTTS reads.
 
+SERVICE SLICE GH (2026-12-28): EasyVoiceTtsService.kt, the record over the aggregate's map. 1 comment block, 5 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the
+per-language totals are a plain HashMap and what settles a tie.
+
+- A PLAIN HashMap, AS clsCLD2.f USES: both best-so-far scans below replace only on a strict >, so an exact tie is
+  settled by whichever entry entrySet() yields first, and that is HashMap's bucket order, not insertion order.
+- Kotlin's HashMap is java.util.HashMap, so the same keys inserted in the same order iterate in the same sequence, which
+  is what makes the answer reproducible at all.
+
 SERVICE SLICE FR (2026-12-28): EasyVoiceTtsService.kt, the record over the entry line. 1 comment block, 8 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what arrives is
 logged before anything can return, so a request that leaves no line can be placed.

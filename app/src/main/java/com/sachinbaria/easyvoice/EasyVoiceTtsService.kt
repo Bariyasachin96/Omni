@@ -2772,11 +2772,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (size < 4) return "un"
         // One triple means one span, so there is nothing to weigh up.
         if (size == 4) return flat[first + 1]
-        // A plain HashMap, as clsCLD2.f uses: both best-so-far scans below
-        // replace only on a strict >, so an exact tie is settled by whichever
-        // entry entrySet() yields first, and that is HashMap's bucket order --
-        // not insertion order. Kotlin's HashMap is java.util.HashMap, so the
-        // same keys inserted in the same order iterate in the same sequence.
+        // Plain HashMap, as clsCLD2.f uses: a tie falls to bucket order. CODE_NOTES, SERVICE SLICE GH.
         val totals = HashMap<String, Int>()
         var index = first + 1
         while (index + 2 < flat.size) {
