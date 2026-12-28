@@ -2121,6 +2121,15 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE FO (2026-12-28): EasyVoiceTtsService.kt, the record over pendingClients. 1 comment block, 7 comment lines
+out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - clients whose init
+has not arrived are held, so onDestroy can release them too.
+
+- CLIENTS WHOSE INIT HAS NOT ARRIVED (2026-11-21). Built by the startup walk and by a restore, held by their cell until
+  their init hands them to a wrapper. onDestroy shut down only what the wrappers hold, so a client still connecting then
+  was never released, and its late init - on a dead service - put it into the pool and started the walk's second wave: new
+  clients and keep-alive bindings after onDestroy, none of them ever released. Main looper only.
+
 SERVICE SLICE FN (2026-12-28): EasyVoiceTtsService.kt, the record over onLiveClientFailed. 1 comment block, 8 comment
 lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a live
 client that answers nothing to the scan is dead, and is handled like a refused speak.

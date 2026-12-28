@@ -1628,13 +1628,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     @Volatile private var secondWave: List<Int> = emptyList()
     @Volatile private var firstWaveSize = 0
-    // CLIENTS WHOSE INIT HAS NOT ARRIVED (2026-11-21). Built by the startup walk
-    // and by a restore, held by their cell until their init hands them to a
-    // wrapper. onDestroy shut down only what the wrappers hold, so a client
-    // still connecting then was never released, and its late init -- on a dead
-    // service -- put it into the pool and started the walk's second wave: new
-    // clients and keep-alive bindings after onDestroy, none of them ever
-    // released. Main looper only.
+    // CLIENTS WHOSE INIT HAS NOT ARRIVED (2026-11-21) are held until their init hands them to a wrapper, so
+    // onDestroy can release them too. Main looper only. CODE_NOTES, SERVICE SLICE FO.
     private val pendingClients = HashSet<TextToSpeech>()
     private fun startEngineClient(myIndex: Int) {
         if (destroyed) return
