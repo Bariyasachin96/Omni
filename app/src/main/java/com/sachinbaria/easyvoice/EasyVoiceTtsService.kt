@@ -5316,23 +5316,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // the value says why.
         private const val EXTRA_RECALL = "com.sachinbaria.easyvoice.extra.RECALL"
 
-        // TALKBACK COMES BACK TO EASY VOICE BY ITSELF (2026-11-11). Read in
-        // TalkBack's source (FailoverTextToSpeech): after three failed speaks it
-        // moves to the next installed engine and stays there; what brings it back
-        // is its ContentObserver on Settings.Secure.TTS_DEFAULT_SYNTH, whose
-        // updateDefaultEngine() switches to the system's default engine -- and
-        // does NOTHING when it is already on it ("if (ttsEngine == null ||
-        // !ttsEngine.equals(defaultTtsEngine))"). So when Easy Voice IS the
-        // default engine, telling that setting's observers to look again
-        // (ContentResolver.notifyChange, flags 0: no sync) brings TalkBack back
-        // if a kill moved it away, and changes nothing if it did not. Allowed for
-        // any app (AOSP ContentService.notifyChange -> checkContentProviderAccess:
-        // the "settings" provider is exported and asks no permission). Nothing is
-        // written. Sent at the moments a screen reader may have moved away:
-        // Android restarting us after a kill, the app being opened, Easy Voice
-        // being updated (afterAppUpdated), and this process's engines becoming
-        // ready (the startup walk's end, 2026-11-21: a reader that failed over
-        // while we were starting cold comes back once we can answer).
+        // TALKBACK COMES BACK TO EASY VOICE BY ITSELF (2026-11-11): its observer on TTS_DEFAULT_SYNTH looks again
+        // and switches to the system's default engine, doing nothing when it is already on it, so notifyChange
+        // (flags 0) is enough and writes nothing. The quoted condition, the permission reading and the four
+        // moments it is sent: CODE_NOTES, SERVICE SLICE CV.
         @JvmStatic fun recallScreenReader(ctx: android.content.Context, why: String) {
             try {
                 val resolver = ctx.contentResolver

@@ -2109,6 +2109,24 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CV (2026-12-28): EasyVoiceTtsService.kt, the record over recallScreenReader. 1 comment block, 17 comment
+lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - telling the
+screen reader to look at the default-engine setting again, and why that is enough to bring it back.
+
+- TALKBACK COMES BACK TO EASY VOICE BY ITSELF (2026-11-11). Read in TalkBack's source (FailoverTextToSpeech): after three
+  failed speaks it moves to the next installed engine and stays there; what brings it back is its ContentObserver on
+  Settings.Secure.TTS_DEFAULT_SYNTH, whose updateDefaultEngine() switches to the system's default engine - and does
+  NOTHING when it is already on it ("if (ttsEngine == null || !ttsEngine.equals(defaultTtsEngine))"). So when Easy Voice
+  IS the default engine, telling that setting's observers to look again (ContentResolver.notifyChange, flags 0: no sync)
+  brings TalkBack back if a kill moved it away, and changes nothing if it did not.
+- Allowed for any app: AOSP's ContentService.notifyChange -> checkContentProviderAccess, where the "settings" provider is
+  exported and asks no permission. Nothing is written.
+- Sent at the moments a screen reader may have moved away: Android restarting us after a kill, the app being opened, Easy
+  Voice being updated (afterAppUpdated), and this process's engines becoming ready (the startup walk's end, 2026-11-21: a
+  reader that failed over while we were starting cold comes back once we can answer).
+- What recalling early costs, and why the walk's end is the moment for the last of them, is already recorded: CODE_NOTES'
+  "what recalling early costs" (INVARIANTS #45 and #49) and the entry on recalling only once Easy Voice holds its engines.
+
 SERVICE SLICE CU (2026-12-28): EasyVoiceTtsService.kt, the record above afterAppUpdated. 1 comment block, 15 comment lines
 out, 3 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what an update does
 to this service, and what brings it back.
