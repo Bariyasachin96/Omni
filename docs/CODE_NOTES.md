@@ -2121,6 +2121,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EO (2026-12-28): EasyVoiceTtsService.kt, the record over the dropped request that the client stopped
+itself. 1 comment block, 6 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to
+the tip. One behaviour - why nothing is called on the callback when the client asked for the stop.
+
+- NOTHING IS SENT, AND THAT IS NOT SILENCE: the client's own onStop is its answer. done() here would be inert rather than
+  harmful - FileSynthesisCallback.done() and PlaybackSynthesisCallback.done() both return errorCodeOnStop() at their first
+  STOPPED check, before mDone is set and before any dispatch, on android-11.0.0_r1 and on master alike - but calling it
+  would record "answered" against a request the framework already answered. error() is the one that WOULD be harmful: it
+  assigns mStatusCode, and the client would get onError for the interrupt it asked for.
+
 SERVICE SLICE EM (2026-12-28): EasyVoiceTtsService.kt, the record over queueNextAhead's guard. 1 comment block, 7
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 why the whole of queueNextAhead is wrapped, and what the catch has to undo.

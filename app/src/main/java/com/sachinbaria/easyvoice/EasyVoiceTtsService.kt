@@ -3807,12 +3807,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // client whose utterance the APP dropped has been told nothing and is owed an answer.
             val stopped = synchronized(syncLock) { stopsSeen > stopsAtUtteranceStart }
             if (stopped) {
-                // NOTHING IS SENT, AND THAT IS NOT SILENCE: the client's own onStop is its answer. done() here would be
-                // inert rather than harmful - FileSynthesisCallback.done() and PlaybackSynthesisCallback.done() both
-                // return errorCodeOnStop() at their first STOPPED check, before mDone is set and before any dispatch,
-                // on android-11.0.0_r1 and on master alike - but calling it would record "answered" against a request
-                // the framework already answered. error() is the one that WOULD be harmful: it assigns mStatusCode, and
-                // the client would get onError for the interrupt it asked for.
+                // NOTHING IS SENT, AND THAT IS NOT SILENCE: the client's own onStop is its answer. done() would be inert,
+                // error() would send onError. CODE_NOTES, SERVICE SLICE EO.
                 EasyVoiceLogger.info(EasyVoiceLogger.TAG, "the utterance was dropped before it was served (" + why +
                     "), and the client asked for the stop itself: its onStop is its answer, gen " + myGeneration)
                 synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
