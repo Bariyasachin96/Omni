@@ -4793,13 +4793,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // the store's own retention, so the answer is the most recently used app.
         private const val FG_STATS_WINDOW_MS = 4L * 60L * 60L * 1000L
 
-        // USAGE ACCESS, decided the way the system itself decides it (2026-11-11): ALLOWED,
-        // or DEFAULT with the PACKAGE_USAGE_STATS permission granted - reading only ALLOWED
-        // told an adb-granted phone "no access". ANSWERED FROM MEMORY ON THE SPEAKING PATH
-        // (owner, 2026-11-19): AppOpsManager.startWatchingMode forgets it when access is
-        // switched, a generation stops a stale answer being kept, and nothing is kept at
-        // all unless the watch is in place. The AOSP lines and the checkOpNoThrow reading:
-        // CODE_NOTES, "usage access".
+        // USAGE ACCESS, decided the way the system decides it: ALLOWED, or DEFAULT with PACKAGE_USAGE_STATS granted. Answered from
+        // memory on the speaking path, with a generation so a stale answer is not kept and nothing kept unless the watch is in place.
+        // The AOSP lines and the checkOpNoThrow reading: CODE_NOTES, "usage access".
         @Volatile private var usageAccessKnown: Boolean? = null
         @Volatile private var usageAccessWatched = false
         private val usageAccessChanges = java.util.concurrent.atomic.AtomicInteger()
