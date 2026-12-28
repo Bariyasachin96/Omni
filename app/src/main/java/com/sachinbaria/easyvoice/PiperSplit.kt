@@ -21,9 +21,7 @@ object PiperSplit {
     private const val LATENT = "z"
     private const val CONV_PRE_WEIGHT = "dec.conv_pre.weight"
 
-    // One protobuf field: its number and wire type, where it starts (its tag),
-    // where its value starts (after the length, for a length-delimited one) and
-    // where it ends.
+    // One protobuf field: its number and wire type, where its tag starts, where its value starts (after the length, for a length-delimited one) and where it ends - the end is kept so the field can be copied out as raw bytes. CODE_NOTES, PIPERSPLIT SLICE ZL.
     private class Field(val number: Int, val wire: Int, val start: Int, val value: Int, val end: Int)
 
     private class Node(val field: Field, val inputs: List<String>, val outputs: List<String>,

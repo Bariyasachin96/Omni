@@ -11741,3 +11741,10 @@ wrong is never used.
   the speech.
 - PiperEngine checks every split once against the whole model before it is used (PiperEngine.splitVoice), and tools/verify/piper
   checks it against Piper's own script - so the port is held to the original by something other than this file's own opinion.
+
+PIPERSPLIT SLICE ZL (2026-12-29): PiperSplit.kt, the record over what the reader keeps of each protobuf field. 1 comment block, 3
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to 49089be. One behaviour - the field
+record every parse and every raw copy goes through.
+
+- A field is kept as its NUMBER and its wire type, where its TAG starts, where its VALUE starts (after the length, for a
+  length-delimited field) and where it ENDS - the end is kept so a field can be copied out as raw bytes without being decoded.
