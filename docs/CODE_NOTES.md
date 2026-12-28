@@ -12175,3 +12175,15 @@ One behaviour - how a chunk is cut and why the context is 16.
   (en_US-lessac-high, 4 texts x 13 chunk schedules, largest difference from decoding the piece at once): context 12 -> 1.6e-4,
   16 -> 4.0e-6, 24 -> 3.1e-6; medium, low and x_low voices are already exact at 12. Four more frames cost the first chunk about a
   millisecond.
+
+PIPERENGINE SLICE ACH (2026-12-29): PiperEngine.kt, the record over the split thread's open test. 1 comment block, 10 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - when a whole model on the phone is asked whether this runtime can open it.
+
+- A voice on the phone that READS WHOLE (its split failed) and was downloaded before downloads asked whether ONNX Runtime can open
+  it is asked ONCE PER BUILD of the app (PiperVoices.opensWith, keyed by ONNX Runtime's version and the build number, so a build
+  that brings another ONNX Runtime - the official package or the smaller one - asks again). Opening a whole model is tens of
+  megabytes and up to a second, which must not come back at every start of the process a screen reader depends on, and must not
+  sit on the thread speech waits on.
+- A voice ONNX Runtime refuses can never speak: it is removed, and a language set up on it moves as for any voice taken off the
+  phone (PiperVoices.delete -> the next scan, EngineFinder.repointUninstalled).

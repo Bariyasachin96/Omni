@@ -290,16 +290,7 @@ object PiperEngine {
         }
     }
 
-    // Split thread: a voice on the phone that reads whole (its split failed) and
-    // was downloaded before downloads asked whether ONNX Runtime can open it.
-    // Asked once per build of the app (PiperVoices.opensWith, keyed by ONNX
-    // Runtime's version and the build number, so a build that brings another
-    // ONNX Runtime -- the official package or the smaller one -- asks again): opening a whole
-    // model is tens of megabytes and up to a second, which must not come back at
-    // every start of the process a screen reader depends on, and must not sit on
-    // the thread speech waits on. A voice ONNX Runtime refuses can never speak:
-    // it is removed, and a language set up on it moves as for any voice taken off
-    // the phone (PiperVoices.delete -> the next scan, EngineFinder.repointUninstalled).
+    // Split thread: a voice on the phone that reads whole (its split failed) and was downloaded before downloads asked whether ONNX Runtime can open it is asked ONCE PER BUILD of the app, because opening a whole model is tens of megabytes and up to a second; a voice ONNX Runtime refuses can never speak, so it is removed and its language moves. CODE_NOTES, PIPERENGINE SLICE ACH.
     private fun checkOpens(ctx: Context, key: String) {
         try {
             val model = PiperVoices.modelFile(ctx, key)
