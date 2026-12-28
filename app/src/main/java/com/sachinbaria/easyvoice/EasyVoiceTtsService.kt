@@ -181,9 +181,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // THE WALK OWNS ITS LIST (2026-09-23): it reads a copy, because persistEngines replaces the companion's list
     // mid-walk. CODE_NOTES, SERVICE SLICE EZ.
     private var walkList: ArrayList<String> = ArrayList()
-    // TRUE only once setIsoMap has actually reached the native side. It used to
-    // be the emptiness of a scratch HashMap, and that was wrong twice -- see
-    // initIsoMaps.
+    // TRUE only once setIsoMap has actually reached EngineSettings, which is what the port reads. It used to
+    // be the emptiness of a scratch HashMap, and that was wrong twice -- see initIsoMaps. The native half of
+    // that push went with the core's setters (2026-12-28).
     @Volatile private var isoMapPushed = false
     // Set in onCreate just before the startup walk begins (initAllEngines).
     // recoverEngineNotReadyMain reads it: an engine missing from the pool before
@@ -2509,7 +2509,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val pairs = IsoCodes.iso2Pairs().toList()
             val iso2Arr = pairs.map { it.first }.toTypedArray()
             val iso3Arr = pairs.map { it.second }.toTypedArray()
-            setIsoMap(iso2Arr, iso3Arr)
             feedPortSettings("setIsoMap") { EngineSettings.setIsoMap(iso2Arr, iso3Arr) }
             isoMapPushed = true
         } catch (ex: Throwable) {
@@ -2798,7 +2797,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val readingValues = intArrayOf(key.numberMode, key.puncMode, key.emojiMode, if (key.punctuationInFlow) 1 else 0,
                 if (key.smartNumber) 1 else 0, key.smartNumberGroupSize, neutralType, if (key.disableAdvanced) 1 else 0,
                 if (detect) 1 else 0, if (singleStops) 1 else 0)
-        setReadingSettings(readingCodes, readingValues)
         feedPortSettings("setReadingSettings") { EngineSettings.setReadingSettings(readingCodes, readingValues) }
         coreReading = key
     }
@@ -4548,12 +4546,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // Why the object did not survive R8, and why System.loadLibrary is safe where it is: CODE_NOTES, "the native methods live here".
         init { System.loadLibrary("easyvoice") }
 
-        // codes = the seven codes, values = the ten settings, positional: CODE_NOTES, SERVICE SLICE HC.
-        @JvmStatic external fun setReadingSettings(codes: Array<String>, values: IntArray)
-        // Declared nowhere: the app reads through PortDirect, and tools/verify still links the three. CODE_NOTES, SERVICE SLICE HD.
-        @JvmStatic external fun setIsoMap(iso2: Array<String>, iso3: Array<String>)
-        @JvmStatic external fun setLanguageHints(langs: Array<String>)
-        @JvmStatic external fun setDetectSets(detectOkIso3: Array<String>, enabledLangs: Array<String>)
+        // THE FOUR SETTERS ARE GONE (2026-12-28): setReadingSettings, setIsoMap, setLanguageHints and
+        // setDetectSets published the app's settings into the core, and the core's copies were never read on the
+        // device path - EngineSettings holds all four and the port reads all four. Their call sites in this file
+        // are gone with them, and the state they wrote stays in the core until it is deleted whole, because
+        // processDirect still reads it and the harnesses in tools/verify still link it. CODE_NOTES, SERVICE SLICE HD.
         // An utterance is starting: the core's own worker checks that the
         // detector's tables are still in the page cache and reads back what the
         // kernel dropped (image_warm.h). One mutex and a signal here.
@@ -4581,7 +4578,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val sameHints = synchronized(sentDetectLock) { sentHints?.contentEquals(hints) == true }
             if (!sameHints) {
                 try {
-                    setLanguageHints(hints)
                     feedPortSettings("setLanguageHints") { EngineSettings.setLanguageHints(hints) }
                     synchronized(sentDetectLock) { sentHints = hints }
                 } catch (_: Throwable) { synchronized(sentDetectLock) { sentHints = null } }
@@ -4657,7 +4653,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 }
                 if (ok != sentDetectOk || enabled != sentEnabled) {
                     try {
-                        setDetectSets(ok.toTypedArray(), enabled.toTypedArray())
                         feedPortSettings("setDetectSets") { EngineSettings.setDetectSets(ok.toTypedArray(), enabled.toTypedArray()) }
                         sentDetectOk = ok
                         sentEnabled = enabled
@@ -4670,7 +4665,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val hintArray = hints.toTypedArray()
                 if (sentHints?.contentEquals(hintArray) != true) {
                     try {
-                        setLanguageHints(hintArray)
                         feedPortSettings("setLanguageHints") { EngineSettings.setLanguageHints(hintArray) }
                         sentHints = hintArray
                     } catch (_: Throwable) { sentHints = null }
@@ -4705,7 +4699,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             synchronized(sentDetectLock) {
                 if (!always && okNow == sentDetectOk && enabledNow == sentEnabled) return true
                 try {
-                    setDetectSets(okNow.toTypedArray(), enabledNow.toTypedArray())
                     feedPortSettings("setDetectSets") { EngineSettings.setDetectSets(okNow.toTypedArray(), enabledNow.toTypedArray()) }
                     sentDetectOk = okNow
                     sentEnabled = enabledNow

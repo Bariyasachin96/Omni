@@ -1608,45 +1608,6 @@ static std::shared_ptr<const ReadingSettings> currentReading(){
     std::lock_guard<std::mutex> lock(g_readingMutex);
     return g_reading;
 }
-extern "C" JNIEXPORT void JNICALL
-Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setReadingSettings(JNIEnv* env, jclass, jobjectArray jCodes, jintArray jValues){
-    if(!jCodes || !jValues || env->GetArrayLength(jCodes) != 7 || env->GetArrayLength(jValues) != 10){
-        jclass bad = env->FindClass("java/lang/IllegalArgumentException");
-        if(bad) env->ThrowNew(bad, "setReadingSettings takes 7 codes and 10 values");
-        return;
-    }
-    std::string codes[7];
-    for(jsize i=0;i<7;i++){
-        jstring one = (jstring)env->GetObjectArrayElement(jCodes, i);
-        if(env->ExceptionCheck()) return;
-        bool ok = jstringToStd(env, one, codes[i]);
-        if(one) env->DeleteLocalRef(one);
-        if(!ok) return;                           // exception pending
-    }
-    jint values[10];
-    env->GetIntArrayRegion(jValues, 0, 10, values);
-    if(env->ExceptionCheck()) return;
-    std::shared_ptr<ReadingSettings> next = std::make_shared<ReadingSettings>();
-    next->latinFallback = codes[0];
-    next->nonLatinFallback = codes[1];
-    next->mode = codes[2];
-    next->modes.numberSpecific = codes[3];
-    next->modes.punctuationSpecific = codes[4];
-    next->modes.emojiSpecific = codes[5];
-    next->neutralDefault = codes[6];
-    next->modes.numberMode = (int)values[0];
-    next->modes.punctuationMode = (int)values[1];
-    next->modes.emojiMode = (int)values[2];
-    next->modes.punctuationInFlow = (values[3] != 0);
-    next->modes.smartNumber = (values[4] != 0);
-    next->modes.smartNumberGroupSize = (int)values[5];
-    next->neutralType = (int)values[6];
-    next->disableAdvancedDetection = (values[7] != 0);
-    next->detect = (values[8] != 0);
-    next->singleStops = (values[9] != 0);
-    std::lock_guard<std::mutex> lock(g_readingMutex);
-    g_reading = std::move(next);
-}
 // ==========================================================================
 //  JNI: processDirect
 //  Answers the chunk list as a String array (owner, 2026-10-01): for each
@@ -2279,39 +2240,6 @@ static const struct { int script; CLD2::Language lang; } kScriptLangPairs[48] = 
     { 1, CLD2::SLOVAK},   { 1, CLD2::CROATIAN},   { 1, CLD2::MALAY},
     { 1, CLD2::TAGALOG},  { 1, CLD2::SWAHILI},    { 1, CLD2::AFRIKAANS}
 };
-// This is the second half of setLanguageHints, run on a HintState nobody else
-// can see yet.
-static void rebuildScriptLanguageTables(HintState& state){
-    const std::vector<std::string>& languageHintCodes = state.codes;
-    int* scriptLanguageHint = state.hint;
-    int* scriptLanguageFallback = state.fallback;
-    for(int slot=0; slot<kScriptHintSlots; slot++){
-        scriptLanguageHint[slot] = CLD2::UNKNOWN_LANGUAGE;
-        scriptLanguageFallback[slot] = CLD2::UNKNOWN_LANGUAGE;
-    }
-    if(languageHintCodes.empty()) return;
-    int matched[kScriptHintSlots];
-    for(int slot=0; slot<kScriptHintSlots; slot++) matched[slot] = 0;
-    for(int pair=0; pair<48; pair++){
-        const char* code = CLD2::LanguageCode(kScriptLangPairs[pair].lang);
-        if(!code) continue;
-        bool hinted = false;
-        for(size_t at=0; at<languageHintCodes.size(); at++){
-            if(languageHintCodes[at] == code){ hinted = true; break; }
-        }
-        if(!hinted) continue;
-        int slot = kScriptLangPairs[pair].script;
-        if(slot < 0 || slot >= kScriptHintSlots) continue;
-        scriptLanguageHint[slot] = (int)kScriptLangPairs[pair].lang;
-        matched[slot]++;
-        if(scriptLanguageFallback[slot] == CLD2::UNKNOWN_LANGUAGE)
-            scriptLanguageFallback[slot] = (int)kScriptLangPairs[pair].lang;
-    }
-    // The language hint is kept only where exactly one enabled language uses
-    // that script; anywhere else it goes back to UNKNOWN.
-    for(int slot=0; slot<kScriptHintSlots; slot++)
-        if(matched[slot] != 1) scriptLanguageHint[slot] = CLD2::UNKNOWN_LANGUAGE;
-}
 static std::string currentLanguageHints(){
     return currentHintState()->list;
 }
@@ -2327,103 +2255,6 @@ static int scriptLanguageFallbackOf(const HintState& state, int script){
 // ==========================================================================
 //  JNI: the remaining entry points
 // ==========================================================================
-extern "C" JNIEXPORT void JNICALL
-Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setLanguageHints(JNIEnv* env, jclass, jobjectArray jLangs){
-    std::vector<std::string> codes;
-    if(jLangs){
-        jsize count = env->GetArrayLength(jLangs);
-        for(jsize i=0;i<count && codes.size()<64;i++){
-            jstring jLang = (jstring)env->GetObjectArrayElement(jLangs, i);
-            if(!jLang) continue;
-            std::string langC;
-            if(!jstringToStd(env, jLang, langC)){ env->DeleteLocalRef(jLang); return; }   // exception pending
-            {
-                // 0x6535f4: `sub x8, x0, #0x8 / cmn x8, #0x7 / b.lo <skip>`,
-                // i.e. a code is kept only when 1 <= strlen <= 7 -- it has to
-                // fit an 8-byte slot with its NUL. A longer one is SKIPPED, not
-                // truncated. Then each byte is copied with A-Z folded to
-                // lower case, and the loop stops once 64 have been kept
-                // (0x65373c: `cmp w8, #0x40 / b.lt <continue>`).
-                std::string one(langC);
-                if(one.size() >= 1 && one.size() <= 7){
-                    for(size_t at=0; at<one.size(); at++)
-                        if(one[at] >= 'A' && one[at] <= 'Z') one[at] = (char)(one[at] | 0x20);
-                    codes.push_back(one);
-                }
-            }
-            env->DeleteLocalRef(jLang);
-        }
-    }
-    // The comma list is what the hint tables are derived from, so it is
-    // built from the SAME accepted codes rather than from the raw array: the
-    // two detectors have to be steered by one list, or the switch changes more
-    // than which detector runs.
-    std::string joined;
-    for(size_t at=0; at<codes.size(); at++){ if(at) joined += ","; joined += codes[at]; }
-    std::shared_ptr<HintState> state = std::make_shared<HintState>();
-    state->list = joined;
-    state->codes = codes;
-    rebuildScriptLanguageTables(*state);
-    std::lock_guard<std::mutex> lock(languageHintMutex);
-    g_hintState = std::move(state);
-}
-// Answers false on an allocation failure rather than inserting a std::string
-// built from a null pointer -- see jstringToStd. setDetectSets runs this over
-// the whole enabled-language array once per utterance, so it is the hottest of
-// the array readers.
-static bool jStringArrayToSet(JNIEnv* env, jobjectArray arr, std::unordered_set<std::string>& out){
-    out.clear();
-    if(!arr) return true;
-    jsize count = env->GetArrayLength(arr);
-    for(jsize i=0;i<count;i++){
-        jstring elem=(jstring)env->GetObjectArrayElement(arr,i);
-        if(!elem) continue;
-        std::string one;
-        if(!jstringToStd(env, elem, one)){ env->DeleteLocalRef(elem); return false; }
-        out.insert(one);
-        env->DeleteLocalRef(elem);
-    }
-    return true;
-}
-extern "C" JNIEXPORT void JNICALL
-Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setIsoMap(JNIEnv* env, jclass, jobjectArray jIso2, jobjectArray jIso3){
-    if(!jIso2||!jIso3) return;
-    jsize iso2Count=env->GetArrayLength(jIso2); jsize iso3Count=env->GetArrayLength(jIso3);
-    if(iso3Count<iso2Count) iso2Count=iso3Count;
-    // BUILT BESIDE, SWAPPED IN WHOLE (2026-12-23): a caller that returns early on a pending OOM must not
-    // leave a half-filled map behind, and a reader must never see one. The copy of the current map is taken
-    // under the lock; the loop then fills the new map with no lock held, so two callers build two maps and
-    // the last swap wins with a complete one either way.
-    auto next = std::make_shared<std::unordered_map<std::string,std::string>>();
-    { std::lock_guard<std::mutex> lock(g_iso2to3Mutex); if(g_iso2to3) *next = *g_iso2to3; }
-    for(jsize i=0;i<iso2Count;i++){
-        jstring jIso2Element=(jstring)env->GetObjectArrayElement(jIso2,i);
-        jstring jIso3Element=(jstring)env->GetObjectArrayElement(jIso3,i);
-        if(jIso2Element&&jIso3Element){
-            std::string iso2Text, iso3Text;
-            if(!jstringToStd(env,jIso2Element,iso2Text) || !jstringToStd(env,jIso3Element,iso3Text)){
-                env->DeleteLocalRef(jIso2Element); env->DeleteLocalRef(jIso3Element);
-                return;                                    // OOM pending
-            }
-            (*next)[iso2Text]=iso3Text;
-        }
-        if(jIso2Element) env->DeleteLocalRef(jIso2Element); if(jIso3Element) env->DeleteLocalRef(jIso3Element);
-    }
-    { std::lock_guard<std::mutex> lock(g_iso2to3Mutex); g_iso2to3 = next; }
-}
-extern "C" JNIEXPORT void JNICALL
-Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setDetectSets(JNIEnv* env, jclass, jobjectArray jDetectOk, jobjectArray jEnabled){
-    std::unordered_set<std::string> ok, enabled;
-    // Both or neither: a half-read pair would leave the detector filtering
-    // against a set that does not match the language list it came from.
-    if(!jStringArrayToSet(env, jDetectOk, ok)) return;
-    if(!jStringArrayToSet(env, jEnabled, enabled)) return;
-    LangSetPtr okPtr = std::make_shared<const std::unordered_set<std::string>>(std::move(ok));
-    LangSetPtr enabledPtr = std::make_shared<const std::unordered_set<std::string>>(std::move(enabled));
-    std::lock_guard<std::mutex> lock(detectSetMutex);
-    detectOkIso3Set = std::move(okPtr);
-    enabledLangSet = std::move(enabledPtr);
-}
 // clsCLD2.d's windowed detect over UTF-16 text, with no JNI in it: 64-unit
 // windows, the first reliable answer that is an enabled language (or any
 // answer with advanced detection disabled), else the script family of the
@@ -3652,14 +3483,6 @@ static void registerNatives(JNIEnv* env){
         // answer binds nothing, and tools/verify/registernatives rightly fails on it. The bodies
         // stay exported below for the eight harnesses in tools/verify that link them by name -
         // that is what keeps the C++ core measurable until the removal retires both.
-        {const_cast<char*>("setReadingSettings"), const_cast<char*>("([Ljava/lang/String;[I)V"),
-         reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setReadingSettings)},
-        {const_cast<char*>("setIsoMap"), const_cast<char*>("([Ljava/lang/String;[Ljava/lang/String;)V"),
-         reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setIsoMap)},
-        {const_cast<char*>("setLanguageHints"), const_cast<char*>("([Ljava/lang/String;)V"),
-         reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setLanguageHints)},
-        {const_cast<char*>("setDetectSets"), const_cast<char*>("([Ljava/lang/String;[Ljava/lang/String;)V"),
-         reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setDetectSets)},
         {const_cast<char*>("nativeRewarmTables"), const_cast<char*>("()V"),
          reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_nativeRewarmTables)},
     };
