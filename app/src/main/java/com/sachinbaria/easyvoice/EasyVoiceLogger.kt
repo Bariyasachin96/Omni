@@ -83,9 +83,7 @@ object EasyVoiceLogger {
     }
     // WHAT A READER NEEDS TO KNOW BEFORE THE FIRST LINE. Short, and only what is not obvious from the line itself.
     private fun headerLines(): List<String> {
-        // NO TIME IN THE HEADER (2026-12-25): it is written as the first line is appended, and that line's own time was taken
-        // a moment earlier, so a header carrying a time reads as a clock that went backwards on the file's first two
-        // lines. The first data line is the time the log started, and it is the honest one.
+        // NO TIME IN THE HEADER (2026-12-25): the header is written as the first line is appended, so a time in it reads as a clock that went backwards. The first data line is the honest start. CODE_NOTES, LOGGER SLICE.
         return listOf(
             "# easy voice log, pid=" + android.os.Process.myPid() +
                 ", format: <yyyy-MM-dd HH:mm:ss.SSS> [L] EasyVoice: <message>",
