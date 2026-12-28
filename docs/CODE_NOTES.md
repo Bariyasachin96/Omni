@@ -2109,6 +2109,23 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CP (2026-12-28): EasyVoiceTtsService.kt, the record over clientIsDead. 1 comment block, 18 comment lines
+out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - taking a client out
+of use, and when its session is shut down.
+
+- THE CLIENT IN THIS WRAPPER CAN NO LONGER BE USED. It stops being selectable at once - state -1, so no loader hands it
+  another chunk and nothing speaks into a dead connection - and the engine's ONE restore is asked for. Whether that runs
+  now or when the engine's process is back is restoreEngine's decision, not the caller's.
+- The client is shut down HERE rather than when the restore runs, which may be much later: a client that reconnected
+  behind our back (runAction's reconnect) holds a live session - to Easy Voice itself, or through the system's TTS
+  manager, which keeps its own binding to the engine until the client asks to disconnect. Nothing waits for that to be
+  released.
+- `releaseUtterance`: the client was found dead BY THE SENTENCE IT WAS HOLDING (a refused speak, the scan finding it not
+  answering), so the utterance is released before the client is taken out of use rather than at its next error callback.
+  The two calls that used to stand side by side at those sites are one call now, in the one order that is safe:
+  onEngineProcessGone marks the wrapper BEFORE it releases, so the hand-over cannot pick this same client again, and the
+  marking then finds it already at -1 and only shuts the client down.
+
 SERVICE SLICE CO (2026-12-28): EasyVoiceTtsService.kt, the record over queuePiperAhead. 1 comment block, 20 comment lines
 out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a Piper chunk made
 ahead of the one playing.

@@ -1353,24 +1353,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         clientIsDead(wrapper, "setVoice failed and the engine does not answer")
         return false
     }
-    // THE CLIENT IN THIS WRAPPER CAN NO LONGER BE USED. It stops being selectable
-    // at once -- state -1, so no loader hands it another chunk and nothing speaks
-    // into a dead connection -- and the engine's ONE restore is asked for.
-    // Whether that runs now or when the engine's process is back is
-    // restoreEngine's decision, not the caller's.
-    //
-    // The client is shut down HERE rather than when the restore runs, which may
-    // be much later: a client that reconnected behind our back (runAction's
-    // reconnect) holds a live session -- to Easy Voice itself, or through the
-    // system's TTS manager, which keeps its own binding to the engine until the
-    // client asks to disconnect. Nothing waits for that to be released.
-    // `releaseUtterance`: the client was found dead BY THE SENTENCE IT WAS HOLDING (a
-    // refused speak, the scan finding it not answering), so the utterance is released
-    // before the client is taken out of use rather than at its next error callback. The
-    // two calls that used to stand side by side at those sites are one call now, in the
-    // one order that is safe: onEngineProcessGone marks the wrapper BEFORE it releases,
-    // so the hand-over cannot pick this same client again, and the marking below then
-    // finds it already at -1 and only shuts the client down.
+    // THE CLIENT IN THIS WRAPPER CAN NO LONGER BE USED: state -1 at once, so nothing speaks into a dead
+    // connection, and the engine's one restore asked for. It is shut down here rather than when the restore runs
+    // (a client reconnected behind our back holds a live session), and releaseUtterance releases the sentence
+    // that found it dead first. Why, and the one safe order: CODE_NOTES, SERVICE SLICE CP.
     private fun clientIsDead(wrapper: EngineWrapper, why: String, releaseUtterance: Boolean = false) {
         if (wrapper.restoring || (wrapper.state == -1 && wrapper.tts == null)) return
         if (releaseUtterance) onEngineProcessGone(wrapper.rawPkg)
