@@ -180,8 +180,7 @@ object EasyVoiceLogger {
     }
     @Synchronized fun clear() {
         val file = logFile ?: return
-        // Before truncating: the held writer has its own offset, so writing through it after the file is emptied would leave
-        // a hole of NUL bytes where the old content was.
+        // Before truncating: the held writer has its own offset, so writing through it after the file is emptied would leave a hole of NUL bytes. CODE_NOTES, LOGGER SLICE.
         closeWriter()
         // The rotated files and the joined copy go too (2026-11-21): Share sends them, and "Clear logs" left them behind.
         file.parentFile?.let { parent ->
