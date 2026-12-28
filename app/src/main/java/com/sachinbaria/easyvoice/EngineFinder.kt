@@ -477,19 +477,7 @@ object EngineFinder {
         }
     }
 
-    // THE 3-ARG TextToSpeech CONSTRUCTOR SILENTLY FALLS BACK TO ANOTHER ENGINE, AND ON THIS APP'S OWN PHONE THAT
-    // OTHER ENGINE IS US: useFallback is TRUE (TextToSpeech.java:761), initTts falls through to
-    // connectToEngine(getDefaultEngine()) and returns SUCCESS, so an engine that cannot bind for a moment hands back
-    // SUCCESS and a client bound to EASY VOICE while the caller still believes it holds that engine - and driving
-    // such a client calls straight back into our own service. AOSP says the API does not allow the caller to query
-    // which engine it is actually connected to.
-    // THE NAMED "WE CANNOT TELL" STATE (owner via main, 2026-12-23): the SERVICE answers the expected package, the
-    // SCAN asks boundEngineOrNull and treats null as its own answer, because a check that fails open on the exact
-    // thing it exists to detect is worse than no check.
-    // THE REFLECTION IS GONE (2026-12-24, owner: "remove all the old ways, use only the official ones"), and with it
-    // the ability to detect a silent fallback: a client the platform quietly bound to the default engine now looks
-    // like the engine we asked for. Do not re-add the field thinking it was dropped by accident - it was removed.
-    // The AOSP lines, the old reflective read and why it was safe then: CODE_NOTES, "the silent fallback".
+    // The 3-arg constructor falls back to us silently and the platform will not say which engine a client is on. CODE_NOTES, "the eighth slice" (the silent fallback).
     fun boundEngineOrNull(client: TextToSpeech?): String? {
         if (client == null) return null
         saidCannotTell()
