@@ -3578,6 +3578,15 @@ line touched: stripped of comments the file is identical to the tip. One behavio
 - Every other field is read from the entry itself, so an edit is seen at once. tools/verify/langstore checks every lookup
   against the walk it replaced.
 
+LANGSTORE SLICE NX (2026-12-28): LangStore.kt, the record over the `later` write. 1 comment block, 4 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to the tip. One behaviour - which writes wait, and what a
+waiting write costs.
+
+- `later`: a tap or a screen opening, where nothing reads these keys back before the next waiting write - and every write
+  goes through the one queue, so that write runs after this one has (owner, 2026-11-11).
+- A waiting write is a whole-file rewrite and an fsync on the main thread: 2.7 ms median, 8.4 ms p90 for one changed flag
+  (DataStore 1.3.0 on a desktop; a phone's flash is slower), on every tick of the Languages list.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

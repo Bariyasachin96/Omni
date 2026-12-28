@@ -389,10 +389,7 @@ object LangStore {
         }
         out
     }
-    // `later`: a tap or a screen opening, where nothing reads these keys back before the next waiting write - and every
-    // write goes through the one queue, so that write runs after this one has (owner, 2026-11-11). A waiting write is a
-    // whole-file rewrite and an fsync on the main thread: 2.7 ms median, 8.4 ms p90 for one changed flag (DataStore
-    // 1.3.0 on a desktop; a phone's flash is slower), on every tick of the Languages list.
+    // `later`: the writes that wait, and what a waiting write costs. CODE_NOTES, LANGSTORE SLICE NX.
     // NO LIST IN THIS PROCESS, NOTHING TO WRITE (2026-12-16): only the service loads the stored list (loadLanguages) and
     // only a screen with a scan known builds one (ensureList), so a process a SCREEN started holds an empty list until
     // then. Writing it made language_0 the terminator and emptied the stored list: 20 of 20 such restarts lost all 12
