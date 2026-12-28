@@ -3148,6 +3148,29 @@ refused query is not the answer "not installed".
 - The two are caught apart, and an unasked question answers TRUE: every caller either keeps an engine or drops one, and
   keeping costs a stale row where dropping costs a silent phone.
 
+SERVICE SLICE MJ (2026-12-28): EngineFinder.kt, the record over EnginePresence. 1 comment block, 25 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to the tip. One behaviour - what a package is, as far as the
+system is concerned.
+
+- ONE ANSWER TO "WHAT IS THIS PACKAGE, AS FAR AS THE SYSTEM IS CONCERNED" (owner, 2026-12-23, via main: "for this too
+  PackageManager is used, right? Use PackageManager properly for everything"). Package-level state is decided here and only
+  here, from PackageManager calls and nothing else - not from binding to it to see whether it answers, not from getVoices
+  returning something, not from an isLanguageAvailable probe.
+- WHY THIS IS NOT A BOOLEAN: a disabled application still resolves getApplicationInfo, so a yes/no answered YES for an
+  engine the system will not bind - the same fault as a log line claiming a state the client is not in.
+- EACH STATE AND THE CASE THAT PRODUCES IT: NOT_INSTALLED - getApplicationInfo threw NameNotFoundException, the package is
+  not here; INSTALLED_BUT_DISABLED - it resolves and its ApplicationInfo says enabled = false, present and the system will
+  not run it; INSTALLED_NOT_A_TTS_ENGINE - present and enabled and the package manager's own TTS query returns no enabled
+  service for it, which covers "it never was an engine" and "its engine service is disabled at the component level";
+  PRESENT_AS_TTS_ENGINE - present, enabled, and listed as an engine; UNKNOWN - the package manager could not be asked at
+  all. A FIFTH STATE, because the old code treated this as "installed" on purpose: nothing is dropped and no empty engine
+  list is written from a question that was never answered. Folding it into either of the others would turn an unasked
+  question into an answer.
+- AND THE TWO QUESTIONS THIS DOES NOT ANSWER, deliberately: whether the FRAMEWORK can see and bind it (an engine with no
+  CATEGORY_DEFAULT on its filter is present as a TTS engine and invisible to TextToSpeech - run 51339650800), and whether it
+  is WORKING (a present engine can answer nothing at all - the owner's fault). Those stay where they are, with their own
+  names.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
