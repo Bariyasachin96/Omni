@@ -4173,14 +4173,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // STALE CALLBACK: setOnUtteranceProgressListener keeps ONE listener and reads it at dispatch time, so an
                     // interrupted utterance's callback lands on the next one's. The id tells them apart. CODE_NOTES, SLICE ED.
                     if (id != expectedId) return
-                    // THE BINDER-THREAD HALF IS GUARDED TOO (2026-09-11). This is
-                    // the engine's own oneway callback, so an escape is logged by
-                    // Binder.execTransact and does NOT crash -- it just stops. And
-                    // stopping here is the hang: the post below is what ends the
-                    // utterance when the queue is empty and what starts the next
-                    // chunk, so losing
-                    // either leaves the synthesis thread parked with no callback
-                    // left to come.
+                    // THE BINDER-THREAD HALF IS GUARDED TOO (2026-09-11): a oneway callback that throws only stops, and
+                    // stopping here is the hang. CODE_NOTES, SERVICE SLICE EG.
                     try {
                     // THE LAST CHUNK ENDS HERE, ON THE BINDER THREAD (owner, 2026-10-01): the posted step would only reach
                     // speakChunk(false) and end it one hop later. CODE_NOTES, SERVICE SLICE DT.

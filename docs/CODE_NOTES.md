@@ -2121,6 +2121,15 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EG (2026-12-28): EasyVoiceTtsService.kt, the record over the binder-thread guard. 1 comment block, 8
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+why the whole of this callback is inside a try.
+
+- THE BINDER-THREAD HALF IS GUARDED TOO (2026-09-11). This is the engine's own oneway callback, so an escape is logged by
+  Binder.execTransact and does NOT crash - it just stops. And stopping here is the hang: the post below is what ends the
+  utterance when the queue is empty and what starts the next chunk, so losing either leaves the synthesis thread parked
+  with no callback left to come.
+
 SERVICE SLICE EF (2026-12-28): EasyVoiceTtsService.kt, the record over the chunk being spoken. 1 comment block, 9
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 the chunk is kept while it is being spoken, so a failing engine can hand it over.
