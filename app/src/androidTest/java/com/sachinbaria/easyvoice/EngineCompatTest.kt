@@ -60,10 +60,11 @@ class EngineCompatTest {
         // System.loadLibrary("easyvoice"), and the calls themselves proved the core still took 7 codes and 10
         // values. Both of those go with the declarations; there is no service setter left to prove anything about.
         //
-        // The library still loads inside this test: EasyVoiceTtsService.nativeRewarmTables() at the end touches
-        // the same companion and runs the same <clinit>, so a missing or broken .so still fails here, on the API
-        // level this test promises. And what the detector reads now is EngineSettings - the port's own state -
-        // so the settings are published there and nowhere else. The assertions below are unchanged.
+        // The library still loads inside this test, and it is loaded here by name: nativeRewarmTables, which
+        // used to touch the companion and run its <clinit>, went with the core on 2026-12-28, so the load is
+        // asked for directly. A missing or broken .so still fails here, on the API level this test promises.
+        // And what the detector reads now is EngineSettings - the port's own state - so the settings are
+        // published there and nowhere else. The assertions below are unchanged.
         EngineSettings.setReadingSettings(
             arrayOf("en", "hi", "mix", "en", "en", "en", "en"),
             intArrayOf(0, 0, 0, 1, 1, 3, 1, 0, 1, 0))
@@ -77,9 +78,9 @@ class EngineCompatTest {
         assertTrue("the detector did not carry the text through: " + fields.joinToString("|"),
             fields.any { it.contains("Hello") })
 
-        // And the tables the detector reads are the ones on the phone: this
-        // touches them, which is the other half of "the library works here".
-        EasyVoiceTtsService.nativeRewarmTables()
+        // And the library the detector was built out of is the one on the phone: loading it by name is the other
+        // half of "the library works here", and it is the load the rewarm call used to force.
+        System.loadLibrary("easyvoice")
     }
 
     @Test

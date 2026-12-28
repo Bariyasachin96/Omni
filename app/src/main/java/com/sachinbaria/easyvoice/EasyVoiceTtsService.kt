@@ -2982,9 +2982,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             EasyVoiceLogger.info(EasyVoiceLogger.TAG, "a stop landed between utterances (stops " + stopsWhenThisBegan +
                 ", last balanced at " + stopsAtLastEndWhenThisBegan + "): the callback decides at the first chunk, gen " + myGeneration)
         }
-        // The CLD2 tables are re-warmed only for text that will be detected; the empty interrupt above has none (it used to
-        // signal the worker too).
-        try { nativeRewarmTables() } catch (_: Throwable) {}
         val readingMode = when (modeInt) { 1 -> "dual"; 2 -> "auto"; 3 -> "google"; 4 -> "mix"; 5 -> "multilingual"; else -> "none" }
         val isStripAudioAttr      = stripAudioAttrFlag
         // Forces our attributes only when the reader has not asked for that stream. CODE_NOTES, FIFTH SLICE.
@@ -4552,10 +4549,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // declarations. THE C++ BODIES STAY: tools/pgo/driver.cpp and the harnesses in tools/verify (autottslog,
         // devanagari, latency, evdirect.h, setters) link them by name, the same way they link processDirect, and
         // they are retired with the file in step 5. CODE_NOTES, SERVICE SLICE HD.
-        // An utterance is starting: the core's own worker checks that the
-        // detector's tables are still in the page cache and reads back what the
-        // kernel dropped (image_warm.h). One mutex and a signal here.
-        @JvmStatic external fun nativeRewarmTables()
+        // THE LAST NATIVE DECLARATION IS GONE TOO (2026-12-28). nativeRewarmTables asked the core's worker to
+        // check that CLD2's tables were still in the page cache and read back what the kernel dropped. The core
+        // is deleted, so the symbol does not exist; LibWarmup reads the library file at process start instead,
+        // which fills the same page-cache pages with a public API. The page-table half it cannot reach is
+        // unmeasured rather than replaced.
 
         // AutoTtsService.s0, "updateLanguage2LetterCodes": it rebuilds the enabled two-letter set from the language
         // list and pushes it to the detector (nativeSetLanguageHints). AutoTTS runs it from eleven places, which is why
