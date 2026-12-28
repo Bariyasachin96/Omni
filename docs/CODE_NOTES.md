@@ -3450,6 +3450,15 @@ engine is not read while another one holds the utterance.
 - This engine is left unread for THIS pass and picked up by the next one (the scan is re-armed by every change, and by the
   end of the walk), so nothing is lost but the overlap.
 
+SERVICE SLICE NK (2026-12-28): EngineFinder.kt, the record over the OnInitListener hand-off. 1 comment block, 5 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which thread
+the callback is handled on.
+
+- ERROR arrives on a BINDER thread: every client here connects through SystemConnection, whose
+  ITextToSpeechSessionCallback.onError calls dispatchOnInit inline.
+- Everything above is main-thread state (`handled`, `failed`, the walk, the next constructor, the progress line), so it is
+  handed to the main looper - inline when already there.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

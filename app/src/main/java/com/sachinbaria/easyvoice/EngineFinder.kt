@@ -1132,11 +1132,7 @@ object EngineFinder {
                     applyRead(null)
                 }
             }
-            // ERROR arrives on a BINDER thread: every client here connects through
-            // SystemConnection, whose ITextToSpeechSessionCallback.onError calls
-            // dispatchOnInit inline. Everything above is main-thread state
-            // (`handled`, `failed`, the walk, the next constructor, the progress
-            // line), so it is handed to the main looper -- inline when already there.
+            // ERROR arrives on a binder thread, so the callback is handed to the main looper. CODE_NOTES, SERVICE SLICE NK.
             val listener = TextToSpeech.OnInitListener { status ->
                 if (android.os.Looper.getMainLooper().isCurrentThread) onInitMain(status)
                 else mainHandler.post { onInitMain(status) }
