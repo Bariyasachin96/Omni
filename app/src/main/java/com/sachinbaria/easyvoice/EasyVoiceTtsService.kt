@@ -471,9 +471,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onCreate Version Name: " + BuildConfig.VERSION_NAME + " Version Code: " + BuildConfig.VERSION_CODE }
         super.onCreate()
-        // Each step below is guarded separately on purpose: on a device where one fails, the others still run. One try/catch
-        // around the block loses that, and a throw anywhere here leaves the phone with no voice. No audio focus is requested
-        // here any more: the reader takes it for its own speech, and taking it at service start stopped the music.
+        // Each step below is guarded separately on purpose: on a device where one fails, the others still run. No audio focus is taken here any more - the reader takes it for its own speech, and taking it at service start stopped the music. CODE_NOTES, "Foreground notification and audio focus".
         try { initIsoMaps() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "initIsoMaps failed: " + ex.toString()) }
         try { loadAllSettings(settings) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "loadAllSettings failed: " + ex.toString()) }
         // AFTER loadAllSettings, because showNotificationFlag is the static it fills and was still false here in a fresh process; the catch keeps the message, never message!!. CODE_NOTES, SERVICE SLICE ZT.
