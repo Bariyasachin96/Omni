@@ -11765,3 +11765,10 @@ the flag the port's own read of the ISO map depends on.
 - TRUE only once setIsoMap has actually reached EngineSettings, which is what the port reads. It used to be the emptiness of a
   scratch HashMap, and that was wrong twice - see initIsoMaps. The native half of that push went with the four setters'
   declarations (2026-12-28).
+
+SERVICE SLICE ZR (2026-12-29): EasyVoiceTtsService.kt, the record over initDone. 1 comment block, 3 comment lines out, 1 in, no
+code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour - what a
+missing engine means before the startup walk has built the pool.
+
+- Set in onCreate just before the startup walk begins (initAllEngines), and recoverEngineNotReadyMain reads it: an engine missing
+  from the pool before then is not missing, the walk has not built the pool yet.

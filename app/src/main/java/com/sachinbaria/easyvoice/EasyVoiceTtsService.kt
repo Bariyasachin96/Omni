@@ -181,9 +181,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private var walkList: ArrayList<String> = ArrayList()
     // TRUE only once setIsoMap has reached EngineSettings, which is what the port reads; the emptiness of a scratch map was wrong twice. CODE_NOTES, SERVICE SLICE ZQ.
     @Volatile private var isoMapPushed = false
-    // Set in onCreate just before the startup walk begins (initAllEngines).
-    // recoverEngineNotReadyMain reads it: an engine missing from the pool before
-    // then is not missing, the walk has not built the pool yet.
+    // Set in onCreate before the startup walk begins: an engine missing from the pool before then is not missing, the walk has not built it yet. CODE_NOTES, SERVICE SLICE ZR.
     var initDone = false
     // AutoTtsService.w: set once the language list has actually been read.
     @Volatile private var languagesLoaded = false
