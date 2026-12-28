@@ -2220,6 +2220,17 @@ behaviour - why the traced section sits inside the guard.
   push. THE BLOCK CITED INVARIANTS #27, WHICH IS AN ENGINE INIT OWNING ITS CLIENT - the rule it means is #29, nothing may
   escape a framework entry point on the speaking path, and the kept line cites that.
 
+SERVICE SLICE GE (2026-12-28): EasyVoiceTtsService.kt, the record over languageDiffersFromParams. 1 comment block, 8
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+when a request's language provably differs from the client's params.
+
+- WHAT THE PARAMS ARE, in localeMatches' own comparison: the current voice's ISO3 language, ISO3 country and variant,
+  which AOSP computed from that voice's locale with the same getISO3Language / getISO3Country calls - "" where those
+  threw, and a candidate that throws answers false there, as "" never equals a requested code here.
+- True only when the request's ISO3 language provably differs from the params' (which getLanguage() gives as ISO3). A
+  locale that cannot answer counts as "not provably different", so the caller keeps the old read rather than moving a
+  language on a guess.
+
 SERVICE SLICE FR (2026-12-28): EasyVoiceTtsService.kt, the record over the entry line. 1 comment block, 8 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what arrives is
 logged before anything can return, so a request that leaves no line can be placed.

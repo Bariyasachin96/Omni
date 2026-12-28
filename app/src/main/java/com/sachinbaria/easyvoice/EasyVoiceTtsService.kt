@@ -2898,14 +2898,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             IsoCodes.foldChinese(locale.cachedIso3Language())
         } catch (_: Exception) { "zxx" }
     }
-    // localeMatches against the client's params: p = the current voice's ISO3
-    // language, ISO3 country and variant, which AOSP computed from that voice's
-    // locale with the same getISO3Language / getISO3Country localeMatches calls
-    // ("" where those threw -- and a candidate that throws answers false there,
-    // as "" never equals a requested code here).
-    // True only when the request's ISO3 language provably differs from the
-    // params' (which getLanguage() gives as ISO3); a locale that cannot answer
-    // counts as "not provably different", so the caller keeps the old read.
+    // True only when the request's language provably differs from the params'. CODE_NOTES, SERVICE SLICE GE.
     private fun languageDiffersFromParams(requested: java.util.Locale, p: Array<String>): Boolean =
         try { requested.cachedIso3Language() != p[0] } catch (_: Exception) { false }
     private fun localeMatchesParams(requested: java.util.Locale, p: Array<String>): Boolean {
