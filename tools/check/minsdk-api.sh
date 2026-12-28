@@ -253,12 +253,17 @@ if [ -n "$NEW" ]; then
   show_compiler_output
   FAILED=1
 fi
-[ "${FAILED:-0}" = 0 ] && echo "  every one sits behind a reviewed SDK_INT guard"
+# THE FIRST COMPILE'S VERDICT IS A VERDICT (2026-12-29). It was computed and then only printed: the exit at the bottom
+# read FAILED alone, so a tree that did not build exited 0 as long as every API-24 hit was allowlisted - the same defect
+# 0082 was written to close, one layer down and inverted. 0082 failed on a cascade it could not classify; this passed on
+# a compile that plainly failed. The guard line below is silent when it is set, because "every one sits behind a
+# reviewed SDK_INT guard" in the same output as "FAILED" is a contradiction, not a summary.
+[ "${FAILED:-0}" = 0 ] && [ "${COMPILE1_FAILED:-0}" = 0 ] && echo "  every one sits behind a reviewed SDK_INT guard"
 # THE FIRST COMPILE'S VERDICT, DELIVERED AFTER THE SECOND ONE'S INFORMATION (2026-12-29). The API-$MIN count above is
 # printed either way because it is worth knowing; it is not a verdict when the tree did not build.
 if [ "${COMPILE1_FAILED:-0}" = 1 ]; then
   echo "  and the first compile's own errors, which are why nothing above is a verdict:"
   show_compiler_output "$WORK/err1.txt"
 fi
-[ "${FAILED:-0}" = 1 ] && exit 1
+if [ "${FAILED:-0}" = 1 ] || [ "${COMPILE1_FAILED:-0}" = 1 ]; then exit 1; fi
 exit 0
