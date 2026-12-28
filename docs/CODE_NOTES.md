@@ -629,6 +629,9 @@ means ready.
   - `needRetryUsed` the one extra restore a language may ask for after a restore
     FAILED with the engine's process up has been used. Given back with the
     restore by every event (`rearmRestore`), so it is at most two per episode.
+    The owner's words for it (2026-10-01): "update karta hun ... tab kaam nahin karta". Nothing else
+    hands the restore back when the engine simply answered badly once - no death, no package event, no
+    scan while the app stays closed - so the language stayed silent until the app was opened.
   - `notInstalled` the engine's package was gone when a restore's init never
     answered (J-21). Not a timeout: no restore is tried again until an event
     says it is back, which `rearmRestore` clears.
@@ -2105,6 +2108,22 @@ how the list is read: each entry split once, the two lookups taken at parse time
   Nothing was moved that was not already recorded there; the label both blocks cited was checked and exists.
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
+
+SERVICE SLICE CL (2026-12-28): EasyVoiceTtsService.kt, the record above the language's one extra restore. 1 comment
+block, 20 comment lines out, 3 in, no code line touched: stripped of comments the file is identical to the tip. NOTHING
+MOVED - this is a delete-with-pointer, and the three paragraphs it held are all recorded already.
+- The 2026-10-01 half is the `needRetryUsed` bullet ("the one extra restore a language may ask for after a restore FAILED
+  with the engine's process up has been used. Given back with the restore by every event (rearmRestore), so it is at most
+  two per episode"), which now also carries the owner's own words and the reason he gave them; added there with this
+  patch because it was the one thing in the block that was not recorded anywhere.
+- The 2026-11-11 half - waiting on our own binding is right only while that binding can still see the process come back -
+  is in the restoreEngine entry: the AOSP reading of a bind parked in mPendingBringups while the package is frozen for its
+  install, and of a maker's auto-start control refusing one app starting another's process, with the note that a restore
+  used to wait for that binding and refuse otherwise, so its languages stayed silent until this process died.
+- The 2026-12-24 half - the binding that used to answer "is its process back" is gone, and with it the wait that hung on
+  it - is the same entry's EVERY CLIENT GOES THROUGH THE SYSTEM and NOTHING IS WAITED FOR ANY MORE bullets.
+- The three lines kept at the site say what the code does: one extra restore per episode when a language needs it, never
+  one per utterance, and no wait on a binding any more.
 
 SERVICE SLICE CK (2026-12-28): EasyVoiceTtsService.kt, the banner over boostSynthesisThread and createHintSession31.
 1 comment block, 21 comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the

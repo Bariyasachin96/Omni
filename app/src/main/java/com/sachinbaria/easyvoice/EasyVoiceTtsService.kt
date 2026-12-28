@@ -1633,26 +1633,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 wrapper = added
             }
             if (wrapper.state != -1) return
-            // A RESTORE THAT FAILED WITH THE PROCESS UP WAITED FOR AN EVENT THAT
-            // MAY NEVER COME (owner, 2026-10-01: "update karta hun ... tab kaam
-            // nahin karta"). Nothing else hands the restore back when the engine
-            // simply answered badly once -- no death, no package event, no scan
-            // while the app stays closed -- so the language stayed silent until
-            // the app was opened. A language asking for the engine now gets ONE
-            // more restore per episode (needRetryUsed), never one per utterance.
-            //
-            // AND THE SAME ONE ATTEMPT WHEN OUR BINDING SAYS THE PROCESS IS DOWN
-            // (2026-11-11). Waiting for it is right only while it can still see
-            // the process come back; parked or refused (see restoreEngine) it
-            // never does, and with no package event and no scan the language
-            // stayed silent until this process died. So the language's need is
-            // the event: one restore through the system, quiet -- this utterance
-            // is already released, and no later one waits on an engine that may
-            // still be mid-install. If it fails, the episode waits for events as
-            // before (the binding, the package, the scan, the engine speaking).
-            // THE BINDING THAT USED TO ANSWER "IS ITS PROCESS BACK" IS GONE (2026-12-24), and with it the wait that
-            // hung on it: the constructor is what brings an engine up, so the language's need is answered now,
-            // through the system, once per episode (needRetryUsed).
+            // A language asking for the engine gets ONE more restore per episode (needRetryUsed), never one per
+            // utterance, and nothing waits on a binding of ours any more. Why, and what the binding used to do:
+            // CODE_NOTES, SERVICE SLICE CL.
             if (!wrapper.restoring && !wrapper.needRetryUsed) {
                 wrapper.needRetryUsed = true
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + wrapper.pkg + ": a language needs it and its" +
