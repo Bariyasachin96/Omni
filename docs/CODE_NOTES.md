@@ -2121,6 +2121,19 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE FR (2026-12-28): EasyVoiceTtsService.kt, the record over the entry line. 1 comment block, 8 comment lines
+out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what arrives is
+logged before anything can return, so a request that leaves no line can be placed.
+
+- WHAT ARRIVED, BEFORE ANYTHING CAN RETURN (2026-12-27, matrix #87). t4e's request produced no line of any kind on seven
+  API levels, and every path in this service that answers a client or refuses one logs when it does - so a request that
+  logs nothing either never reached this method or left it before the first line, and nothing outside the service can tell
+  those two apart. This is that boundary, and it is here rather than deeper because every other line this path writes is
+  downstream of it: a request that logs this line and then nothing has an early return to find, and a request that never
+  logs it was never delivered to us at all. It names the id the client gave and the callback's class, which is the one fact
+  that decides what the rest of the path will do with the request. workStart is read before it so the timing is not
+  charged for the log.
+
 SERVICE SLICE FQ (2026-12-28): EasyVoiceTtsService.kt, the record over appRoutesLanguage. 1 comment block, 8 comment
 lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - one
 predicate answers "is this language the app in front's own?", because three copies of it drift apart.
