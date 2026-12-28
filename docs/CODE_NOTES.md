@@ -1000,7 +1000,7 @@ than a completed native call.
   the most aggressive build. That is the standard for any future optimisation of this library: a flag that
   changes codegen is measured against the harnesses, not justified by its name.
 - **The per-call allocation in `piper_bridge.c` is known and left alone on purpose.** `espeakPhonemes` mallocs
-  and reallocs its output buffer per call (lines 327-352) and `bytes_to_cstr` mallocs the input. At one call
+  and reallocs its output buffer per call and `bytes_to_cstr` mallocs the input. At one call
   per chunk that is not a latency problem, and reusing the buffers is a change to a native path that nothing
   has measured on a phone - so it waits for a device measurement (ttslatency) rather than for a tidy-up.
 
@@ -1271,7 +1271,7 @@ the rebuild. The refusal line now dumps the entry (`entry [eng|disabled=...|engi
 two: a changed engine package means the entry was replaced; an unchanged package with `disabled=true` means the
 setter is the culprit.
 
-RULED OUT 2026-12-26 (was written as resolved, and the run disproved it): THE SNAPSHOT WAS NOT THE CAUSE. `EasyVoiceTtsService.onCreate` reads the settings once (line 620-633) and passed that snapshot to
+RULED OUT 2026-12-26 (was written as resolved, and the run disproved it): THE SNAPSHOT WAS NOT THE CAUSE. `EasyVoiceTtsService.onCreate` reads the settings once and passed that snapshot to
 `loadAllSettings`, whose language load (`EasyVoiceTtsService.loadAllSettings`) then rebuilt entries from it. The rebuild's
 `_disabled` flags are written through DataStore AFTER that snapshot, so on a phone carrying an earlier run's data the
 snapshot said `eng_disabled = true` and the loader believed it - while the rebuild, one function earlier, had
@@ -1734,17 +1734,17 @@ NOT CHASED, AS INSTRUCTED: why the language gate refuses on a fresh install (t0)
 
 THE THREE FACTS ASKED FOR BEFORE SHAPE (b), READ OUT OF THE CODE ON 2026-12-26 (no code change made).
 
-1. WHERE stopsSeen IS INCREMENTED: in the service's own `onStop()` override, line 3652, inside
+1. WHERE stopsSeen IS INCREMENTED: in the service's own `onStop()` override, inside
    `synchronized(syncLock)`, in the same monitor entry that sets `isStopped = true; isFlushed = true`,
    captures `speakingPkg` and `synthesisGeneration`, and notifies the parked synthesis thread. AOSP reaches it
    synchronously on the reader's binder thread through stopForApp -> current.stop() -> stopImpl(), before the next
    item's runnable is posted.
 2. IS THE PREVIOUS UTTERANCE'S STOP ALREADY CONSUMED WHEN THE NEXT onSynthesizeText STARTS: yes. The wrapper's
-   `finally` block (line 4305) sets `stopsAtLastEnd = stopsSeen` as the previous utterance RETURNS, with the comment
+   `finally` block sets `stopsAtLastEnd = stopsSeen` as the previous utterance RETURNS, with the comment
    that says it: "Every stop counted so far belonged to this utterance (AOSP had it current until now); one counted
    after this line arrived between utterances, and the next onSynthesizeText asks whose it was."
 3. THEREFORE IS stoppedBeforeStart EVER TRUE FOR A STOP THAT BELONGS TO THE CURRENT UTTERANCE: no, and it cannot be.
-   `stoppedBeforeStart = stopsSeen != stopsAtLastEnd` is evaluated ONCE at line 4407, inside the same monitor entry
+   `stoppedBeforeStart = stopsSeen != stopsAtLastEnd` is evaluated ONCE, inside the same monitor entry
    that bumps `synthesisGeneration` and clears the flags, and `stopsAtLastEnd` there is the value the PREVIOUS
    utterance left behind. A stop that arrives for the current utterance lands after that line and does not touch the
    captured val - it is handled by isStopped/isFlushed, which is a different mechanism and is correct. So a true
@@ -4436,7 +4436,7 @@ code line touched.
   mConnectingServiceConnection.disconnect(), which is unbindService(); after that onServiceConnected never arrives, so
   dispatchOnInit never runs. Shutting the abandoned client down at timeout is what PREVENTS the late callback, and it
   releases the binding at the same time. dispatchOnInit calls the listener and then sets mInitListener = null, so a
-  client fires onInit at most once. Every INLINE dispatchOnInit is ERROR (lines 871, 877, 907, 2385, 2476); the only
+  client fires onInit at most once. Every INLINE dispatchOnInit is ERROR; the only
   one that can carry SUCCESS is inside SetupConnectionAsyncTask.onPostExecute, which is always asynchronous - so on
   SUCCESS the constructor has long returned and `cell[0]` is set, while on the inline ERROR path `cell[0]` is still
   null and that path needs no client.
