@@ -3587,6 +3587,15 @@ waiting write costs.
 - A waiting write is a whole-file rewrite and an fsync on the main thread: 2.7 ms median, 8.4 ms p90 for one changed flag
   (DataStore 1.3.0 on a desktop; a phone's flash is slower), on every tick of the Languages list.
 
+LANGSTORE SLICE NY (2026-12-28): LangStore.kt, the record over the empty-list guard. 1 comment block, 4 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a process with no list in
+memory writes nothing.
+
+- NO LIST IN THIS PROCESS, NOTHING TO WRITE (2026-12-16): only the service loads the stored list (loadLanguages) and only a
+  screen with a scan known builds one (ensureList), so a process a SCREEN started holds an empty list until then.
+- Writing it made language_0 the terminator and emptied the stored list: 20 of 20 such restarts lost all 12 languages, 0
+  with this guard. The engine and voice lists have had the same guard since 2026-09-23.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
