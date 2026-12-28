@@ -4075,13 +4075,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // retryChunkElsewhere, which this gate guards, reads the
                     // app's switch. Read live, as backupFor is.
                     if (!(appVoice?.backup ?: backupFor(lang)) || code == TextToSpeech.ERROR_OUTPUT || code == TextToSpeech.ERROR_INVALID_REQUEST) {
-                        // ONLY WHILE THIS IS STILL THE UTTERANCE (owner, 2026-11-04).
-                        // A chunk the interrupt did not stop in time can fail after
-                        // the reader's next utterance has begun -- on another engine,
-                        // whose client this listener does not hear -- and
-                        // endSynthesis sets the flags every utterance shares: the new
-                        // one ended at once, its text cut. Its own callback is
-                        // finished either way.
+                        // Only while this is still the utterance: endSynthesis's flags are shared. CODE_NOTES, SERVICE SLICE GU.
                         if (queued == null) {
                             if (myGeneration == synthesisGeneration) endSynthesis(callback, n) else finishCallback(callback)
                             return

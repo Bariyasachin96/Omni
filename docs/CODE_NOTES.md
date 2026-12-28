@@ -2330,6 +2330,15 @@ One behaviour - why a chunk whose sound already reached the client is not spoken
   over the end of it, so the utterance is ended instead, which is what this does anyway when no backup is left.
 - Before the first piece the callback has not been started, so a hand-over is as safe as it ever was.
 
+SERVICE SLICE GU (2026-12-28): EasyVoiceTtsService.kt, the record over a late failure from an earlier utterance. 1
+comment block, 7 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip.
+One behaviour - why a failure is only acted on while its utterance is still the current one.
+
+- ONLY WHILE THIS IS STILL THE UTTERANCE (owner, 2026-11-04). A chunk the interrupt did not stop in time can fail after
+  the reader's next utterance has begun - on another engine, whose client this listener does not hear - and endSynthesis
+  sets flags every utterance shares: the new one ended at once, its text cut.
+- Its own callback is finished either way.
+
 SERVICE SLICE GL (2026-12-28): EasyVoiceTtsService.kt, the record over findAppBackup. 1 comment block, 5 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which engine an
 app's backup TTS picks.
