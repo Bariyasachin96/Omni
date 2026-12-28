@@ -3924,6 +3924,18 @@ line touched: stripped of comments the file is identical to the tip. One behavio
   reported, and the fold answers the same for every input the old copies saw, two-letter codes and the empty string included
   (tools/verify/toiso3's fold table, which is a gate).
 
+ISOCODES SLICE PH (2026-12-28): IsoCodes.kt, the record over localeOf. 1 comment block, 10 comment lines out, 1 in, no code
+line touched: stripped of comments the file is identical to the tip. One behaviour - the current Locale factory where the
+phone has it.
+
+- EVERY LOCALE THE APP BUILDS GOES THROUGH HERE, with the CURRENT method wherever the phone has it (owner, 2026-10-13: "jo
+  old method hai vah saari mat use karo ... jitni bhi new method hai vah saari use karo"). Locale.of is the factory that
+  replaced the constructors (Java 19; Android from API 36).
+- Below Android 16 the constructor is the only way to build a Locale from these three parts (Locale.Builder rejects what
+  engines actually send, such as three-letter countries), so a phone on Android 16+ uses the new method and an older one the
+  method it has. Both build the same object: BaseLocale.getInstance with the same old-ISO-code conversion and the same
+  compatibility extensions (checked: tools/verify/toiso3 runs both over every code the app meets).
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

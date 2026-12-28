@@ -77,16 +77,7 @@ object IsoCodes {
     fun foldChinese(iso3: String): String = when (iso3) { "cmn", "lzh", "gan", "hak" -> "zho"; else -> iso3 }
 }
 
-// EVERY LOCALE THE APP BUILDS GOES THROUGH HERE, with the CURRENT method
-// wherever the phone has it (owner, 2026-10-13: "jo old method hai vah saari
-// mat use karo ... jitni bhi new method hai vah saari use karo"). Locale.of is
-// the factory that replaced the constructors (Java 19; Android from API 36).
-// Below Android 16 the constructor is the only way to build a Locale from these
-// three parts (Locale.Builder rejects what engines actually send, such as
-// three-letter countries), so a phone on Android 16+ uses the new method and an
-// older one the method it has. Both build the same object: BaseLocale.getInstance
-// with the same old-ISO-code conversion and the same compatibility extensions
-// (checked: tools/verify/toiso3 runs both over every code the app meets).
+// Every Locale the app builds uses the current factory where the phone has it (owner, 2026-10-13). CODE_NOTES, ISOCODES SLICE PH.
 fun localeOf(language: String, country: String = "", variant: String = ""): Locale =
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.BAKLAVA) Locale.of(language, country, variant)
     else @Suppress("DEPRECATION") Locale(language, country, variant)
