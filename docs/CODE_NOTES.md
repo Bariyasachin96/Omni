@@ -12020,3 +12020,10 @@ comment. One behaviour - the state the app-language push compares against.
 
 - The main setup's sets and hints AS LAST WORKED OUT (pushLanguageSets, pushDetectSetsOnly), and whether the core may hold an
   app's languages on top of them (applyAppLanguages).
+
+SERVICE SLICE ABN (2026-12-29): EasyVoiceTtsService.kt, the record over the idle fallback's span. 1 comment block, 3 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - what a span with no resume in it means.
+
+- ONLY THE IDLE FALLBACK HAS A SPAN, AND IT IS NOT A FOREGROUND SIGNAL: "no resume anywhere in the store" means the app was
+  foregrounded before the store's own retention, so the answer is the most recently used app.

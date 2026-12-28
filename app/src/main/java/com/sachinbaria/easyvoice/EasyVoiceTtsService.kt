@@ -4638,9 +4638,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         private const val FAIL_AWAY = 0
         private const val FAIL_LOAD = 1
         private const val FAIL_SPEAK = 2
-        // Only the idle fallback has a span, and it is not a foreground signal:
-        // "no resume anywhere in the store" means the app was foregrounded before
-        // the store's own retention, so the answer is the most recently used app.
+    // Only the idle fallback has a span, and it is not a foreground signal: "no resume anywhere in the store" means the app was foregrounded before the store's own retention, so the answer is the most recently used app. CODE_NOTES, SERVICE SLICE ABN.
         private const val FG_STATS_WINDOW_MS = 4L * 60L * 60L * 1000L
 
         // USAGE ACCESS, decided the way the system decides it: ALLOWED, or DEFAULT with PACKAGE_USAGE_STATS granted. Answered from
