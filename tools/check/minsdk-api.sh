@@ -198,7 +198,7 @@ BC
 # rather than dropping.
 grep -oE "[A-Za-z]+\.kt:[0-9]+:[0-9]+: error: unresolved reference '[A-Za-z_]+'" "$WORK/err.txt" \
   | sed -E "s|.*/||; s|:([0-9]+):[0-9]+: error: unresolved reference .|:\1:|; s|'$||" \
-  | grep -v ":R:" | grep -v ":[0-9]*:R$" | sort -u > "$WORK/hits_raw.txt"
+  | grep -vE ':(R|BuildConfig)$' | sort -u > "$WORK/hits_raw.txt"
 python3 "$ROOT/tools/check/minsdk-guards.py" "$SRC" "$WORK/hits_raw.txt" > "$WORK/hits.txt" || {
   echo "minsdk-api  FAILED -- the guard filter did not run"; exit 1; }
 
