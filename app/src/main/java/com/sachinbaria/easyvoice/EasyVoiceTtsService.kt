@@ -467,14 +467,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         params != null && androidx.core.os.BundleCompat.getParcelable(params, "audioAttributes", AudioAttributes::class.java)
             ?.usage == AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
     } catch (_: Throwable) { false }
-    // THE NOTIFICATION IS A DOOR, NOT A BADGE (2026-12-24): it carried no contentIntent,
-    // so the one permanent piece of this app a user can see was the one piece they could
-    // not use to reach it - and tapping it is one of the interactions that promotes an
-    // app out of App Standby's rare/restricted buckets, which a TTS engine that is never
-    // opened needs. NO setForegroundServiceBehavior: mediaPlayback is in the platform's
-    // FGS_IMMEDIATE_DISPLAY_MASK, so the flag would be a no-op that reads like a fix.
-    // The BAL reading, the audit's independent proposal and the AOSP mask:
-    // CODE_NOTES, "the notification is a door".
+    // THE NOTIFICATION IS A DOOR, NOT A BADGE (2026-12-24): tapping it reaches the app and promotes it out of
+    // App Standby; no setForegroundServiceBehavior. CODE_NOTES, "the notification is a door".
     private fun buildNotification(): Notification {
         val open = android.content.Intent(this, MainActivity::class.java)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
