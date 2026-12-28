@@ -155,14 +155,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // both under syncLock: CODE_NOTES, SERVICE SLICE CX.
     private var stopsSeen = 0L
     private var stopsAtLastEnd = 0L
-    // THE COUNT THIS UTTERANCE BEGAN WITH, AND WHY IT IS NOT stopsAtLastEnd (2026-12-26). That field is refreshed
-    // only in the finally at the END of an utterance, so a stop landing in the GAP between two utterances was read
-    // as "this utterance was stopped" for the whole of the NEXT one: finishCallback then skipped error() and called
-    // done() on a callback that had never started, AOSP's FileSynthesisCallback.done() built a WAV header from the
-    // sample rate and format only start() sets (both 0), AudioFormat.getBytesPerSample(0) threw "Bad audio format 0"
-    // before dispatchOnSuccess, the throw was caught by whichever handler called it, and finishCallback's
-    // hasFinished() returned at once - so the client got neither onDone nor onError. This is the gap stop's count,
-    // taken when the utterance begins; a stop DURING the utterance still suppresses error() exactly as before.
+    // stopsAtUtteranceStart is this utterance's own stop count, not stopsAtLastEnd: CODE_NOTES, SERVICE SLICE B.
     private var stopsAtUtteranceStart = 0L
     // ---- WHICH UTTERANCE A CALLBACK BELONGS TO: bumped once per onSynthesizeText and read by every callback that
     // arrives for it; one writer, so no lock. CODE_NOTES, SERVICE SLICE DK; the guard itself, INVARIANTS #26.
