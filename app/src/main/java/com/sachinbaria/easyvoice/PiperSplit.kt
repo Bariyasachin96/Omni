@@ -149,8 +149,7 @@ object PiperSplit {
 
     private fun header(number: Int, length: Long): Bytes = Bytes(message { tag(number, 2); varint(length) })
 
-    // A node with the latent among its inputs or outputs, written again with it
-    // named "z"; every other field as it was.
+    // A node that reads or writes the latent is written again with it named "z", every other field copied raw; a node without the latent is passed through as a Range. CODE_NOTES, PIPERSPLIT SLICE ZJ.
     private fun renamed(b: ByteBuffer, n: Node, latent: String): Piece {
         if (latent !in n.inputs && latent !in n.outputs) return Range(n.field.start, n.field.end)
         val body = message {
