@@ -1787,25 +1787,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
     }
     // ==========================================================================
-    //  RESTORE: ONE PER EPISODE, EVERY ENGINE ON ITS OWN, AND ONLY ON AN EVENT
-    //  (owner, 2026-09-23: "restore wala baar-baar try mat karaya karo, is vajah
-    //  se hi problem ho rahi hai ... ek bar mein sab restore ho jaaye").
+    //  RESTORE: ONE PER EPISODE, EVERY ENGINE ON ITS OWN, AND ONLY ON AN EVENT (owner, 2026-09-23:
+    //  "restore wala baar-baar try mat karaya karo, is vajah se hi problem ho rahi hai ... ek bar mein sab restore ho jaaye").
     // ==========================================================================
-    //
-    // WHAT A RESTORE IS FOR, and what was wrong with the old one: a dead engine's client can never be reconnected
-    // (the system's manager drops the callback), so a new client is the only cure; and AutoTTS's global slot, ten
-    // tries and double restore on a process death are the shape this replaced. CODE_NOTES, SERVICE SLICE BC.
-    //
-    // WHAT IT IS NOW: per engine `restoring` instead of the global slot; NO BUDGET, so a wedged engine still
-    // refreshes (what is coalesced is a second refresh while one is in flight); state 1 while in flight; no cap,
-    // counter or clock on the speaking path, so nothing can loop. It runs on the main looper like every callback
-    // that ends it. CODE_NOTES, SERVICE SLICE BD.
-    // THROUGH THE SYSTEM, NOT AFTER OUR OWN BINDING (owner, 2026-11-11): every client goes through the system's
-    // TTS manager, and system_server starts the engine itself. Our own keep-alive bind could be parked in
-    // mPendingBringups while the package was frozen for its install, or refused by a phone maker's auto-start
-    // control - both read in AOSP main (ActiveServices) - and nothing else could start the engine, so a
-    // language stayed silent until this process died. `viaSystem` and `quiet` are explained there too:
-    // CODE_NOTES, SERVICE SLICE BE.
+    //  WHAT A RESTORE IS FOR: CODE_NOTES, SERVICE SLICE BC. WHAT IT IS NOW: SERVICE SLICE BD.
+    //  THROUGH THE SYSTEM, NOT AFTER OUR OWN BINDING: SERVICE SLICE BE.
+    // ==========================================================================
     private fun restoreEngine(pkg: String, why: String, viaSystem: Boolean = false, quiet: Boolean = false) {
         onMainThread { restoreEngineMain(pkg, why, viaSystem, quiet) }
     }
