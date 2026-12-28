@@ -3715,6 +3715,16 @@ configuration removes.
 - Matched by those exact shapes, so another app whose package merely starts the same way ("com.x" and "com.x_y") is
   untouched.
 
+LANGSTORE SLICE OL (2026-12-28): LangStore.kt, the record over APP_KEY_SHAPES. 1 comment block, 5 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - the shapes are a list, one line
+each.
+
+- THE SHAPES ARE A LIST, ONE LINE EACH (2026-12-23): the first one-voice-per-app design's six keys (app_<pkg>_engine,
+  _locale, _variant, _speed, _volume, _pitch) were retired on 2026-11-10 and are no longer matched - nothing has written them
+  since, and an install that still holds them keeps three unused strings rather than losing a setting it can reach.
+- A new shape is one line here. "[a-z]{3}" is the language code as the settings key it: three letters, which is what every
+  stored row and every engine uses (IsoCodes.toIso3).
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

@@ -1026,11 +1026,7 @@ object LangStore {
         }
     }
     // An app and everything set up for it, gone: its keys removed, matched by exact shape. CODE_NOTES, LANGSTORE SLICE OK.
-    // THE SHAPES ARE A LIST, ONE LINE EACH (2026-12-23): the first one-voice-per-app design's six keys
-    // (app_<pkg>_engine, _locale, _variant, _speed, _volume, _pitch) were retired on 2026-11-10 and are no longer
-    // matched - nothing has written them since, and an install that still holds them keeps three unused strings rather
-    // than losing a setting it can reach. A new shape is one line here. "[a-z]{3}" is the language code as the
-    // settings key it: three letters, which is what every stored row and every engine uses (IsoCodes.toIso3).
+    // The app key shapes are a list, one line each; retired shapes stay matched by nothing. CODE_NOTES, LANGSTORE SLICE OL.
     private val APP_KEY_SHAPES = listOf(
         "langs",                                                     // the app's own language list
         "[a-z]{3}",                                                  // a language's voice: "<pkg>#<locale>"
