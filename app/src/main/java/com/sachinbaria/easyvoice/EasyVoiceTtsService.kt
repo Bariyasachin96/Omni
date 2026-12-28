@@ -4580,9 +4580,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         private var sentEnabled: Set<String>? = null
         private var sentHints: Array<String>? = null
         private var pushedListVersion = -1L
-        // The main setup's sets and hints as last worked out (pushLanguageSets,
-        // pushDetectSetsOnly), and whether the core may hold an app's languages
-        // on top of them (applyAppLanguages).
+    // The main setup's sets and hints as last worked out (pushLanguageSets, pushDetectSetsOnly), and whether the core may hold an app's languages on top of them (applyAppLanguages). CODE_NOTES, SERVICE SLICE ABM.
         private var mainDetectOk: Set<String>? = null
         private var mainEnabled: Set<String>? = null
         private var mainHints: Array<String>? = null

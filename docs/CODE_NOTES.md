@@ -12013,3 +12013,10 @@ comment. One behaviour - why the scan waits instead of binding.
 
 - IS THE RUNNING SERVICE'S STARTUP WALK STILL BUILDING ITS ENGINES' CLIENTS? EngineFinder's scan waits for it rather than binding
   every engine a second time, and the walk's end asks for the scan again.
+
+SERVICE SLICE ABM (2026-12-29): EasyVoiceTtsService.kt, the record over what the service keeps of the main setup. 1 comment
+block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - the state the app-language push compares against.
+
+- The main setup's sets and hints AS LAST WORKED OUT (pushLanguageSets, pushDetectSetsOnly), and whether the core may hold an
+  app's languages on top of them (applyAppLanguages).
