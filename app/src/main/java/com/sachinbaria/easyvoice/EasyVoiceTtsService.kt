@@ -881,9 +881,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     private fun clientListsNoVoices(wrapper: EngineWrapper): Boolean {
         if (wrapper.voicesSeen) return false
-        // ONE READ, AND THE ANSWER IS THIS VALUE (2026-12-24, simplified 2026-12-27). A list with voices in it is
-        // an answer; a list that came back EMPTY is the engine saying "I have none", which is not one; a read that
-        // could not answer at all is neither, and returns false so nothing is concluded from it.
+    // ONE READ, AND THE ANSWER IS THIS VALUE: a list with voices in it is an answer, a list that came back EMPTY is the engine saying "I have none" which is not one, and a read that could not answer at all is neither - it returns false so nothing is concluded from it. CODE_NOTES, SERVICE SLICE ABR.
         val voicesRead = voicesOf(wrapper)
         val voices = voicesRead ?: return false
         if (voices.isNotEmpty()) { wrapper.voicesSeen = true; return false }

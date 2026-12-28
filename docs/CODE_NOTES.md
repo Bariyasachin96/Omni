@@ -12035,3 +12035,11 @@ removed line was a comment. One behaviour - when the deferred tear-down runs.
 - THE RECOVERY A FAILED LOAD DEFERRED HAPPENS HERE, ONCE, AND NOT BEFORE THE SENTENCE IT WOULD HAVE CUT. A failure that is set
   aside for the sentence and then forgotten is worse than the tear-down it replaced, so it is performed on the same main thread
   the immediate path used.
+
+SERVICE SLICE ABR (2026-12-29): EasyVoiceTtsService.kt, the record over what one read of a voice list can answer. 1 comment
+block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - which of the three outcomes counts as an answer.
+
+- ONE READ, AND THE ANSWER IS THIS VALUE: a list WITH VOICES IN IT is an answer; a list that came back EMPTY is the engine saying
+  "I have none", which is not one; a read that could not answer at all is neither, and returns false so nothing is concluded
+  from it.
