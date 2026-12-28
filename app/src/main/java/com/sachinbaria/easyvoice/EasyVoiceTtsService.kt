@@ -3374,89 +3374,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             3, 4, 5 -> chunk.iso3()
             else -> "eng"
         } else chunk.iso3()
-
-    // ----- a run the chosen voice cannot say (2026-12-28) ----------------------
-
-    // THE LANGUAGES A REFUSED RUN MAY BE ROUTED TO, in the user's own order: the enabled languages that write the
-    // Latin script, which is SpanNamer.slotLanguages(1, ...) -- the same rule that reads a bare number in the Latin
-    // voice. A language whose voice cannot say Latin is skipped by the caller's canSay, so this list is the
-    // candidates and not the answer.
-    private fun latinLanguageCandidates(): List<String> = try {
-        SpanNamer.slotLanguages(1, EngineSettings.hints.codes).map { iso3OfCode(it) }.distinct()
-    } catch (_: Throwable) { emptyList() }
-
-    // CAN THE VOICE THAT WILL SPEAK `lang` SAY `script`? The voice's own answer, never the language's: an app's own
-    // voice is set up for that language, an engine's voice for a Latin language says Latin, and one of ours answers
-    // from its phoneme_type, which ScriptRoute knows. null is "this cannot tell", and the two callers read it in
-    // opposite directions on purpose:
-    //
-    //   the chunk's OWN language  null means "says it", so a text is only ever cut when a drop is established;
-    //   a language to route TO    null means "no", because sending the run to a voice that may not exist turns a
-    //                             dropped word into a dropped UTTERANCE (the load fails and ends the synthesis).
-    //
-    // A language on Piper with no voice on the phone is a NO and not an unknown: the voice that would speak it is
-    // not there, and that is a fact this can establish.
-    private fun voiceSaysScript(lang: String, script: Int): Boolean? {
-        if (lang.isEmpty()) return null
-        if (appRoutesLanguage(lang)) return true
-        val engine = try { LangStore.engineFor(lang, modeInt) } catch (_: Throwable) { "" }
-        if (engine.isEmpty() || engine == "Disable") return false
-        if (engine != PiperVoices.ENGINE) return true
-        val target = try { LangStore.voiceTargetFor(lang, modeInt) } catch (_: Throwable) { null } ?: return null
-        val locale = try { parseVoiceNameAsLocale(target[0]) } catch (_: Throwable) { null } ?: return null
-        val choice = try { InAppVoices.resolve(this, engine, locale, target[2]) } catch (_: Throwable) { null } ?: return false
-        val type = try { PiperVoices.phonemeTypeOf(this, choice.key) } catch (_: Throwable) { null } ?: return null
-        return !ScriptRoute.dropsScript(type, script)
-    }
-    private fun saysScript(lang: String, script: Int): Boolean = voiceSaysScript(lang, script) ?: true
-    private fun canRoute(lang: String, script: Int): Boolean = voiceSaysScript(lang, script) == true
-
-    // THE PASS OVER A BUILT CHUNK LIST (auto, Google and none): every chunk whose voice cannot say a Latin run is
-    // cut at the run, and the run is spoken by the first enabled Latin language whose voice can say it. Nothing
-    // else changes: a chunk with no refused run is left untouched, and a chunk whose Latin run cannot be routed
-    // (no enabled Latin voice can say Latin) is left exactly as it was, which is the tree's behaviour.
-    private fun routeLatinRuns(chunks: MutableList<TextChunk>) {
-        if (chunks.isEmpty()) return
-        var candidates: List<String>? = null
-        var at = 0
-        while (at < chunks.size) {
-            val chunk = chunks[at]
-            val lang = effectiveLangOf(chunk)
-            if (saysScript(lang, 1)) { at++; continue }
-            // ASKED ONLY WHEN A RUN WOULD BE DROPPED, so a user with no Latin language pays nothing for this and the
-            // line below is written only when it is the reason a word will not be heard.
-            val list = candidates ?: latinLanguageCandidates().also { candidates = it }
-            if (list.isEmpty()) {
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
-                    "latin run kept in " + lang + ": no enabled language writes Latin, so there is no voice to hand it to"
-                }
-                at++
-                continue
-            }
-            val pieces = ScriptRoute.route(chunk.text, lang, list) { code, script -> canRoute(code, script) }
-            if (pieces.size < 2) {
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
-                    "latin run kept in " + lang + ": no enabled Latin voice can say it (" + list.joinToString(",") + ")"
-                }
-                at++
-                continue
-            }
-            val replacement = ArrayList<TextChunk>(pieces.size)
-            for (piece in pieces) {
-                if (piece.text.isEmpty()) continue
-                replacement.add(TextChunk(piece.text, piece.lang, chunk.typeCode, chunk.forcedEngine,
-                    chunk.forcedLocale, chunk.forcedVariant))
-            }
-            if (replacement.size < 2) { at++; continue }
-            chunks.removeAt(at)
-            chunks.addAll(at, replacement)
-            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
-                "latin run routed: " + lang + " -> " + pieces.filter { it.routed }.map { it.lang }.distinct().joinToString(",") +
-                    ", " + replacement.size + " chunks"
-            }
-            at += replacement.size
-        }
-    }
     private fun fallbacksFor(readingMode: String): Fallbacks {
         val mixLatin = mixLatinLang; val mixNonLatin = mixNonLatinLang; val dual = dualLang; val auto = autoLang
         val held = readingFallbacks
@@ -4150,14 +4067,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // worse than no trace at all.
             android.os.Trace.endSection()
         }
-        // A LATIN RUN INSIDE A SCRIPT THE CHOSEN VOICE CANNOT SAY IS ROUTED, NOT DROPPED (2026-12-28). Auto and
-        // Google read a whole locale span in one language and none reads the whole text in the requested one, so a
-        // Latin word inside a Chinese sentence reached the Chinese voice as one string and the pinyin frontend
-        // dropped it in silence (Pinyin.tokens("iPhone") answers no tokens, droppedLatin = 6, and the id map has no
-        // English IPA mark to merge eSpeak's answer into). Mixed and multilingual already cut the text by script
-        // run and are left alone; dual already separates Latin by type. The pass is a no-op -- one piece -- unless
-        // the chunk's own voice is measured to drop a run, so a reading that was spoken by one voice still is.
-        if (!bypassed && (effectiveMode == "auto" || effectiveMode == "none")) routeLatinRuns(chunks)
         if (forceGoogle && !bypassed) { chunks.forEach { it.forcedEngine = EngineFinder.builtInEngine } }
         // A language the app in front has its own voice for is read with it:
         // the chunk carries the app's engine, voice and variant (the same forced
