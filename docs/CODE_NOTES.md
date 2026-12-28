@@ -1072,6 +1072,8 @@ as the untouched landing tip (none from this change), and the first real compile
 
 ## The voice install: PiperVoices.kt, PiperSplit.kt, PiperEngine.kt
 
+**The download's progress is the platform's own template on Android 16 and above (`VoiceDownloadNotice.kt`, 2026-12-28).** The second of the audit's three open decisions was "Notification.ProgressStyle (API 36) instead of the hand-built progress notification", and this is the one that is a real platform route. `NotificationCompat.ProgressStyle` is in androidx.core 1.20.0, which is already in the APK: no new dependency, and the only dex it adds is that one class, in a library the app already ships. It also needs no `SDK_INT` branch of ours, because below 36 the compat style's `apply()` is the exact call it replaces - `builder.setProgress(100, min(progress, 100), indeterminate)`, read in that library's `NotificationCompat.java`, with 100 the default max when no segments are set - so Android 7 to 15 render as they did, and 16 and above get the platform's progress template, its tint and its tracker. What changes on 16 and above is what the shade shows; the words, the tap, the tag, the channel and the ongoing flag are the same lines.
+
 **A voice's files move into place with okio's `atomicMove` (2026-12-27).** Every promotion of a `.part` file used
 `File.renameTo`, which answers a boolean and is not atomic anywhere: a marker half-written is a voice
 `readInstalled` cannot see, and `deleteUnfinished` then deletes it, so a language set up on that voice goes silent.

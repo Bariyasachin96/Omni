@@ -98,7 +98,17 @@ object VoiceDownloadNotice {
             .setSmallIcon(R.drawable.ic_download)
             .setContentTitle(label)
             .setContentText(text)
-            .setProgress(100, percent ?: 0, percent == null)
+            // THE PROGRESS IS THE PLATFORM'S OWN TEMPLATE ON ANDROID 16 AND ABOVE (whole-app platform audit,
+            // 2026-12-28). NotificationCompat.ProgressStyle is one call and no new dependency - androidx.core 1.20.0
+            // is already in the APK - and below 36 its apply() IS the line that used to be here,
+            // builder.setProgress(100, min(progress, 100), indeterminate): read in that library's
+            // NotificationCompat.java, where 100 is the default max when no segments are set. So on Android 7 to 15
+            // this notification does not change at all; on 16 and above the platform draws progress with its own
+            // template (its tint and its tracker) instead of the generic bar. The words, the tap, the tag, the
+            // channel and the ongoing flag are untouched, and a null percent is still "unknown", never a 0%.
+            .setStyle(NotificationCompat.ProgressStyle()
+                .setProgress(percent ?: 0)
+                .setProgressIndeterminate(percent == null))
             // ONGOING while it is still going: a swipe would take away the only progress
             // there is outside the screen. Once it is not, nothing keeps it.
             .setOngoing(true)
