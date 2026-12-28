@@ -11717,3 +11717,18 @@ in, no code line touched: stripped of comments the file is identical to c62a3a0.
 - The two halves: the ENCODER (phoneme ids -> the latent "z", once per piece of text) and the DECODER ("z" -> sound, run on small
   chunks of z), so libpiper can play the first chunk while it makes the next (PiperEngine).
 - That script needs Python's onnx package. This is the same cut made on the phone, on the model file's own bytes.
+
+PIPERSPLIT SLICE ZJ (2026-12-29): PiperSplit.kt, the record over how the cut is made on the phone. 1 comment block, 13 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to c62a3a0. One behaviour - the graph surgery
+itself, and the four rules it follows.
+
+- An ONNX model is a protobuf message, so the cut is made on the file's own bytes.
+- THE LATENT IS FOUND BY THE WEIGHT, NOT BY THE NODE'S NAME: it is the first input of the Conv that reads dec.conv_pre.weight.
+  Piper's script looks for "conv_pre" in the node's NAME, which older exports do not have - hi_IN-rohan-medium's is "Conv_5814" -
+  while its weight's name is the same in every Piper export.
+- THE CLOSURE: the encoder keeps every node the latent (and any further output) needs, back to the model's inputs; the decoder every
+  node the sound needs, back to the latent and sid. A node's subgraphs (If's branches) count the outer tensors they read.
+- WHAT EACH PART KEEPS: the initializers its nodes read; the latent is named "z" in both; and the nodes keep their order, because a
+  part of a topologically sorted graph in its order is sorted too.
+- SHAPES ARE LEFT TO ONNX RUNTIME (no value_info is kept): "z" is declared as [batch, channels, frames] of the conv weight's
+  element type.

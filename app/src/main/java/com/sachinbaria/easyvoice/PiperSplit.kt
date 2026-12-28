@@ -12,19 +12,7 @@ import okio.Path.Companion.toOkioPath
 // A PIPER VOICE CUT IN TWO, SO ITS FIRST WORD DOES NOT WAIT FOR ITS LAST (owner, 2026-11-25: "swiping ke time per ... latency a raha hai"). CODE_NOTES, PIPERSPLIT SLICE ZH.
 //
 // This is PIPER'S OWN SPLIT, ported: split_voice_for_streaming.py cuts at dec.conv_pre into an encoder (phoneme ids -> "z") and a decoder ("z" -> sound). CODE_NOTES, PIPERSPLIT SLICE ZI.
-//   - the latent is the first input of the Conv that reads dec.conv_pre.weight
-//     (Piper's script looks for "conv_pre" in the node's NAME, which older
-//     exports do not have -- hi_IN-rohan-medium's is "Conv_5814"; its weight's
-//     name is the same in every Piper export);
-//   - the encoder keeps every node the latent (and any further output) needs,
-//     back to the model's inputs; the decoder every node the sound needs, back
-//     to the latent and sid. A node's subgraphs (If's branches) count the outer
-//     tensors they read;
-//   - each part keeps the initializers its nodes read, the latent is named "z"
-//     in both, and the nodes keep their order (a part of a topologically sorted
-//     graph in its order is sorted too);
-//   - shapes are left to ONNX Runtime (no value_info is kept): "z" is declared
-//     as [batch, channels, frames] of the conv weight's element type.
+// THE CUT IS MADE ON THE MODEL'S OWN BYTES. THE LATENT IS FOUND BY THE WEIGHT, NOT THE NODE NAME: Piper's script looks for "conv_pre" in the name, which older exports do not have (hi_IN-rohan-medium's is "Conv_5814"). CODE_NOTES, PIPERSPLIT SLICE ZJ.
 //  Anything it does not expect throws: the voice then keeps reading whole.
 //  PiperEngine checks every split once against the whole model before it is
 //  used (PiperEngine.splitVoice), and tools/verify/piper checks it against
