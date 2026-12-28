@@ -2591,10 +2591,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (text.length == 1 && quick) return detectLanguageAggregate(text)
         try {
             initIsoMaps()
-            // wantLog IS FALSE (2026-12-25). It is the native detector's own switch, and asking
-            // for it would let the logging setting change what the detector RETURNS - the one
-            // thing this restore must not do. False is exactly what the app passed before the
-            // restore, so a logged run stays the same program as a shipped one.
+            // wantLog false: the logging setting must not change what the detector returns. CODE_NOTES, SERVICE SLICE HJ.
             val out = PortDirect.windowed(text, latinFallback, nonLatinFallback, disableAdvancedFlag, quick)
             val head = out[0]
             // wantLog is false, so only the strip is kept: the text before a \u0001 marker. CODE_NOTES, SERVICE SLICE GM.

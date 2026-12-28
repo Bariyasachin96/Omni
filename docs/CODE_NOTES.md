@@ -2426,6 +2426,14 @@ what an alternative engine is stored as, and when the next utterance sees it.
 - The in-memory entry is updated under the list monitor (this -> languages, the order onLoadLanguage already uses), so
   the very next utterance routes to it.
 
+SERVICE SLICE HJ (2026-12-28): EasyVoiceTtsService.kt, the record over the detector's log switch. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+why wantLog is passed as false to the native windowed call.
+
+- wantLog IS FALSE (2026-12-25). It is the native detector's own switch, and asking for it would let the logging setting
+  change what the detector RETURNS - the one thing this restore must not do.
+- False is exactly what the app passed before the restore, so a logged run stays the same program as a shipped one.
+
 SERVICE SLICE HE (2026-12-28): EasyVoiceTtsService.kt, the record over enabledIso2. 1 comment block, 7 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the enabled
 set is one HashSet for the life of the process.
