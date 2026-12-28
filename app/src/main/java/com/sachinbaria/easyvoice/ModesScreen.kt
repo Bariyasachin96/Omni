@@ -118,9 +118,7 @@ private fun LanguageChoice(
         if (picked >= 0 && picked < codes.size) { onPick(codes[picked]); tickPicked(context, codes[picked]) }
     }
 }
-// A LANGUAGE PICKED HERE IS ONE THE MODE READS, SO IT IS TICKED AT ONCE (2026-11-21): the list ticks required
-// languages only when it is built again, on the next screen, and until then a language that was unticked stayed
-// off - its text went to another voice. Ticked now, saved like a tap on the Languages screen.
+// A LANGUAGE PICKED HERE IS ONE THE MODE READS, SO IT IS TICKED AT ONCE (2026-11-21): the list ticks required languages only when it is built again. CODE_NOTES, MODES SCREEN SLICE.
 private fun tickPicked(context: android.content.Context, iso3: String) {
     val changed = synchronized(LangStore.languages) {
         var hit = false
