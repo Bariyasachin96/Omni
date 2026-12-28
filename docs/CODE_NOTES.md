@@ -11575,3 +11575,12 @@ in the JSON, and what a text without it does.
   of filling the default in and handing back a scan.
 - The check itself - the harness assertion, and what a mutated or foreign file would do if it were ignored - is SCANMEMORY SLICE UT,
   above.
+
+SCANMEMORY SLICE UX (2026-12-28): ScanMemory.kt, the record over what a null decode means to its caller. 1 comment block, 2 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to 73990eb. One behaviour - null is the answer,
+never an exception.
+
+- decode answers null for anything this build did not write, and its caller (EngineFinder's memory read) treats null as "no memory":
+  it returns null itself, and the scan then starts from nothing, exactly as it did before the memory existed. A foreign, truncated or
+  older file is therefore a first run, not a failure - and it must not throw, or the read would break instead of starting fresh.
+- The harness asserts the same thing (SCANMEMORY SLICE UT); this entry records why the caller needs it.

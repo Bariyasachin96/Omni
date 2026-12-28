@@ -34,8 +34,7 @@ object ScanMemory {
                      val unread: List<String> = emptyList(),
                      val bounds: Map<String, Pair<String, String>> = emptyMap())
 
-    // A FILE THIS BUILD DID NOT WRITE DECODES TO NULL AND NEVER THROWS, which is what the old
-    // decoder did and what its caller relies on: the scan then starts from nothing, as before.
+    // A text this build did not write decodes to null, and the caller reads null as no memory and starts a fresh scan. CODE_NOTES, SCANMEMORY SLICE UX.
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     // The version is at the root, in its own Wire type, and "v" has no default. CODE_NOTES, SCANMEMORY SLICE UU and UT.
