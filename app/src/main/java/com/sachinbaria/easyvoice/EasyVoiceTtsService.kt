@@ -604,10 +604,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile var restoreWanted: Boolean = false
         @Volatile var needRetryUsed: Boolean = false
         @Volatile var notInstalled: Boolean = false
-        //   failedBuilds  how many clients have been built and then found unable to answer since this engine last
-        //                 SPOKE (onStart). At FAILED_BUILDS_MAX the engine is marked `wedged` and the language is
-        //                 spoken on another engine instead, which is TalkBack's own answer (MAX_TTS_FAILURES, then
-        //                 move the failed engine to the back of the list). Counted from events, never from a clock.
+        //   failedBuilds  how many clients were built and then found unable to answer since this engine last SPOKE (onStart); at FAILED_BUILDS_MAX the engine is `wedged` and the language moves to another engine, which is TalkBack's own answer. Counted from events, never from a clock. CODE_NOTES, SERVICE SLICE M.
         @Volatile var releaseWanted: Boolean = false
         @Volatile var failedBuilds: Int = 0
         // `wedged` describes a cold engine; it refuses nothing. CODE_NOTES, SERVICE SLICE IA.
