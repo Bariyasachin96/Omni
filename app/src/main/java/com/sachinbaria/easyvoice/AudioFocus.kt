@@ -203,8 +203,7 @@ class AudioFocus(
     private class Modern(val request: AudioFocusRequest)
 }
 
-// How far a sample goes down while another app's prompt is heard over it: it
-// stays audible, which is what a ducking request asks for.
+// How far a sample goes down under another app's prompt: it stays audible, which is what a ducking request asks for. CODE_NOTES, "the focus this app takes".
 private const val DUCKED = 0.2f
 
 // The attributes of the speech this app makes itself: the same pair the service builds, so a Test sentence is routed like the reader's own speech. CODE_NOTES, "the focus this app takes".
