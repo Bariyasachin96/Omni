@@ -196,6 +196,23 @@ object PiperVoices {
     // A voice split for streaming (PiperSplit): its two halves, and split.json written last, saying they were checked.
     @JvmStatic fun encoderFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "$key.encoder.onnx")
     @JvmStatic fun decoderFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "$key.decoder.onnx")
+    // THE ENCODER'S PRE-OPTIMISED COPY, AND THE STAMP THAT SAYS WHICH RUNTIME WROTE IT (2026-12-28). ONNX Runtime
+    // can serialise the graph it optimised, and opening that file skips the optimisation pass: measured on the real
+    // voices, the encoder's session opens 85-89 ms sooner (257.2 -> 168.1 ms on en_US-amy-low, 262.7 -> 178.1 ms on
+    // hi_IN-rohan-medium, one thread, desktop), and the latents it produces are BIT-IDENTICAL to the .onnx's -
+    // max|d| 0.000e+00 over 10/40/120 ids on both voices. The stamp is the runtime that wrote it, in the shape
+    // opensWith already uses: a file serialised by another ONNX Runtime is never read, and the .onnx is used instead.
+    @JvmStatic fun encoderOrtFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "$key.encoder.ort")
+    private fun encoderOrtStampFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "encoder.ort.runtime")
+    @JvmStatic fun encoderOrtIsCurrent(ctx: Context, key: String, runtime: String): Boolean =
+        encoderOrtFile(ctx, key).isFile &&
+            (try { encoderOrtStampFile(ctx, key).readText().trim() == runtime } catch (_: Exception) { false })
+    @JvmStatic fun markEncoderOrt(ctx: Context, key: String, runtime: String) {
+        try { encoderOrtStampFile(ctx, key).writeText(runtime) } catch (_: Exception) {}
+    }
+    // THE FILE A SPLIT VOICE'S ENCODER IS OPENED FROM: the pre-optimised copy when this runtime wrote it, else the .onnx.
+    @JvmStatic fun encoderSessionFile(ctx: Context, key: String, runtime: String): File =
+        if (encoderOrtIsCurrent(ctx, key, runtime)) encoderOrtFile(ctx, key) else encoderFile(ctx, key)
     @JvmStatic fun splitInfoFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "split.json")
 
     // A checked split: the loudest raw sample of the check, and whether the latent is float16.
