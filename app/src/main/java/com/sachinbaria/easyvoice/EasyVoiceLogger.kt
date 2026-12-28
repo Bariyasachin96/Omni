@@ -146,9 +146,7 @@ object EasyVoiceLogger {
         if (file.exists() && file.length() > 0L) parts.add(file)
         return if (parts.isEmpty()) null else parts
     }
-    // THE WHOLE LOG, OLDEST FIRST (2026-11-21): the file rotates at 2 MB into .1, .2 and .3, and Share sent only the
-    // current one, so once it had rotated the part that held the problem stayed behind. Now they are joined into one
-    // file beside them (the folder FileProvider serves); with nothing rotated it is the current file itself.
+    // THE WHOLE LOG, OLDEST FIRST (2026-11-21): the file rotates at 2 MB, and Share used to send only the current one, so the part holding the problem stayed behind. They are joined into one file beside them. CODE_NOTES, LOGGER SLICE.
     @Synchronized fun shareFileOrNull(): File? {
         val parts = partsOldestFirst() ?: return null
         val file = logFile ?: return null
