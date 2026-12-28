@@ -3,6 +3,9 @@ package com.sachinbaria.easyvoice
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 // ==========================================================================
 //  THE PIPER JSON, READ BY A LIBRARY (2026-12-28).
@@ -121,10 +124,98 @@ internal data class PiperSplitJson(
     val float16: Boolean = false,
 )
 
+// --------------------------------------------------------------------------
+//  WHAT org.json ANSWERED AND THE LIBRARY DOES NOT (2026-12-28).
+//
+//  optInt, optDouble, optLong and optString answered with their default when the
+//  value was there but of the wrong type. A voice config that wrote
+//  "num_speakers": "1", "hop_length": "512" or "noise_scale": "0.667" was spoken
+//  before this patch; a library throws on the same input, the callers catch it,
+//  and the voice would simply not be there - the failure that reads to a user as
+//  "this voice stopped working".
+//
+//  So the coercion comes back, and ONLY for the fields org.json coerced: the
+//  optional scalars, and the two string fields a number could land in. What was
+//  strict stays strict - audio.sample_rate, language.code, files and the id map
+//  were getInt, getString, getJSONObject and array.getInt, which threw, and a
+//  config missing them still fails that voice instead of being spoken wrong.
+//
+//  The catalogue asset and the marker are ours and were checked entry by entry
+//  (228 entries, no type that needs this), but a marker written by an older build
+//  or by a future one is not ours to assume about, so the same answer applies.
+// --------------------------------------------------------------------------
+
+/** A quoted number where a number belongs: "3" becomes 3, 3 stays 3, anything else is left alone. */
+private fun JsonElement?.coercedNumber(): JsonElement? {
+    val p = this as? JsonPrimitive ?: return this
+    if (!p.isString) return p
+    val t = p.content.trim()
+    return when {
+        t.toLongOrNull() != null -> JsonPrimitive(t.toLong())
+        t.toDoubleOrNull() != null -> JsonPrimitive(t.toDouble())
+        else -> p
+    }
+}
+
+/** A number where a string belongs: optString answered with the value's own text, and so does this. */
+private fun JsonElement?.coercedString(): JsonElement? {
+    val p = this as? JsonPrimitive ?: return this
+    return if (p.isString) p else JsonPrimitive(p.content)
+}
+
+private fun JsonObject.coerceAll(keys: List<String>, f: (JsonElement?) -> JsonElement?): JsonObject {
+    val m = toMutableMap()
+    for (k in keys) m[k]?.let { m[k] = f(it) ?: it }
+    return JsonObject(m)
+}
+
+private fun JsonObject.coerceChild(name: String, keys: List<String>, f: (JsonElement?) -> JsonElement?): JsonObject {
+    val child = this[name] as? JsonObject ?: return this
+    val m = toMutableMap()
+    m[name] = child.coerceAll(keys, f)
+    return JsonObject(m)
+}
+
+private fun normaliseConfig(root: JsonElement): JsonElement {
+    val o = root as? JsonObject ?: return root
+    return o
+        .coerceAll(listOf("num_speakers", "hop_length", "default_speaker_id"), { it.coercedNumber() })
+        .coerceAll(listOf("phoneme_type"), { it.coercedString() })
+        .coerceChild("espeak", listOf("voice"), { it.coercedString() })
+        .coerceChild("inference", listOf("noise_scale", "length_scale", "noise_w"), { it.coercedNumber() })
+}
+
+private fun normaliseEntry(root: JsonElement): JsonElement {
+    val o = root as? JsonObject ?: return root
+    val files = o["files"] as? JsonObject
+    var out = o
+        .coerceAll(listOf("num_speakers"), { it.coercedNumber() })
+        .coerceAll(listOf("name", "quality", EASYVOICE_BASE_KEY, EASYVOICE_PREVIEW_KEY), { it.coercedString() })
+        .coerceChild(
+            "language",
+            listOf("code", "family", "name_english", "name_native", "country_english"),
+            { it.coercedString() },
+        )
+    if (files != null) {
+        val m = out.toMutableMap()
+        m["files"] = JsonObject(files.mapValues { (_, v) ->
+            (v as? JsonObject)?.coerceAll(listOf("size_bytes"), { it.coercedNumber() }) ?: v
+        })
+        out = JsonObject(m)
+    }
+    return out
+}
+
 /** A voice's config, decoded. Throws what the library throws, which every caller already catches as an Exception. */
 internal fun piperConfig(text: String): PiperConfigJson =
-    piperJson.decodeFromString(PiperConfigJson.serializer(), text)
+    piperJson.decodeFromJsonElement(
+        PiperConfigJson.serializer(),
+        normaliseConfig(piperJson.parseToJsonElement(text)),
+    )
 
 /** One catalogue entry or installed marker, decoded. */
 internal fun piperEntry(text: String): PiperCatalogueEntry =
-    piperJson.decodeFromString(PiperCatalogueEntry.serializer(), text)
+    piperJson.decodeFromJsonElement(
+        PiperCatalogueEntry.serializer(),
+        normaliseEntry(piperJson.parseToJsonElement(text)),
+    )
