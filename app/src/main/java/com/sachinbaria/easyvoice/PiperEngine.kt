@@ -800,12 +800,7 @@ object PiperEngine {
             }
             return null
         } catch (ex: SetupReason) {
-            // NOTHING HALF-INSTALLED, AND NOTHING OF ANYONE ELSE'S (2026-12-24). This attempt's sources go
-            // and no marker is written, so the next try starts from the first byte; the language file, when
-            // it did arrive, is a file the catalogue vouches for and is kept. What used to go with them was
-            // the WHOLE dictsource directory - every other language's sources, fetched for languages that
-            // had nothing to do with this failure. One language's failed fetch could leave another language
-            // unable to compile, a multi-language outage out of a single error.
+            // NOTHING HALF-INSTALLED, AND NOTHING OF ANYONE ELSE'S: this attempt's sources go and no marker is written, so the next try starts from the first byte; the language file, when it did arrive, is kept. What used to go with them was the WHOLE dictsource directory - every other language's sources, fetched for languages that had nothing to do with this failure. CODE_NOTES, PIPERENGINE SLICE ADL.
             deleteOwnSources(dir, one)
             return ex.setup()
         } catch (ex: Exception) {

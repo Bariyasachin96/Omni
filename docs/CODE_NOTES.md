@@ -12512,3 +12512,13 @@ behaviour - its own language and English, and what an unknown name does.
   ("espeak": {"voice": "en-us"}), and every voice the app lists names one eSpeak knows.
 - A NAME IT DOES NOT KNOW FALLS BACK TO ENGLISH RATHER THAN FAILING THE DOWNLOAD: eSpeak itself falls back to its default voice for
   a name it cannot resolve, so that is what the voice did before this change, and it still speaks.
+
+PIPERENGINE SLICE ADL (2026-12-29): PiperEngine.kt, the record over what a failed attempt removes. 1 comment block, 6 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - the scope of the clean-up, and the outage the wider one caused.
+
+- NOTHING HALF-INSTALLED, AND NOTHING OF ANYONE ELSE'S (2026-12-24). This attempt's sources go and no marker is written, so the
+  next try starts from the first byte; the language file, when it did arrive, is a file the catalogue vouches for and is kept.
+- What used to go with them was the WHOLE dictsource directory - every other language's sources, fetched for languages that had
+  nothing to do with this failure. One language's failed fetch could leave another language unable to compile, a multi-language
+  outage out of a single error.
