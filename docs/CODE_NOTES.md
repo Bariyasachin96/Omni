@@ -2106,6 +2106,24 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CF (2026-12-28): EasyVoiceTtsService.kt, the record above endSynthesis's finishCallback call. 1 comment
+block, 22 comment lines out, 3 in, no code line touched: stripped of comments the file is identical to the tip. NOTHING
+MOVED - this is a delete-with-pointer, and the block itself said where it belonged: its own last line pointed at
+finishCallback's comment, and CODE_NOTES already carries both halves it argued.
+- The mark and the wake being one step (2026-12-27, t0's race) is in CODE_NOTES, "TWO NOTIONS OF 'THE UTTERANCE ENDED'
+  LIVE IN THIS PAIR OF FUNCTIONS": which utterance the engine itself ended is held as that utterance's own callback,
+  because the tail of onSynthesizeText answers -3 when nothing spoke and is woken by endSynthesis's notify, so without
+  the mark it can answer a sentence that played (run#72: 2 of 5 clients told -3 after 60,960 frames were delivered), and
+  the identity is the callback instance compared with !==.
+- The client being answered before the synthesis thread is released (2026-12-27, piper #82) is the section of that name:
+  SynthesisToFileOutputStreamSpeechItem closes the FileOutputStream as playImpl's last statement, FileSynthesisCallback's
+  closeFile only drops its own reference, so done() on a closed channel throws ClosedChannelException, the framework logs
+  "Failed to write to output file descriptor" and returns ERROR without dispatchOnSuccess, and the client waits for an
+  onDone that never comes while our log says done-audio-carried. The order the old notify warned about is recorded there
+  too: that boundary moved into finishCallback at #118, so it is still written before the release.
+- The line kept at the site is the short version CODE_NOTES' own trap entry says belongs there: an utterance that
+  produced no audio ends as an error, not a done().
+
 SERVICE SLICE CE (2026-12-28): EasyVoiceTtsService.kt, the undo of the force-accessibility switch in buildParams. 1
 comment block, 23 comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip.
 One behaviour - what happens when the force switch is turned back OFF.

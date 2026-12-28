@@ -517,28 +517,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "deferred teardown: " + ex.toString()) }
         }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "endSynthesis #" + n }
-        // THE MARK AND THE WAKE ARE ONE STEP (2026-12-27, t0's race). Two paths can answer one client: this one, and
-        // the tail of onSynthesizeText, which this notify releases and which answers -3 when nothing spoke. Run#72
-        // measured the result on five fresh starts of one tree: 2 of 5 clients were told -3 and never told the
-        // utterance finished, 3 of 5 were answered here. So this line now says which utterance the engine ended, and
-        // the tail reads it - the mark goes in the SAME synchronized block as the wake, so there is no window between
-        // them.
-        // THE CLIENT IS ANSWERED BEFORE THE SYNTHESIS THREAD IS RELEASED (2026-12-27, piper #82). The notify came
-        // first, and for a FILE client that is a race the app cannot win: the synthesis thread returns from
-        // onSynthesizeText, and AOSP's SynthesisToFileOutputStreamSpeechItem closes its FileOutputStream as the last
-        // statement of playImpl - while FileSynthesisCallback.closeFile only drops its own reference, so the channel
-        // this call is about to write a WAV header into is closed underneath it. done() then throws
-        // ClosedChannelException at position(0), the framework logs "Failed to write to output file descriptor" and
-        // returns ERROR without dispatchOnSuccess, and the client waits for an onDone that never comes while this
-        // app's own log says "done-audio-carried". Answer first, release second: the synthesis thread cannot return
-        // while this call is still running, so the framework cannot close the stream before done() has written it.
-        // THE ORDER THE COMMENT BELOW THE OLD NOTIFY WARNED ABOUT is not this one: that was about a boundary that
-        // moved when a client was answered, and the boundary moved INTO finishCallback on 2026-12-27 (port wiring
-        // #118), so it is still written before the release, a few microseconds earlier than before. CODE_NOTES,
-        // "the callback is answered before the synthesis thread is released".
-        // finishCallback, not a bare done(): an utterance that ends here without having
-        // started the callback produced no audio, and the client has to be told that
-        // rather than handed a done() it cannot use (see finishCallback's comment).
+        // finishCallback, not a bare done(): an utterance that ends here without having started the callback produced no
+        // audio, and the client has to be told that rather than handed a done() it cannot use. The mark and the wake, and
+        // the order of answer and release: CODE_NOTES, "the callback is answered before the synthesis thread is released".
         finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS, spoken = true)
         synchronized(syncLock) { endedByEngine = callback; isStopped = true; syncLock.notifyAll() }
     }
