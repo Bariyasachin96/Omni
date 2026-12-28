@@ -40,10 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 // A TAB IN MainActivity's PAGER: the Scaffold and the Add language button live in MainScreen, which owns the only one. CODE_NOTES, CONFIGURATION SCREEN SLICE.
-// THE PER-APP SCREENS USE THIS SAME LIST (owner, 2026-11-10: "jaise abhi karte hain vaise hi"): the Per-app voice
-// tab lists the chosen apps with it, and an app's own screen its languages. Every parameter after onDisable is
-// theirs - statuses (the second line of each row), topContent (controls above the list, in a capped scrollable
-// block), listHeader - and each default is exactly what this tab has always shown.
+// THE PER-APP SCREENS USE THIS SAME LIST (owner, 2026-11-10): the Per-app voice tab lists the chosen apps with it, and an app's own screen its languages. CODE_NOTES, CONFIGURATION SCREEN SLICE.
 @Composable
 fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage: (Int) -> Unit, onDeleteConfiguration: (Int) -> Unit, onDisable: (Int) -> Unit,
                         header: String? = null, intro: String? = null, empty: String? = null,
