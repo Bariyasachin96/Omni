@@ -2132,10 +2132,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (initializingIndex == walkList.size) {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "All tts engines have been initialized. (2)" }
             startupScan()
-            // THE WALK'S END REPORTS THE REASON, NOT THE MOMENT (2026-12-23). After an
-            // update the pending why is "Easy Voice was updated", so the INFO line a field
-            // log carries names the update. Cleared as it is used: this walk's end has no
-            // business reporting a start that belongs to an earlier one.
+            // THE WALK'S END REPORTS THE REASON, NOT THE MOMENT (2026-12-23): after an update the pending why names the
+            // update in the field log's INFO line, and it is cleared as it is used. CODE_NOTES, SERVICE SLICE BL.
             val recallWhy = pendingRecallWhy ?: "its engines are ready"
             pendingRecallWhy = null
             recallScreenReader(this, recallWhy)
