@@ -3327,6 +3327,12 @@ engine, its listener, its timeout and its client.
 - NO LATENCY IS ADDED: the 30 s and 180 s timeouts are AutoTTS's own and untouched; this only stops abandoned work from
   continuing.
 
+SERVICE SLICE MY (2026-12-28): EngineFinder.kt, the record over liveClient. 1 comment block, 4 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - which client the waits read.
+
+- The client this attempt is reading: cell[0] when the walk bound one itself, or the service's ready client when one was lent
+  (2026-10-01). The waits in applyRead read the SAME client again, so they need whichever it was (J-22).
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

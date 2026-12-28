@@ -959,10 +959,7 @@ object EngineFinder {
             walkingPkg = pkg
             scanPending.remove(pkg)
             val cell = arrayOfNulls<TextToSpeech>(1)
-            // The client this attempt is reading: cell[0] when the walk bound one
-            // itself, or the service's ready client when one was lent (2026-10-01).
-            // The waits in applyRead read the SAME client again, so they need
-            // whichever it was (J-22).
+            // The client this attempt is reading: its own, or the service's lent one. CODE_NOTES, SERVICE SLICE MY.
             var liveClient: TextToSpeech? = null
             var readStarted = false
             var handled = false
