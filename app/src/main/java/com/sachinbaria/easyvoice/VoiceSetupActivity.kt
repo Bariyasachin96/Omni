@@ -57,8 +57,7 @@ class VoiceSetupActivity : EvActivity() {
     private var pendingTest: Job? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // This screen persists in onPause, so it must not run with unloaded statics: Android can restore it alone into a
-        // fresh process (LangStore.ensureLoaded).
+        // This screen persists in onPause, so it never runs with unloaded statics. CODE_NOTES, VOICESETUP SLICE RR.
         LangStore.ensureLoaded(this)
         // Only rows this screen loaded are written; memory left by an earlier visit is dropped before the first frame (owner, 2026-11-20). CODE_NOTES, VOICESETUP SLICE RJ.
         LangStore.currentVoiceRows = emptyList()
@@ -66,8 +65,7 @@ class VoiceSetupActivity : EvActivity() {
         // The Test speaks with the reader's own attributes, so it is heard where the reader is (2026-12-22). CODE_NOTES, VOICESETUP SLICE RK.
         try { testTts?.setAudioAttributes(AppSpeech.accessibility) }
         catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "test client attributes: " + ex.toString()) }
-        // WHEN THE SENTENCE IS OVER THE AUDIO GOES BACK, on every ending - done, error, or this screen leaving - because a
-        // request that outlives its sound keeps the next app's music ducked.
+        // The audio goes back on every ending, or a finished request keeps the next app's music ducked. CODE_NOTES, VOICESETUP SLICE RS.
         try {
             testTts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) { sentence.started() }
@@ -88,8 +86,7 @@ class VoiceSetupActivity : EvActivity() {
                 else try { result.data?.getStringExtra(android.speech.tts.TextToSpeech.Engine.EXTRA_SAMPLE_TEXT) } catch (_: Throwable) { null }
             val text = offered?.takeIf { locale == null || EngineSample.fitsLanguage(it, locale) }
             if (offered != null && text == null) EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Sample from " + key + " is not in " + locale + "'s script -- using the built-in one" }
-            // "" is written on EVERY answered launch, including a null one, so a declining engine is asked once and never again.
-            // Only a launch that never happened leaves the key absent.
+            // "" is written on every answered launch, so a declining engine is asked once. CODE_NOTES, VOICESETUP SLICE RT.
             if (key != null) EngineSample.put(key, text ?: "")
             try { retry?.invoke() } catch (_: Throwable) { }
         }
@@ -101,14 +98,12 @@ class VoiceSetupActivity : EvActivity() {
             total = EasyVoiceTtsService.perAppSetups[forApp]?.langs?.size ?: 0
         } else {
             val modeInt = modeIntOf(LangStore.readingMode())
-            // Rebuilds LangStore.languages, which is what lang_index indexes, and its size is the list Configuration shows - the
-            // same list to walk.
+            // The list rebuilt here is the one Configuration shows and the same list to walk. CODE_NOTES, VOICESETUP SLICE RU.
             total = voiceLanguageLabels(this, modeInt).size
         }
         // The language on screen survives recreation, only from a saved state, clamped to the rebuilt list. CODE_NOTES, VOICESETUP SLICE RL.
         savedInstanceState?.getInt(SAVED_LANG_INDEX)?.let { if (it in 0 until total) langIndex = it }
-        // applyTitle() is deliberately NOT called here: on entry the window already announces the manifest title, and setting
-        // a second one during startup meant the screen introduced itself twice.
+        // applyTitle() is deliberately not called on entry: the window already announces the manifest title. CODE_NOTES, VOICESETUP SLICE RV.
         setContent {
             EasyVoiceTheme {
                 val testScope = rememberCoroutineScope()
@@ -200,16 +195,14 @@ class VoiceSetupActivity : EvActivity() {
         val entry = LangStore.voiceEntryAt(modeIntOf(LangStore.readingMode()), langIndex)
         if (entry != null) setTitle(entry.displayName + " (" + entry.iso3 + ")")
     }
-    // What this screen changed, to the file: the main setup, or the app's voice for the language on screen (its sliders
-    // are saved here).
+    // Saved here: the main setup, or the app's voice for the language on screen. CODE_NOTES, VOICESETUP SLICE RW.
     private fun persistCurrent() {
         val forApp = appPkg
         if (forApp == null) { LangStore.persistVoiceSetup(this); return }
         val iso3 = EasyVoiceTtsService.perAppSetups[forApp]?.langs?.getOrNull(langIndex)?.iso3 ?: return
         LangStore.persistAppLangVoice(this, forApp, iso3)
     }
-    // THE TEST IS ABOUT TO BE SAID: the audio is asked for FIRST, so the sentence is the newest request and whatever is
-    // playing ducks for it instead of being talked over.
+    // The audio is asked for first, so the Test is the newest request and the rest ducks. CODE_NOTES, VOICESETUP SLICE RX.
     private fun testSpoken(text: String) {
         sentence.spoken(text)
         testFocus.request()
@@ -218,8 +211,7 @@ class VoiceSetupActivity : EvActivity() {
         super.onResume()
         inFront = true
     }
-    // Leaving the screen ends the Test and gives the audio back: a sentence of this screen's is never said into another
-    // screen, and a request that outlives its sound keeps the next app's music ducked.
+    // Leaving ends the Test and gives the audio back; this screen's sentence is never said into another. CODE_NOTES, VOICESETUP SLICE RY.
     override fun onStop() {
         sentence.ended()
         testFocus.abandon()

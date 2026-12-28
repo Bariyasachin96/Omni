@@ -10880,3 +10880,59 @@ announced.
 - setTitle fires a window-state-changed event, which is what announces the language you just moved to.
 - ONLY FROM Previous/Next, never on entry: there the window is not changing, so this is the whole announcement, and on entry the
   window's own title is already spoken.
+
+VOICESETUP SLICE RR (2026-12-28): VoiceSetupActivity.kt, the record over persisting in onPause. 1 comment block, 2 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - this screen does
+not run with unloaded statics.
+
+- This screen persists in onPause, so it must not run with unloaded statics: Android can restore it alone into a fresh process
+  (LangStore.ensureLoaded).
+
+VOICESETUP SLICE RS (2026-12-28): VoiceSetupActivity.kt, the record over giving the audio back. 1 comment block, 2 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - the audio goes back
+on every ending.
+
+- WHEN THE SENTENCE IS OVER THE AUDIO GOES BACK, on every ending - done, error, or this screen leaving - because a request that
+  outlives its sound keeps the next app's music ducked.
+
+VOICESETUP SLICE RT (2026-12-28): VoiceSetupActivity.kt, the record over the cached empty sample. 1 comment block, 2 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - "" is written on
+every answered launch.
+
+- "" is written on EVERY answered launch, including a null one, so a declining engine is asked once and never again.
+- Only a launch that never happened leaves the key absent.
+
+VOICESETUP SLICE RU (2026-12-28): VoiceSetupActivity.kt, the record over rebuilding the language list. 1 comment block, 2
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - the list
+rebuilt here is the one both this screen and Configuration walk.
+
+- Rebuilds LangStore.languages, which is what lang_index indexes, and its size is the list Configuration shows - the same list
+  to walk.
+
+VOICESETUP SLICE RV (2026-12-28): VoiceSetupActivity.kt, the record over not calling applyTitle on entry. 1 comment block, 2
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - the title
+is not set twice at startup.
+
+- applyTitle() is deliberately NOT called here: on entry the window already announces the manifest title, and setting a second
+  one during startup meant the screen introduced itself twice.
+
+VOICESETUP SLICE RW (2026-12-28): VoiceSetupActivity.kt, the record over what this screen saves. 1 comment block, 2 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - which setup the
+file gets.
+
+- What this screen changed, to the file: the main setup, or the app's voice for the language on screen (its sliders are saved
+  here).
+
+VOICESETUP SLICE RX (2026-12-28): VoiceSetupActivity.kt, the record over asking for the audio first. 1 comment block, 2 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - the audio is asked
+for before the Test is said.
+
+- THE TEST IS ABOUT TO BE SAID: the audio is asked for FIRST, so the sentence is the newest request and whatever is playing
+  ducks for it instead of being talked over.
+
+VOICESETUP SLICE RY (2026-12-28): VoiceSetupActivity.kt, the record over leaving the screen. 1 comment block, 2 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - leaving ends the Test and
+gives the audio back.
+
+- Leaving the screen ends the Test and gives the audio back: a sentence of this screen's is never said into another screen, and
+  a request that outlives its sound keeps the next app's music ducked.
