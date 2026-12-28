@@ -11985,3 +11985,10 @@ removed line was a comment. One behaviour - the error reported, and when it goes
 - THE SOUND WENT SOMEWHERE THIS CLIENT DID NOT ASK FOR, so its file will carry no audio: ERROR_OUTPUT is the platform's own "a
   failure related to the output". The answer goes out BEFORE the flags release the tail, which then finds a finished callback and
   no-ops - so the error is reported once, and not by the tail.
+
+SERVICE SLICE ABI (2026-12-29): EasyVoiceTtsService.kt, the record over the two listeners the client carries while a chunk
+is queued ahead. 1 comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged,
+and every removed line was a comment. One behaviour - which listener hears which callback.
+
+- UNTIL THE CHUNK IN FRONT IS DONE THE CLIENT CARRIES BOTH LISTENERS: the queued chunk's id goes to its own, and everything else
+  goes to the one that was there - exactly what that one received before the routing listener was installed.

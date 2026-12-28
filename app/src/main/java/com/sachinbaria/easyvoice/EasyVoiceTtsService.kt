@@ -3819,9 +3819,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val queued = AheadChunk(pair, wrapper, effectiveLang, savedCounter, savedLang, savedResult, savedApp)
             val listener = makeListener(wrapper, expectedId, queued, effectiveLang, nextApp)
             queued.listener = listener
-            // Until the chunk in front is done the client carries both listeners:
-            // the queued chunk's id goes to its own, everything else to the one
-            // that was there -- exactly what that one received before.
+    // Until the chunk in front is done the client carries BOTH listeners: the queued chunk's id goes to its own, everything else to the one that was there - exactly what that one received before. CODE_NOTES, SERVICE SLICE ABI.
             tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 fun route(id: String?): UtteranceProgressListener = if (id == expectedId) listener else current
                 override fun onStart(id: String) { route(id).onStart(id) }
