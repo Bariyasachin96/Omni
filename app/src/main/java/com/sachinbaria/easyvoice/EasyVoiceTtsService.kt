@@ -2911,9 +2911,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Speak: " + EasyVoiceLogger.shape(trimmedText) + " id: " + utteranceId }
         var requestedLang = request?.language ?: ""
         val bypassPrefix = trimmedText.length >= 11 && trimmedText.substring(0, 11) == "[EasyVoice:"
-        // PER-APP VOICE (owner, 2026-11-10): the app in front, and the languages set up for it there, resolved once per
-        // utterance. The switch off (the default), no Usage Access, the Test button's own text, or an app with nothing
-        // set up leave it null, and then nothing below differs from the path without the feature - no query runs either.
+    // PER-APP VOICE (owner, 2026-11-10): the app in front and the languages set up for it there, resolved once per utterance; the switch off, no Usage Access, the Test button's own text, or an app with nothing set up leave it null, and then nothing below differs from the path without the feature - no query runs either. CODE_NOTES, SERVICE SLICE ABZ.
         val appSetup: LangStore.AppSetup? =
             if (!bypassPrefix && perAppVoiceFlag && perAppSetups.isNotEmpty() && hasUsageAccess(this))
                 foregroundAppPackage(this)?.let { perAppSetups[it] }?.takeIf { it.langs.isNotEmpty() }

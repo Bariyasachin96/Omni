@@ -12095,3 +12095,11 @@ One behaviour - which language the chunk is spoken as.
 - THE LANGUAGE A CHUNK IS SPOKEN IN (J-29, 2026-12-23): dual mode reads by TYPE CODE, and every other mode takes the chunk's own
   language. The same choice is written out at three places - the queue-ahead's handover and the two speakChunk paths - so a change
   here has to be made in all three.
+
+SERVICE SLICE ABZ (2026-12-29): EasyVoiceTtsService.kt, the record over when the per-app voice resolves to null. 1 comment
+block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - the four cases that leave it null, and what that costs.
+
+- PER-APP VOICE (owner, 2026-11-10): the app in front and the languages set up for it there, resolved once per utterance. THE
+  SWITCH OFF (the default), NO USAGE ACCESS, THE TEST BUTTON'S OWN TEXT, or an app with nothing set up LEAVE IT NULL, and then
+  nothing below differs from the path without the feature - no query runs either.
