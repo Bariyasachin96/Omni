@@ -62,8 +62,24 @@ when this runtime wrote one, `splitVoice` making it where the halves are made, a
 background for a voice that was split before this existed. The `.onnx` is KEPT as the fallback, so the only states are
 "no copy" and "a copy this runtime has already opened"; a runtime bump makes the copy invisible rather than unreadable.
 
-**Why it is waiting.** It changes which file a voice speaks from, on the path where a mistake is a silent screen
-reader, and no device or emulator run has exercised it. The gates that did run on the branch, each unpiped with its
+**THE A/B RAN (2026-12-28, tts-latency.yml, API 34 x86_64 emulator, both refs): cold load 632.9 -> 444.1 ms, 188.8 ms
+and about 30%, and all 31 rows spoke in both runs.** The warm medians moved 2.5-12.4 ms, inside that emulator's own
+noise. So the file path works on a device and the cold load moves by what it promised. What did NOT land is the disk.
+
+**THE COPY IS BUDGETED TO ONE VOICE.** ONNX Runtime's own format costs **57.1 MB for a 28.6 MB fp16 encoder** - it
+writes the weights as float32, at ALL_OPT and at EXTENDED alike (measured: 56.5-57.1 MB either way, and the latents of
+an EXTENDED copy are still bit-identical to ALL's), so the size is not a level's doing and cannot be compressed away.
+Ten voices would have gone from 286 MB to 857 MB, which was refused. So exactly one voice holds a copy: the voice
+spoken most recently, replaced only when another voice is spoken in a process where the current owner was NOT spoken
+(which is what stops a mixed-language reader rewriting 57 MB at every language change). **The bound is 57.1 MB for one
+voice and 57.1 MB for ten**, and the voice that pays the cold load is the one he was last reading with, which is the
+one a process start meets. The copy is made after a voice's FIRST utterance (not at download or split time: a voice
+that is never used must not evict the copy of the voice that is), so the first utterance after an install pays what it
+always did and the next one, and the next process start, do not.
+
+**Why it is still not landed.** It changes which file a voice speaks from, on the path where a mistake is a silent
+screen reader, and the run above proved the unbudgeted version; the budgeted one needs its own run (same dispatch,
+same pass condition: every row speaks, and the cold row's `load` falls for the voice that holds the copy). The gates that did run on the branch, each unpiped with its
 exit code read: `tools/verify/pipersplitload` exit 0 (HARNESS VERDICT: PASS, 9 checks - it lifts the two-thread load
 verbatim, so the block the copy is chosen in is compiled and its failure cases still hold), `tools/verify/streamsched`
 200 exit 0 (ALL PASS), `tools/check/invariants.sh` exit 0, and `tools/verify/piper`'s gen.py + kotlinc exit 0.

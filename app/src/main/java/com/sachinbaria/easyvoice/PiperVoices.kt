@@ -207,8 +207,23 @@ object PiperVoices {
     @JvmStatic fun encoderOrtIsCurrent(ctx: Context, key: String, runtime: String): Boolean =
         encoderOrtFile(ctx, key).isFile &&
             (try { encoderOrtStampFile(ctx, key).readText().trim() == runtime } catch (_: Exception) { false })
+    // The stamp goes with the copy: a copy whose stamp is gone is never read, so deleting the stamp retires it.
+    @JvmStatic fun forgetEncoderOrt(ctx: Context, key: String) {
+        try { encoderOrtStampFile(ctx, key).delete() } catch (_: Exception) {}
+    }
     @JvmStatic fun markEncoderOrt(ctx: Context, key: String, runtime: String) {
         try { encoderOrtStampFile(ctx, key).writeText(runtime) } catch (_: Exception) {}
+    }
+    // WHICH VOICE HOLDS THE ONE COPY (PiperEngine's budget): read from the disk, because the voice that owns it may
+    // not have been loaded in this process yet - and a process that speaks Hindi first must still know that the copy
+    // on the phone belongs to English, or it would evict a copy it never used.
+    @JvmStatic fun encoderOrtOwner(ctx: Context, runtime: String): String? {
+        val dirs = voicesDir(ctx).listFiles() ?: return null
+        for (dir in dirs) {
+            val key = dir.name
+            if (encoderOrtIsCurrent(ctx, key, runtime)) return key
+        }
+        return null
     }
     // THE FILE A SPLIT VOICE'S ENCODER IS OPENED FROM: the pre-optimised copy when this runtime wrote it, else the .onnx.
     @JvmStatic fun encoderSessionFile(ctx: Context, key: String, runtime: String): File =

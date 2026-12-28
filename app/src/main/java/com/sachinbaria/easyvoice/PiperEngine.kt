@@ -374,6 +374,7 @@ object PiperEngine {
             // THE ENCODER FROM ITS PRE-OPTIMISED COPY WHEN THIS RUNTIME WROTE ONE (writeEncoderOrt): same graph, same
             // sound (bit-identical latents), 85-89 ms less to open. A copy another runtime wrote, or none, is the .onnx.
             val encoderFile = PiperVoices.encoderSessionFile(ctx, key, runtimeId())
+            if (encoderFile == PiperVoices.encoderOrtFile(ctx, key)) ortOwner = key
             val decoderFile = PiperVoices.decoderFile(ctx, key)
             val enc = arrayOfNulls<OrtSession>(1)
             val dec = arrayOfNulls<OrtSession>(1)
@@ -432,6 +433,15 @@ object PiperEngine {
 
     // ----- the encoder's pre-optimised copy (ORT's own format) ----------------
 
+    // THE COPY IS BUDGETED TO ONE VOICE (2026-12-28). ONNX Runtime's own format costs 57.1 MB for a 28.6 MB fp16
+    // encoder -- it writes the weights as float32, at ALL and at EXTENDED alike, so the size is not a level's doing
+    // and cannot be compressed away -- and a phone that holds ten voices must not pay that ten times (286 MB -> 857
+    // MB is the trade that was refused). So exactly ONE voice has a copy, the voice spoken most recently, and it
+    // moves only when another voice is spoken in a process where the current owner was NOT -- which is what keeps a
+    // mixed-language reader from rewriting 57 MB every time the language changes under it.
+    private val spokenThisProcess: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet<String>())
+    @Volatile private var ortOwner: String? = null
+
     // ONE OFF PER VOICE, ON THE SPLIT THREAD: serialise the encoder's optimised graph, prove the file opens from
     // where it will live, and only then stamp it (PiperVoices.encoderOrtFile). A failure writes nothing, says why,
     // and leaves the voice on its .onnx -- so the only states are "no copy" and "a copy this runtime has opened".
@@ -441,6 +451,13 @@ object PiperEngine {
         val target = PiperVoices.encoderOrtFile(ctx, key)
         val part = File(target.absolutePath + ".part")
         if (!source.isFile) return false
+        // THE ONE-COPY BUDGET: another voice's copy goes only if that voice has not been spoken in this process.
+        val owner = ortOwner ?: PiperVoices.encoderOrtOwner(ctx, runtimeId())
+        if (owner != null && owner != key) {
+            if (spokenThisProcess.contains(owner)) return false
+            PiperVoices.encoderOrtFile(ctx, owner).delete()
+            PiperVoices.forgetEncoderOrt(ctx, owner)
+        }
         val started = android.os.SystemClock.uptimeMillis()
         return try {
             part.delete()
@@ -450,6 +467,7 @@ object PiperEngine {
             try { okio.FileSystem.SYSTEM.atomicMove(part.toOkioPath(), target.toOkioPath()) }
             catch (ex: IOException) { part.delete(); throw IOException("could not move the .ort into place", ex) }
             PiperVoices.markEncoderOrt(ctx, key, runtimeId())
+            ortOwner = key
             EasyVoiceLogger.info(EasyVoiceLogger.TAG,
                 "piper " + key + ": encoder .ort written in " + (android.os.SystemClock.uptimeMillis() - started) +
                     " ms, " + (target.length() / 1048576L) + " MB beside the " + (source.length() / 1048576L) + " MB .onnx")
@@ -527,9 +545,9 @@ object PiperEngine {
             if (worst > tolerance) throw IllegalStateException("split sound differs by " + worst)
             PiperVoices.writeSplitInfo(ctx, key, PiperVoices.SplitInfo(peak, result.float16))
             model.delete()
-            // THE COPY IS MADE WHERE THE HALVES ARE MADE, on this thread, before the voice is ever spoken: a voice
-            // that has just been split is the one every later cold load pays for.
-            writeEncoderOrt(ctx, key)
+            // A JUST-SPLIT VOICE GETS NO COPY YET (see the budget): it has not been spoken, and a download that is
+            // never used must not evict the copy of the voice that is. The copy is made after the first utterance
+            // (synthesize -> writeEncoderOrt), which is also the first cold load that could have used it.
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + key + " split for streaming in " + (android.os.SystemClock.uptimeMillis() - started) + " ms (largest difference " + worst + ")" }
             // A HELD VOICE STAYS HELD ACROSS ITS SPLIT (2026-12-23). Holding a voice that has
             // not been split yet holds the WHOLE model, and this step used to close it and
@@ -1915,11 +1933,7 @@ object PiperEngine {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper prepare " + key + ", eSpeak NG data: " + ex.toString())
             }
             try {
-                if (PiperVoices.splitInfo(ctx, key) != null) {
-                    // A voice split before the pre-optimised copy existed: make it once, in the background.
-                    if (!PiperVoices.encoderOrtIsCurrent(ctx, key, runtimeId())) splitThread.post { writeEncoderOrt(ctx, key) }
-                    return@post
-                }
+                if (PiperVoices.splitInfo(ctx, key) != null) return@post
                 if (!PiperVoices.modelFile(ctx, key).isFile) return@post
                 // A voice whose split failed reads whole and is not split again;
                 // whether ONNX Runtime can open it at all is asked on the split
@@ -1991,6 +2005,11 @@ object PiperEngine {
             // always assumed the engine keeps.
             if (voice.decoder != null && clock.slowest > 0.0) voice.secondsPerFrame = clock.slowest
             stage.frameMs = voice.secondsPerFrame * 1000.0
+            // THIS VOICE IS THE ONE THE COPY BELONGS TO, once it has actually spoken: the first utterance pays the
+            // cold load as it always did, and the copy is ready for the next one (and for the next process start,
+            // which is where a cold load is met).
+            spokenThisProcess.add(request.key)
+            if (!PiperVoices.encoderOrtIsCurrent(ctx, request.key, runtimeId())) splitThread.post { writeEncoderOrt(ctx, request.key) }
             endRequest(request)
         } catch (ex: InterruptedException) {
             // stopped while it ran
