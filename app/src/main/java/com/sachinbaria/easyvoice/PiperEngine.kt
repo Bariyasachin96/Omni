@@ -683,13 +683,7 @@ object PiperEngine {
         SOURCES_GONE,
     }
 
-    // A failure that already knows which site it came from, so fetchLanguage and compileLanguage
-    // can throw from anywhere inside and still answer with the right code.
-    // THE REASON, AND THE ONE NUMBER THAT SAYS WHY (2026-12-24). A code alone says which site refused; for the
-    // compiler it does not say what it refused with, and that number is the only thing in the failure that could
-    // tell a reader why. `label()` is what goes on the record: the code, and the detail after it when there is
-    // one - "COMPILE:8". The code stays the whole of the part before the colon, so anything that reads codes keeps
-    // working, and the number is what gets read while the code is the index.
+    // A failure that already knows which site it came from, so fetchLanguage and compileLanguage can throw from anywhere inside and still answer with the right code. THE REASON, AND THE ONE NUMBER THAT SAYS WHY: a code alone says which site refused, not what it refused with, so `label()` puts the code first and the detail after it, and anything that reads codes keeps working. CODE_NOTES, PIPERENGINE SLICE ADA.
     class Setup(val code: SetupFailure, val detail: String? = null) {
         fun label(): String = if (detail == null) code.name else code.name + ":" + detail
         override fun toString(): String = label()

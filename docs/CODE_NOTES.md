@@ -12402,3 +12402,14 @@ behaviour - three sounds that must agree before the whole model is replaced.
   chunks as it will be spoken. Only then is the whole model replaced by the two halves (its file deleted: the halves are the same
   weights again).
 - The whole model's loudest sample here is where the voice's level starts (STREAMED SOUND'S LEVEL).
+
+PIPERENGINE SLICE ADA (2026-12-29): PiperEngine.kt, the record over what a failure carries: its site, and the number behind it.
+1 comment block, 7 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line
+was a comment. One behaviour - the code, and the detail after it.
+
+- A failure that already knows which site it came from, so fetchLanguage and compileLanguage can throw from anywhere inside and
+  still answer with the right code.
+- THE REASON, AND THE ONE NUMBER THAT SAYS WHY (2026-12-24). A code alone says WHICH SITE refused; for the compiler it does not say
+  WHAT IT REFUSED WITH, and that number is the only thing in the failure that could tell a reader why. `label()` is what goes on
+  the record: the code, and the detail after it when there is one - "COMPILE:8". The code stays the whole of the part before the
+  colon, so anything that reads codes keeps working, and the number is what gets read while the code is the index.
