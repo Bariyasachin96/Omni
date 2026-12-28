@@ -1158,11 +1158,7 @@ object LangStore {
         if (languagesKnown) putLanguages(editor, snapshot())
         putMode(editor)
         putFlags(editor)
-        // QUEUED, NOT WAITED FOR (owner, 2026-11-20). Memory is the truth since the settings are read once per process;
-        // this is its copy on disk. Every leave of four screens and every Previous/Next on Voice setup used to stand
-        // the main thread still until the file was written (DataStore 1.3.0: 1.0-1.5 ms with nothing changed, ~2.4 ms
-        // with one value). A process killed within milliseconds of leaving a screen can lose that last change; the
-        // file itself is never torn (DataStore writes a temporary file and renames it).
+        // Queued, not waited for: memory is the truth, the file its copy. CODE_NOTES, LANGSTORE SLICE OS.
         writeLater(ctx) { it += editor }
         if (engines != null) publishEngines(engines)
         if (voices != null) publishVoices(voices)

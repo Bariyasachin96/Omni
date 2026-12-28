@@ -3785,6 +3785,16 @@ instead of seven.
 - The parts write disjoint keys in the same order into one editor, and the one read among them is of a key none of the parts
   before it writes (tools/verify/persist/run.sh).
 
+LANGSTORE SLICE OS (2026-12-28): LangStore.kt, the record over the queued write. 1 comment block, 5 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to the tip. One behaviour - the file is the copy, memory is
+the truth.
+
+- QUEUED, NOT WAITED FOR (owner, 2026-11-20). Memory is the truth since the settings are read once per process; this is its
+  copy on disk. Every leave of four screens and every Previous/Next on Voice setup used to stand the main thread still until
+  the file was written (DataStore 1.3.0: 1.0-1.5 ms with nothing changed, ~2.4 ms with one value).
+- A process killed within milliseconds of leaving a screen can lose that last change; the file itself is never torn (DataStore
+  writes a temporary file and renames it).
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
