@@ -2824,6 +2824,14 @@ another engine runs, and which dispatcher it runs on.
   and a parallelism at or above the scheduler's maximum returns the unlimited IO scheduler under the given name (read in
   kotlinx-coroutines 1.11.0, UnlimitedIoScheduler.limitedParallelism).
 
+SERVICE SLICE KZ (2026-12-28): EngineFinder.kt, the record over friendlyName. 1 comment block, 4 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - the name built from a package.
+
+- A name for an engine with no label of its own, from its package: each part capitalised, joined by spaces, a leading
+  com/org/net/io/ru/jp left out.
+- Kotlin's own joinToString and replaceFirstChar (2026-12-16; it was a StringBuilder loop of ours - the same names for
+  1,000,000 inputs).
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

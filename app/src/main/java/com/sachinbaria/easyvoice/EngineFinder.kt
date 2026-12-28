@@ -209,10 +209,7 @@ object EngineFinder {
         try { engineCalls.execute { try { client.shutdown() } catch (_: Exception) {} } }
         catch (_: Exception) { try { client.shutdown() } catch (_: Exception) {} }
     }
-    // A name for an engine with no label of its own, from its package: each part
-    // capitalised, joined by spaces, a leading com/org/net/io/ru/jp left out.
-    // Kotlin's own joinToString and replaceFirstChar (2026-12-16; was a
-    // StringBuilder loop of ours -- the same names for 1,000,000 inputs).
+    // A name from the package, Kotlin's own joinToString and replaceFirstChar (2026-12-16). CODE_NOTES, SERVICE SLICE KZ.
     fun friendlyName(pkg: String?): String {
         if (pkg.isNullOrEmpty()) return "Unknown"
         val parts = pkg.split(".")
