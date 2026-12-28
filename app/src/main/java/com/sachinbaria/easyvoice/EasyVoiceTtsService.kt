@@ -4872,11 +4872,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // open). Cleared as it is used; if no start follows, nothing is lost, because the
         // startup walk's own end recalls anyway.
         @Volatile private var recallOnNextStart: String? = null
-        // THE RECALL, WITHOUT A START OF ITS OWN (2026-12-24). It used to start the
-        // service with EXTRA_RECALL, and every screen's resume already starts it, so an
-        // app open sent two starts for one moment. Now: with the service up, the running
-        // instance recalls directly (no start at all); with none up, the reason is left
-        // for the start that follows, which is the visible-moment one every screen makes.
+        // No start of its own: the running instance recalls, or the visible moment does. CODE_NOTES, SERVICE SLICE CU.
         @JvmStatic fun recallWhenBound(ctx: android.content.Context, why: String) {
             try {
                 val app = ctx.applicationContext
