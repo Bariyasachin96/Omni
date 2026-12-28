@@ -3137,6 +3137,17 @@ first.
   merely could not READ - an engine mid-update is absent from the scan result and present in the other two, and dropping it
   is the defect the union was added for. So nothing is dropped and the order is the precedence: the newest result first.
 
+SERVICE SLICE MI (2026-12-28): EngineFinder.kt, the record over the two package-manager exceptions. 1 comment block, 6
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a
+refused query is not the answer "not installed".
+
+- "NOT INSTALLED" IS AN ANSWER; A REFUSED QUERY IS NOT (owner via main, 2026-12-23). NameNotFoundException is the package
+  manager SAYING there is no such app. Any other exception is the question not being asked, and it used to be read as "not
+  installed" - which at the empty-list floor below means "decline, and persist an empty engine list", so a package-manager
+  hiccup could write silence to disk.
+- The two are caught apart, and an unasked question answers TRUE: every caller either keeps an engine or drops one, and
+  keeping costs a stale row where dropping costs a silent phone.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
