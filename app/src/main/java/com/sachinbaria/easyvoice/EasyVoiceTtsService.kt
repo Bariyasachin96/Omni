@@ -3117,8 +3117,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (voice.parts.size < 2 || !usable(rawPkg)) continue
             val loc = voice.storedLocale ?: continue
             if (localeIso3(loc) != lang) continue
-            // A downloaded in-app voice of the language (Piper) is
-            // ready whenever it is on the phone.
+            // A downloaded in-app voice is ready whenever it is on the phone - no live client to ask (SLICE AX).
             if (InAppVoices.isInApp(rawPkg)) { load(rawPkg, loc)?.let { return it }; continue }
             if (live(rawPkg) == null) { tried.add(normPkg(rawPkg)); recoverEngineNotReady(rawPkg); continue }
             load(rawPkg, loc)?.let { return it }

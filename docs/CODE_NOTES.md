@@ -2120,6 +2120,15 @@ failureIsLasting decides, and why an in-app chunk is not evidence.
   that answer says "stay for now" is the package manager asked (engineGoneForGood, one binder call) - the one answer
   that can turn a stay into gone for good. The || short-circuits, so an engine the kind already condemns is never asked.
 
+SERVICE SLICE AX (2026-12-28): EasyVoiceTtsService.kt, an in-app voice in the backup search. 1 comment block, 2 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why step 1
+loads an in-app voice without asking whether it is live.
+
+- A DOWNLOADED IN-APP VOICE OF THE LANGUAGE (PIPER) IS READY WHENEVER IT IS ON THE PHONE. Every other engine has to be
+  live before step 1 of the backup search loads the language on it - live() checks the pool, the state, and that the
+  client is still bound to that package - because an engine app can be killed or re-bound between the scan and now. An
+  in-app voice is not an engine app: it has no client that can be live or not, so it is loaded directly.
+
 SERVICE SLICE AW (2026-12-28): EasyVoiceTtsService.kt, the backup search. 1 comment block, 18 comment lines out, 3 in,
 no code line touched: stripped of comments the file is identical to the tip. One behaviour - how findBackupEngine finds
 an engine for a language the current one could not speak.
