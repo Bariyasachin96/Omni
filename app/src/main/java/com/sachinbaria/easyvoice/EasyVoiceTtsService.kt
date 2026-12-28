@@ -3862,11 +3862,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (finalVolume != 0f) { params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, finalVolume) }
             return params
         }
-        // ONE CHUNK'S LISTENER. It used to be built inline in speakChunk; it is a
-        // function now because the chunk queued AHEAD (below) needs the very same
-        // listener, built the very same way. `mine` is that ahead chunk, or null.
-        // `appVoice` is the app's voice the chunk is spoken with, or null: an
-        // app's language has its OWN Backup TTS switch (see handOver).
+        // One listener for the chunk and for the one queued ahead; mine is that chunk. CODE_NOTES, SERVICE SLICE HV.
         fun makeListener(wrapper: EngineWrapper, expectedId: String, mine: AheadChunk?, lang: String,
                          appVoice: LangStore.AppLangVoice? = null): UtteranceProgressListener =
             object : UtteranceProgressListener() {

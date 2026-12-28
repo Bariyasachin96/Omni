@@ -2500,6 +2500,15 @@ where a death that arrives mid-utterance is handled.
   always "handled here".
 - When no other engine can take the chunk, the wait is released here, as onEngineProcessGone did.
 
+SERVICE SLICE HV (2026-12-28): EasyVoiceTtsService.kt, the record over makeListener. 1 comment block, 5 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the listener
+is a function with those two parameters.
+
+- ONE CHUNK'S LISTENER. It used to be built inline in speakChunk; it is a function because the chunk queued AHEAD needs
+  the very same listener, built the very same way. `mine` is that ahead chunk, or null.
+- `appVoice` is the app's voice the chunk is spoken with, or null: an app's language has its OWN Backup TTS switch (see
+  handOver).
+
 SERVICE SLICE HO (2026-12-28): EasyVoiceTtsService.kt, the record over the span's resolved type. 1 comment block, 8
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 how a chunk's type decides which language it is read in.
