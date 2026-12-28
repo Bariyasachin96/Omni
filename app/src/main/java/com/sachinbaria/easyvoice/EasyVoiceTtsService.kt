@@ -2940,14 +2940,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun callbackId(utteranceId: String, generation: Int, chunk: Int, retry: Int): String =
         "${utteranceId}_${generation}_${chunk}" + (if (retry > 0) "_r$retry" else "")
 
-    // SUPPRESSED, WITH THE REASON, AND IT IS NOT A HIDDEN DEFECT (2026-12-26). The EV.segment section opens before its
-    // try and closes UNCONDITIONALLY in that try's finally, so every path - each refusal's return, the catch's
-    // return, a throw - passes through the finally exactly once. Lint's UnclosedTrace still reports "may return early"
-    // because it does not model try/finally for a return, and this body has a dozen returns by construction; no
-    // arrangement of the two calls satisfies it while they stay in one function. The honest fix is to extract the body
-    // so the section wraps a single call with no return between the two, and that is open work in docs/CODE_NOTES.md
-    // rather than something to attempt at the end of a night. If the finally here ever stops being unconditional,
-    // this suppression becomes a lie and must be deleted with it.
+    // SUPPRESSED, WITH THE REASON: the section opens before its try and closes unconditionally in that try's finally, and lint
+    // does not model try/finally for a return. Extracting the body is open work in docs/CODE_NOTES.md.
+    // If the finally ever stops being unconditional, this suppression must be deleted with it.
     @android.annotation.SuppressLint("UnclosedTrace")
     private fun onSynthesizeTextImpl(request: SynthesisRequest?, callback: SynthesisCallback?) {
         val workStart = System.nanoTime()
