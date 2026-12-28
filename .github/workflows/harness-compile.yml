@@ -148,7 +148,10 @@ jobs:
             tools/.cache/app-cp
             tools/.cache/androidx-classpath.txt
             tools/.cache/androidx-classpath.key
-          key: app-classpath-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'app/build.gradle.kts') }}
+          # THE SAME KEY AS THE SAVE, INCLUDING THE SCRIPT THAT DECIDES WHAT IS STAGED (2026-12-29) - see the note beside
+          # the save in app-compile.yml. A restore key that covers less than the save does restores a set the producer
+          # never wrote.
+          key: app-classpath-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'app/build.gradle.kts', 'tools/ci/app-classpath.sh') }}
           restore-keys: |
             app-classpath-${{ runner.os }}-
       - name: the harnesses' inputs are cached
@@ -251,7 +254,10 @@ jobs:
             tools/.cache/app-cp
             tools/.cache/androidx-classpath.txt
             tools/.cache/androidx-classpath.key
-          key: app-classpath-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'app/build.gradle.kts') }}
+          # THE SAME KEY AS THE SAVE, INCLUDING THE SCRIPT THAT DECIDES WHAT IS STAGED (2026-12-29) - see the note beside
+          # the save in app-compile.yml. A restore key that covers less than the save does restores a set the producer
+          # never wrote.
+          key: app-classpath-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'app/build.gradle.kts', 'tools/ci/app-classpath.sh') }}
           restore-keys: |
             app-classpath-${{ runner.os }}-
       - name: the harnesses' inputs are cached

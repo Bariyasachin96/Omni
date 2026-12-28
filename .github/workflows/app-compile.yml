@@ -318,7 +318,13 @@ jobs:
             tools/.cache/app-cp
             tools/.cache/androidx-classpath.txt
             tools/.cache/androidx-classpath.key
-          key: app-classpath-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'app/build.gradle.kts') }}
+          # THE SCRIPT THAT DECIDES WHAT IS STAGED IS PART OF THE KEY (2026-12-29). A cache key has to cover everything
+          # that determines the cache's CONTENTS, not only the dependency set. tools/ci/app-classpath.sh decides which
+          # files are copied into app-cp, so a change to it changes the contents under an unchanged key - and
+          # actions/cache then reports a hit and never saves them. That is exactly what happened when it learned to
+          # stage the compileSdk platform jar: staged on every run, saved on none, and the job that restores it never
+          # saw the file. android-platform.txt is written by the same script, so this one token covers it too.
+          key: app-classpath-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'app/build.gradle.kts', 'tools/ci/app-classpath.sh') }}
 
       # SAY WHY THIS WENT RED, IN AN ANNOTATION (2026-12-23). Run 51289226025 failed in two and a half minutes
       # and the job published exactly two annotations: "Process completed with exit code 1" and "gradlew failed
