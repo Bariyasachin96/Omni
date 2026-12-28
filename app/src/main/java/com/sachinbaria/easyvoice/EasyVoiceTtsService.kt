@@ -1322,10 +1322,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) {
                         languageLoaded(wrapper, locale, exact)
                         wrapper.voicePath = "by language"
-                        // THE ONE MARSHAL THIS COSTS, ONCE PER ENGINE AND LANGUAGE: ask the engine which voice
-                        // its own answer chose, and keep the name. getVoice() reads the client's params and
-                        // then the engine's list, so it is asked only when no name is recorded yet - never on
-                        // the speaking path, and never again for this language once the name is held.
+                        // Asked only when no name is recorded yet: never on the speaking path. CODE_NOTES, SERVICE SLICE FY.
                         if (recordedDefault == null) {
                             wrapper.currentVoiceKnown = false
                             val chosen = wrapper.voiceNow()

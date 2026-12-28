@@ -2160,6 +2160,15 @@ when a failed load's engine is stopped and shut.
   belongs to this same engine: stopping and shutting it here cuts that chunk to fix a load for the NEXT one.
 - So the decision is recorded now and the teardown waits: endSynthesis performs it when the sentence ends.
 
+SERVICE SLICE FY (2026-12-28): EasyVoiceTtsService.kt, the record over the recorded default voice. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+the one marshal a language's recorded default voice costs.
+
+- THE ONE MARSHAL THIS COSTS, ONCE PER ENGINE AND LANGUAGE: ask the engine which voice its own answer chose, and keep
+  the name.
+- getVoice() reads the client's params and then the engine's list, so it is asked only when no name is recorded yet
+  (recordedDefault null) - never on the speaking path, and never again for this language once the name is held.
+
 SERVICE SLICE FR (2026-12-28): EasyVoiceTtsService.kt, the record over the entry line. 1 comment block, 8 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what arrives is
 logged before anything can return, so a request that leaves no line can be placed.
