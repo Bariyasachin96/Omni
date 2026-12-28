@@ -125,11 +125,7 @@ class AudioFocus(
 
     fun held(): Boolean = held
 
-    // Asks for the audio and answers whether it was granted. False -- refused, delayed, or no AudioManager -- still
-    // means the request stands: a delayed one is granted later, and the answer is delivered to the listener.
-    // AUDIOFOCUS_REQUEST_DELAYED LEAVES NOTHING WAITING TO BE STARTED, on purpose: the sound is not held back for the
-    // answer, so when the GAIN that follows arrives there is nothing paused or cut to resume - the listener's onUnduck
-    // finds nothing to do, which is the correct answer rather than a gap.
+    // A refused or delayed request still stands, and AUDIOFOCUS_REQUEST_DELAYED leaves nothing waiting to be started. CODE_NOTES, "the focus this app takes".
     fun request(): Boolean {
         if (held) return true
         val am = app.getSystemService<AudioManager>() ?: return false
