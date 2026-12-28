@@ -10530,3 +10530,114 @@ task the user was in.
   Voice at its root, losing the screen and the tab they were on.
 - SINGLE_TOP is what makes CLEAR_TOP read as intended: everything above MainActivity is closed and the running instance is
   reused.
+
+ABOUTACTIVITY SLICE QF (2026-12-28): AboutActivity.kt, the record over why the screen exists. 1 comment block, 5 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - About is a screen
+of its own.
+
+- About - an Easy Voice screen with no AutoTTS counterpart, asked for on 2026-09-03: "hamara alag hi proper, hamara
+  standalone hai".
+- It is the one place that says whose app this is and what it is built on, and it took over the two facts the Advanced tab's
+  "Information" section used to show at the bottom, so a screen reader meets them once rather than twice.
+
+ABOUTACTIVITY SLICE QG (2026-12-28): AboutActivity.kt, the record over where the screen is reached from. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - About and
+help lives in More options.
+
+- ITS OWN SCREEN, OPENED FROM THE THREE-DOT MENU (owner, 2026-12-08: "about and help wala Jo aapane tab banaya tha vah fir se
+  Mor option Mein Hi Dal Do ... Vahi sahi hai").
+- From 2026-12-03 to 2026-12-08 it was the main screen's fifth tab; it is "About and help" in More options again.
+
+ABOUTACTIVITY SLICE QH (2026-12-28): AboutActivity.kt, the record over the donation's place. 1 comment block, 5 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the donation is part of
+the About page.
+
+- THE DONATION IS PART OF THIS PAGE (owner, 2026-12-09: "donate wali screen alag se nahin about wali screen Mein Hi donate
+  wala a Jana chahie").
+- From 2026-12-03 to 2026-12-09 it was its own screen (Donate, in More options); its heading, its three paragraphs and its
+  button are here now, after the two buttons and before the copyright, which stays the page's last line.
+
+ABOUTACTIVITY SLICE QI (2026-12-28): AboutActivity.kt, the record over the licence section that is gone. 1 comment block, 6
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - no
+licence section, and only the owner brings it back.
+
+- NO LICENCE SECTION (owner, 2026-09-23: "licence wala jo dialog hai vah hata do, licence wala jo button hai vah bhi hata do ...
+  licence ke related kuchh bhi chijen nahin rakhni hai ... jab rakhni hogi to main bata dunga").
+- The "View Licenses" button, its dialog, res/raw/apache_license_2_0.txt and the info icon only that button used are all gone.
+  Put them back only when the owner asks.
+
+ABOUTACTIVITY SLICE QJ (2026-12-28): AboutActivity.kt, the record over the page's layout. 1 comment block, 11 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what the page holds and
+how it looks.
+
+- THE VISION HACKS PAGE (owner, 2026-10-14/15): the developer and maintainer in the centre, highlighted; the people thanked,
+  all in ONE line ("ek hi jagah per": a stop and a row per name took too much screen); what the app is; and two buttons side
+  by side: the Telegram channel, then the user guide (the help bot, the group and a first donation button went on the owner's
+  word on 2026-10-15; the donation is back since 2026-12-09, as its own section below them).
+- Colours are the app's own theme and nothing new ("color aapko standard hi rakhna hai"): the highlight is the scheme's
+  `primary`, the buttons are EvButton's, and both follow the system's light or dark mode as every screen does.
+- The user guide's text is the owner's exactly (res/raw/user_guide.txt, byte for byte their file).
+
+ABOUTACTIVITY SLICE QK (2026-12-28): AboutActivity.kt, the record over why the developer's words are not translated. 1 comment
+block, 7 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+the owner's own lines stay in code.
+
+- THE DEVELOPER'S OWN WORDS STAY IN CODE, NOT IN strings.xml (owner, 2026-11-04: "copyright or developer name ... x m l Mein
+  vah chijen Nahin aani chahie ... translate nahin karna chahie"). Play Console translates every string in strings.xml; these
+  lines are the owner's own - who made the app, whose team it belongs to, the thanks, the channel, the copyright - and read
+  the same in every language.
+- The page's own labels (About, Version, About this app, Read user guide) stay in strings.xml and are translated.
+
+ABOUTACTIVITY SLICE QL (2026-12-28): AboutActivity.kt, the record over the version line. 1 comment block, 4 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the version comes from the
+build.
+
+- Version comes from the build itself - BuildConfig.VERSION_NAME is the versionName in app/build.gradle.kts, written by AGP at
+  compile time - so it is this build's real value with no PackageManager call and no API-33 branch.
+- It used to read its own PackageInfo, which needs PackageInfoFlags on 33+.
+
+ABOUTACTIVITY SLICE QM (2026-12-28): AboutActivity.kt, the record over the donation section. 1 comment block, 10 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the donation is a
+hand-off to the phone's UPI apps and nothing else.
+
+- SUPPORT EASY VOICE (the donation, owner 2026-12-03; on this page since 2026-12-09). Its own heading, so heading navigation
+  reaches it, then what the money does and how the button works, then the button.
+- THE BUTTON HANDS THE PAYMENT TO THE PHONE'S UPI APPS through the platform's own pieces, nothing of ours in between: an
+  ACTION_VIEW intent with the UPI "pay" link (the scheme every UPI app registers for), shown through Intent.createChooser so
+  EVERY such app is listed and none is picked for the user.
+- Nothing is paid from here; the amount is chosen and the payment confirmed in the app the user picks.
+
+ABOUTACTIVITY SLICE QN (2026-12-28): AboutActivity.kt, the record over where the buttons sit. 1 comment block, 6 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - every button is at the
+page's foot.
+
+- EVERY BUTTON OF THE PAGE IS AT ITS FOOT, just above the copyright (owner, 2026-12-10: "user guide aur Telegram ... sabse
+  niche ... donation ke niche ... copyright ke just upar"): Donate, then the Telegram / user guide pair.
+- The facts above read first; the actions follow in one place.
+
+ABOUTACTIVITY SLICE QO (2026-12-28): AboutActivity.kt, the record over the button pair's shape. 1 comment block, 6 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the pair is side
+by side and even.
+
+- The pair is SIDE BY SIDE (owner, 2026-10-15: "upar niche nahin, agal-bagal"): the app's own pair shape (Share logs / Clear
+  logs), each half the row.
+- The Telegram label wraps to more lines than "Read user guide", so the row takes its tallest button's height
+  (IntrinsicSize.Min) and both fill it: one even pair, not two buttons of different heights.
+
+ABOUTACTIVITY SLICE QP (2026-12-28): AboutActivity.kt, the record over the UPI package query. 1 comment block, 4 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - how the app knows
+whether any UPI app can take the link.
+
+- The manifest's <queries> names the upi scheme, so the package manager can say whether any app takes it (Android 11's package
+  visibility): Intent.resolveActivity answers null when none does, and a message says so instead of an empty chooser.
+
+ABOUTACTIVITY SLICE QQ (2026-12-28): AboutActivity.kt, the record over the user guide dialog. 1 comment block, 8 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the guide is the
+owner's own file, line by line.
+
+- THE USER GUIDE, built into the app (owner, 2026-10-14): the owner's own file, res/raw/user_guide.txt, kept byte for byte, so
+  its text is exactly theirs and a new guide is a new file with no code change.
+- Every line of it is its own Text - one paragraph, one stop for a screen reader - and its blank line only separates.
+- A short line ending in ':' or '?' ("What is Easy Voice?", "Dual Languages Mode:" ...) is a title, so it is a heading:
+  heading navigation then jumps from one section to the next. The dialog's text slot does not scroll by itself (material3's
+  AlertDialog gives it only a weight), so the Column does.
