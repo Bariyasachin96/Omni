@@ -31,8 +31,7 @@ class AudioFocus(
         fun onStop()
     }
 
-    // A sound the app plays itself, as the two listeners below see it: the activities implement it over a
-    // MediaPlayer and over their Test client; the harness implements it over a recorder.
+    // A sound the app plays itself: a MediaPlayer or a Test client in the activities, a recorder in the harness. CODE_NOTES, "the focus this app takes".
     interface Sound {
         val playing: Boolean
         fun setVolume(volume: Float)
