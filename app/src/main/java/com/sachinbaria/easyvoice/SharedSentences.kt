@@ -362,10 +362,7 @@ internal object SharedSentences {
 
     // ---- the pieces of the walk ---------------------------------------------
 
-    // runWords (tts_engine_core.cpp:2910): the words of [from, to): cut at
-    // whitespace, and after a sentence end that a letter follows with no space
-    // between. A full stop between digits ("3.5") ends nothing: a digit after it
-    // takes that back.
+    // runWords: cut at whitespace and after a sentence end a letter follows; a digit takes a full stop back. CODE_NOTES, SHAREDSENTENCES SLICE OW.
     private fun runWords(text: CharSequence, from: Int, to: Int, out: MutableList<RunWord>) {
         out.clear()
         var cur = RunWord(-1, -1, false, false, false)
