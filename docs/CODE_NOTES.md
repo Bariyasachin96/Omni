@@ -3685,6 +3685,17 @@ no code line touched: stripped of comments the file is identical to the tip. One
 - BACKUP TTS IS A PER-LANGUAGE SETTING (owner, 2026-10-06): the set of iso3 codes it is on for, one comma-separated key, read
   into EasyVoiceTtsService.backupLangs, the static every reader uses. Nothing stored means off everywhere.
 
+LANGSTORE SLICE OI (2026-12-28): LangStore.kt, the record over the notification migration. 1 comment block, 6 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the new default
+reaching a phone that already stores false.
+
+- THE NEW DEFAULT HAS TO REACH A PHONE THAT ALREADY HAS A false (2026-12-25, bug 3). putFlags writes show_notification on
+  every persist, so a phone that has ever left a screen holds an explicit false written by the OLD default, and
+  `?: notificationDefaultOn()` never applies to it: on Android 17 that phone runs no foreground service and the inbuilt
+  voices stay silenced.
+- The switch now records that the USER chose (NOTIFICATION_CHOSEN_KEY), so a stored false without that marker is the old
+  default and the new default applies once; a phone whose owner turned it off carries the marker and keeps their choice.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

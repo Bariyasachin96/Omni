@@ -830,12 +830,7 @@ object LangStore {
         EasyVoiceTtsService.keepAliveFlag = (settings[booleanPreferencesKey("keep_alive_mode")] ?: false)
         EasyVoiceTtsService.phoneSpeakerFlag = (settings[booleanPreferencesKey("speech_on_phone_speaker")] ?: false)
         EasyVoiceTtsService.backupLangs = backupLanguagesIn(settings)
-        // THE NEW DEFAULT HAS TO REACH A PHONE THAT ALREADY HAS A false (2026-12-25, bug 3). putFlags writes
-        // show_notification on every persist, so a phone that has ever left a screen holds an explicit false written by
-        // the OLD default, and `?: notificationDefaultOn()` never applies to it: on Android 17 that phone runs no
-        // foreground service and the inbuilt voices stay silenced. The switch now records that the USER chose
-        // (NOTIFICATION_CHOSEN_KEY), so a stored false without that marker is the old default and the new default
-        // applies once; a phone whose owner turned it off carries the marker and keeps their choice.
+        // The notification default reaches a phone that already stores false, once, and keeps a real choice. CODE_NOTES, LANGSTORE SLICE OI.
         val storedNotification = settings[booleanPreferencesKey("show_notification")]
         val notificationChosen = settings[booleanPreferencesKey(NOTIFICATION_CHOSEN_KEY)] ?: false
         val unDecided = storedNotification == false && !notificationChosen
