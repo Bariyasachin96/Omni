@@ -98,10 +98,7 @@ object EasyVoiceLogger {
                 " joins them into one file, oldest first. Lines beginning with # are this header."
         )
     }
-    // THE SHAPE OF A PIECE OF TEXT, NEVER THE TEXT ITSELF (owner, 2026-12-25). He is blind: the text this app is handed
-    // is his messages, his mail, his screen read aloud, and the log is a file he sends to someone else. So a line that
-    // used to print the words prints how many characters, how many words and which script the first letter is in. The
-    // words stay on his phone.
+    // THE SHAPE OF A PIECE OF TEXT, NEVER THE TEXT ITSELF (owner, 2026-12-25): he is blind and sends this log to other people, so a line prints how many characters, how many words and which script - the words stay on his phone. CODE_NOTES, LOGGER SLICE.
     fun shape(text: CharSequence?): String {
         if (text == null) return "chars=0 words=0 script=-"
         var words = 0
