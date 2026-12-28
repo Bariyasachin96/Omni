@@ -74,12 +74,7 @@ object EngineFinder {
     @JvmStatic
     fun installedEngines(ctx: Context, onlyPkg: String? = null, withLabels: Boolean = true): List<EngineService> =
         queryEngines(ctx, onlyPkg, withLabels) ?: emptyList()
-    // Null only when the package manager could not be asked at all (the query
-    // threw), which callers that would otherwise MOVE a configuration read as
-    // "unknown", never as "not installed".
-    // withLabels = false leaves `label` empty: loadLabel opens the ENGINE's own
-    // resources, which is the slow part of this question, and only callers
-    // that show a name need it.
+    // Null only when the package manager could not be asked; withLabels=false leaves the label empty (loadLabel opens the engine's resources). CODE_NOTES, SERVICE SLICE KV.
     private fun queryEngines(ctx: Context, onlyPkg: String?, withLabels: Boolean = true): List<EngineService>? {
         val out = ArrayList<EngineService>()
         val seen = HashSet<String>()

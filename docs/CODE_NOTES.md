@@ -2784,6 +2784,15 @@ are dropped.
   ours" answer.
 - The service's package receiver calls this on every add, replace, change and removal.
 
+SERVICE SLICE KV (2026-12-28): EngineFinder.kt, the record over queryEngines. 1 comment block, 6 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - the two special values of the
+query's answer.
+
+- Null only when the package manager could not be asked at all (the query threw), which callers that would otherwise MOVE a
+  configuration read as "unknown", never as "not installed".
+- withLabels = false leaves `label` empty: loadLabel opens the ENGINE's own resources, which is the slow part of this
+  question, and only callers that show a name need it.
+
 SERVICE SLICE JH (2026-12-28): EasyVoiceTtsService.kt, the record over appVoiceMemo. 1 comment block, 4 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - where the app's
 voice for a language is decided.
