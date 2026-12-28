@@ -14,10 +14,7 @@ object VoiceRows {
         val name = row.engineName
         val base = if (row.locale.country.isNotEmpty()) context.getString(R.string.name_and_detail, name, LangStore.countryName(row.locale.country)) else name
         val shown = if (row.notFound) context.getString(R.string.voice_not_found, base) else base
-        // AN ENGINE THE PHONE WILL NOT CONNECT TO SAYS SO, HERE, WHERE IT IS CHOSEN (owner via main, 2026-12-23): the engine
-        // stays listed and choosable - dropping it is what made Google vanish before - and the row carries the sentence,
-        // which a reader speaks when the row is reached and again when it is chosen. THE REASON PICKS THE SENTENCE, and
-        // the next scan that reads the engine clears the mark.
+        // An engine the phone will not connect to stays listed and says so, chosen where it is picked (owner via main, 2026-12-23). CODE_NOTES, VOICEROWS SLICE RZ.
         val why = EngineFinder.unavailableEngine(row.pkg)
         val tail = when (why?.reason) {
             EngineFinder.WHY_SYSTEM -> context.getString(R.string.voice_engine_not_recognised, name)
@@ -51,9 +48,7 @@ object VoiceRows {
         while (weightIdx < pinned.size) { EngineFinder.voiceWeights[voiceKey(pinned[weightIdx], selectedIso)] = weightIdx; weightIdx++ }
         return pinned
     }
-    // AN APP'S VOICE FOR A LANGUAGE (owner, 2026-11-10): the same rows, the same Google-mode filter and the same order, and
-    // "*Disabled" here means no voice of the app's own. Nothing here touches currentVoiceRows or the weights: those
-    // describe the language's MAIN setup, and persistVoiceSetup writes them back as such.
+    // An app's voice walks the same rows and touches none of the language's main setup (owner, 2026-11-10). CODE_NOTES, VOICEROWS SLICE SA.
     fun loadForApp(context: Context, readingMode: String, selectedIso: String, voice: LangStore.AppLangVoice?): List<EngineFinder.ScanVoice?> {
         if (selectedIso.isEmpty()) return emptyList()
         val settings = LangStore.prefs(context)
@@ -82,10 +77,7 @@ object VoiceRows {
         fun voiceOrder(key: String): Int {
             val cached = EngineFinder.voiceWeights[key]
             if (cached != null) return cached
-            // toIntOrNull and a try, because this reads STORAGE rather than a literal: `.toInt()` threw on anything that is not
-            // a number, and reading the key as a string throws ClassCastException if it was ever stored as one - both inside
-            // this screen's composition. 1000 is what a MISSING key answers ("unranked"), so a corrupt entry sorts last
-            // instead of taking the screen down.
+            // Reading a stored weight cannot take the screen down; 1000 is a missing key. CODE_NOTES, VOICEROWS SLICE SB.
             val storedWeight = try {
                 (settings[stringPreferencesKey(key)] ?: "1000").toIntOrNull() ?: 1000
             } catch (_: Exception) { 1000 }
@@ -95,9 +87,7 @@ object VoiceRows {
         // ROWS OF ONE WEIGHT IN THE PHONE LANGUAGE'S ALPHABETICAL ORDER (owner, 2026-11-20): java.text.Collator's own keys,
         // as the language list and the Add app list are sorted.
         fun tieBreakLabel(row: EngineFinder.ScanVoice?): String = if (row == null) "*Disabled" else row.engineName
-        // Each row's weight and tie-break key are worked out ONCE (owner, 2026-10-01); the comparator used to rebuild both
-        // keys and look both weights up on every comparison. A stable sort, so rows of one weight and one name keep the
-        // scan's order (tools/verify/uilists).
+        // Each row's key and weight are worked out once, then a stable sort (owner, 2026-10-01). CODE_NOTES, VOICEROWS SLICE SC.
         val sorted = if (rows.size < 2) ArrayList(rows) else {
             val collator = java.text.Collator.getInstance()
             val keyed = rows.map { row -> Triple(voiceOrder(voiceKey(row, selectedIso)), collator.getCollationKey(tieBreakLabel(row)), row) }
@@ -106,12 +96,7 @@ object VoiceRows {
         }
         return sorted
     }
-    // THE CONFIGURED VOICE IS ALWAYS THE FIRST ROW (2026-09-23, owner: "Google ... uska voice sab ko chala jata hai ...
-    // aisa kuchh karo ki vah jaaye hi na"). The first row IS the selection: persistVoiceSetup writes it back on every
-    // save, so when the configured engine was not read by the last scan or its weight was missing, some other row
-    // came first and was written over the configuration - walking the languages with Next did that to every one of
-    // them. So the stored configuration decides the first row, and a configured voice the scan did not return is
-    // shown anyway, marked as not found. With nothing configured the weight order stands.
+    // The configured voice is always the first row, because the first row is what gets saved (owner, 2026-09-23). CODE_NOTES, VOICEROWS SLICE SD.
     private fun pinConfigured(context: Context, rows: List<EngineFinder.ScanVoice?>, stored: String, selectedIso: String,
                               readingMode: String, savedVariantOf: () -> String): List<EngineFinder.ScanVoice?> {
         val parts = stored.split("#")
@@ -143,16 +128,12 @@ object VoiceRows {
         LangStore.currentVoiceChosen = true
         var weightIdx = 0
         while (weightIdx < reordered.size) { EngineFinder.voiceWeights[voiceKey(reordered[weightIdx], selectedIso)] = weightIdx; weightIdx++ }
-        // "*DISABLED" IS A CHOICE TOO (2026-11-21): the stored key gets "Disable#<locale>" (voiceRowKey), but the entry in
-        // memory kept the voice it had, so the language went on speaking with it until the process started again and read
-        // the file. Now memory says what the file says.
+        // "*Disabled" is a choice: memory says what the file says (2026-11-21). CODE_NOTES, VOICEROWS SLICE SE.
         if (picked != null) { entry.enginePkg = picked.pkg; entry.localeTag = picked.locale.toString() }
         else { entry.enginePkg = "Disable"; entry.localeTag = localeOf(selectedIso).toString() }
         return reordered
     }
-    // A VARIANT IS ONE ENGINE'S VOICE NAME (2026-11-11): picking another voice left the variant of the one before it in
-    // place, so the engine was asked for a voice it does not know and fell back to its default. False when the first
-    // row is a voice that does not offer `variant`, so the caller goes back to *Default.
+    // A variant belongs to one engine's voice; false sends the caller back to *Default (2026-11-11). CODE_NOTES, VOICEROWS SLICE SF.
     fun offersVariant(rows: List<EngineFinder.ScanVoice?>, variant: String): Boolean {
         if (variant.isEmpty() || variant == "*Default") return true
         val picked = rows.firstOrNull() ?: return true
@@ -170,12 +151,7 @@ object VoiceRows {
         val rest = if (savedVariant.isNotEmpty()) base.filter { it != savedVariant } else base.drop(1)
         return listOf(head) + rest.sorted()
     }
-    // THE SENTENCE IS THE ENGINE'S OWN, AND ONLY THE ENGINE'S (owner, 2026-11-20); our own table of sentences is gone.
-    // `sampleProvider` answers three ways: a non-empty string (the engine's sentence, speak it); "" (asked already,
-    // the engine gave none, nothing is spoken and onNoSample says so); null (it has gone to ASK - do not speak, it
-    // will call `retry` when the answer lands). `retry` is this same call, so the second pass finds the cache
-    // populated, and it cannot loop because the provider writes the key before replaying, even when the engine
-    // answered nothing. `appPkg` rides in the prefix as a fifth field so the service reads that app's voice.
+    // The Test sentence is the engine's own; sampleProvider answers string, "" or null. CODE_NOTES, VOICEROWS SLICE SG.
     fun speakTest(
         rows: List<EngineFinder.ScanVoice?>,
         variant: String,
@@ -226,13 +202,7 @@ object EngineSample {
     // other = the engine's own sentence
     @JvmStatic @Synchronized fun cached(key: String): String? = cache[key]
     @JvmStatic @Synchronized fun put(key: String, text: String) { cache[key] = text }
-    // The three extras are what ACTION_GET_SAMPLE_TEXT's own Javadoc lists - language, country, variant - and
-    // `setPackage` aims it at the engine that will actually speak, rather than at whichever the system would resolve.
-    // TWO-LETTER CODES, as Settings sends (2026-09-24, owner: "Vocalizer ... Hindi ke liye configure ... test button
-    // ... English ke liye bol raha hai"). Settings passes Locale.getLanguage()/getCountry(), which are "hi" / "IN";
-    // engines that name their voices with three-letter locales ("hin" / "IND") do not recognise the request under
-    // that spelling and answer with their default sentence, which is English. So the codes are turned into the
-    // two-letter form first; a code with no two-letter form is sent as it is.
+    // Two-letter language and country codes are sent, as Settings does (owner, 2026-09-24). CODE_NOTES, VOICEROWS SLICE SH.
     @JvmStatic fun intentFor(pkg: String, locale: Locale): Intent {
         val intent = Intent(android.speech.tts.TextToSpeech.Engine.ACTION_GET_SAMPLE_TEXT)
         intent.putExtra("language", IsoCodes.toIso2(EngineFinder.iso3Of(locale)) ?: locale.language)
@@ -261,14 +231,7 @@ object EngineSample {
         }
         out to firstBad
     }
-    // THE ENGINE'S SENTENCE IS USED ONLY WHEN IT IS WRITTEN IN THE LANGUAGE'S OWN SCRIPT. An engine that does not know
-    // the language it was asked for can still answer LANG_AVAILABLE with its default sentence, and the owner then
-    // heard the Hindi voice read English. Which script to expect comes from the SYSTEM (ICU's UScript.getCode for the
-    // language, the voice's own script when its locale names one, as sr-Latn does), turned into the app's own
-    // Unicode 18 script through the first letter the system lists for it (UnicodeTables.scriptOf). The engine's text
-    // must be mostly in one of them, counted with the same table, whose Han, kana and Hangul are one script. A
-    // language the system knows no script for takes the sentence as it is. Not caught: an English sentence for
-    // another Latin-script language.
+    // The engine's sentence counts only when it is in the language's own script. CODE_NOTES, VOICEROWS SLICE SI.
     @JvmStatic fun fitsLanguage(text: String, locale: Locale): Boolean {
         val expected = expectedScripts(locale) ?: return true
         return dominantScript(text) in expected

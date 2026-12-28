@@ -10936,3 +10936,100 @@ gives the audio back.
 
 - Leaving the screen ends the Test and gives the audio back: a sentence of this screen's is never said into another screen, and
   a request that outlives its sound keeps the next app's music ducked.
+
+VOICEROWS SLICE RZ (2026-12-28): VoiceRows.kt, the record over an engine the phone will not connect to. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - an engine
+that will not connect stays listed, and says so.
+
+- AN ENGINE THE PHONE WILL NOT CONNECT TO SAYS SO, HERE, WHERE IT IS CHOSEN (owner via main, 2026-12-23): the engine stays
+  listed and choosable - dropping it is what made Google vanish before - and the row carries the sentence, which a reader speaks
+  when the row is reached and again when it is chosen.
+- THE REASON PICKS THE SENTENCE, and the next scan that reads the engine clears the mark.
+
+VOICEROWS SLICE SA (2026-12-28): VoiceRows.kt, the record over the per-app rows. 1 comment block, 3 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to e62fc67. One behaviour - an app's voice for a language walks the
+same rows and touches nothing of the main setup.
+
+- AN APP'S VOICE FOR A LANGUAGE (owner, 2026-11-10): the same rows, the same Google-mode filter and the same order, and
+  "*Disabled" here means no voice of the app's own.
+- Nothing here touches currentVoiceRows or the weights: those describe the language's MAIN setup, and persistVoiceSetup writes
+  them back as such.
+
+VOICEROWS SLICE SB (2026-12-28): VoiceRows.kt, the record over the weight cache. 1 comment block, 4 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to e62fc67. One behaviour - reading a stored weight cannot take the
+screen down.
+
+- toIntOrNull and a try, because this reads STORAGE rather than a literal: `.toInt()` threw on anything that is not a number, and
+  reading the key as a string throws ClassCastException if it was ever stored as one - both inside this screen's composition.
+- 1000 is what a MISSING key answers ("unranked"), so a corrupt entry sorts last instead of taking the screen down.
+
+VOICEROWS SLICE SC (2026-12-28): VoiceRows.kt, the record over working each row's key once. 1 comment block, 3 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - one key and one weight
+lookup per row.
+
+- Each row's weight and tie-break key are worked out ONCE (owner, 2026-10-01); the comparator used to rebuild both keys and look
+  both weights up on every comparison.
+- A stable sort, so rows of one weight and one name keep the scan's order (tools/verify/uilists).
+
+VOICEROWS SLICE SD (2026-12-28): VoiceRows.kt, the record over the configured voice being the first row. 1 comment block, 6
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - the stored
+configuration decides the first row.
+
+- THE CONFIGURED VOICE IS ALWAYS THE FIRST ROW (2026-09-23, owner: "Google ... uska voice sab ko chala jata hai ... aisa kuchh
+  karo ki vah jaaye hi na").
+- The first row IS the selection: persistVoiceSetup writes it back on every save, so when the configured engine was not read by
+  the last scan or its weight was missing, some other row came first and was written over the configuration - walking the
+  languages with Next did that to every one of them.
+- So the stored configuration decides the first row, and a configured voice the scan did not return is shown anyway, marked as
+  not found. With nothing configured the weight order stands.
+
+VOICEROWS SLICE SE (2026-12-28): VoiceRows.kt, the record over *Disabled being a choice. 1 comment block, 3 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - memory agrees with the file.
+
+- "*DISABLED" IS A CHOICE TOO (2026-11-21): the stored key gets "Disable#<locale>" (voiceRowKey), but the entry in memory kept
+  the voice it had, so the language went on speaking with it until the process started again and read the file.
+- Now memory says what the file says.
+
+VOICEROWS SLICE SF (2026-12-28): VoiceRows.kt, the record over the variant. 1 comment block, 3 comment lines out, 1 in, no code
+line touched: stripped of comments the file is identical to e62fc67. One behaviour - a variant belongs to one engine's voice.
+
+- A VARIANT IS ONE ENGINE'S VOICE NAME (2026-11-11): picking another voice left the variant of the one before it in place, so the
+  engine was asked for a voice it does not know and fell back to its default.
+- False when the first row is a voice that does not offer `variant`, so the caller goes back to *Default.
+
+VOICEROWS SLICE SG (2026-12-28): VoiceRows.kt, the record over speakTest's sample. 1 comment block, 6 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - the sentence is the engine's own,
+and the provider's three answers.
+
+- THE SENTENCE IS THE ENGINE'S OWN, AND ONLY THE ENGINE'S (owner, 2026-11-20); our own table of sentences is gone.
+- `sampleProvider` answers three ways: a non-empty string (the engine's sentence, speak it); "" (asked already, the engine gave
+  none, nothing is spoken and onNoSample says so); null (it has gone to ASK - do not speak, it will call `retry` when the answer
+  lands).
+- `retry` is this same call, so the second pass finds the cache populated, and it cannot loop because the provider writes the key
+  before replaying, even when the engine answered nothing. `appPkg` rides in the prefix as a fifth field so the service reads
+  that app's voice.
+
+VOICEROWS SLICE SH (2026-12-28): VoiceRows.kt, the record over the sample intent's codes. 1 comment block, 7 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - two-letter codes are sent.
+
+- The three extras are what ACTION_GET_SAMPLE_TEXT's own Javadoc lists - language, country, variant - and `setPackage` aims it at
+  the engine that will actually speak, rather than at whichever the system would resolve.
+- TWO-LETTER CODES, as Settings sends (2026-09-24, owner: "Vocalizer ... Hindi ke liye configure ... test button ... English ke
+  liye bol raha hai"). Settings passes Locale.getLanguage()/getCountry(), which are "hi" / "IN"; engines that name their voices
+  with three-letter locales ("hin" / "IND") do not recognise the request under that spelling and answer with their default
+  sentence, which is English.
+- So the codes are turned into the two-letter form first; a code with no two-letter form is sent as it is.
+
+VOICEROWS SLICE SI (2026-12-28): VoiceRows.kt, the record over fitsLanguage. 1 comment block, 8 comment lines out, 1 in, no code
+line touched: stripped of comments the file is identical to e62fc67. One behaviour - the engine's sentence is used only in the
+language's own script.
+
+- THE ENGINE'S SENTENCE IS USED ONLY WHEN IT IS WRITTEN IN THE LANGUAGE'S OWN SCRIPT. An engine that does not know the language
+  it was asked for can still answer LANG_AVAILABLE with its default sentence, and the owner then heard the Hindi voice read
+  English.
+- Which script to expect comes from the SYSTEM (ICU's UScript.getCode for the language, the voice's own script when its locale
+  names one, as sr-Latn does), turned into the app's own Unicode 18 script through the first letter the system lists for it
+  (UnicodeTables.scriptOf).
+- The engine's text must be mostly in one of them, counted with the same table, whose Han, kana and Hangul are one script. A
+  language the system knows no script for takes the sentence as it is. Not caught: an English sentence for another Latin-script
+  language.
