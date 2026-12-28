@@ -362,12 +362,7 @@ object PiperEngine {
 
     // ----- the encoder's pre-optimised copy (ORT's own format) ----------------
 
-    // THE COPY IS BUDGETED TO ONE VOICE (2026-12-28). ONNX Runtime's own format costs 57.1 MB for a 28.6 MB fp16
-    // encoder -- it writes the weights as float32, at ALL and at EXTENDED alike, so the size is not a level's doing
-    // and cannot be compressed away -- and a phone that holds ten voices must not pay that ten times (286 MB -> 857
-    // MB is the trade that was refused). So exactly ONE voice has a copy, the voice spoken most recently, and it
-    // moves only when another voice is spoken in a process where the current owner was NOT -- which is what keeps a
-    // mixed-language reader from rewriting 57 MB every time the language changes under it.
+    // THE COPY IS BUDGETED TO ONE VOICE: ONNX Runtime's own format costs 57.1 MB for a 28.6 MB fp16 encoder, at every level, and ten voices would pay it ten times (286 MB -> 857 MB was the trade refused). Exactly one voice has a copy - the voice spoken most recently - and it moves only when another voice is spoken in a process where the owner was not. CODE_NOTES, PIPERENGINE SLICE ADG.
     private val spokenThisProcess: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet<String>())
     @Volatile private var ortOwner: String? = null
     // ONE ATTEMPT PER VOICE PER PROCESS, AND NEVER WHILE SOMETHING IS WAITING TO SPEAK (2026-12-28, from a run that

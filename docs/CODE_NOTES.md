@@ -12462,3 +12462,14 @@ the bound on a service instance's stop.
   service instance in the same process speaks with orders above this one's.
 - UNTIL 2026-12-02 it stopped through Long.MAX_VALUE - 1, and every later instance's Piper chunks were taken as stopped: silent
   until the process died.
+
+PIPERENGINE SLICE ADG (2026-12-29): PiperEngine.kt, the record over the one optimised copy. 1 comment block, 6 comment lines
+out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour -
+which voice holds the copy, and when it moves.
+
+- THE COPY IS BUDGETED TO ONE VOICE (2026-12-28). ONNX Runtime's own format costs 57.1 MB for a 28.6 MB fp16 encoder - it writes
+  the weights as float32, at ALL and at EXTENDED alike, so the size is not a level's doing and cannot be compressed away - and a
+  phone that holds ten voices must not pay that ten times (286 MB -> 857 MB is the trade that was refused).
+- So EXACTLY ONE voice has a copy, the voice spoken most recently, and it moves only when another voice is spoken in a process
+  where the current owner was NOT - which is what keeps a mixed-language reader from rewriting 57 MB every time the language
+  changes under it.
