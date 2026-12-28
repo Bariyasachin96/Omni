@@ -794,13 +794,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun isSameEnginePkg(one: String, other: String): Boolean =
         one == other || normPkg(one) == normPkg(other)
 
-    // THE BACKSTOP FOR THE SAME DEFECT, AND IT NEEDS NO REFLECTION: EngineFinder's read
-    // of the package a client is bound to is a NON-SDK field a platform can block, so
-    // the detector is an override of ours running on this thread while it is inside
-    // loadVoiceImpl - only a client bound to US can do that. Answering "not supported"
-    // ends the loop at the source (the queued LoadVoiceItem is never created), and a
-    // negative result is what loadVoice turns into one restore. The log that corrected
-    // the first version: CODE_NOTES, "the self-bound client".
+    // THE BACKSTOP FOR THE SAME DEFECT, AND IT NEEDS NO REFLECTION: EngineFinder's read of the package a client is bound to is a
+    // NON-SDK field a platform can block, so the detector is an override of ours running on this thread inside loadVoiceImpl.
+    // Answering "not supported" ends the loop at the source, and a negative result is what loadVoice turns into one restore:
+    // CODE_NOTES, "the self-bound client".
     private val insideLoadVoice = java.lang.ThreadLocal<Boolean>()
 
     private fun calledFromOwnClient(what: String): Boolean {
