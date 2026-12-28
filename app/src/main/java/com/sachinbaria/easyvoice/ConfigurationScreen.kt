@@ -145,8 +145,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                                         text = { SilentText(voiceDataName) },
                                         onClick = {
                                             menuOpen = false
-                                            // The scan reads the engines again when the app comes back: voice data lives inside the engine, so no package event
-                                            // will say it changed.
+                                            // The scan reads the engines again when the app comes back: voice data lives inside the engine, so no package event says it changed. CODE_NOTES, CONFIGURATION SCREEN SLICE.
                                             try { context.startActivity(installData); EngineFinder.rescanWhenBack() } catch (_: Exception) {
                                                 InAppMessage.show(resources.getString(R.string.toast_voice_data_failed))
                                             }
