@@ -2121,6 +2121,17 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EC (2026-12-28): EasyVoiceTtsService.kt, the record over backupLangs. 1 comment block, 12 comment lines
+out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what the Backup
+TTS switch holds, per language, and who reads it.
+
+- "BACKUP TTS", PER LANGUAGE (owner, 2026-10-06; it was one global switch on the Advanced tab from 2026-09-23). Shown as
+  "Invert TTS" since 2026-11-12 (the owner's name; the key and these names stay, so nothing stored changes). It holds the
+  iso3 codes it is on for, set on the Voice setup screen of each language: an immutable set replaced whole, so a reader on
+  any thread sees one consistent answer. It gates every automatic engine substitution for THAT language -
+  switchToAlternative, retryChunkElsewhere, the onError hand-over and the scan's repointUninstalled. Off (the default,
+  empty) is the behaviour from before the feature: the configured engine is kept.
+
 SERVICE SLICE EB (2026-12-28): EasyVoiceTtsService.kt, the record over applyAppLanguages. 1 comment block, 12 comment
 lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - an app's
 own languages are held in the detector while that app is in front.

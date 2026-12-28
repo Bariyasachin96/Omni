@@ -5633,18 +5633,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // "Screen reader voice on the phone" (2026-11-21, PhoneSpeakerRoute): a
         // separate feature, tied to no other setting.
         @Volatile @JvmField var phoneSpeakerFlag = false
-        // "Backup TTS", PER LANGUAGE (owner, 2026-10-06; it was one global
-        // switch on the Advanced tab from 2026-09-23). Shown as "Invert TTS"
-        // since 2026-11-12 (the owner's name; the key and these names stay, so
-        // nothing stored changes) -- and since then a failure moves the setting
-        // only when the language's own engine failed for good (failureIsLasting).
-        // The iso3 codes it is on
-        // for, set on the Voice setup screen of each language; an immutable set
-        // replaced whole, so a reader on any thread sees one consistent answer.
-        // Gates every automatic engine substitution for THAT language:
-        // switchToAlternative, retryChunkElsewhere, the onError hand-over and the
-        // scan's repointUninstalled. Off (the default, empty) is the behaviour
-        // from before the feature -- the configured engine is kept.
+        // "BACKUP TTS", PER LANGUAGE (owner, 2026-10-06), shown as "Invert TTS" since 2026-11-12: the iso3 set
+        // it is on for, and the four substitutions it gates. CODE_NOTES, SERVICE SLICE EC.
         @Volatile @JvmField var backupLangs: Set<String> = emptySet()
         @JvmStatic fun backupFor(lang: String): Boolean = lang.isNotEmpty() && backupLangs.contains(lang)
         // OFF, AS THE STORE LOADS IT AND AS THE OWNER ASKED (2026-12-24). This initializer said `true` while
