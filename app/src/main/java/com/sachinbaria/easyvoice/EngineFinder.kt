@@ -107,11 +107,7 @@ object EngineFinder {
     data class Unavailable(val reason: String, val boundTo: String?)
     const val WHY_SYSTEM = "system"
     const val WHY_BOUND = "bound"
-    // THE ENGINE THAT STOPPED ANSWERING (2026-12-24). WHY_BOUND's sentence says the
-    // phone would not connect, and for a wedged engine that is false: the phone DID
-    // connect and the engine then answered with nothing. The service marks it here so
-    // the person hears why its voices cannot be used - this used to be a log line, and
-    // when the logging went it was the only report the engine had.
+    // The engine that stopped answering: a third reason, and the only report it had. CODE_NOTES, SERVICE SLICE NC.
     const val WHY_WEDGED = "wedged"
     private val unavailableEngines = java.util.concurrent.ConcurrentHashMap<String, Unavailable>()
     // THE MARK MOVES A COMPOSE STATE, NOT JUST A NUMBER, SO THE SCREEN CANNOT MISS IT (owner via main,

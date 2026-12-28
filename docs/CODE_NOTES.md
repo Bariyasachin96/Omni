@@ -3364,6 +3364,15 @@ said as it was established.
   the owner's rig the read threw a NullPointerException and the log said the connection was lost, which sent two people
   looking at the wrong thing for an hour.
 
+SERVICE SLICE NC (2026-12-28): EngineFinder.kt, the record over WHY_WEDGED. 1 comment block, 5 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - the third reason an engine's voices
+cannot be used.
+
+- THE ENGINE THAT STOPPED ANSWERING (2026-12-24). WHY_BOUND's sentence says the phone would not connect, and for a wedged
+  engine that is false: the phone DID connect and the engine then answered with nothing.
+- The service marks it here so the person hears why its voices cannot be used - this used to be a log line, and when the
+  logging went it was the only report the engine had.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
