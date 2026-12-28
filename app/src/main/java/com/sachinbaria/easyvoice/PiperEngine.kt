@@ -1021,12 +1021,7 @@ object PiperEngine {
         return java.util.Locale.forLanguageTag(config.espeakVoice.ifEmpty { "en" })
     }
 
-    // THE PINYIN DICTIONARY IS READ WHEN THE VOICE IS HELD, NOT WHEN IT SPEAKS (owner via
-    // main, 2026-12-23). 483 KB gzipped in the APK, decompressed once per process, and the
-    // rule is the one the voice's own model follows since this morning: nothing loads on the
-    // request path, so the first Chinese sentence costs what the second one costs. phonemize
-    // keeps the lazy load as the fallback for a voice that is not held -- a per-app voice, a
-    // stand-in -- where a request is the only place it can happen.
+    // THE PINYIN DICTIONARY IS READ WHEN THE VOICE IS HELD, NOT WHEN IT SPEAKS: 483 KB gzipped in the APK, decompressed once per process, and nothing loads on the request path so the first Chinese sentence costs what the second one costs; phonemize keeps the lazy load as the fallback for a voice that is not held. CODE_NOTES, PIPERENGINE SLICE ADM.
     private fun ensureZhPhrases(ctx: Context) {
         if (zhPhrases != null) return
         try {

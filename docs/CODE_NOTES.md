@@ -12522,3 +12522,13 @@ behaviour - the scope of the clean-up, and the outage the wider one caused.
 - What used to go with them was the WHOLE dictsource directory - every other language's sources, fetched for languages that had
   nothing to do with this failure. One language's failed fetch could leave another language unable to compile, a multi-language
   outage out of a single error.
+
+PIPERENGINE SLICE ADM (2026-12-29): PiperEngine.kt, the record over when the Pinyin dictionary is read. 1 comment block, 6
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - the load moves off the request path.
+
+- THE PINYIN DICTIONARY IS READ WHEN THE VOICE IS HELD, NOT WHEN IT SPEAKS (owner via main, 2026-12-23). 483 KB gzipped in the
+  APK, decompressed once per process, and the rule is the one the voice's own model follows since this morning: NOTHING LOADS ON
+  THE REQUEST PATH, so the first Chinese sentence costs what the second one costs.
+- phonemize keeps the lazy load as the fallback for a voice that is not held - a per-app voice, a stand-in - where a request is
+  the only place it can happen.
