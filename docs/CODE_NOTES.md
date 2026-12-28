@@ -11890,3 +11890,10 @@ comment. One behaviour - whether a stopped client is still owed an answer.
 - THE TWO CASES ARE NOT THE SAME CASE, and telling them apart is the point of the helper: a client that ASKED to stop has
   already been told, because AOSP's stop() dispatches onStop to it before this code runs; a client whose utterance the APP
   dropped has been told nothing and is owed an answer.
+
+SERVICE SLICE AAU (2026-12-29): EasyVoiceTtsService.kt, the record over how one test is written. 1 comment block, 3 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - the shape of the comparison, chosen so the self-test has something to break.
+
+- WRITTEN AS "live", not as the commit's "!= ... false" line: that line is the one tools/check/selftest.sh breaks to wake #30,
+  and a twin of it here took the hit instead (2026-11-19).

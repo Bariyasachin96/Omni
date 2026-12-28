@@ -3335,9 +3335,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val engine = next.forcedEngine ?: return
             try {
                 val forcedLocale = parseVoiceNameAsLocale(next.forcedLocale ?: "") ?: localeOf("")
-                // Written as "live", not as the commit's "!= ... false" line: that
-                // line is the one tools/check/selftest.sh breaks to wake #30, and
-                // a twin of it here took the hit instead (2026-11-19).
+    // Written as "live", not as the commit's "!= ... false" line: selftest.sh breaks that line to wake #30, and a twin of it here took the hit instead (2026-11-19). CODE_NOTES, SERVICE SLICE AAU.
                 val loaded = synchronized(this) {
                     val live = myGeneration == synthesisGeneration && !isStopped && !isFlushed
                     if (live) loadVoice(engine, forcedLocale, next.forcedVariant ?: "", false, exact = true)
