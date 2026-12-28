@@ -699,14 +699,7 @@ object LangStore {
         var index = (settings[intPreferencesKey("auto_mode")] ?: 3)
         if (index == 3) {
             EngineFinder.attach(ctx)
-            // A QUESTION THAT COULD NOT BE ANSWERED IS NOT AN ANSWER (J-51, 2026-12-23): this used to fall back to mode
-            // 0 whenever the engine field was empty, and modeInt is what putMode/persistAll write back - so one refused
-            // package-manager query moved the user off the mode he chose, for good. The field is empty for two reasons
-            // and only one is an answer: the query WAS answered and this phone has no other engine (builtInEngineKnown;
-            // mode 3 has nothing to speak with), or the query could not be asked at all - the mode stays 3, because
-            // nothing has been learned. attach() asks again on the next screen, on the service's start and on every
-            // package change, and until one answers an empty built-in engine means "no forced engine": the utterance
-            // is spoken with the engine its language loaded, the path Auto takes.
+            // An empty built-in engine is not a reason to leave Google mode; only an answered query is (J-51). CODE_NOTES, LANGSTORE SLICE OF.
             if (EngineFinder.builtInEngineKnown() && EngineFinder.builtInEngine.isEmpty()) index = 0
         }
         EasyVoiceTtsService.modeInt = index

@@ -3655,6 +3655,19 @@ phone that has never been set up.
 - The second half runs ONCE per phone (the mark is written with the flags), so a person who later turns every language off
   keeps them off.
 
+LANGSTORE SLICE OF (2026-12-28): LangStore.kt, the record over loadMode's fallback. 1 comment block, 8 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - an empty built-in engine is
+not by itself a reason to leave Google mode.
+
+- A QUESTION THAT COULD NOT BE ANSWERED IS NOT AN ANSWER (J-51, 2026-12-23): this used to fall back to mode 0 whenever the
+  engine field was empty, and modeInt is what putMode/persistAll write back - so one refused package-manager query moved the
+  user off the mode he chose, for good.
+- The field is empty for two reasons and only one is an answer: the query WAS answered and this phone has no other engine
+  (builtInEngineKnown; mode 3 has nothing to speak with), or the query could not be asked at all - the mode stays 3, because
+  nothing has been learned.
+- attach() asks again on the next screen, on the service's start and on every package change, and until one answers an empty
+  built-in engine means "no forced engine": the utterance is spoken with the engine its language loaded, the path Auto takes.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
