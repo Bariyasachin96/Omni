@@ -492,10 +492,7 @@ object EngineFinder {
                 " that answered this was removed on the owner's instruction, 2026-12-24), so a silent fallback to" +
                 " another engine CANNOT be detected by the scan. Said once per process.")
     }
-    // The SERVICE's answer: the engine it is on, or the one it asked for when the platform will not say.
-    // Refusing to speak is worse than speaking on a client whose engine we cannot name, and the service has a
-    // reflection-free backstop for the fallback itself. The scan uses boundEngineOrNull above, which does not
-    // fail open.
+    // The service's answer: bound, or the one asked for; the scan's own does not fail open. CODE_NOTES, "the eighth slice" (the silent fallback).
     fun boundEngineOf(client: TextToSpeech?, expectedPkg: String): String =
         boundEngineOrNull(client) ?: expectedPkg
     // `seen` is the caller's, so two overlapping scans cannot clear each
