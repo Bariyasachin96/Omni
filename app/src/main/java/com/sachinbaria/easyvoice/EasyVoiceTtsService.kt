@@ -3515,10 +3515,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 for (spanChunk in localeChunks) {
                     if (isFlushed) break
                     val detected = if (spanChunk.lang.equals("unknown", ignoreCase = true)) {
-                        // 5.7.7.26 adds a third step here: when the span carries no
-                        // language of its own AND the main detector still says
-                        // unknown, the aggregate detector gets a turn. Both are in
-                        // detectWindowThenAggregate, in one crossing.
+                        // The third step belongs to detectWindowThenAggregate. CODE_NOTES, SERVICE SLICE DS.
                         val rawDetected = detectWindowThenAggregate(spanChunk.text, latinFallback, nonLatinFallback)
                         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Cld2: " + rawDetected + " " + EasyVoiceLogger.shape(spanChunk.text) }
                         // THE WHOLE CODE, NOT ITS FIRST TWO LETTERS (owner, 2026-10-16): two letters turned fil into fi, kok into ko,
