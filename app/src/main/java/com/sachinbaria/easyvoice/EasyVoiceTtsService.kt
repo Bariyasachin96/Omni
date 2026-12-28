@@ -168,10 +168,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private var speakingPkg: String?
         get() = speakingPkgField
         set(value) { speakingPkgField = value; speakingNowForScan = value }
-    // The utterance (its generation) that has a Piper chunk queued ahead of its
-    // turn -- behind a chunk of any engine, which speakingPkg names (2026-12-08,
-    // queuePiperAhead). Written under syncLock with the commit, read by onStop
-    // in the same monitor: an interrupt then stops Piper as well.
+    // The generation with a Piper chunk queued ahead; onStop reads it under syncLock. CODE_NOTES, SERVICE SLICE HQ.
     @Volatile private var piperAheadGeneration = -1
     // The live utterance's "say this chunk on another engine", so a client found dead hands the chunk over instead of
     // only ending it. Set by the utterance, called by onEngineGoneFromClientAnswers.

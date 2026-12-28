@@ -2473,6 +2473,14 @@ why the Kotlin detector and the native fallback are fed from one place.
 - Feeding both from one place is what makes the next commit a change of READER rather than of behaviour, and what lets
   the fallback answer with the settings the ported path was given.
 
+SERVICE SLICE HQ (2026-12-28): EasyVoiceTtsService.kt, the record over piperAheadGeneration. 1 comment block, 4 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what the
+field holds and who reads it.
+
+- THE UTTERANCE (ITS GENERATION) THAT HAS A PIPER CHUNK QUEUED AHEAD OF ITS TURN - behind a chunk of any engine, which
+  speakingPkg names (2026-12-08, queuePiperAhead). It is written under syncLock with the commit and read by onStop in the
+  same monitor, so an interrupt stops Piper as well as the engine that was speaking.
+
 SERVICE SLICE HO (2026-12-28): EasyVoiceTtsService.kt, the record over the span's resolved type. 1 comment block, 8
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 how a chunk's type decides which language it is read in.
