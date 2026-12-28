@@ -1177,12 +1177,7 @@ object LangStore {
     // The name a language's row shows (its first entry's), or null with no row.
     @JvmStatic
     fun nameOf(iso3: String): String? = synchronized(languages) { indexed().byIso3[iso3]?.get(0)?.displayName }
-    // ONE PLACE THAT TURNS A LANGUAGE BACK ON (2026-12-24). "A language is off" had TWO carriers: `disabled`, which
-    // the Languages and Home screens write, and the "Disable" sentinel in `enginePkg`, which the voice setup screen's
-    // Disable row writes. Every ON path cleared `disabled` and nothing else, so a language switched off from that row
-    // and on anywhere else kept enginePkg = "Disable", and every consumer returns early on that string
-    // (EasyVoiceTtsService 132, 1908, 4015, 4831), so it never spoke again. Every ON path calls this, so a fourth ON
-    // path added later cannot forget the sentinel, which is the failure mode that produced the bug.
+    // One place that turns a language back on, so a new ON path cannot forget the sentinel. CODE_NOTES, LANGSTORE SLICE OT.
     const val DISABLED_ENGINE = "Disable"
     @JvmStatic
     fun setLanguageOn(iso3: String) {

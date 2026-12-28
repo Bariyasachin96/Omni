@@ -3795,6 +3795,17 @@ the truth.
 - A process killed within milliseconds of leaving a screen can lose that last change; the file itself is never torn (DataStore
   writes a temporary file and renames it).
 
+LANGSTORE SLICE OT (2026-12-28): LangStore.kt, the record over turning a language back on. 1 comment block, 6 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - one place that clears
+both of the ways a language is off.
+
+- ONE PLACE THAT TURNS A LANGUAGE BACK ON (2026-12-24). "A language is off" had TWO carriers: `disabled`, which the Languages
+  and Home screens write, and the "Disable" sentinel in `enginePkg`, which the voice setup screen's Disable row writes. Every
+  ON path cleared `disabled` and nothing else, so a language switched off from that row and on anywhere else kept enginePkg =
+  "Disable", and every consumer returns early on that string, so it never spoke again.
+- Every ON path calls this, so a fourth ON path added later cannot forget the sentinel, which is the failure mode that
+  produced the bug.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
