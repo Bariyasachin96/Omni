@@ -12494,3 +12494,12 @@ One behaviour - the copy is written before the split is declared done.
   whatever waits for split.json (the latency harness does) waits for the copy too.
 - A voice split and never used can still take the copy from another voice; that is a download the owner asked for, and the
   alternative was paying for the copy on the utterance path, which cost 1.6 s (run 52221535838).
+
+PIPERENGINE SLICE ADJ (2026-12-29): PiperEngine.kt, the record over the compile message answering exactly once. 1 comment block, 6
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - every way out of the message answers.
+
+- ON eSPEAK'S OWN THREAD, AND IT CANNOT LEAVE WITHOUT ANSWERING (2026-12-24). This lambda runs as a Handler message: a throw
+  escaping it takes the Piper synthesis thread down for the life of the process, and every Piper voice goes silent with nothing on
+  screen. So the compile is caught to a value here - a CancellationException included - and the resume is in a finally, which is
+  what makes "answers once" true of every way out of the message.

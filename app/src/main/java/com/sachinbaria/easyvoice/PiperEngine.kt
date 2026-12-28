@@ -701,12 +701,7 @@ object PiperEngine {
         // `answer`, not `why`: the message body below has its own `why`, and a shadowed name is a warning,
         // which this build makes an error.
         val answer: Setup? = suspendCancellableCoroutine { waiting ->
-            // ON eSPEAK'S OWN THREAD, AND IT CANNOT LEAVE WITHOUT ANSWERING (2026-12-24). This
-            // lambda runs as a Handler message: a throw escaping it takes the Piper synthesis
-            // thread down for the life of the process, and every Piper voice goes silent with
-            // nothing on screen. So the compile is caught to a value here -- a
-            // CancellationException included -- and the resume is in a finally, which is what
-            // makes "answers once" true of every way out of the message.
+            // ON eSPEAK'S OWN THREAD, AND IT CANNOT LEAVE WITHOUT ANSWERING: a throw escaping this Handler message takes the Piper synthesis thread down for the life of the process and every Piper voice goes silent with nothing on screen - so the compile is caught to a value here, a CancellationException included, and the resume is in a finally. CODE_NOTES, PIPERENGINE SLICE ADJ.
             synthHandler.post {
                 // Every site inside answers with a value; a throw out of them is a call into
                 // eSpeak NG faulting, which is what this starts as.
