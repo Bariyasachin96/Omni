@@ -2121,6 +2121,17 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EF (2026-12-28): EasyVoiceTtsService.kt, the record over the chunk being spoken. 1 comment block, 9
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+the chunk is kept while it is being spoken, so a failing engine can hand it over.
+
+- THE CHUNK BEING SPOKEN, KEPT SO A FAILING ENGINE CAN HAND IT OVER (owner, 2026-09-23: "usi dauran ... turant usi kshan
+  per"). When the engine the chunk went to fails it - onError, speak() failing, its process dying, its client re-bound
+  elsewhere, or no client at all - the same chunk is put back at the head of the queue and spoken again on the engine
+  switchToAlternative chooses, which also updates the setting. Every engine that failed this utterance is excluded from
+  the search, so it always ends; the id gets a retry suffix, so a late callback from the failed engine cannot match the
+  new attempt.
+
 SERVICE SLICE EE (2026-12-28): EasyVoiceTtsService.kt, the record over handingAhead. 1 comment block, 11 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the window
 between a chunk leaving the queue and being published as the one ahead, and the utterance that ended inside it.

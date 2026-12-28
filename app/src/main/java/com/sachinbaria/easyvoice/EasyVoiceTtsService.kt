@@ -3922,15 +3922,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "prefetch failed for " + lang + ": " + ex.toString())
             }
         }
-        // THE CHUNK BEING SPOKEN, KEPT SO A FAILING ENGINE CAN HAND IT OVER (owner,
-        // 2026-09-23: "usi dauran ... turant usi kshan per"). When the engine the
-        // chunk went to fails it -- onError, speak() failing, its process dying,
-        // its client re-bound elsewhere, or no client at all -- the same chunk is
-        // put back at the head of the queue and spoken again on the engine
-        // switchToAlternative chooses, which also updates the setting. Every
-        // engine that failed this utterance is excluded from the search, so it
-        // always ends; the id gets a retry suffix, so a late callback from the
-        // failed engine cannot match the new attempt.
+        // THE CHUNK BEING SPOKEN, KEPT SO A FAILING ENGINE CAN HAND IT OVER (owner, 2026-09-23): the same chunk is
+        // retried on switchToAlternative's engine, with the failed ones excluded. CODE_NOTES, SERVICE SLICE EF.
         var currentPair: Pair<Int, TextChunk>? = null
         var currentPairFirst = false
         var currentPairLang = ""
