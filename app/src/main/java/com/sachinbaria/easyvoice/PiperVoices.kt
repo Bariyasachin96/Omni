@@ -35,11 +35,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import okio.ByteString.Companion.toByteString
 import okio.Path.Companion.toOkioPath
 import okio.blackholeSink
 import okio.buffer
-import org.json.JSONObject
 
 // ==========================================================================
 //  THE INBUILT PIPER VOICES: which exist, and which are on the phone. The catalogue is one asset,
@@ -64,10 +67,6 @@ object PiperVoices {
     // 2026-11-25, when every voice came from rhasspy's catalogue.
     private const val LEGACY_SOURCE = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
 
-    // What an entry of ours adds to rhasspy's own shape: the folder its files are in, and its recording.
-    private const val BASE_KEY = "easyvoice_base"
-    private const val PREVIEW_KEY = "easyvoice_preview"
-
     // Voices phonemised by a frontend this app does not have. Piper has eSpeak NG ("espeak"), codepoints
     // ("text") and, since piper1-gpl 1.7, one frontend per language eSpeak cannot read: Japanese (OpenJTalk),
     // Thai (TLTK), pinyin (g2pW) and Hebrew (Nakdimon). We have eSpeak NG, pinyin, Lithuanian's substitution and,
@@ -88,7 +87,7 @@ object PiperVoices {
 
     class Voice(val key: String, val name: String, val quality: String, val code: String, val family: String,
                 val nameEnglish: String, val nameNative: String, val countryEnglish: String,
-                val numSpeakers: Int, val files: List<FileInfo>, val entry: JSONObject,
+                val numSpeakers: Int, val files: List<FileInfo>, val entry: PiperCatalogueEntry,
                 val base: String, previewPath: String?) {
         val model: FileInfo? = files.firstOrNull { it.path.endsWith(".onnx") }
         val config: FileInfo? = files.firstOrNull { it.path.endsWith(".onnx.json") }
@@ -103,13 +102,8 @@ object PiperVoices {
         val downloadSize: Long = (model?.size ?: 0L) + (config?.size ?: 0L) +
             (if (family == "he") Nakdimon.SIZE else 0L)
         // A voice with several speakers: each speaker's name and id from its speaker_id_map. Empty for one.
-        val speakers: List<Pair<String, Long>> = if (numSpeakers <= 1) emptyList() else {
-            val map = entry.optJSONObject("speaker_id_map")
-            val out = ArrayList<Pair<String, Long>>()
-            val names = map?.keys()
-            while (names != null && names.hasNext()) { val name = names.next(); out.add(name to map.optLong(name, -1L)) }
-            out.filter { it.second >= 0 }.sortedBy { it.second }
-        }
+        val speakers: List<Pair<String, Long>> = if (numSpeakers <= 1) emptyList() else
+            entry.speakerIdMap.entries.filter { it.value >= 0 }.map { it.key to it.value }.sortedBy { it.second }
         // A file's address: each part percent-encoded by Uri.Builder, which does the joining too. It keeps the
         // base's scheme, host and path apart instead of adding two strings, so a trailing slash or a query
         // cannot run a path together with it.
@@ -138,11 +132,14 @@ object PiperVoices {
     // The catalogue as the asset holds it: an entry carries its own base and recording, so there is nothing to
     // fall back to and no base to impose.
     @JvmStatic fun parseCatalog(text: String): List<Voice> {
-        val root = JSONObject(text)
-        val out = ArrayList<Voice>(root.length())
-        val keys = root.keys()
-        while (keys.hasNext()) {
-            val entry = root.optJSONObject(keys.next()) ?: continue
+        val root = piperJson.decodeFromString(MapSerializer(String.serializer(), JsonElement.serializer()), text)
+        val out = ArrayList<Voice>(root.size)
+        for ((_, element) in root) {
+            // ONE BROKEN ENTRY IS SKIPPED, NOT FATAL (PiperJson's header): the org.json version
+            // answered null here and the list went on, and a list of no voices is a screen this
+            // app's user cannot get past.
+            val entry = try { piperJson.decodeFromJsonElement(PiperCatalogueEntry.serializer(), element) }
+                        catch (_: Exception) { continue }
             val voice = parseEntry(entry) ?: continue
             if (!speakable(voice)) continue
             out.add(voice)
@@ -159,26 +156,21 @@ object PiperVoices {
     private fun plainName(name: String): Boolean =
         name.isNotEmpty() && name != "." && name != ".." && name.none { it == '/' || it == '\\' || it == '\u0000' }
 
-    private fun parseEntry(entry: JSONObject): Voice? = try {
-        val key = entry.getString("key")
+    private fun parseEntry(entry: PiperCatalogueEntry): Voice? = try {
+        val key = entry.key
         require(plainName(key) && SPEAKER_MARK !in key) { "unusable key" }
-        val language = entry.getJSONObject("language")
-        val files = ArrayList<FileInfo>()
-        val fileMap = entry.getJSONObject("files")
-        val paths = fileMap.keys()
-        while (paths.hasNext()) {
-            val path = paths.next()
-            val info = fileMap.getJSONObject(path)
-            files.add(FileInfo(path, info.optLong("size_bytes", -1L), info.optString("md5_digest", ""),
-                info.optString("sha256_digest", ""), info.optString("git_sha1", "")))
+        val language = entry.language
+        val files = ArrayList<FileInfo>(entry.files.size)
+        for ((path, info) in entry.files) {
+            files.add(FileInfo(path, info.sizeBytes, info.md5Digest, info.sha256Digest, info.gitSha1))
         }
-        val base = entry.optString(BASE_KEY, "").ifEmpty { LEGACY_SOURCE }
+        val base = entry.base.ifEmpty { LEGACY_SOURCE }
         val model = files.firstOrNull { it.path.endsWith(".onnx") }
-        val preview = entry.optString(PREVIEW_KEY, "").ifEmpty { model?.let { it.path.substringBeforeLast('/') + "/samples/speaker_0.mp3" } ?: "" }
-        Voice(key, entry.optString("name", ""), entry.optString("quality", ""),
-            language.getString("code"), language.optString("family", ""),
-            language.optString("name_english", ""), language.optString("name_native", ""),
-            language.optString("country_english", ""), entry.optInt("num_speakers", 1), files, entry,
+        val preview = entry.preview.ifEmpty { model?.let { it.path.substringBeforeLast('/') + "/samples/speaker_0.mp3" } ?: "" }
+        Voice(key, entry.name, entry.quality,
+            language.code, language.family,
+            language.nameEnglish, language.nameNative,
+            language.countryEnglish, entry.numSpeakers, files, entry,
             base, preview.ifEmpty { null })
     } catch (_: Exception) { null }
 
@@ -216,14 +208,15 @@ object PiperVoices {
         val info = splitInfoFile(ctx, key)
         if (!info.isFile || !encoderFile(ctx, key).isFile || !decoderFile(ctx, key).isFile) return null
         return try {
-            val json = JSONObject(info.readText())
-            if (json.optInt("version", 0) != SPLIT_VERSION) null else SplitInfo(json.getDouble("peak").toFloat(), json.optBoolean("float16", false))
+            val json = piperJson.decodeFromString(PiperSplitJson.serializer(), info.readText())
+            if (json.version != SPLIT_VERSION) null else SplitInfo(json.peak.toFloat(), json.float16)
         } catch (_: Exception) { null }
     }
 
     @JvmStatic fun writeSplitInfo(ctx: Context, key: String, info: SplitInfo) {
         val tmp = File(voiceDir(ctx, key), "split.json.part")
-        tmp.writeText(JSONObject().put("version", SPLIT_VERSION).put("peak", info.peak.toDouble()).put("float16", info.float16).toString())
+        tmp.writeText(piperJson.encodeToString(PiperSplitJson.serializer(),
+            PiperSplitJson(SPLIT_VERSION, info.peak.toDouble(), info.float16)))
         // THE MOVE INTO PLACE IS THE LIBRARY'S (2026-12-27): okio's atomicMove uses java.nio.file's
         // Files.move(ATOMIC_MOVE) where the platform has it (API 26 and above) and renameTo below that, and
         // answers by throwing instead of with a boolean; the .part file is deleted and the same message
@@ -328,7 +321,7 @@ object PiperVoices {
             if (!dir.isDirectory) continue
             val key = dir.name
             if (!finished(ctx, key)) continue
-            val voice = try { parseEntry(JSONObject(markerFile(ctx, key).readText())) } catch (_: Exception) { null } ?: continue
+            val voice = try { parseEntry(piperEntry(markerFile(ctx, key).readText())) } catch (_: Exception) { null } ?: continue
             if (voice.key != key) continue
             out.add(voice)
         }
@@ -559,7 +552,7 @@ object PiperVoices {
                 markerFile(ctx, voice.key).delete()
                 // The config first: it is small, and it says whether the voice can be spoken here before 60 MB are fetched.
                 fetch(voice, config, configFile(ctx, voice.key), 0L)
-                val type = phonemeType(JSONObject(configFile(ctx, voice.key).readText()))
+                val type = phonemeType(piperConfig(configFile(ctx, voice.key).readText()))
                 if (type !in SPOKEN_PHONEME_TYPES) {
                     failuresFlow.update { it + (voice.key to R.string.piper_failed_unsupported) }
                     dir.deleteRecursively()
@@ -684,8 +677,7 @@ object PiperVoices {
     }
 
     // The phoneme type as Piper's PiperConfig.from_dict reads it: absent means eSpeak.
-    @JvmStatic fun phonemeType(config: JSONObject): String =
-        if (!config.has("phoneme_type") || config.isNull("phoneme_type")) "espeak" else config.optString("phoneme_type", "espeak")
+    @JvmStatic fun phonemeType(config: PiperConfigJson): String = config.phonemeType ?: "espeak"
 
     // ----- the system's DownloadManager (2026-12-24) ------------------------
 
@@ -1191,7 +1183,11 @@ object PiperVoices {
     private suspend fun finishInstall(ctx: Context, voice: Voice): Boolean {
         val dir = voiceDir(ctx, voice.key)
         downloadsFlow.update { it + (voice.key to Progress(voice.downloadSize, voice.downloadSize, preparing = true)) }
-        val type = phonemeType(JSONObject(configFile(ctx, voice.key).readText()))
+        // ONE READ OF THE CONFIG, NOT TWO (2026-12-28): the type below and eSpeak's voice name
+        // further down were two parses of the same file, and they could disagree if it changed
+        // between them.
+        val config = piperConfig(configFile(ctx, voice.key).readText())
+        val type = phonemeType(config)
         if (type !in SPOKEN_PHONEME_TYPES) {
             failuresFlow.update { it + (voice.key to R.string.piper_failed_unsupported) }
             dir.deleteRecursively()
@@ -1220,8 +1216,7 @@ object PiperVoices {
         // out entirely, because its phonemes never reach eSpeak - true, and no longer the whole story: a Latin word
         // inside its text is said by eSpeak's English voice (PiperEngine.espeakRun), so English's data is what this
         // voice needs, and Hebrew's dictionary is still the download that would change nothing.
-        val espeak = JSONObject(configFile(ctx, voice.key).readText())
-            .optJSONObject("espeak")?.optString("voice", "").orEmpty()
+        val espeak = config.espeak?.voice.orEmpty()
         if (type != "text") {
             val wanted = if (type == "hebrew") "en" else espeak.ifEmpty { voice.code.substringBefore('_').lowercase() }
             val why = PiperEngine.awaitLanguage(ctx, wanted)
@@ -1236,7 +1231,7 @@ object PiperVoices {
         }
         kotlin.coroutines.coroutineContext.ensureActive()
         val tmp = File(dir, "voice.json.part")
-        tmp.writeText(voice.entry.toString())
+        tmp.writeText(piperJson.encodeToString(PiperCatalogueEntry.serializer(), voice.entry))
         try { okio.FileSystem.SYSTEM.atomicMove(tmp.toOkioPath(), markerFile(ctx, voice.key).toOkioPath()) }
         catch (ex: IOException) { throw IOException("could not finish " + voice.key, ex) }
         changed(ctx)
@@ -1400,9 +1395,12 @@ object PiperVoices {
                 if (!dir.isDirectory) continue
                 val marker = File(dir, "voice.json")
                 if (!marker.isFile) continue
-                val entry = JSONObject(marker.readText())
-                if (entry.has("sherpa")) continue
-                val voice = parseEntry(entry) ?: continue
+                val element = piperJson.parseToJsonElement(marker.readText())
+                // "sherpa" is not a field of a catalogue entry; it is the mark an older
+                // build's adopted voice carried, so it is asked of the parsed element.
+                if ((element as? JsonObject)?.containsKey("sherpa") == true) continue
+                val voice = try { parseEntry(piperJson.decodeFromJsonElement(PiperCatalogueEntry.serializer(), element)) }
+                            catch (_: Exception) { null } ?: continue
                 if (voice.key != dir.name || !speakable(voice)) continue
                 val modelInfo = voice.model ?: continue
                 val configInfo = voice.config ?: continue
@@ -1444,7 +1442,7 @@ object PiperVoices {
         for (dir in dirs) {
             val config = File(dir, dir.name + ".onnx.json")
             if (!config.isFile) continue
-            try { if (phonemeType(JSONObject(config.readText())) == "hebrew") return true } catch (_: Exception) { }
+            try { if (phonemeType(piperConfig(config.readText())) == "hebrew") return true } catch (_: Exception) { }
         }
         return false
     }
