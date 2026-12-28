@@ -2861,6 +2861,15 @@ scan.
   reached that engine yet, or the package is gone and applying the result drops it - owes nothing.
 - Any other is numbered, and the next scan covers it.
 
+SERVICE SLICE LE (2026-12-28): EngineFinder.kt, the record over applyHeld. 1 comment block, 7 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - when a scan result may be applied.
+
+- WHEN A RESULT MAY BE APPLIED. Applying rebuilds the language list, and a screen opened from the main screen (Languages,
+  Voice setup, Mode settings, an app's configuration) holds entries of the list it opened with: replaced under it, its
+  changes would land on entries nothing reads any more.
+- So a result is applied at once only while the main screen is the one in front, or while none of the app's screens shows;
+  otherwise it waits for the main screen to come back or for the app to close - events, not a delay.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

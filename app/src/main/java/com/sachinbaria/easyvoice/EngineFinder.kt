@@ -341,13 +341,7 @@ object EngineFinder {
         }
     }
 
-    // WHEN A RESULT MAY BE APPLIED. Applying rebuilds the language list, and a
-    // screen opened from the main screen (Languages, Voice setup, Mode settings,
-    // an app's configuration) holds entries of the list it opened with: replaced
-    // under it, its changes would land on entries nothing reads any more. So a
-    // result is applied at once only while the main screen is the one in front,
-    // or while none of the app's screens shows; otherwise it waits for the main
-    // screen to come back or for the app to close -- events, not a delay.
+    // Applied only while the main screen is in front or nothing of ours shows; else held. CODE_NOTES, SERVICE SLICE LE.
     @Volatile private var mainScreenInFront = false
     private var heldApply: (() -> Unit)? = null
     private fun appOnScreen(): Boolean = try {
