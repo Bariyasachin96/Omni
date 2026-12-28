@@ -179,9 +179,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // THE WALK OWNS ITS LIST (2026-09-23): it reads a copy, because persistEngines replaces the companion's list
     // mid-walk. CODE_NOTES, SERVICE SLICE EZ.
     private var walkList: ArrayList<String> = ArrayList()
-    // TRUE only once setIsoMap has actually reached EngineSettings, which is what the port reads. It used to
-    // be the emptiness of a scratch HashMap, and that was wrong twice -- see initIsoMaps. The native half of
-    // that push went with the four setters' declarations (2026-12-28).
+    // TRUE only once setIsoMap has reached EngineSettings, which is what the port reads; the emptiness of a scratch map was wrong twice. CODE_NOTES, SERVICE SLICE ZQ.
     @Volatile private var isoMapPushed = false
     // Set in onCreate just before the startup walk begins (initAllEngines).
     // recoverEngineNotReadyMain reads it: an engine missing from the pool before

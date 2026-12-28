@@ -11757,3 +11757,11 @@ comment. One behaviour - the wait/notify pair the interrupt path needs.
 
 - java.lang.Object on purpose: wait() and notifyAll() are ITS methods and kotlin.Any does not expose them, so this is the one
   place the compiler's "use kotlin.Any" advice does not apply.
+
+SERVICE SLICE ZQ (2026-12-29): EasyVoiceTtsService.kt, the record over what isoMapPushed proves. 1 comment block, 3 comment lines
+out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour -
+the flag the port's own read of the ISO map depends on.
+
+- TRUE only once setIsoMap has actually reached EngineSettings, which is what the port reads. It used to be the emptiness of a
+  scratch HashMap, and that was wrong twice - see initIsoMaps. The native half of that push went with the four setters'
+  declarations (2026-12-28).
