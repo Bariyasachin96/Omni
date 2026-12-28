@@ -54,10 +54,23 @@ its copy once per process, three seconds after it has spoken, re-posted two seco
 waiting to speak, never retried after a failure. The one-copy budget is unchanged, so the disk bound is still 57.1 MB
 for one voice or ten.
 
+**THE THIRD VERSION WROTE NO COPY EITHER (run 52224887832, green, 31 rows, `encoderOrtBytes` 0).** Two things were
+ruled out from evidence rather than from likelihood. The API usage: the same Kotlin calls with the same pinned jar
+(`setOptimizedModelFilePath` + `session.save_model_format=ORT` + `createSession`) on a desktop JVM write a
+57,110,272-byte copy in 300 ms. The platform: the shipped `libonnxruntime.so` for arm64-v8a and x86_64 both carry
+`session.save_model_format`, `session.optimized_model_filepath`, `session.load_model_format` and the ORT-format save
+and load strings. So the 0 is inside `writeEncoderOrt`, and its exits were silent: a missing `.onnx`, a budget
+refusal, a failed split (which means the writer is never reached), and a swallowed exception all read as the same 0.
+
+**So every exit now names itself.** `PiperEngine.lastOrtNote()` records which one it was ("no encoder .onnx to
+serialise", "budget held by <key>", "written, N MB", "failed, <exception>", "split failed, <exception>", "already
+current"), and `TtsLatencyTest` writes it into the report as `voice.encoderOrtNote` beside `encoderOrtBytes`. The next
+run says which exit it was instead of leaving four causes to be guessed from one number.
+
 **Why it is still not landed.** It changes which file a voice speaks from, on the path where a mistake is a silent
-screen reader. The run above proved the unbudgeted version; the budgeted one has now been measured once and regressed,
-and its third version needs its own run (same dispatch, same pass condition: every row speaks, `voice.encoderOrtBytes`
-is not 0, and the cold row's `load` falls). The gates that did run on the branch, each unpiped with its
+screen reader. The run above proved the unbudgeted version; the budgeted one has been measured twice - once a 1.6 s
+regression, once a 0 - and its fourth version needs its own run (same dispatch; the pass condition is now: every row
+speaks, `encoderOrtBytes` is not 0, `encoderOrtNote` reads "written", and the cold row's `load` falls). The gates that did run on the branch, each unpiped with its
 exit code read: `tools/verify/pipersplitload` exit 0 (HARNESS VERDICT: PASS, 9 checks - it lifts the two-thread load
 verbatim, so the block the copy is chosen in is compiled and its failure cases still hold), `tools/verify/streamsched`
 200 exit 0 (ALL PASS), `tools/check/invariants.sh` exit 0, and `tools/verify/piper`'s gen.py + kotlinc exit 0.

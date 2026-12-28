@@ -464,6 +464,14 @@ object PiperEngine {
     // / 116.3 - because every utterance re-posted an attempt that the next utterance then raced. So: attempted once,
     // three seconds after a voice has spoken, re-posted while speech is waiting, never retried after a failure.
     private val ortTried: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet<String>())
+    // WHAT THE ATTEMPT DECIDED, FOR THE REPORT AND NOT ONLY FOR LOGCAT (2026-12-28). A run came back with
+    // `encoderOrtBytes` 0 and every silent exit of the writer looked the same from the outside: an early return on a
+    // missing file, a budget refusal, and a swallowed exception are one 0 in an artefact and one line in a logcat the
+    // harness does not capture. So each exit names itself here, `lastOrtNote()` hands it to the report, and the next
+    // run says which one it was instead of leaving it to be guessed.
+    @Volatile private var ortNote = "not attempted"
+    @JvmStatic fun lastOrtNote(): String = ortNote
+    private fun noteOrt(note: String) { ortNote = note }
 
     // WHEN A VOICE THAT HAS ALREADY SPOKEN GETS ITS COPY, IF IT WAS SPLIT BEFORE THIS EXISTED: once per process,
     // three seconds after the utterance, and not at all while anything is waiting to speak - the attempt is put back
@@ -473,7 +481,8 @@ object PiperEngine {
         val attempt = object : Runnable {
             override fun run() {
                 if (speaksWaiting.get() > 0) { splitThread.postDelayed(this, 2000); return }
-                if (!PiperVoices.encoderOrtIsCurrent(ctx, key, runtimeId())) writeEncoderOrt(ctx, key)
+                if (PiperVoices.encoderOrtIsCurrent(ctx, key, runtimeId())) { noteOrt(key + ": already current"); return }
+                writeEncoderOrt(ctx, key)
             }
         }
         splitThread.postDelayed(attempt, 3000)
@@ -487,11 +496,15 @@ object PiperEngine {
         val source = PiperVoices.encoderFile(ctx, key)
         val target = PiperVoices.encoderOrtFile(ctx, key)
         val part = File(target.absolutePath + ".part")
-        if (!source.isFile) return false
+        if (!source.isFile) { noteOrt(key + ": no encoder .onnx to serialise"); EasyVoiceLogger.info(EasyVoiceLogger.TAG, "piper " + ortNote) ; return false }
         // THE ONE-COPY BUDGET: another voice's copy goes only if that voice has not been spoken in this process.
         val owner = ortOwner ?: PiperVoices.encoderOrtOwner(ctx, runtimeId())
         if (owner != null && owner != key) {
-            if (spokenThisProcess.contains(owner)) return false
+            if (spokenThisProcess.contains(owner)) {
+                noteOrt(key + ": budget held by " + owner + ", which has spoken this process")
+                EasyVoiceLogger.info(EasyVoiceLogger.TAG, "piper " + ortNote)
+                return false
+            }
             PiperVoices.encoderOrtFile(ctx, owner).delete()
             PiperVoices.forgetEncoderOrt(ctx, owner)
         }
@@ -505,12 +518,14 @@ object PiperEngine {
             catch (ex: IOException) { part.delete(); throw IOException("could not move the .ort into place", ex) }
             PiperVoices.markEncoderOrt(ctx, key, runtimeId())
             ortOwner = key
+            noteOrt(key + ": written, " + (target.length() / 1048576L) + " MB")
             EasyVoiceLogger.info(EasyVoiceLogger.TAG,
                 "piper " + key + ": encoder .ort written in " + (android.os.SystemClock.uptimeMillis() - started) +
                     " ms, " + (target.length() / 1048576L) + " MB beside the " + (source.length() / 1048576L) + " MB .onnx")
             true
         } catch (ex: Throwable) {
             part.delete()
+            noteOrt(key + ": failed, " + ex.toString())
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "piper " + key + ": no encoder .ort, reading the .onnx: " + ex.toString())
             false
         }
@@ -616,6 +631,9 @@ object PiperEngine {
                 }
             }
         } catch (ex: Throwable) {
+            // The split itself failed, so the writer was never reached: the note says so, because from the report's
+            // 0 bytes that case and a failed write look identical.
+            noteOrt(key + ": split failed, " + ex.toString())
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + key + " cannot stream, it reads whole: " + ex.toString())
             encoderFile.delete()
             decoderFile.delete()
