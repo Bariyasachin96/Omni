@@ -12059,3 +12059,10 @@ removed line was a comment. One behaviour - which list the plan is built from wh
 - AN ENGINE INSTALLED BEFORE ITS SCREEN WAS OPENED STILL SPEAKS (owner's outcome, 2026-12-26, t0): on a fresh install nothing has
   scanned, so the list above loaded nothing and the plan below would find no language and end this utterance with no engine. The
   stored list wins when it exists, which is why this comes after it.
+
+SERVICE SLICE ABU (2026-12-29): EasyVoiceTtsService.kt, the record over why this path does not read `tts.voice`. 1 comment
+block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - the cost avoided on a language change.
+
+- voiceNow(), for the reason written on the field: `tts.voice` is a full voice-set marshal, and this path runs on every language
+  change when "Use dedicated engines" is on.

@@ -1328,9 +1328,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 ", not loading " + locale.toString() + " " + variant }
             return
         }
-        // voiceNow(), for the reason written on the field: `tts.voice` is a full
-        // voice-set marshal, and this path runs on every language change when
-        // "Use dedicated engines" is on.
+    // voiceNow(), for the reason written on the field: `tts.voice` is a full voice-set marshal, and this path runs on every language change when "Use dedicated engines" is on. CODE_NOTES, SERVICE SLICE ABU.
         val engineVoice = wrapper.voiceNow()
         val engineLocale = engineVoice?.locale ?: localeOf("zxx")
         val engineName = engineVoice?.name ?: ""
