@@ -32,7 +32,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okio.ByteString.Companion.toByteString
 import okio.Path.Companion.toOkioPath
-import org.json.JSONObject
 import org.tukaani.xz.XZInputStream
 
 // eSpeak NG, which turns text into the phonemes a Piper voice reads
@@ -114,39 +113,24 @@ object PiperEngine {
         internal fun takeBack() { takenBack = true }
     }
 
-    // A voice's configuration: its .onnx.json.
-    private class Config(json: JSONObject) {
-        val sampleRate: Int = json.getJSONObject("audio").getInt("sample_rate")
-        val numSpeakers: Int = json.optInt("num_speakers", 1)
-        val espeakVoice: String = json.optJSONObject("espeak")?.optString("voice", "") ?: ""
+    // A voice's configuration: its .onnx.json, through PiperJson's classes.
+    private class Config(json: PiperConfigJson) {
+        val sampleRate: Int = json.audio.sampleRate
+        val numSpeakers: Int = json.numSpeakers
+        val espeakVoice: String = json.espeak?.voice ?: ""
         val phonemeType: String = PiperVoices.phonemeType(json)
-        private val inference: JSONObject? = json.optJSONObject("inference")
-        val noiseScale: Float = (inference?.optDouble("noise_scale", 0.667) ?: 0.667).toFloat()
-        val lengthScale: Float = (inference?.optDouble("length_scale", 1.0) ?: 1.0).toFloat()
-        val noiseW: Float = (inference?.optDouble("noise_w", 0.8) ?: 0.8).toFloat()
-        val defaultSpeaker: Long = json.optLong("default_speaker_id", 0L)
-        val idMap: Map<String, IntArray> = HashMap<String, IntArray>().also { map ->
-            val ids = json.optJSONObject("phoneme_id_map")
-            if (ids != null) {
-                val keys = ids.keys()
-                while (keys.hasNext()) {
-                    val phoneme = keys.next()
-                    val array = ids.optJSONArray(phoneme) ?: continue
-                    map[phoneme] = IntArray(array.length()) { array.getInt(it) }
-                }
-            }
-        }
-        val vowelClusters: Set<List<String>> = HashSet<List<String>>().also { set ->
-            val clusters = json.optJSONArray("vowel_clusters")
-            if (clusters != null) for (i in 0 until clusters.length()) {
-                val one = clusters.optJSONArray(i) ?: continue
-                set.add(List(one.length()) { one.getString(it) })
-            }
-        }
+        val noiseScale: Float = (json.inference?.noiseScale ?: 0.667).toFloat()
+        val lengthScale: Float = (json.inference?.lengthScale ?: 1.0).toFloat()
+        val noiseW: Float = (json.inference?.noiseW ?: 0.8).toFloat()
+        val defaultSpeaker: Long = json.defaultSpeakerId
+        // One IntArray per phoneme, as the id map was read before: the synthesis path
+        // indexes it per phoneme and must not allocate there.
+        val idMap: Map<String, IntArray> = json.phonemeIdMap.mapValues { it.value.toIntArray() }
+        val vowelClusters: Set<List<String>> = json.vowelClusters.toSet()
         val maxCluster: Int = vowelClusters.maxOfOrNull { it.size } ?: 0
         // Sound samples per latent frame (libpiper's DEFAULT_HOP_LENGTH when the
         // config does not say).
-        val hopLength: Int = json.optInt("hop_length", 256).coerceAtLeast(1)
+        val hopLength: Int = json.hopLength.coerceAtLeast(1)
     }
 
     // A voice in memory: the whole model (`session`), or the two halves a split
@@ -349,7 +333,7 @@ object PiperEngine {
     private fun configOf(ctx: Context, key: String): Config? {
         val configFile = PiperVoices.configFile(ctx, key)
         if (!configFile.isFile) return null
-        val config = Config(JSONObject(configFile.readText()))
+        val config = Config(piperConfig(configFile.readText()))
         if (config.idMap.isEmpty() || !PiperVoices.spokenPhonemeType(config.phonemeType)) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + key + " cannot be spoken here (" + config.phonemeType + ")")
             return null
