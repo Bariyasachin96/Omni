@@ -85,6 +85,18 @@ fi
 
 KOTLINC="$CACHE/kotlinc/bin/kotlinc"
 [ -x "$KOTLINC" ] || skip "no kotlinc at $KOTLINC -- run tools/bootstrap.sh"
+# WHICH KOTLINC, AND WHETHER IT CAN RUN AT ALL (2026-12-29). The compile below pipes kotlinc into `grep ": error:"`,
+# so the status of that pipeline is grep's: a kotlinc that never starts - no java on PATH, a crash, an OOM kill -
+# writes no lines, leaves err.txt empty, and the script goes on to report "0 symbol(s) above it" and "every one sits
+# behind a reviewed SDK_INT guard" and exits 0. Nothing compiled, nothing measured, green: the same defect as the five
+# skips, one layer down. So the compiler is asked for its version first. That both proves it runs and puts the
+# compiler's identity in the log, which is the thing a person reading this a year from now will want. A kotlinc that
+# cannot answer is a precondition like any other: skip(), which fails by default and is tolerated only by --allow-skip.
+KOTLINC_VERSION=$("$KOTLINC" -version 2>&1 | head -n 2)
+case "$KOTLINC_VERSION" in
+  *kotlinc*) echo "minsdk-api  $KOTLINC_VERSION" ;;
+  *) skip "kotlinc at $KOTLINC could not run: ${KOTLINC_VERSION:-it printed nothing}" ;;
+esac
 CP="$JAR"
 # A STALE CLASSPATH LOOKS LIKE 400 UNGUARDED CALLS (2026-11-06). The file lists
 # Gradle's transformed jars (caches/<v>/transforms/<hash>/...); an AGP update
