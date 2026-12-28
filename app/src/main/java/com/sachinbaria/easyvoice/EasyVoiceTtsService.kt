@@ -275,21 +275,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
     }
 
-    // WHAT THE CLIENT WAS TOLD, AND WHAT WAS DONE ABOUT IT (2026-12-26, t0). t0 cost a night because its row said "-9" and
-    // three different things answer -9; the first version of this line then reported the ARGUMENT - "exit finish error
-    // -3" for an utterance whose client was handed done() - which is the same defect one level up: a line that
-    // reports an error nobody received. So the outcome is decided first, in one variable, and logged once at the end.
-    // The callback's own class name is the fact that matters most: AOSP creates FileSynthesisCallback for
-    // synthesizeToFile and PlaybackSynthesisCallback for speak, and nothing in the platform API says which one an
-    // engine was handed. The file's SIZE is deliberately absent - the file belongs to the client and we never see it.
-    // A FILE CLIENT'S ANSWER IS WHETHER AUDIO WENT IN, NOT WHETHER THE CALLBACK WAS OPENED (2026-12-26): one that was
-    // STARTED by the late-stop probe or the keep-alive but into which no audio was written fell through to a bare
-    // done(), so the client got onDone and a 44-byte WAV header with error null. callbackCarriesAudio is the input
-    // that closes it: it is set in writeToCallback when our PCM actually goes into the callback, and nothing else.
-    // THE MATRIX, and every branch ends in exactly one of these: no callback / already finished / the client stopped
-    // us -> no-op; file client, audio written -> done(); file client, no audio written -> error(-5) then done();
-    // playback client, audio written -> done(), done-audio-carried; playback client, spoken -> done(), success;
-    // nothing spoken -> error(<family code>) then done().
+    // WHAT THE CLIENT WAS TOLD, AND WHAT WAS DONE ABOUT IT: the outcome is decided once, in one variable, and logged
+    // once at the end - never the argument, never a line reporting an error nobody received. The matrix, the callback
+    // class name, the absent file size and callbackCarriesAudio: CODE_NOTES, SERVICE SLICE B.
     private fun finishCallback(callback: SynthesisCallback?, code: Int = TextToSpeech.ERROR_SYNTHESIS, spoken: Boolean = false) {
         var outcome: String
         if (callback == null) {

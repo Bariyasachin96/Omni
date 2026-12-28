@@ -2115,6 +2115,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CY (2026-12-28): EasyVoiceTtsService.kt, the record over finishCallback. 1 comment block, 15 comment lines
+out, 2 in, no code line touched: stripped of comments the file is identical to the tip. NOTHING MOVED - SERVICE SLICE B
+already carries every paragraph of it, in more detail: the "-9" row and the three things that answer it, the line that
+reported the argument -3 for a client handed done(), the outcome decided once in a variable, the callback's class name as
+the fact that matters most (FileSynthesisCallback for synthesizeToFile, PlaybackSynthesisCallback for speak), the file's
+size deliberately absent because the file is the client's, a file client's answer being whether audio went in rather than
+whether the callback was opened (the 44-byte header with error null, and callbackCarriesAudio as the input that closes
+it), and the matrix with the one branch per outcome. The site keeps two lines: the outcome is decided once and logged
+once, and the matrix is in the entry.
+
 SERVICE SLICE CX (2026-12-28): EasyVoiceTtsService.kt, the record over stopsSeen and stopsAtLastEnd. 1 comment block, 15
 comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a
 stop that arrives between two utterances, and the two counters that see it.
