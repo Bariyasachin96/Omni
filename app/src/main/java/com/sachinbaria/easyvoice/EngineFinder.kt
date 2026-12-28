@@ -1139,10 +1139,7 @@ object EngineFinder {
             }
 
             scanFlow.update { it.copy(progress = ctx.getString(R.string.scan_progress, pkg, suffix)) }
-            // A READY CLIENT THE SERVICE ALREADY HOLDS IS READ INSTEAD OF A NEW
-            // ONE (owner, 2026-10-01; see EasyVoiceTtsService.liveClientFor).
-            // cell[0] stays null, so release() never shuts the service's client
-            // down; a retry (no voices) builds its own, exactly as before.
+            // A ready client the service already holds is read instead of a new one; release() never shuts it. CODE_NOTES, SERVICE SLICE NL.
             val live = if (suffix == "(retry)") null else EasyVoiceTtsService.liveClientFor(pkg)
             if (live != null) {
                 liveClient = live

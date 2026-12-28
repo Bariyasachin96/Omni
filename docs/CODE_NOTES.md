@@ -3459,6 +3459,15 @@ the callback is handled on.
 - Everything above is main-thread state (`handled`, `failed`, the walk, the next constructor, the progress line), so it is
   handed to the main looper - inline when already there.
 
+SERVICE SLICE NL (2026-12-28): EngineFinder.kt, the record over the service's ready client. 1 comment block, 4 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the client the read
+uses when the service already holds one.
+
+- A READY CLIENT THE SERVICE ALREADY HOLDS IS READ INSTEAD OF A NEW ONE (owner, 2026-10-01; see
+  EasyVoiceTtsService.liveClientFor).
+- cell[0] stays null, so release() never shuts the service's client down; a retry (no voices) builds its own, exactly as
+  before.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
