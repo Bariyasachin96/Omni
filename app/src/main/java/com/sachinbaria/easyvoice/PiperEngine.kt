@@ -481,7 +481,15 @@ object PiperEngine {
         val attempt = object : Runnable {
             override fun run() {
                 if (speaksWaiting.get() > 0) { splitThread.postDelayed(this, 2000); return }
-                if (PiperVoices.encoderOrtIsCurrent(ctx, key, runtimeId())) { noteOrt(key + ": already current"); return }
+                // THE WRITE'S OWN LINE IS NOT OVERWRITTEN BY A LATER NO-OP (2026-12-28). The split-time write runs
+                // first and this check runs three seconds after the first utterance; when both fire, the second used
+                // to replace "written, 54 MB, loaded from its final name in N ms" with "already current", so the run
+                // that finally had a copy could not say what writing it cost (run 52326357108: 56,987,856 bytes and
+                // the note "already current"). A note that already describes a write for this key stands.
+                if (PiperVoices.encoderOrtIsCurrent(ctx, key, runtimeId())) {
+                    if (!ortNote.startsWith(key + ": written")) noteOrt(key + ": already current")
+                    return
+                }
                 writeEncoderOrt(ctx, key)
             }
         }
