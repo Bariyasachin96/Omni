@@ -2990,6 +2990,15 @@ when the package manager cannot be asked at all.
 - The answer stays what it was and the next attach asks again; this line is the only trace of a query that failed, and
   without it a phone whose package manager refused looked exactly like a phone with no Google engine.
 
+SERVICE SLICE LV (2026-12-28): EngineFinder.kt, the record over the signed-with-our-key log line. 1 comment block, 4 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what is said
+about an engine the platform lists and that is ours.
+
+- AN ENGINE THE PLATFORM LISTS AND THAT IS SIGNED WITH THIS APP'S KEY IS DROPPED HERE AS OURSELVES, BY DESIGN (owner via
+  main, 2026-12-23) - it is the fact that would have answered the question in one minute.
+- SILENT FOR OUR OWN APPLICATION ID, which the platform lists on every phone that has this app installed and which is not
+  news; any other package is logged as US rather than as a broken engine.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

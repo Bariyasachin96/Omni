@@ -504,10 +504,7 @@ object EngineFinder {
         for (engine in installedEngines(ctx)) {
             if (seen.containsKey(engine.pkg)) continue
             if (isSelfEngine(engine.pkg)) {
-                // THE FACT THAT WOULD HAVE ANSWERED THIS IN ONE MINUTE (owner via main, 2026-12-23):
-                // an engine the platform lists and that is signed with THIS APP'S KEY is dropped here as
-                // ourselves, by design. Silent for our own application id, which the platform lists on
-                // every phone that has this app installed and which is not news.
+                // An engine signed with this app's key is dropped as ourselves, by design; silent for our own id. CODE_NOTES, SERVICE SLICE LV.
                 if (engine.pkg != BuildConfig.APPLICATION_ID) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG,
                         "Scan: " + engine.pkg + " is a TTS engine the platform lists and it is signed with" +
