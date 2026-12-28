@@ -2759,6 +2759,14 @@ code line touched: stripped of comments the file is identical to the tip. One be
   installed service's own label (cached; a label changes only with an update), and for a package that is not installed at
   all - an imported configuration can name one - a name built from the package itself.
 
+SERVICE SLICE KR (2026-12-28): EngineFinder.kt, the record over scanLabels. 1 comment block, 5 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - how the last scan's label is
+looked up.
+
+- The last scan's label for a package: the FIRST voice of that package in lastScanVoices, as `firstOrNull { it.pkg == pkg }`
+  gave it - but looked up in a map built once per scan result, instead of walking every scanned voice for every row of the
+  Configuration list on every recomposition (owner, 2026-10-01). A new scan result is a new list, which rebuilds it.
+
 SERVICE SLICE JH (2026-12-28): EasyVoiceTtsService.kt, the record over appVoiceMemo. 1 comment block, 4 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - where the app's
 voice for a language is decided.

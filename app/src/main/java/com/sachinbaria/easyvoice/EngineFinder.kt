@@ -33,11 +33,7 @@ object EngineFinder {
     }
     // The engine's own label, as Android gives it: last scan's label, else the service's, else the package. CODE_NOTES, SERVICE SLICE KQ.
     private val labelCache = java.util.concurrent.ConcurrentHashMap<String, String>()
-    // The last scan's label for a package: the FIRST voice of that package in
-    // lastScanVoices, as `firstOrNull { it.pkg == pkg }` gave it -- but looked
-    // up in a map built once per scan result, instead of walking every scanned
-    // voice for every row of the Configuration list on every recomposition
-    // (owner, 2026-10-01). A new scan result is a new list, which rebuilds it.
+    // One map per scan result, not a walk per row (owner, 2026-10-01). CODE_NOTES, SERVICE SLICE KR.
     @Volatile private var scanLabels: Pair<List<ScanVoice>, Map<String, String>>? = null
     private fun scanLabelOf(pkg: String): String? {
         val voices = lastScanVoices
