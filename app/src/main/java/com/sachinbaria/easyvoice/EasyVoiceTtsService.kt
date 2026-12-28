@@ -1012,11 +1012,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                           v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true } catch (_: Exception) { false }
                 }
                 val lasting = voices.isNotEmpty() && installedForLang == 0
-                // A CLIENT THAT LISTS NO VOICES HAS NOT ANSWERED (owner via main, 2026-12-23): the rule was written
-                // for a COLD engine, but on his phone the same shape is a STALE client that never speaks again
-                // until our process dies. So an empty list buys ONE restore through the same one-restore path every
-                // other refusal uses, never the ten-restore loop; his log showing it is in the entry.
-                // CODE_NOTES, SERVICE SLICE BT.
+                // A client that lists no voices has not answered: one restore through the one-restore path. CODE_NOTES, SERVICE SLICE BT.
                 // THE ENGINE SAYS YES AND THE CLIENT SAYS NO (2026-12-23, the owner's log on 1185):
                 // isLanguageAvailable = 0 while setLanguage returns -2. AOSP's setLanguage asks four questions and
                 // answers -2 at three of them after the first has said yes, and which one disagreed is recorded
