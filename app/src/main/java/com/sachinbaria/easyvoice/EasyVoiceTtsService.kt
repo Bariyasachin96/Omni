@@ -2610,15 +2610,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun refreshEnabledLangs() {
         pushDetectSetsOnly()
     }
-    // PER-APP VOICE, SECOND PASS (owner, 2026-11-10: "add language per click
-    // karta hun ... Puri list aani chahie"): the languages the app in front reads
-    // with a voice of its own, for this utterance. An app may tick a language the
-    // main setup does not have, so while it is in front these are routed as the
-    // app's (languageForDetectedRun, hasEngineForLang, the auto branch) and are in
-    // the detector's sets (applyAppLanguages). Set at the top of every utterance
-    // on the synthesis thread, read only there; empty -- the switch off, no
-    // access, no setup, the Test button -- and every one of those reads is the
-    // line it was before.
+    // The languages the app in front reads with its own voice, for this utterance: CODE_NOTES, FORTY-THIRD SLICE.
     @Volatile private var appRoutedLangs: Set<String> = emptySet()
     // One record at a time, walked in place: no list or object per record. CODE_NOTES, SERVICE SLICE HK.
     private inline fun forEachRecord(flat: Array<String>, block: (at: Int, n: Int) -> Unit) {
