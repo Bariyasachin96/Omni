@@ -2836,10 +2836,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (enginePkg.isEmpty() || enginePkg == "Disable") resolved = byScript
         return resolved
     }
-    // languageForSegmentKind is gone: it applied the number/punctuation/emoji
-    // mode ints a second time, after buildMixChunks had already applied them
-    // exactly as c3.d0.t does. The resolved type and language now come straight
-    // from the segmenter, which is what AutoTTS reads.
+    // The type and language come from the segmenter, as AutoTTS reads them. CODE_NOTES, SERVICE SLICE GG.
     private fun preflightLanguage(lang: String): Boolean {
         // A stopped or flushed split loads no language: the next utterance is queued behind it. CODE_NOTES, SERVICE SLICE GA.
         if (isStopped || isFlushed) return true

@@ -2239,6 +2239,14 @@ what rearmRestore does to each engine in the pool in one pass.
   (1) for one more try if that restore fails. An engine whose first start is still running (0) or that is ready (2) is
   left as it is: there is nothing to restore, and nothing of its own has failed.
 
+SERVICE SLICE GG (2026-12-28): EasyVoiceTtsService.kt, the record over the segmenter's answer. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+why preflightLanguage takes the type and language from the segmenter alone.
+
+- languageForSegmentKind IS GONE: it applied the number/punctuation/emoji mode ints a second time, after buildMixChunks
+  had already applied them exactly as c3.d0.t does. The resolved type and language now come straight from the segmenter,
+  which is what AutoTTS reads.
+
 SERVICE SLICE FR (2026-12-28): EasyVoiceTtsService.kt, the record over the entry line. 1 comment block, 8 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what arrives is
 logged before anything can return, so a request that leaves no line can be placed.
