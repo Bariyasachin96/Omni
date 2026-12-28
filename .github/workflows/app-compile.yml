@@ -74,6 +74,35 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
 
+      # SEVEN CHECKS THAT NO WORKFLOW RAN (2026-12-29). tools/check-all.sh is a local command - nothing in .github
+      # invokes it - so every check in it that is not also wired on its own has never run on a runner. These seven
+      # need nothing but python3 and the checkout: no SDK, no NDK, no CLD2 clone, no built APK. Each was run by hand
+      # on c4e5068 and printed a figure, not a claim: ktcheck "PROBLEMS: 0"; ktresolve "signature mismatches at call
+      # sites: 0"; ktimports "unimported capitalised names: 0"; xmlcheck "XML PROBLEMS: 0"; deprecated "14
+      # @Suppress("DEPRECATION"), every one of them in the allowlist with a reason"; frozen-inputs "the generators'
+      # inputs are frozen and in step"; gen_tables --check the Unicode 18.0.0 table line. The other three of
+      # check-all.sh are NOT here on purpose: minsdk-api and lift-compile exit 0 when they cannot run at all (no
+      # android.jar, no git history) and cpp-syntax needs the CLD2 clone and include/jni.h, which harness-compile
+      # has. They are named here, not quietly dropped.
+      # The step sits after the checkout and before the invariants step. That is not a claim that these matter more:
+      # it is where the hunk is independent of the one 0074 adds after the invariants step, and a tree that fails
+      # any of these has failed before the ONNX Runtime download either way.
+      # `set -e` is explicit rather than left to the runner's own `bash -e {0}`, because the point of the step is
+      # that the first check to fail stops it. Proved at both ends and in the middle: a stray brace in a generated
+      # file fails it at the first command, a malformed res/values XML at the fourth, one appended line in the
+      # generated table header at the seventh - all three exit 1.
+      - name: The structural checks that had no CI step of their own
+        timeout-minutes: 10
+        run: |
+          set -e
+          python3 tools/check/ktcheck.py
+          python3 tools/check/ktresolve.py
+          python3 tools/check/ktimports.py
+          python3 tools/check/xmlcheck.py
+          bash tools/check/deprecated.sh
+          bash tools/check/frozen-inputs.sh
+          python3 tools/unicode/gen_tables.py --check
+
       # THE TREE'S INVARIANTS RUN WHERE THE WORK HAPPENS (2026-12-25). tools/check/invariants.sh was wired only
       # into build.yml, which triggers on a push to main or master and on a dispatch - so on the branch every
       # commit tonight went through, it never ran once, and a red invariant (#33, asserting a shape the port had
