@@ -144,15 +144,8 @@ class TtsLatencyTest {
                 "no split.json and no split.failed in " + splitDir,
             File(splitDir, "split.json").isFile || File(splitDir, "split.failed").isFile)
         val split = PiperVoices.splitInfo(ctx, key) != null
-        PiperEngine.trim()
-        Thread.sleep(200)
 
         val rows = ArrayList<Row>()
-
-        // COLD: nothing loaded, so this carries the ONNX model load.
-        val cold = speak(key, texts.getValue("label"), "cold")
-        check(cold.await(WAIT_S))
-        rows.add(Row("label", "cold", 0, cold))
 
         // A SHORT RUN FOR THE PER-LEVEL QUESTION (2026-12-23). The full sweep is for
         // starvation and latency; "what is this platform's own buffer minimum" needs one
@@ -163,6 +156,30 @@ class TtsLatencyTest {
         val rounds = args.getString("evRounds")?.toIntOrNull() ?: ROUNDS
         val cases = args.getString("evCases")?.toIntOrNull() ?: texts.size
         val chosen = texts.entries.take(cases).associate { it.key to it.value }
+
+        // COLD IS A MEDIAN, NOT ONE ROW (2026-12-28). It was one utterance, and one utterance of a load that
+        // moves with the machine is a sample, not a metric: this emulator's model load has read 641.1 ms on one
+        // run and 1,180.4 ms on the next with no code change between them (baseline.json and the run after it),
+        // and two runs that differed by 86 ms were argued over as a possible regression when the two commits
+        // differed only in a host-side printer. So the cold phase speaks COLD_SAMPLES times, trimming the engine
+        // before each one, and the report carries the median AND the samples. What that median is, exactly: every
+        // sample after the first has the file in the page cache, so it measures a process-cold, page-cache-warm
+        // load - the steady state a reader meets all day, not the first load after a reboot. The first sample is
+        // reported beside it for the one case where that distinction matters.
+        val coldCount = args.getString("evCold")?.toIntOrNull() ?: COLD_SAMPLES
+        for (i in 0 until coldCount) {
+            PiperEngine.trim()
+            Thread.sleep(200)
+            val cold = speak(key, texts.getValue("label"), "cold-$i")
+            check(cold.await(WAIT_S))
+            rows.add(Row("label", "cold", i, cold))
+        }
+        val coldRows = rows.filter { it.phase == "cold" }
+        val coldTtfaStats = stats(coldRows.map { it.ttfaMs })
+        val coldTtfa = coldTtfaStats.getDouble("median")
+        val coldTotal = stats(coldRows.map { it.totalMs }).getDouble("median")
+        val coldAudio = stats(coldRows.map { it.audioMs }).getDouble("median")
+        val coldFirst = coldRows.first().ttfaMs
 
         // WARM: every case, round-robin, so a slow first round cannot fall on
         // one case alone.
@@ -209,12 +226,17 @@ class TtsLatencyTest {
             // comparison of their files.
             .put("split", split)
             .put("texts", JSONObject().also { o -> texts.forEach { (name, text) -> o.put(name, text) } })
-            .put("cold", JSONObject().put("ttfa", coldTtfa).put("total", rows.first { it.phase == "cold" }.totalMs)
-                .put("audio", rows.first { it.phase == "cold" }.audioMs))
+            .put("cold", JSONObject().put("ttfa", coldTtfa).put("total", coldTotal).put("audio", coldAudio)
+                // THE SAMPLES THE MEDIAN CAME FROM, so a reader can see the spread instead of trusting one number,
+                // and the FIRST one on its own, which is the only sample whose file was not already in the page cache.
+                .put("samples", JSONArray(coldRows.map { it.ttfaMs }))
+                .put("firstTtfa", coldFirst)
+                .put("ttfaStats", coldTtfaStats))
             .put("summary", summary)
             // The model load is the part of a cold start the warm number does
             // not have: cold TTFA minus the warm median for the same word.
-            .put("derived", JSONObject().put("modelLoadMs", coldTtfa - warmLabelTtfa))
+            .put("derived", JSONObject().put("modelLoadMs", coldTtfa - warmLabelTtfa)
+                .put("firstModelLoadMs", coldFirst - warmLabelTtfa))
             .put("rows", JSONArray(rows.map { it.json() }))
 
         // The app's OWN files dir is the one that always exists, and adb can read
@@ -229,7 +251,7 @@ class TtsLatencyTest {
         }
 
         println(report.toString(2))
-        for (line in table(rows, summary, coldTtfa)) {
+        for (line in table(rows, summary, report.getJSONObject("cold"))) {
             println("EVLATENCY " + line)
             android.util.Log.i("EVLATENCY", line)
         }
@@ -411,7 +433,8 @@ class TtsLatencyTest {
             .put("n", sorted.size)
     }
 
-    private fun table(rows: List<Row>, summary: JSONObject, coldTtfa: Double): List<String> {
+    private fun table(rows: List<Row>, summary: JSONObject, cold: JSONObject): List<String> {
+        val coldTtfa = cold.getDouble("ttfa")
         val out = ArrayList<String>()
         out.add("device=${Build.MODEL} sdk=${Build.VERSION.SDK_INT} abi=${Build.SUPPORTED_ABIS.firstOrNull()}")
         out.add(String.format(Locale.US, "%-10s %8s %9s %9s %9s", "case", "phase", "ttfa ms", "total ms", "audio ms"))
@@ -427,8 +450,14 @@ class TtsLatencyTest {
                 one.getJSONObject("ttfa").getDouble("p90"),
                 one.getJSONObject("total").getDouble("median")))
         }
-        out.add(String.format(Locale.US, "cold ttfa %.1f ms (model load %.1f ms)",
-            coldTtfa, coldTtfa - summary.getJSONObject("label").getJSONObject("ttfa").getDouble("median")))
+        val warmLabel = summary.getJSONObject("label").getJSONObject("ttfa").getDouble("median")
+        val st = cold.optJSONObject("ttfaStats")
+        val n = st?.optInt("n") ?: 1
+        out.add(String.format(Locale.US,
+            "cold ttfa median %.1f ms (model load median %.1f ms; %d %s, min %.1f, max %.1f, first %.1f with model load %.1f)",
+            coldTtfa, coldTtfa - warmLabel, n, if (n == 1) "sample" else "samples",
+            st?.optDouble("min", coldTtfa) ?: coldTtfa, st?.optDouble("max", coldTtfa) ?: coldTtfa,
+            cold.optDouble("firstTtfa", coldTtfa), cold.optDouble("firstTtfa", coldTtfa) - warmLabel))
         return out
     }
 
@@ -441,6 +470,9 @@ class TtsLatencyTest {
         // en_US amy low: a real English voice at Piper's smallest quality, so a
         // run does not depend on which voice a phone happens to have.
         const val PREFERRED_VOICE = "en_US-amy-low"
+        // Five cold samples: enough that one slow sample cannot set the number, few enough that the phase costs
+        // about two seconds of a run that already speaks for minutes. -e evCold N overrides it.
+        const val COLD_SAMPLES = 5
         // Ten, so the p90 is a real 90th percentile (nearest rank) and not the
         // maximum of five numbers wearing its name.
         const val ROUNDS = 10

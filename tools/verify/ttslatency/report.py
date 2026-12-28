@@ -74,8 +74,19 @@ def main(argv):
               "total median %8.1f ms  audio median %8.1f ms"
               % (case, s["ttfa"]["median"], s["ttfa"]["min"], s["ttfa"]["p90"],
                  s["total"]["median"], s["audio"]["median"]))
-    print("cold       ttfa %7.1f ms, model load %7.1f ms"
-          % (cold["ttfa"], derived["modelLoadMs"]))
+    # COLD IS A MEDIAN OVER SEVERAL SAMPLES (2026-12-28), and the spread is printed with it: one cold utterance of a
+    # load that moves with the machine is a sample, not a metric. The first sample is called out because it is the
+    # only one whose file was not already in the page cache.
+    samples = cold.get("samples")
+    if samples:
+        print("cold       ttfa median %7.1f ms, model load median %7.1f ms (%d samples: %s)"
+              % (cold["ttfa"], derived["modelLoadMs"], len(samples),
+                 ", ".join("%.1f" % s for s in samples)))
+        print("cold first ttfa %7.1f ms, its model load %7.1f ms (the only sample with the file out of the page cache)"
+              % (cold.get("firstTtfa", samples[0]), derived.get("firstModelLoadMs", float("nan"))))
+    else:
+        print("cold       ttfa %7.1f ms, model load %7.1f ms (one sample: this report predates the cold median)"
+              % (cold["ttfa"], derived["modelLoadMs"]))
 
     if baseline is None:
         return 0

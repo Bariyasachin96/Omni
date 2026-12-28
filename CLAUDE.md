@@ -1,3 +1,23 @@
+# COLD IS A MEDIAN OF FIVE SAMPLES, BECAUSE ONE WAS BEING READ AS A VERDICT (2026-12-28)
+
+Two green runs on the same emulator, same voice, same rounds, same split, differed by 86 ms in cold ttfa - 393.8 ms on
+f7d14004 and 480.096884 ms on d339563e - and the two commits differ only in CLAUDE.md and a host-side printer, so no
+mechanism existed for the difference. It was argued over anyway, which is what a single-sample metric earns.
+
+The harness now speaks the cold phase COLD_SAMPLES (5) times, trimming the engine before each one, and the report
+carries `cold.ttfa` as the median with `cold.samples`, `cold.firstTtfa` and `cold.ttfaStats` beside it;
+`derived.modelLoadMs` is the median's, and `derived.firstModelLoadMs` is the first sample's. `-e evCold N` overrides
+the count. report.py prints the median, the spread and the first sample, and says "one sample: this report predates the
+cold median" for an older report instead of printing a median that is not one.
+
+What the median is not: every sample after the first has the file in the page cache, so it measures a process-cold,
+page-cache-warm load. That is the steady state a reader meets all day; the first load after a reboot is
+`firstTtfa`, and it is reported rather than folded in.
+
+**For the record on the .ort runs:** the device writes 56,987,856 bytes of encoder copy where the desktop jar writes
+57,110,272 - 0.2% apart, the same graph serialised by a different ONNX Runtime build and ABI. Not a discrepancy, and
+not to be read as one.
+
 # THE ENCODER COPY FAILED TO OPEN BECAUSE OF ITS FILE NAME, NOT ITS BYTES (2026-12-28) - FIXED, WAITING ON A RUN
 
 Run 52228695265 (tip 962f531d) came back green with `encoderOrtBytes` still 0 and the note

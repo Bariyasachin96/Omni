@@ -33,7 +33,15 @@ and build; the rows above them are unchanged, so a baseline still compares.
 
 **Cold** is the steady state a user meets with the engine not loaded -- the
 voice on the phone, `PiperEngine.trim()` just evicted it -- so it carries the
-model load. **Warm** is the same words again, loaded. A warmup utterance pays
+model load. It is a **median of five samples** (2026-12-28), each one after its
+own `PiperEngine.trim()`, and the report carries the samples and the first one
+beside the median: one cold utterance is a sample of a load that moves with the
+machine (641.1 ms and 1,180.4 ms on this same emulator, two runs, no code change
+between them), and a run that reports a single number invites a comparison the
+data cannot support. Only the first sample has the file out of the page cache,
+so the median describes a process-cold, page-cache-warm load -- what a reader
+meets all day -- and `firstTtfa` is the number for the first load after a
+reboot. `-e evCold N` changes the count. **Warm** is the same words again, loaded. A warmup utterance pays
 the one-off work first (unpacking eSpeak NG's tables, splitting the voice into
 encoder and decoder), so neither number includes it; that work is paid once per
 voice, not per utterance.
