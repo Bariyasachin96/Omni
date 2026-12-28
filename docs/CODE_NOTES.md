@@ -2198,6 +2198,18 @@ is built in one place.
 - The format is copied verbatim, so each listener still matches the id its own speaker declared. Four copies is how one
   of them gets changed and the other three stop matching their own listeners, which costs a chunk its end.
 
+SERVICE SLICE GC (2026-12-28): EasyVoiceTtsService.kt, the record over the boost on the TTS entry point. 1 comment
+block, 7 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - where the boost sits relative to the guard.
+
+- THE BOOST MOVED INSIDE THE GUARD (owner via main, 2026-12-24). It is a function call sitting on the TTS entry point,
+  and it stood outside the try: a Throwable escaping there is the process dying with no voice, on the one method where
+  that is least affordable (INVARIANTS #29).
+- Moving it in changes nothing it does: the boost is a priority nudge for the synthesis thread that starts on the
+  delegate call just below, and it still runs before the delegate, in the same order.
+- WHAT IS STILL BEFORE THE GUARD, and why none of it can escape: mayAwaitEngine.set is a ThreadLocal write and
+  synthesizingNow is a field write. Nothing else stands between the platform and the guard.
+
 SERVICE SLICE FR (2026-12-28): EasyVoiceTtsService.kt, the record over the entry line. 1 comment block, 8 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what arrives is
 logged before anything can return, so a request that leaves no line can be placed.
