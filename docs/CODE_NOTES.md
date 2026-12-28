@@ -2697,6 +2697,16 @@ not count as the language's first load.
 - "Use dedicated engines" keeps whatever a language loaded first; a voice an app put on the engine is not that, so the
   language's own voice is loaded back first and then kept again.
 
+SERVICE SLICE IY (2026-12-28): EasyVoiceTtsService.kt, the record over an engine that lists no voices. 1 comment block, 5
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
+a cold engine's answer means for the client we hold.
+
+- COLD, SO THE SAME ACTION setLanguageFailed TAKES (owner, 2026-12-24: one rule, applied everywhere). An engine that lists
+  no voices has not answered, and the answer to a cold engine is to let go of the client we hold so the system can build it
+  fresh - not to keep it, and not to restore over the connection we never dropped.
+- releaseHeldEngine defers itself when this engine is holding the sentence he is hearing, and the deferred release is
+  performed by endSynthesis.
+
 SERVICE SLICE IT (2026-12-28): EasyVoiceTtsService.kt, the record over disableAdvancedFlag's initializer. 1 comment
 block, 5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One
 behaviour - why the advanced-detection switch starts OFF.

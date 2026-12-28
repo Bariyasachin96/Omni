@@ -1117,11 +1117,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     " restored (it listed " + voices.size + " voices)")
                 return true
             }
-            // COLD, SO THE SAME ACTION setLanguageFailed TAKES (owner, 2026-12-24: one rule, applied everywhere). An
-            // engine that lists no voices has not answered, and the answer to a cold engine is to let go of the
-            // client we hold so the system can build it fresh - not to keep it, and not to restore over the
-            // connection we never dropped. releaseHeldEngine defers itself when this engine is holding the sentence
-            // he is hearing, and the deferred release is performed by endSynthesis.
+            // A cold engine's answer is to let go of the client; the release defers under the sentence. CODE_NOTES, SERVICE SLICE IY.
             if (client != null && voices != null && voices.isEmpty() &&
                 isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {
                 releaseHeldEngine(wrapper.rawPkg, "setVoice(" + voice.name + ") refused and the engine lists NO" +
