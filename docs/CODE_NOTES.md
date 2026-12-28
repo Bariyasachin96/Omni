@@ -11954,3 +11954,10 @@ line was a comment. One behaviour - when the chunk may go back.
 
 - It goes back AT THE HEAD ONLY WHILE THIS UTTERANCE IS THE CURRENT ONE: the queue is shared, and the engine search above can
   take long enough for the reader to have moved on - see cancelAhead.
+
+SERVICE SLICE ABE (2026-12-29): EasyVoiceTtsService.kt, the record over a chunk queued ahead that failed before its turn.
+1 comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed
+line was a comment. One behaviour - when its failure is acted on.
+
+- THIS CHUNK IS THE ONE QUEUED AHEAD AND IT FAILED BEFORE ITS TURN: it is acted on when the chunk in front of it is done, which
+  is when it would have been spoken and failed before. Acting on it early would take the sound away from the chunk in front.

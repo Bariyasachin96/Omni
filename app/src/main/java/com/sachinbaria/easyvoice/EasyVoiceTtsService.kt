@@ -3660,9 +3660,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         if (myGeneration == synthesisGeneration) endSynthesis(callback, n) else finishCallback(callback)
                         return
                     }
-                    // This chunk is the one queued AHEAD and failed before its
-                    // turn: it is acted on when the chunk in front of it is done,
-                    // which is when it would have been spoken and failed before.
+    // This chunk is the one queued AHEAD and failed before its turn: it is acted on when the chunk in front of it is done, which is when it would have been spoken and failed before. CODE_NOTES, SERVICE SLICE ABE.
                     if (mine != null && mine.deferFailure(code, n)) return
                     // A chunk queued ahead behind this failed one must not play:
                     // stop it now, from this thread, before it can start.
