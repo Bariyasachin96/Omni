@@ -2109,6 +2109,15 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CS (2026-12-28): EasyVoiceTtsService.kt, the note above PiperEngine.holdAll. 1 comment block, 18 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. NOTHING MOVED - the ELEVENTH
+SLICE entry (PiperEngine.kt) already carries every part of it: a voice the engine will speak with is held, not warmed up
+(owner, 2026-12-23: "warm-cold ka jhanjhat hi na ho, seedha chal jaye"), with the measured cold first word (475 ms on API
+30, 752 ms on API 34, 87% of it the load); the held set is every enabled language with no cap and no refusal (owner at
+11:46); the cost is logged per voice and in total; and the price - a reclaim costs the full load again for every language,
+which is why the reclaim numbers stay in this file. The site keeps two lines: the first voice in the list is the one the
+engine speaks with, and the rest stay preloaded rather than held.
+
 SERVICE SLICE CR (2026-12-28): EasyVoiceTtsService.kt, the note above the prefetch post in onStart. 1 comment block, 9
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. NOTHING MOVED -
 CODE_NOTES' THE POST AFTER A TAKEN CHUNK IS MADE ONLY WHEN A CHUNK IS WAITING (owner, 2026-10-14: "aur bhi aisi chijen ...
