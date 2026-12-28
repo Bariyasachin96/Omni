@@ -3975,6 +3975,25 @@ code first.
   lowercases first, and the harness pins those answers as they are. So the map is consulted for a code that is already lower
   case, and ICU for anything else.
 
+ISOCODES SLICE PL (2026-12-28): IsoCodes.kt, the record over the per-Locale ICU answer. 1 comment block, 20 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a Locale's ISO3
+language and country, asked of ICU once per value.
+
+- A LOCALE'S ISO 639-2 LANGUAGE AND ISO 3166 ALPHA-3 COUNTRY, asked of ICU once per Locale value (owner, 2026-11-20: "jo bhi
+  item mili hai sabhi fix kar do"). On Android both getters are NATIVE ICU calls for a two-letter code: libcore's Locale.java
+  answers getISO3Language with ICU.getISO3Language(lang) and getISO3Country with ICU.getISO3Country("en-" + region), and both
+  are `native` in libcore/icu/ICU.java (read in AOSP main, 2026-11-20); a three-letter code is returned without them.
+- WHY IT WAS WORTH IT: one language switch asked them three to nine times for the same two Locales, every
+  mix/multilingual/dual utterance asked them for the phone's own Locale, and the scan asked them twice for every entry it
+  compared a voice with. A Locale value's answer never changes (it depends only on the language or the region), so it is
+  kept: the first call asks ICU, every later one reads memory.
+- NO_CODE REMEMBERS "the getter threw" (MissingResourceException for a code ICU does not know), and the two functions throw
+  again then, so every caller keeps the answer its own catch gave - same value or same failure as calling the getter itself
+  (tools/verify/isocache). Bounded like iso3OfCode, with androidx.collection's LruCache.
+- The one-time tables built from Locale.getISOLanguages/Countries (IsoCodes' own maps, LangStore.twoLetterOf, VoiceRows'
+  country map) and iso3OfCodeUncached, the code cache's own compute, still ask the getters: each asks once per code and keeps
+  the result itself.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
