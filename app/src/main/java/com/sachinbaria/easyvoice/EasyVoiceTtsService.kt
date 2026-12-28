@@ -1171,15 +1171,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         } catch (_: Throwable) {}
         clientIsDead(wrapper, "setLanguage failed and the engine does not answer")
     }
-    // setVoice FAILED. Its -1 is ERROR, which is both runAction's dead-client
-    // answer and a live engine refusing that voice (not downloaded, or gone
-    // since the scan). The same test as setLanguageFailed tells them apart:
-    // a client that still answers getVoices() through its own engine is kept,
-    // because a restore cannot give an engine a voice it does not have.
-    // True when the ENGINE ANSWERED - it listed voices - and only the name was
-    // refused: the client is kept. False when it has not answered: a client with no
-    // connection is dead and its restore is asked for, and one that lists NO voices
-    // is a cold engine, which is let go of so the system can build it fresh.
+    // setVoice FAILED: its -1 is a dead client OR a live engine refusing the name, told apart by getVoices. TRUE when
+    // the engine answered, FALSE when it has not. CODE_NOTES, SERVICE SLICE FH.
     private fun setVoiceFailed(wrapper: EngineWrapper, voice: android.speech.tts.Voice, result: Int?): Boolean {
         // A REFUSAL IS NOT AN ANSWER (owner, 2026-12-24, his 1227 log): the voice list decides, not setVoice's
         // return value. CODE_NOTES, SERVICE SLICE CG.

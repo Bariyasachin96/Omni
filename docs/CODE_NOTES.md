@@ -2121,6 +2121,17 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE FH (2026-12-28): EasyVoiceTtsService.kt, the record over setVoiceFailed's answer. 1 comment block, 9
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
+setVoiceFailed's true and false each mean.
+
+- setVoice FAILED. Its -1 is ERROR, which is both runAction's dead-client answer and a live engine refusing that voice (not
+  downloaded, or gone since the scan). The same test as setLanguageFailed tells them apart: a client that still answers
+  getVoices() through its own engine is kept, because a restore cannot give an engine a voice it does not have.
+- TRUE when the ENGINE ANSWERED - it listed voices - and only the name was refused: the client is kept. FALSE when it has
+  not answered: a client with no connection is dead and its restore is asked for, and one that lists NO voices is a cold
+  engine, which is let go of so the system can build it fresh.
+
 SERVICE SLICE FG (2026-12-28): EasyVoiceTtsService.kt, the record over voicePath. 1 comment block, 5 comment lines out,
 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the log says which of
 three ways chose the client's voice.
