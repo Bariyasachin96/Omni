@@ -80,11 +80,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
-            // contentPadding keeps the last row clear of the floating button. THE ROWS ARE KEYED BY WHAT THEY ARE, NOT BY WHERE
-            // THEY SIT (2026-12-26): items(count) alone makes position the identity, so everything remembered inside a row -
-            // the open three-dot menu, a reader's focus, the scroll anchor - belongs to the position, and an insertion above it
-            // moves that state onto a different language. The menu is the one that bites: its clicks close over the row's
-            // index, so a menu left open across an insertion deletes or disables the language that moved into its place.
+            // contentPadding keeps the last row clear of the floating button; the rows are KEYED BY WHAT THEY ARE (rowKeysOf), not by where they sit. CODE_NOTES, CONFIGURATION SCREEN SLICE.
             val rowKeys = remember(labels) { rowKeysOf(labels) }
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f),
