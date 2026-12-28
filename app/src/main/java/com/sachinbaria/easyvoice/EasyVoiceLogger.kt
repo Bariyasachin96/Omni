@@ -18,8 +18,7 @@ object EasyVoiceLogger {
     // THE WRITER IS HELD OPEN, a deliberate departure (owner, 2026-09-02): five syscalls per line against one held writer plus flush, measured 1.177 ms against 0.170 ms for 32 lines. The file stays byte-identical - the open and the close go, not the durability. CODE_NOTES, "the held writer".
     private var writer: java.io.BufferedWriter? = null
     private var writtenBytes = 0L
-    // Closed on every path that makes the held handle wrong: logging switched off, the file cleared, or the file rotated
-    // out from under it. Writing to an unlinked inode after clear() is exactly the bug this guards.
+    // The held handle is CLOSED on every path that makes it wrong: logging switched off, the file cleared, or the file rotated out from under it - an unlinked inode after clear() is the bug this guards. CODE_NOTES, LOGGER SLICE.
     @Synchronized private fun closeWriter() {
         try { writer?.close() } catch (_: IOException) { }
         writer = null
