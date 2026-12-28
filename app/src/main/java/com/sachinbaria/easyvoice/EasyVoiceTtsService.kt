@@ -3285,9 +3285,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             finishCallback(callback, code)
         }
 
-        // A REQUEST THAT IS DROPPED IS STILL A REQUEST (2026-12-27, t4e): silence is the one answer this app may not
-        // give, and what the client is told is decided in finishCallback. INVARIANTS #75 has the five places, the run
-        // and the two answers.
+        // A REQUEST THAT IS DROPPED IS STILL A REQUEST (2026-12-27, t4e): silence is the one answer this app may not give, and what the client is told is decided in finishCallback. CODE_NOTES, SERVICE SLICE AAY; INVARIANTS #75 has the five places and the two answers.
         fun answerDropped(why: String) {
     // THE TWO CASES ARE NOT THE SAME CASE: a client that ASKED to stop has been told already, because AOSP's stop() dispatches onStop to it before this code runs; a client whose utterance the APP dropped is owed an answer. CODE_NOTES, SERVICE SLICE AAT.
             val stopped = synchronized(syncLock) { stopsSeen > stopsAtUtteranceStart }

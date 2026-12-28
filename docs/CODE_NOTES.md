@@ -11919,3 +11919,10 @@ One behaviour - the close that runs however the phase ends.
 
 - HOWEVER THE PHASE ENDS - and the refusals inside it return - THE SECTION ENDS HERE. An unbalanced beginSection corrupts the
   thread's trace, which is worse than no trace at all, so the close is outside every path that can return early.
+
+SERVICE SLICE AAY (2026-12-29): EasyVoiceTtsService.kt, the record over what happens to a request the service drops. 1
+comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed
+line was a comment. One behaviour - the answer a dropped request still gets.
+
+- A REQUEST THAT IS DROPPED IS STILL A REQUEST (2026-12-27, t4e): silence is the one answer this app may not give, and what the
+  client is told is decided in finishCallback. INVARIANTS #75 has the five places, the run and the two answers.
