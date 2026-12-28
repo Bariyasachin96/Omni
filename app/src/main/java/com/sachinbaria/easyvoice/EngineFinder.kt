@@ -103,19 +103,7 @@ object EngineFinder {
         queryThrewLastTime = !answered
         return if (answered) out else null
     }
-    // AN ENGINE THAT IS INSTALLED AND THAT THE PLATFORM WILL NOT CONNECT US TO (owner via main, 2026-12-23).
-    // pkg -> the engine we were actually bound to. The scan sees the silent fallback (the 3-arg constructor
-    // hands back a client on the platform's default engine when the engine asked for will not connect), and
-    // the voice list says so on that engine's row, because a silent fallback the user never hears about is
-    // the complaint itself. IN MEMORY ON PURPOSE: a fresh process rescans at start and rebuilds this, and a
-    // stale mark is worse than no mark. Cleared by the next scan that reads the engine, and by a package
-    // change (forget).
-    // TWO REASONS, BECAUSE THEY ARE TWO DIFFERENT THINGS TO A USER (owner via main, 2026-12-23): an engine the
-    // framework cannot see at all, and an engine that was asked for and handed back as another. The advice
-    // differs - one is only the engine's own developer's to fix, the other can change on its own - so the mark
-    // carries which one it is rather than a single sentence doing both jobs badly.
-    // A DATA CLASS so a second scan that finds the same reason does not count as a change: the mark is
-    // compared by value, and an unchanged one neither bumps the version nor logs again.
+    // The silent fallback, marked in memory with which of the two reasons it is: CODE_NOTES, SERVICE SLICE KW.
     data class Unavailable(val reason: String, val boundTo: String?)
     const val WHY_SYSTEM = "system"
     const val WHY_BOUND = "bound"

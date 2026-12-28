@@ -2793,6 +2793,22 @@ query's answer.
 - withLabels = false leaves `label` empty: loadLabel opens the ENGINE's own resources, which is the slow part of this
   question, and only callers that show a name need it.
 
+SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
+will not connect us to.
+
+- AN ENGINE THAT IS INSTALLED AND THAT THE PLATFORM WILL NOT CONNECT US TO (owner via main, 2026-12-23). pkg is the engine
+  we were actually bound to: the scan sees the silent fallback (the 3-arg constructor hands back a client on the platform's
+  default engine when the engine asked for will not connect), and the voice list says so on that engine's row, because a
+  silent fallback the user never hears about is the complaint itself. IN MEMORY ON PURPOSE: a fresh process rescans and
+  rebuilds this, and a stale mark is worse than no mark. Cleared by the next scan that reads the engine, and by a package
+  change (forget).
+- TWO REASONS, BECAUSE THEY ARE TWO DIFFERENT THINGS TO A USER: an engine the framework cannot see at all, and an engine
+  that was asked for and handed back as another. The advice differs - one is only the engine's own developer's to fix, the
+  other can change on its own - so the mark carries which one it is.
+- A DATA CLASS so a second scan that finds the same reason does not count as a change: compared by value, an unchanged mark
+  neither bumps the version nor logs again.
+
 SERVICE SLICE JH (2026-12-28): EasyVoiceTtsService.kt, the record over appVoiceMemo. 1 comment block, 4 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - where the app's
 voice for a language is decided.
