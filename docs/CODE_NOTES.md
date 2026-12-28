@@ -2354,6 +2354,14 @@ behaviour - the gate a chunk with an app's own voice passes before it is spoken 
 - A CHUNK WITH AN APP'S OWN VOICE GOES AHEAD ONLY WHEN THAT VOICE IS THE LOAD THE PREFETCH MADE (prefetchAppVoice), as a
   language's chunk goes only when its language is. The checks of engineIndex below then hold for both.
 
+SERVICE SLICE GY (2026-12-28): EasyVoiceTtsService.kt, the record over the commit on the ahead path. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+what an interrupt before and after the commit does to the chunk.
+
+- THE COMMIT, as speakChunk's (owner, 2026-11-04). An interrupt before it: the chunk is taken back unspoken. After it:
+  onStop stops this engine (speakingPkg is it), and if that stop ran before the add landed, the check after the add stops
+  it again.
+
 SERVICE SLICE GV (2026-12-28): EasyVoiceTtsService.kt, the record over the lookup AutoTTS makes and throws away. 1
 comment block, 5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip.
 One behaviour - why no language is asked for here any more.

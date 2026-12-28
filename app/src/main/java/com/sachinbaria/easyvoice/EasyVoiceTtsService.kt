@@ -4247,10 +4247,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "speak 2: " + EasyVoiceLogger.shape(chunk.text) }
             synchronized(chunkQueue) { ahead.set(queued); handingAhead = false }
-            // THE COMMIT, as speakChunk's (owner, 2026-11-04). An interrupt before
-            // it: the chunk is taken back unspoken. After it: onStop stops this
-            // engine (speakingPkg is it), and if that stop ran before the add
-            // landed, the check after the add stops it again.
+            // Before the commit the chunk is taken back; after it the stop is caught twice. CODE_NOTES, SERVICE SLICE GY.
             val committed = synchronized(syncLock) {
                 myGeneration == synthesisGeneration && !isStopped && !isFlushed && speakingPkg == wrapper.pkg
             }
