@@ -172,7 +172,7 @@ object EasyVoiceLogger {
         val file = logFile ?: return
         // Before truncating: the held writer has its own offset, so writing through it after the file is emptied would leave a hole of NUL bytes. CODE_NOTES, LOGGER SLICE.
         closeWriter()
-        // The rotated files and the joined copy go too (2026-11-21): Share sends them, and "Clear logs" left them behind.
+        // The rotated files and the joined copy go too (2026-11-21): Share sends them, and "Clear logs" used to leave them behind. CODE_NOTES, LOGGER SLICE.
         file.parentFile?.let { parent ->
             for (idx in 1..3) try { File(parent, "easy_voice.log.$idx").delete() } catch (_: Throwable) {}
             try { File(parent, SHARE_FILE).delete() } catch (_: Throwable) {}
