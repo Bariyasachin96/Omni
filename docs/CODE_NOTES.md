@@ -3387,6 +3387,15 @@ Compose state, not just a number.
 - This object carries it rather than the UI because the mark is set deep in the scan, and a second copy of the truth in the
   UI layer is how the two drift apart.
 
+SERVICE SLICE NE (2026-12-28): EngineFinder.kt, the record over the name in markUnavailable's line. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the
+engine's name goes into the log as well as its package.
+
+- THE NAME AS WELL AS THE PACKAGE (owner via main, 2026-12-23): a person reading logcat sees "Speech Services by Google",
+  not only com.google.android.tts.
+- engineLabel reads the engine's label out of its APK through PackageManager and never starts or binds its process, so this
+  is safe on the path where we have just decided not to bind it again.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

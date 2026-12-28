@@ -120,10 +120,7 @@ object EngineFinder {
     fun markUnavailable(pkg: String, why: Unavailable) {
         if (unavailableEngines.put(pkg, why) != why) {
             bumpUnavailableVersion()
-            // THE NAME AS WELL AS THE PACKAGE (owner via main, 2026-12-23): a person reading logcat sees
-            // "Speech Services by Google", not only com.google.android.tts. engineLabel reads the engine's
-            // label out of its APK through PackageManager and never starts or binds its process, so this is
-            // safe on the path where we have just decided not to bind it again.
+            // The engine's name as well as its package in the log, read without binding it. CODE_NOTES, SERVICE SLICE NE.
             val name = appContext?.let { engineLabel(it, pkg) } ?: friendlyName(pkg)
             val said = if (why.reason == WHY_SYSTEM)
                 "is installed and the framework does not list it as a voice engine -- its service has no" +
