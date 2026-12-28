@@ -2106,6 +2106,29 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BD (2026-12-28): EasyVoiceTtsService.kt, what a restore is now. 1 comment block, 22 comment lines out,
+4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the shape the restore
+took, and the budget it lost.
+
+- WHAT IT IS NOW, per engine: `restoring` instead of the global slot, so every engine that needs one restores at the same
+  time, and one engine's slow bind never holds another's back.
+- NO BUDGET (owner, 2026-12-23: "the client should restore again, meaning refresh again. That is how it should work."). A
+  restore used to be spent once per episode and handed back only by an event; an engine that stayed alive and wedged never
+  produced one, so the client stayed stale until its process was killed. Every event below still refreshes, and a refusal
+  that names a stale client refreshes too. What is coalesced, not counted, is a second refresh while one is in flight
+  (restoring, restoreWanted).
+- A KNOWN-DEAD PROCESS used to be waited for: `processGone` was set by the keep-alive binding's death callbacks, and the
+  restore ran from onServiceConnected instead of racing the system's restart. That binding is gone (2026-12-24), so what
+  waits now is the next event, below.
+- STATE 1 WHILE IN FLIGHT, so no loader picks the wrapper (they all match state 2) and recovery does not start a second
+  one (it acts on -1 only).
+- NO CAP, NO COUNTER AND NO CLOCK on the speaking path: nothing can loop, because nothing but an event can hand the
+  restore back.
+- IT RUNS ON THE MAIN LOOPER, like every callback that ends it: the flags are then only ever touched on one thread, and a
+  caller on the synthesis or binder thread never builds a TextToSpeech inside onLoadLanguage.
+- The block carried one dangling line with no sentence around it - "Easy Voice was chosen in the system's TTS settings
+  (easyVoiceChosen)". It is kept here verbatim rather than dropped, and the next slice's entry says why it is dangling.
+
 SERVICE SLICE BC (2026-12-28): EasyVoiceTtsService.kt, what a restore is for. 1 comment block, 26 comment lines out,
 3 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why a dead engine's
 client is replaced rather than repaired, and what the restore used to do instead.

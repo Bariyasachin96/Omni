@@ -2453,28 +2453,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // (the system's manager drops the callback), so a new client is the only cure; and AutoTTS's global slot, ten
     // tries and double restore on a process death are the shape this replaced. CODE_NOTES, SERVICE SLICE BC.
     //
-    // WHAT IT IS NOW:
-    //   * per engine: `restoring` instead of the global slot, so every engine
-    //     that needs one restores at the same time, and one engine's slow bind
-    //     never holds another's back;
-    //   * NO BUDGET (owner, 2026-12-23: "the client should restore again, meaning refresh again. That is how it
-    //     should work."). A restore used to be spent once per episode and handed back only by an event; an engine
-    //     that stayed alive and wedged never produced one, so the client stayed stale until its process was
-    //     killed. Every event below still refreshes, and a refusal that names a stale client refreshes too.
-    //     What is coalesced, not counted, is a second refresh while one is in flight (restoring, restoreWanted).
-    //         Easy Voice was chosen in the system's TTS settings (easyVoiceChosen)
-    //   * a known-dead process used to be waited for: `processGone` was set by the keep-alive binding's death
-    //     callbacks, and the restore ran from onServiceConnected instead of racing the system's restart. That
-    //     binding is gone (2026-12-24), so what waits now is the next event, below;
-    //   * state 1 while in flight, so no loader picks the wrapper (they all
-    //     match state 2) and recovery does not start a second one (it acts on
-    //     -1 only).
-    // No cap, no counter and no clock on the speaking path: nothing can loop,
-    // because nothing but an event can hand the restore back.
-    //
-    // It runs on the main looper, like every callback that ends it: the flags
-    // are then only ever touched on one thread, and a caller on the synthesis
-    // or binder thread never builds a TextToSpeech inside onLoadLanguage.
+    // WHAT IT IS NOW: per engine `restoring` instead of the global slot; NO BUDGET, so a wedged engine still
+    // refreshes (what is coalesced is a second refresh while one is in flight); state 1 while in flight; no cap,
+    // counter or clock on the speaking path, so nothing can loop. It runs on the main looper like every callback
+    // that ends it. CODE_NOTES, SERVICE SLICE BD.
     // THROUGH THE SYSTEM, NOT AFTER OUR OWN BINDING (owner, 2026-11-11: "Google
     // TTS ... update ... scan Karke restore bhi nahin kar raha hai ... ram ko
     // clear Karke ... fir Chalna shuru ho jata hai"). Every client we build goes
