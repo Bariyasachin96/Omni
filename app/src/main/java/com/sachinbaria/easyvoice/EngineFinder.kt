@@ -472,10 +472,7 @@ object EngineFinder {
             builtInEngine = pickBuiltIn(engines)
             builtInKnown = true
         } catch (ex: Exception) {
-            // The answer stays what it was and the next attach asks again; this
-            // line is the only trace of a query that failed, and without it a
-            // phone whose package manager refused looked exactly like a phone
-            // with no Google engine.
+            // The only trace of a query that failed; a refusing package manager would look like no Google engine. CODE_NOTES, SERVICE SLICE LR.
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "built-in engine: the package manager could not be asked: " + ex.toString())
         }
     }

@@ -2983,6 +2983,13 @@ when the package manager cannot be asked, and why this is not the scan's query.
   engine's label load onto that thread; taking this one there would lose the names the language list shows. Two queries, one
   on the main thread and cheap, one on the scan's thread with the labels it needs.
 
+SERVICE SLICE LR (2026-12-28): EngineFinder.kt, the record over the failed query's log line. 1 comment block, 4 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what is said
+when the package manager cannot be asked at all.
+
+- The answer stays what it was and the next attach asks again; this line is the only trace of a query that failed, and
+  without it a phone whose package manager refused looked exactly like a phone with no Google engine.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
