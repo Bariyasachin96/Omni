@@ -2004,34 +2004,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             startNextInitEngine()
         }
     }
-    // One step of the walk: construct the client for walkList[initializingIndex],
-    // skipping (at state -1) any engine whose constructor throws.
-    //
-    // state = -1, NOT 0 (2026-09-16): a state-0 wrapper is inert, but it is also
-    // INVISIBLE TO EVERY RECOVERY PATH - onEngineProcessBack acts only on -1, and
-    // initAllEngines runs once from onCreate - so a constructor that threw because
-    // the engine was mid-update left it dead for the life of the process. -1 is
-    // what "no usable client" already means; 0 now means only "the walk has not
-    // reached it yet", which keeps onEngineProcessBack's -1 test correct.
-    //
-    // EVERY STEP HAS A 30 s WATCHDOG (2026-09-23, owner: "aur bhi TTS honge, aise
-    // to nahin jaane chahie"): AOSP's initTts dispatches nothing when the bind
-    // succeeds but the engine process never comes up, so one engine that never
-    // answered left every engine after it at 0 for the life of the process. Same
-    // number and mechanism as restoreEngine: shutdown() prevents the late
-    // callback, the one-shot flag discards one already queued, and the engine goes
-    // to -1 where the reconnect and the speak-time recovery can still bring it
-    // back. Nothing new waits on the healthy path.
-    // EVERY ENGINE STARTS AT ONCE (2026-09-23, owner: "phone restart ke bad ...
-    // jaldi bolata nahin hai ... aur bhi TTS ko default rakhta hun to lock kholte
-    // hi turant bolane lag jata hai"). Constructing N+1 only inside N's onInit made
-    // the engine a language needs wait for every engine ahead of it in engine_N
-    // order - Google TTS alone can take seconds after a reboot. Each client owns
-    // its cell, index, one-shot flag and watchdog (EngineInitListener), so nothing
-    // shared needs the order, and the pool is filled up front. initializingIndex
-    // now COUNTS finished inits, keeping its meaning for walkPending and
-    // recoverEngineNotReady: "the startup walk is still running".
-    // The whole account: CODE_NOTES, "the startup walk".
+    // One step of the walk: construct walkList[initializingIndex], skipping (at state -1) any engine whose constructor
+    // throws. The rest - why -1 and not 0, the 30 s watchdog, every engine at once - is CODE_NOTES, FORTY-NINTH SLICE.
     private fun startNextInitEngine() {
         val count = walkList.size
         for (myIndex in 0 until count) enginePool.add(EngineWrapper(walkList[myIndex]))

@@ -2106,6 +2106,20 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BH (2026-12-28): EasyVoiceTtsService.kt, the startup-walk banner over startNextInitEngine. 1 comment block,
+28 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+one step of the walk and the three decisions behind it.
+
+- Nothing moved. All four paragraphs are already in the FORTY-NINTH SLICE entry ("the startup-walk header"), line for
+  line: one step of the walk constructs walkList[initializingIndex] and skips (at -1) any engine whose constructor throws;
+  state = -1 rather than 0, because 0 is invisible to every recovery path (onEngineProcessBack acts on -1 only and
+  initAllEngines runs once from onCreate), so a constructor that threw mid-update left the engine dead for the life of the
+  process; the 30 s watchdog with shutdown() and the one-shot flag, so an engine that never answers does not hold every
+  engine after it at 0; and every engine starting at once, since each client owns its cell, index, one-shot flag and
+  watchdog, with initializingIndex counting finished inits so walkPending and recoverEngineNotReady keep their meaning.
+  The block's own last line already pointed there ("The whole account: CODE_NOTES, "the startup walk"").
+- Two lines stay at the site, pointing at the entry.
+
 SERVICE SLICE BG (2026-12-28): EasyVoiceTtsService.kt, the first engine's constructor. 1 comment block, 22 comment lines
 out, 3 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the walk's
 first construction is wrapped, and why its recovery is the listener's own.
