@@ -261,8 +261,7 @@ fun ModeSettingsScreen(mode: String) {
                     EasyVoiceTtsService.mixNonLatinLang) { EasyVoiceTtsService.mixNonLatinLang = it }
                 ReadingSettings(codes, labels)
             }
-            // onRadioButtonClicked assigns CommonSettings for every mode except google, which leaves it at the layout's gone.
-            // Same for ReadingSettings above.
+            // onRadioButtonClicked assigns CommonSettings for every mode except google, which leaves it at the layout's gone - same for ReadingSettings. CODE_NOTES, MODES SCREEN SLICE.
             if (mode != "google") {
                 // Through the one component, for the same reason "Experimental" is: it introduces a group of settings, so it is a
                 // section header, and a second hand-rolled heading style is how the two drift apart.
