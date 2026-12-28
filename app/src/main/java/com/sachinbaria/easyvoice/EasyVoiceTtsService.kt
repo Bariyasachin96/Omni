@@ -2011,20 +2011,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         for (myIndex in 0 until count) enginePool.add(EngineWrapper(walkList[myIndex]))
         // TWO WAVES (owner, 2026-10-01): the engines a language is set up on start first, the rest when the last of
         // those has answered - an event, not a clock. Why, and what waits on it: CODE_NOTES, SERVICE SLICE BI.
-        // EVERY ENGINE IS HELD AGAIN (owner, 2026-12-10: "binding wala jo hai vah
-        // sahi tarike se nahin hua hai ... application update ke bad Google TTS kam
-        // kar raha tha but ab ... fir se gadbadi"). Build 1042 held only the
-        // engines a language used and left the rest unbound (no client, no
-        // keep-alive, no start), with BIND_INCLUDE_CAPABILITIES and the binding's
-        // callbacks on their own thread. Google then went silent after an update
-        // of Easy Voice again -- in the two updates whose OLD process ran that
-        // code (1042 -> 1043 -> 1044): what decides whether an engine's service
-        // survives the update is what the dying process held. The engines it no
-        // longer held include other TTS apps that bind Google themselves (a
-        // router such as AutoTTS), which our process used to keep up AND started
-        // (keepEngineStarted), so their own bindings outlived our death. All
-        // three pieces are undone: every engine is bound and started as through
-        // build 1041. docs/INVARIANTS.md #52.
+        // EVERY ENGINE IS HELD AGAIN (owner, 2026-12-10): build 1042 held only the engines a language used, and the
+        // two updates after it went silent. The account is docs/INVARIANTS.md #52; CODE_NOTES, SERVICE SLICE BJ.
         val first = firstWaveOf(walkList, usedEnginePkgs())
         secondWave = (0 until count).filter { it !in first }
         firstWaveSize = first.size

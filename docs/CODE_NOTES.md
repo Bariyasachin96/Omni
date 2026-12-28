@@ -2106,6 +2106,20 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BJ (2026-12-28): EasyVoiceTtsService.kt, every engine is held again. 1 comment block, 14 comment lines
+out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why every engine
+is bound and started rather than only the ones a language uses.
+
+- Nothing moved. The whole paragraph is already in docs/INVARIANTS.md #52, which the block's own last line names: the
+  owner's 2026-12-10 words, build 1042 holding only the engines a language used (no client, no keep-alive, no start) with
+  BIND_INCLUDE_CAPABILITIES and the binding's callbacks on their own thread; the regression showing in the two updates
+  whose dying process ran that code (1042 -> 1043 -> 1044) because what decides whether an engine's service survives an
+  update is what the dying process held (ActiveServices.killServicesLocked); the engines it no longer held including
+  other TTS apps that bind Google themselves (a router such as AutoTTS), which our process used to keep up and start
+  (keepEngineStarted), so their own bindings outlived our death; and all three pieces undone, every engine bound and
+  started as through build 1041.
+- Two lines stay at the site, pointing at INVARIANTS #52 and at this entry.
+
 SERVICE SLICE BI (2026-12-28): EasyVoiceTtsService.kt, the two waves. 1 comment block, 9 comment lines out, 2 in, no code
 line touched: stripped of comments the file is identical to the tip. One behaviour - which engines start at a cold start,
 and what starts the rest.
