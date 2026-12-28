@@ -1943,9 +1943,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     override fun onIsLanguageAvailable(langCode: String?, countryCode: String?, variantName: String?): Int {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onIsLanguageAvailable: " + langCode + " " + countryCode + " " + variantName }
-        // Our own engine client, driven by loadVoice, is bound back to us -- see
-        // calledFromOwnClient. Refusing here is what stops setLanguage before it
-        // queues another onLoadVoice, and what hands loadVoice its restore.
+    // Our own engine client, driven by loadVoice, is bound back to us: refusing here is what stops setLanguage before it queues another onLoadVoice, and what hands loadVoice its restore. CODE_NOTES, FOURTH SLICE.
         if (calledFromOwnClient("onIsLanguageAvailable")) return TextToSpeech.LANG_NOT_SUPPORTED
         val raw = langCode ?: ""
         // NOT SUPPORTED IS A CLAIM ABOUT A LIST, SO IT NEEDS ONE (2026-12-26): AOSP asks this first and loadLanguage only
