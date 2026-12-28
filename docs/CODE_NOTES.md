@@ -11825,3 +11825,10 @@ the locale the params named while the voice's name was still unknown.
 
 - paramLocale is the current voice's locale as loadVoice last read it from the client's params while the voice NAME was unknown.
   It is kept exactly as long as voiceNow() would keep the voice it reads, and it goes with the client.
+
+SERVICE SLICE AAJ (2026-12-29): EasyVoiceTtsService.kt, the record over which engine packages count as used. 1 comment block,
+3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - the set usedEnginePkgs answers with.
+
+- Normalised packages of the engines the language list routes to, plus the built-in engine in Google mode, plus the device
+  language's engine - walk position 0, which buildEngineList puts first.

@@ -1454,9 +1454,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (first.isEmpty()) for (index in walk.indices) first.add(index)
         return first
     }
-    // Normalised packages of the engines the language list routes to, plus the
-    // built-in engine in Google mode, plus the device language's engine (walk
-    // position 0, which buildEngineList puts first).
+    // Normalised packages of the engines the language list routes to, plus the built-in engine in Google mode, plus the device language's engine (walk position 0). CODE_NOTES, SERVICE SLICE AAJ.
     private fun usedEnginePkgs(): Set<String> {
         val used = HashSet<String>()
         try {
