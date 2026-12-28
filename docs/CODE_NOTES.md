@@ -2887,6 +2887,16 @@ INFO.
 - The harness was left comparing the saved file with what it held before, which calls a correct scan "not written" whenever
   its answer is the same as the last one. One line per scan is the cost.
 
+SERVICE SLICE LH (2026-12-28): EngineFinder.kt, the record over the downloaded Piper voices. 1 comment block, 6 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - how a downloaded or
+deleted in-app voice reaches the voice rows.
+
+- THE DOWNLOADED PIPER VOICES JOIN THE VOICE ROWS (owner, 2026-11-25). A download or a delete changes them; they are put into
+  the last scan's rows the way a scan's result is applied - now while the main screen is in front or no screen of ours shows,
+  else when it is back or the app closes (applyHeld) - so a screen holding entries of the language list is never rebuilt
+  under.
+- Every scan result and the saved scan bring them too.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

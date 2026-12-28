@@ -370,12 +370,7 @@ object EngineFinder {
         if (apply != null) try { apply() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "applying the scan: " + ex.toString()) }
         if (inAppOwed) applyInAppVoices()
     }
-    // THE DOWNLOADED PIPER VOICES JOIN THE VOICE ROWS (owner,
-    // 2026-11-25). A download or a delete changes them; they are put into the
-    // last scan's rows the way a scan's result is applied -- now while the main
-    // screen is in front or no screen of ours shows, else when it is back or the
-    // app closes (applyHeld) -- so a screen holding entries of the language list
-    // is never rebuilt under. Every scan result and the saved scan bring them too.
+    // A download or delete joins the rows under the same applyHeld rule. CODE_NOTES, SERVICE SLICE LH.
     @Volatile private var inAppOwed = false
     @JvmStatic fun inAppVoicesChanged(ctx: Context) {
         if (appContext == null) appContext = ctx.applicationContext
