@@ -3073,6 +3073,16 @@ carried through the saved memory.
   which engine the platform bound us to instead. Without these the persistence added to ScanMemory would have nothing to
   land in when a new process starts.
 
+SERVICE SLICE MD (2026-12-28): EngineFinder.kt, the record over the unavailable marks in applyMemory. 1 comment block, 6
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+restoring the marks, not only the rows.
+
+- THE UNAVAILABLE MARKS COME BACK TOO (2026-12-24, found by tools/check/restored-fields.py). A scan saves why an engine
+  could not be used and which engine the platform bound instead; readMemory carried it in `bounds`, and applyMemory - the
+  only thing that puts a restored memory on the statics - never read it. So a preloaded memory had the rows but not their
+  sentences: an engine the phone would not connect to was shown as an ordinary engine until a fresh scan marked it again.
+- The mark is compared by value, so restoring one that is already there changes nothing and logs nothing.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
