@@ -235,8 +235,7 @@ fun ModeSettingsScreen(mode: String) {
     }
     val codes = loaded.first
     val labels = loaded.second
-    // The heading names the mode you opened. It used to read the generic "Mode Settings", so the window title was the
-    // only thing saying which mode's settings these were.
+    // The heading names the mode you opened; it used to read the generic "Mode Settings", so the window title was the only thing saying which mode's settings these were. CODE_NOTES, MODES SCREEN SLICE.
     val modeTitle = modeRowSpecs.firstOrNull { it.first == mode }?.second
     ResponsiveContent {
         Column(
