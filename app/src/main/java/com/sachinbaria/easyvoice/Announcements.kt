@@ -28,8 +28,7 @@ import java.util.concurrent.Executors
 // Nothing of Firebase runs at the process start, and what starts it instead. CODE_NOTES, ANNOUNCEMENTS SLICE PX.
 // An arriving message needs no Firebase start, and nothing about it is logged. CODE_NOTES, ANNOUNCEMENTS SLICE PY.
 // The topic follows the installation; a new installation id clears what was applied. CODE_NOTES, ANNOUNCEMENTS SLICE PZ.
-// WITHOUT app/google-services.json at build time nothing of this exists in the app's
-// behaviour: configured() is false, the switch is not drawn, nothing starts.
+// Without google-services.json at build time nothing of this exists. CODE_NOTES, ANNOUNCEMENTS SLICE QA.
 object Announcements {
     const val TOPIC = "announcements"
     const val CHANNEL = "announcements"

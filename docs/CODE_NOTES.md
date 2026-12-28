@@ -10482,3 +10482,10 @@ per installation.
   installation is enough.
 - What was applied is kept (announcements_applied), and a new installation id clears it (AnnouncementService.onRegistered;
   Firebase: a new id's "topic subscriptions aren't carried over").
+
+ANNOUNCEMENTS SLICE QA (2026-12-28): Announcements.kt, the record over the build without google-services.json. 1 comment
+block, 2 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+the app without Firebase configured.
+
+- WITHOUT app/google-services.json at build time nothing of this exists in the app's behaviour: configured() is false, the
+  switch is not drawn, nothing starts.
