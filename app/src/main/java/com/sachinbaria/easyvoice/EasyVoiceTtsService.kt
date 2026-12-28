@@ -2676,9 +2676,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         5 -> emojiSpecificLang
         else -> ""
     }
-    // THE LANGUAGE A CHUNK IS SPOKEN IN (J-29, 2026-12-23). Dual mode reads by type
-    // code, every other mode takes the chunk's own language; also written out at
-    // three places (the queue-ahead's handover and the two speakChunk paths).
+    // THE LANGUAGE A CHUNK IS SPOKEN IN (J-29, 2026-12-23): dual mode reads by type code, every other mode takes the chunk's own language - also written out at three places (the queue-ahead's handover and the two speakChunk paths). CODE_NOTES, SERVICE SLICE ABY.
     private fun effectiveLangOf(chunk: TextChunk): String =
         if (modeInt == 1) when (chunk.typeCode) {
             2 -> iso3OfCode(dualLang)

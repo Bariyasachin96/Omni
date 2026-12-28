@@ -12087,3 +12087,11 @@ One behaviour - the array the weighting runs over.
 
 - clsCLD2.f's weighing, over a fold-and-detect answer whose element `first` is the FOLDED TEXT: nativeFoldAndDetect's array, or
   the tail of detectWindowOrSpans's.
+
+SERVICE SLICE ABY (2026-12-29): EasyVoiceTtsService.kt, the record over the language a chunk is spoken in. 1 comment block,
+3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - which language the chunk is spoken as.
+
+- THE LANGUAGE A CHUNK IS SPOKEN IN (J-29, 2026-12-23): dual mode reads by TYPE CODE, and every other mode takes the chunk's own
+  language. The same choice is written out at three places - the queue-ahead's handover and the two speakChunk paths - so a change
+  here has to be made in all three.
