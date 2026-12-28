@@ -619,12 +619,7 @@ object EngineFinder {
     @JvmStatic fun applyMemoryLater(restored: Restored) { globalTimeoutHandler.post { applyMemory(restored) } }
     // What the file holds now, so an unchanged result is not written again.
     @Volatile private var lastSavedMemory: String? = null
-    // A LANGUAGE'S VOICE ROWS FROM AN INDEX (owner, 2026-11-20: "Ram mein ...").
-    // Voice setup asked every scan row for its three-letter code on every
-    // language it showed -- each open, each Previous/Next, each swipe; the index
-    // is built once per applied scan (lastScanVoices is a new list each time, so
-    // it is compared by identity) and keeps the rows in scan order, as the walk
-    // found them. The lists it hands out are never changed by their readers.
+    // A language's voice rows from an index built once per applied scan. CODE_NOTES, SERVICE SLICE ME.
     @Volatile private var rowsByIso3: Pair<List<ScanVoice>, Map<String, List<ScanVoice>>>? = null
     @JvmStatic fun rowsFor(iso3: String): List<ScanVoice> {
         val voices = lastScanVoices

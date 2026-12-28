@@ -3083,6 +3083,16 @@ restoring the marks, not only the rows.
   sentences: an engine the phone would not connect to was shown as an ordinary engine until a fresh scan marked it again.
 - The mark is compared by value, so restoring one that is already there changes nothing and logs nothing.
 
+SERVICE SLICE ME (2026-12-28): EngineFinder.kt, the record over rowsByIso3 and rowsFor. 1 comment block, 6 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - how a language's
+voice rows are found.
+
+- A LANGUAGE'S VOICE ROWS FROM AN INDEX (owner, 2026-11-20: "Ram mein ..."). Voice setup asked every scan row for its
+  three-letter code on every language it showed - each open, each Previous/Next, each swipe; the index is built once per
+  applied scan (lastScanVoices is a new list each time, so it is compared by identity) and keeps the rows in scan order, as
+  the walk found them.
+- The lists it hands out are never changed by their readers.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
