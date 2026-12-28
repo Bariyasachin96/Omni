@@ -132,14 +132,7 @@ private fun tickPicked(context: android.content.Context, iso3: String) {
     }
     if (changed) LangStore.persistDisabled(context, later = true)
 }
-// A radio group rather than a dropdown (owner, 2026-08-27): four options are small enough that a list is faster than
-// a menu. `title` is a real heading, so a reader can jump between the three groups, and it is the only thing
-// naming the group - a plain Text with heading(), not a SectionHeader, because this is a group's NAME and not a
-// section. A row is named by its OPTION ALONE ("Auto language", not "Numbers, Auto language"): the first
-// version carried the group name on every row for Google's DuplicateSpeakableTextCheck, and the owner used it and
-// rejected it (2026-08-27) - hearing "Numbers, Numbers, Numbers" down the list is noise, and the heading plus
-// the selectableGroup's own position announcement carry the context. Answer a duplicate-name warning with the
-// headings, never with the prefix.
+// A radio group rather than a dropdown (owner, 2026-08-27): four options, and a row is named by its OPTION ALONE - answer a duplicate-name warning with the headings, never with a prefix. CODE_NOTES, MODES SCREEN SLICE.
 @Composable
 private fun LabeledRadioGroup(
     title: String,
