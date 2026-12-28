@@ -2281,6 +2281,14 @@ each chunk of an app's utterance is spoken with, and why the speak thread reads 
   language's are read from its LangEntry, so a change on the app's voice screen reaches the next chunk.
 - Filled before the chunks are queued and never changed after, so the speak thread reads it without a lock.
 
+SERVICE SLICE GL (2026-12-28): EasyVoiceTtsService.kt, the record over findAppBackup. 1 comment block, 5 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which engine an
+app's backup TTS picks.
+
+- AN APP'S BACKUP TTS (per-app voice, 2026-11-10, second pass: the app's voice screen has every option the main one
+  has). The same search as the main Backup TTS - findBackupEngine: the last scan's voices, then every live engine,
+  loaded at "*Default" - and the engine found is set up for the APP's language (setUpAppAlternative), never the main one.
+
 SERVICE SLICE FR (2026-12-28): EasyVoiceTtsService.kt, the record over the entry line. 1 comment block, 8 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what arrives is
 logged before anything can return, so a request that leaves no line can be placed.

@@ -2429,11 +2429,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, lang + " is now set up on " + pkg + " " + loc)
     }
-    // AN APP'S BACKUP TTS (per-app voice, 2026-11-10, second pass: the app's
-    // voice screen has every option the main one has). The same search as the
-    // main Backup TTS (findBackupEngine: the last scan's voices, then every live
-    // engine, loaded at "*Default"); the engine found is set up for the APP's
-    // language (setUpAppAlternative), never the main one.
+    // The main Backup TTS search, set up for the app's language. CODE_NOTES, SERVICE SLICE GL.
     private fun findAppBackup(lang: String, excluded: Set<String>, why: String): Pair<String, Locale>? {
         return try {
             val target = findBackupEngine(lang, HashSet(excluded))
