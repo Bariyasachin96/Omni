@@ -784,11 +784,7 @@ object EngineFinder {
                     }
                 }
             }
-            // ONE settings snapshot for every read this publish makes: it took
-            // one here, two per engine that could not be read, one more in
-            // repointUninstalled, and persistAll one after that (owner,
-            // 2026-11-20). persistAll reads nothing now -- its only read was
-            // Voice setup's rows, which it no longer writes.
+            // One settings snapshot for the whole publish; persistAll reads nothing now. CODE_NOTES, SERVICE SLICE MQ.
             val stored = LangStore.prefs(ctx)
             for (pkg in previousEngines(stored)) {
                 if (pkg in listed || isSelfEngine(pkg) || isKnownAbsent(ctx, pkg)) continue

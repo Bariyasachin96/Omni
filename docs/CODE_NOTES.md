@@ -3225,6 +3225,14 @@ framework cannot see at all.
   other half of the silent fallback: an engine with no DEFAULT category on its TTS filter is found by this app's MATCH_ALL
   query and by nothing in TextToSpeech, so asking for it falls through to the default engine and the user is told nothing.
 
+SERVICE SLICE MQ (2026-12-28): EngineFinder.kt, the record over the settings snapshot in publishScan. 1 comment block, 5
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - one
+read of the settings for the whole publish.
+
+- ONE settings snapshot for every read this publish makes: it took one here, two per engine that could not be read, one more
+  in repointUninstalled, and persistAll one after that (owner, 2026-11-20).
+- persistAll reads nothing now - its only read was Voice setup's rows, which it no longer writes.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
