@@ -2106,6 +2106,23 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE AY (2026-12-28): EasyVoiceTtsService.kt, where the pool walk's init listeners run. 1 comment block, 18
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+why the two listeners the walk constructs hand to onMainThread before touching anything.
+
+- onInit IS NOT ALWAYS ON THE MAIN THREAD, and both listeners assume it is (2026-09-23, read from AOSP main). The public
+  TextToSpeech(Context, OnInitListener, String) constructor passes isSystem = TRUE, so every client connects through
+  SystemConnection: the system's TextToSpeechManagerService binds the engine for us and answers over
+  ITextToSpeechSessionCallback. A SUCCESS still arrives on the main thread (SetupConnectionAsyncTask.onPostExecute), but
+  SystemConnection's onError does dispatchOnInit(ERROR) on the BINDER thread that callback lands on, and dispatchOnInit
+  calls the listener inline when there is no executor.
+- SO AN ENGINE THAT COULD NOT BE BOUND - mid-update, frozen, missing - ran these listeners on a binder thread, where they
+  grow enginePool (a plain ArrayList the main thread also walks), step initializingIndex, and construct the NEXT engine's
+  client while the main thread may be doing the same. Everything they touch is main-thread state, so they are moved onto
+  it. On the main thread already, nothing changes: the body runs inline exactly as before.
+- The restore's own listener has the same fact recorded in the SERVICE SLICE AJ entry ("ERROR ARRIVES ON A BINDER
+  THREAD"); this one is the walk's pair, not that listener.
+
 SERVICE SLICE AU (2026-12-28): EasyVoiceTtsService.kt, which failures are lasting. 2 comment blocks, 4 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - how
 failureIsLasting decides, and why an in-app chunk is not evidence.

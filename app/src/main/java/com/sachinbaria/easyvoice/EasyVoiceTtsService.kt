@@ -2383,24 +2383,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         EngineFinder.changeSeq.incrementAndGet()
         EngineFinder.scanIfOwed(applicationContext, why)
     }
-    // onInit IS NOT ALWAYS ON THE MAIN THREAD, and both listeners below assume
-    // it is (2026-09-23, read from AOSP main). The public
-    // TextToSpeech(Context, OnInitListener, String) constructor passes
-    // isSystem = TRUE, so every client connects through SystemConnection: the
-    // system's TextToSpeechManagerService binds the engine for us and answers
-    // over ITextToSpeechSessionCallback. A SUCCESS still arrives on the main
-    // thread (SetupConnectionAsyncTask.onPostExecute), but
-    //
-    //     public void onError(String errorInfo) { ... dispatchOnInit(ERROR); }
-    //
-    // runs on the BINDER thread that callback lands on, and dispatchOnInit calls
-    // the listener inline when there is no executor. So an engine that could not
-    // be bound -- mid-update, frozen, missing -- ran these listeners on a binder
-    // thread, where they grow enginePool (a plain ArrayList the main thread also
-    // walks), step initializingIndex, and construct the NEXT engine's client
-    // while the main thread may be doing the same. Everything they touch is
-    // main-thread state, so they are moved onto it. On the main thread already,
-    // nothing changes: the body runs inline exactly as before.
+    // onInit is not always on the main thread: an ERROR is dispatched inline on the binder thread, so both
+    // listeners hand to onMainThread first (2026-09-23, AOSP main). Why, and what they touch: CODE_NOTES, SLICE AY.
     private fun onMainThread(block: () -> Unit) {
         if (android.os.Looper.getMainLooper().isCurrentThread) block() else mainHandler.post { block() }
     }
