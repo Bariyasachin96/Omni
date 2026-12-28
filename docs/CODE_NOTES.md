@@ -3206,6 +3206,17 @@ weights are cleared.
 - Cleared when the result is applied, not when the scan starts: a scan can start while Voice setup is open (2026-11-19), and
   the order a pick there just set must not go from under it. Applying happens only while no such screen is in front.
 
+SERVICE SLICE MO (2026-12-28): EngineFinder.kt, the record over an engine the scan did not list. 1 comment block, 10 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - an installed
+engine the system did not list keeps its place.
+
+- AN ENGINE THE SYSTEM DID NOT LIST THIS TIME BUT THAT IS STILL INSTALLED KEEPS ITS PLACE (2026-09-24, owner: "TTS mis ho
+  jata hai ... uske voice delete ho jaate hain"). During an update the package is briefly not a TTS service at all, so
+  queryIntentServices leaves it out - and a scan that ran then (the background scan can, now) saved the lists without it: its
+  voices gone, its languages dropped from the language list, and the service no longer binding it.
+- It is added here as an engine this scan could not read, which keeps the voices it had exactly as a failed read does. Only a
+  package that is really gone - the package manager has no such app - is dropped.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

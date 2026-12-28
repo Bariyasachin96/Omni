@@ -769,16 +769,7 @@ object EngineFinder {
             scanRunning = false
             if (startSeq > coveredSeq) coveredSeq = startSeq
             scanPending.clear()
-            // AN ENGINE THE SYSTEM DID NOT LIST THIS TIME BUT THAT IS STILL
-            // INSTALLED KEEPS ITS PLACE (2026-09-24, owner: "TTS mis ho jata hai
-            // ... uske voice delete ho jaate hain"). During an update the package
-            // is briefly not a TTS service at all, so queryIntentServices leaves it
-            // out -- and a scan that ran then (the background scan can, now) saved
-            // the lists without it: its voices gone, its languages dropped from
-            // the language list, and the service no longer binding it. It is
-            // added here as an engine this scan could not read, which keeps the
-            // voices it had exactly as a failed read does. Only a package that is
-            // really gone -- the package manager has no such app -- is dropped.
+            // An installed engine the system did not list keeps its place, as an engine this scan could not read. CODE_NOTES, SERVICE SLICE MO.
             val listed = engines.map { it.pkg }.toHashSet()
             // THE ENGINE THE FRAMEWORK CANNOT SEE AT ALL, marked once per scan, from one query (owner via
             // main, 2026-12-23). This is the other half of the silent fallback: an engine with no DEFAULT
