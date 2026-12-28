@@ -2121,6 +2121,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EJ (2026-12-28): EasyVoiceTtsService.kt, the record over the prefetch's engine check. 1 comment block, 6
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+the prefetch loads a language only on the engine that is speaking.
+
+- NEVER INTO ANOTHER ENGINE'S SENTENCE (2026-12-24, his 1215 log at 08:56:29.836). This prefetch loads the NEXT chunk's
+  language while the current one is still playing - which is right when the next chunk goes to the SAME engine, and wrong
+  when it goes to another: the load is a setVoice and a setLanguage into that engine from inside someone else's
+  utterance, and it was the FIRST thing we ever did to Google in that session. A different engine waits for its own turn:
+  the next utterance's load starts the moment this one ends (onDone -> speakChunk), so nothing is lost but the overlap.
+
 SERVICE SLICE EG (2026-12-28): EasyVoiceTtsService.kt, the record over the binder-thread guard. 1 comment block, 8
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 why the whole of this callback is inside a try.

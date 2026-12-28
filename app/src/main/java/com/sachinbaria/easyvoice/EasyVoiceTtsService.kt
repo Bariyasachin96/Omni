@@ -3891,12 +3891,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // they must stay the same three: this only decides WHEN the load runs.
             val lang = if (modeInt == 1) dualLoadLang(next.typeCode) else next.iso3()
             if (lang.isEmpty()) return
-            // NEVER INTO ANOTHER ENGINE'S SENTENCE (2026-12-24, his 1215 log at 08:56:29.836). This prefetch loads the
-            // NEXT chunk's language while the current one is still playing - which is right when the next chunk goes
-            // to the SAME engine, and wrong when it goes to another: the load is a setVoice and a setLanguage into
-            // that engine from inside someone else's utterance, and it was the FIRST thing we ever did to Google in
-            // that session. A different engine waits for its own turn: the next utterance's load starts the moment
-            // this one ends (onDone -> speakChunk), so nothing is lost but the overlap.
+            // NEVER INTO ANOTHER ENGINE'S SENTENCE (2026-12-24): a load into a DIFFERENT engine waits for its own turn,
+            // because it is a setVoice and a setLanguage inside someone else's utterance. CODE_NOTES, SERVICE SLICE EJ.
             val speaking = speakingPkg
             if (speaking != null && !isSameEnginePkg(LangStore.engineFor(lang, modeInt), speaking)) {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "prefetch " + lang + " waits: " + speaking + " is still speaking, and that load belongs to another engine" }
