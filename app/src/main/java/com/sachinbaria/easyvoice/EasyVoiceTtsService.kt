@@ -2399,16 +2399,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // Guarded 2026-09-11: an escape is a process death, and only this advances the walk (CODE_NOTES: BA).
         override fun onInit(status: Int) { onMainThread { handleInit(status) } }
         private fun handleInit(status: Int) {
-            // One shot: an onInit that lands after the watchdog gave up on this
-            // engine belongs to a step the walk has already left.
+            // One shot: an onInit after the watchdog gave up belongs to a step the walk has left (SLICE BB).
             if (!done.compareAndSet(false, true)) {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Init arrived after the walk moved on; discarding that client" }
                 try { cell[0]?.shutdown() } catch (_: Throwable) {}
                 return
             }
             cell[0]?.let { pendingClients.remove(it) }
-            // A service destroyed meanwhile releases the client and touches no
-            // wrapper, as RestoreInitListener does.
+            // A service destroyed meanwhile releases the client and touches no wrapper (SLICE BB).
             if (destroyed) { try { cell[0]?.shutdown() } catch (_: Throwable) {}; return }
             var finished = false
             try {

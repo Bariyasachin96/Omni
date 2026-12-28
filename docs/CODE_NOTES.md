@@ -2106,6 +2106,17 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BB (2026-12-28): EasyVoiceTtsService.kt, what a late onInit does. 2 comment blocks, 4 comment lines out,
+2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what the walk's init
+listener does with a callback that arrives too late.
+
+- ONE SHOT: an onInit that lands after the watchdog gave up on this engine belongs to a step the walk has already left.
+  The compareAndSet on `done` decides it once; the callback shuts down the client it carries and returns, so it touches
+  no wrapper and cannot advance a walk that has moved on.
+- A SERVICE DESTROYED MEANWHILE releases the client and touches no wrapper, as RestoreInitListener does: the destroyed
+  flag is checked once the client is out of pendingClients, so a service that is going away shuts that client down
+  instead of writing it into the pool.
+
 SERVICE SLICE BA (2026-12-28): EasyVoiceTtsService.kt, the guard around EngineInitListener's body. 1 comment block,
 5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 why this listener's body is wrapped in a catch at all.
