@@ -976,13 +976,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     private fun setLanguageFailed(wrapper: EngineWrapper, locale: java.util.Locale, result: Int?) {
         voiceLoadFailed = true
-        // ASKED ONCE, NOT ON EVERY CHUNK (2026-09-23). The test below reads the
-        // engine's WHOLE voice set across a binder -- hundreds of Voice objects on
-        // Google TTS -- and a language the engine refuses fails here on every
-        // chunk of it. -1 needs no test at all (it is only ever the engine's own
-        // answer, above); and a refusal already found to come from a live client
-        // is the same answer from the same client until that client is replaced
-        // or its process dies, both of which clear refusedLocale.
+        // Asked once per client, not per chunk: the voice set is a binder read. CODE_NOTES, SERVICE SLICE JF.
         if (result == TextToSpeech.LANG_MISSING_DATA) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setLanguage(" + locale + ") = -1: the engine has no data for it -- kept, not restored")
             voiceLoadLasting = true

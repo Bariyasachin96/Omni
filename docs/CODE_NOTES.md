@@ -2707,6 +2707,16 @@ a cold engine's answer means for the client we hold.
 - releaseHeldEngine defers itself when this engine is holding the sentence he is hearing, and the deferred release is
   performed by endSynthesis.
 
+SERVICE SLICE JF (2026-12-28): EasyVoiceTtsService.kt, the record over the refusal test. 1 comment block, 7 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - how often
+the engine's voice set is read to test a language.
+
+- ASKED ONCE, NOT ON EVERY CHUNK (2026-09-23). The test below reads the engine's WHOLE voice set across a binder -
+  hundreds of Voice objects on Google TTS - and a language the engine refuses fails here on every chunk of it.
+- -1 needs no test at all (it is only ever the engine's own answer, above); and a refusal already found to come from a
+  live client is the same answer from the same client until that client is replaced or its process dies, both of which
+  clear refusedLocale.
+
 SERVICE SLICE JD (2026-12-28): EasyVoiceTtsService.kt, the record over applyForegroundSetting. 1 comment block, 6 comment
 lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
 switching "Show persistent notification" does, and what it no longer does.
