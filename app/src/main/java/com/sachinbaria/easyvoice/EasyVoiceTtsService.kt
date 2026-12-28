@@ -2890,21 +2890,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val result = if (ownClient) TextToSpeech.LANG_NOT_SUPPORTED
                 else if (plan.available) TextToSpeech.LANG_AVAILABLE else TextToSpeech.LANG_NOT_SUPPORTED
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " isLanguageAvailable = " + result }
-            // No "is the service set up yet" guard here, and there must not be one:
-            // if it were ever false this method would report the language
-            // available and load no voice at all, silently. AOSP's own
-            // TextToSpeechService.onCreate ENDS with
-            //     onLoadLanguage(defaultLocale[0], defaultLocale[1], defaultLocale[2]);
-            // so the earliest possible call is our own `super.onCreate()`, after
-            // the logger and the logging flag, and no binder call can arrive
-            // before onCreate returns. AutoTTS's onCreate has the same shape --
-            // logger, version log, super.onCreate(), and only then e0()/n.o()/n.q().
+            // NO "IS THE SERVICE SET UP YET" GUARD HERE, AND THERE MUST NOT BE ONE: if it were ever false this would report
+            // the language available and load no voice, silently. AOSP's TextToSpeechService.onCreate ENDS with an
+            // onLoadLanguage call, so the earliest possible call is our own super.onCreate(), and no binder call can
+            // arrive before onCreate returns (CODE_NOTES: SERVICE SLICE AO).
             if ((result == TextToSpeech.LANG_AVAILABLE || result == TextToSpeech.LANG_COUNTRY_AVAILABLE || result == TextToSpeech.LANG_COUNTRY_VAR_AVAILABLE) && !langCode.isNullOrEmpty()) {
                 val lang = iso3OfCode(langCode.lowercase())
                 val variantOrEmpty = variantName ?: ""
                 val autoIso3 = iso3OfCode(autoLang)
-                // The language's own voice, from the plan; with no engine set up
-                // for it, the auto-mode language's locale and engine.
+                // The language's own voice, from the plan; with no engine set up for it, the auto-mode language's locale and engine.
                 var voiceLoc = plan.locale
                 var enginePkg = plan.engine
                 val variantOut = if (variantOrEmpty.isEmpty()) plan.variant else variantOrEmpty
@@ -2917,11 +2911,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 try {
                     val loc = parseVoiceNameAsLocale(voiceLoc) ?: return@synchronized TextToSpeech.LANG_NOT_SUPPORTED
                     if (localeIso3(loc) == lang) {
-                        // WHY THIS ENGINE (owner, 2026-12-24): the language, the
-                        // engines that were candidates, the one that won and the
-                        // fact that decided it. This is the question of the whole
-                        // day, answerable from the file: why Google, and why not
-                        // something else. Every value is read here.
+                        // WHY THIS ENGINE (owner, 2026-12-24): the language, the candidates, the one that won and the fact that decided
+                        // it - the question of the whole day, answerable from the file.
                         loadVoice(enginePkg, loc, variantOut, dedicatedEnginesFlag)
                         if (lastEnginePkg != enginePkg) lastEnginePkg = enginePkg
                         if (voiceLoadFailed) switchToAlternative(lang, setOf(normPkg(enginePkg)), mayMoveSetting(lang, enginePkg, FAIL_LOAD), enginePkg + " could not load " + lang)
@@ -2932,16 +2923,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         if (voiceLoadFailed) switchToAlternative(lang, setOf(normPkg(foundPkg)), mayMoveSetting(lang, foundPkg, FAIL_LOAD), foundPkg + " could not load " + lang)
                     }
                 } catch (ex: Throwable) {
-                    // Silent until 2026-09-11, and this is the one place a "wrong
-                    // voice" or "no voice" bug can start: a throw here means the
-                    // voice was never loaded, engineIndex may already have been
-                    // written, and the utterance goes on to speak with whatever the
-                    // engine happened to be set to. Catching is right -- this runs
-                    // on binder threads, where an escape is returned to the CALLER,
-                    // i.e. it would surface as a crash inside the screen reader --
-                    // but swallowing it without a line meant the log the owner
-                    // shares said nothing about it. Throwable for the same reason
-                    // as everywhere else on this path.
+                    // Catching is right (a throw on a binder thread is returned to the CALLER, i.e. a crash inside the screen reader)
+                    // but it was silent until 2026-09-11, and this is where a wrong-voice bug starts: Throwable, and a line (SLICE AO).
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, "loadVoice failed for " + lang + ": " + ex.toString())
                 }
             }

@@ -2156,6 +2156,27 @@ line touched.
 - Built once, at class-init: these are ordinary functions, not composables, so there is no reason to rebuild 48
   colours on every composition.
 
+SERVICE SLICE AO (2026-12-28): EasyVoiceTtsService.kt, what onLoadLanguage does with the plan. 4 comment blocks, 26
+comment lines out, 6 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+the four decisions inside onLoadLanguage: the guard that must not exist, the voice it loads, the line that says why that
+engine, and the catch around the load.
+
+- NO "IS THE SERVICE SET UP YET" GUARD HERE, AND THERE MUST NOT BE ONE: if it were ever false this method would report
+  the language available and load no voice at all, silently. AOSP's own TextToSpeechService.onCreate ENDS with
+  onLoadLanguage(defaultLocale[0], defaultLocale[1], defaultLocale[2]), so the earliest possible call is our own
+  super.onCreate(), after the logger and the logging flag, and no binder call can arrive before onCreate returns.
+  AutoTTS's onCreate has the same shape - logger, version log, super.onCreate(), and only then e0()/n.o()/n.q().
+- THE VOICE IS THE LANGUAGE'S OWN, FROM THE PLAN; with no engine set up for it, the auto-mode language's locale and engine.
+- WHY THIS ENGINE (owner, 2026-12-24): the language, the engines that were candidates, the one that won and the fact that
+  decided it. This is the question of the whole day, answerable from the file: why Google, and why not something else.
+  Every value is read here.
+- THE LOAD IS CAUGHT, AND IT WAS SILENT UNTIL 2026-09-11: this is the one place a "wrong voice" or "no voice" bug can
+  start - a throw here means the voice was never loaded, engineIndex may already have been written, and the utterance
+  goes on to speak with whatever the engine happened to be set to. Catching is right, because this runs on binder threads
+  where an escape is returned to the CALLER, i.e. it would surface as a crash inside the screen reader - but swallowing it
+  without a line meant the log the owner shares said nothing about it. Throwable for the same reason as everywhere else on
+  this path.
+
 TWENTIETH SLICE (2026-12-26): the window-insets block in `ComposeTheme.kt`, 37 comment lines out, 10 in, no code line
 touched.
 - WINDOW INSETS, ONE PLACE, EVERY SCREEN. targetSdk is 37, and from Android 15 (API 35) the system draws every app
