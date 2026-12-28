@@ -3297,6 +3297,18 @@ SERVICE SLICE MV (2026-12-28): EngineFinder.kt, the record over the scan memory 
 - A name recorded for an engine that is gone goes with it, so the memory does not grow names for engines the phone no longer
   has.
 
+SERVICE SLICE MW (2026-12-28): EngineFinder.kt, the record over the framework's list in the walk. 1 comment block, 11 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the framework's
+own list when our own query comes back empty.
+
+- THE FRAMEWORK'S OWN LIST WHEN OURS COMES BACK EMPTY (owner via main, 2026-12-23). Added BEFORE the walk starts, so an
+  engine the floor lists is read and BOUND by the same walk every other engine goes through: a bind is the only thing that
+  proves an engine bindable, and this way there is exactly one of them, in the one place that already knows how.
+  publishScan's floor stays as the last word for the case where even this found nothing.
+- TextToSpeech.getEngines() runs under OUR uid, so it is a SUBSET of the query above, not a way around package visibility: it
+  can only ever add what our own query missed for a different reason (the framework's own filter, which drops a service with
+  no CATEGORY_DEFAULT - a service the framework would never bind either).
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

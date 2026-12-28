@@ -921,17 +921,7 @@ object EngineFinder {
         myTimeout[0] = globalTimeout
         walk.start()
         engines.addAll(getEngines(ctx, seen))
-        // THE FRAMEWORK'S OWN LIST WHEN OURS COMES BACK EMPTY (owner via main, 2026-12-23).
-        // Added BEFORE the walk starts, so an engine the floor lists is read and BOUND by the
-        // same walk every other engine goes through: a bind is the only thing that proves an
-        // engine bindable, and this way there is exactly one of them, in the one place that
-        // already knows how. publishScan's floor below stays as the last word for the case
-        // where even this found nothing.
-        //
-        // TextToSpeech.getEngines() runs under OUR uid, so it is a SUBSET of the query above,
-        // not a way around package visibility: it can only ever add what our own query missed
-        // for a different reason (the framework's own filter, which drops a service with no
-        // CATEGORY_DEFAULT -- a service the framework would never bind either).
+        // The framework's own list joins before the walk, so one walk reads and binds every engine. CODE_NOTES, SERVICE SLICE MW.
         if (engines.isEmpty()) {
             val framework = frameworkEngines(ctx).names
             var added = 0
