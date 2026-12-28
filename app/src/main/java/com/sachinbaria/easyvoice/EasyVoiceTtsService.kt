@@ -595,9 +595,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //   needRetryUsed the language's one extra restore after a failed one is used
         //   notInstalled  the package was gone when a restore's init never answered (J-21)
         @Volatile var restoring: Boolean = false
-        //   voicesSeen    this client has listed voices since it was built. FALSE on a fresh client (see
-        //                 forgetClientState), so the stale-client question is asked once per client and never
-        //                 once per utterance.
+        //   voicesSeen    this client has listed voices since it was built; FALSE on a fresh client, so the stale-client question is asked once per client, never once per utterance. CODE_NOTES, SERVICE SLICE M.
         @Volatile var voicesSeen: Boolean = false
         // THE VOICE LIST IS READ ONCE PER LOAD, not once per question: three places ask and a read marshals every
         // Voice across a binder. Cleared per load by each loadVoice* function. CODE_NOTES, SERVICE SLICE DL.
