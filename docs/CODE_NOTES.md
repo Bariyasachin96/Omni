@@ -2949,6 +2949,17 @@ voices were loaded.
 - IT IS ASKED AGAIN ON THE CLIENT IT ALREADY ANSWERED ON, eight times at a quarter second: two seconds is far past any real
   engine's voice load, and the per-engine bound still covers an engine that never answers at all.
 
+SERVICE SLICE LO (2026-12-28): EngineFinder.kt, the record over pickBuiltIn. 1 comment block, 11 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - Google's own engine, or none.
+
+- GOOGLE'S OWN, OR NONE (2026-12-23). One rule in one place, so a harness can drive it. It used to end
+  `?: ranked.firstOrNull { it.system }`, so a phone with no Google engine had mode 3 speaking with the maker's engine while
+  the screen said "it only uses Google's voices" - a lie the field told, not a behaviour anyone chose (owner, 2026-12-23:
+  every phone has Google TTS, so fetch it properly and run with it; nothing special is built for its absence).
+- AN EMPTY ANSWER IS NOT A FALLBACK: the speaking path already treats an empty built-in engine as "no forced engine" and
+  speaks with the engine the language loaded (EasyVoiceTtsService, the forced-load branch), which is the behaviour the J-51
+  fix depends on.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

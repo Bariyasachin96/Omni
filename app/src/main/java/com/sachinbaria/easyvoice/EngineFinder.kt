@@ -455,17 +455,7 @@ object EngineFinder {
     // An engine that answered before its voices loaded is asked again on the same client, not rebound. CODE_NOTES, SERVICE SLICE LN.
     @Volatile @JvmStatic var builtInEngine: String = ""
         private set
-    // WHICH ENGINE GOOGLE MODE READS WITH: GOOGLE'S OWN, OR NONE (2026-12-23).
-    //
-    // One rule in one place, so a harness can drive it. It used to end
-    // `?: ranked.firstOrNull { it.system }`, so a phone with no Google engine had
-    // mode 3 speaking with the maker's engine while the screen said "it only uses
-    // Google's voices" - a lie the field told, not a behaviour anyone chose (owner,
-    // 2026-12-23: every phone has Google TTS, so fetch it properly and run with it;
-    // nothing special is built for its absence). An empty answer is not a fallback:
-    // the speaking path already treats an empty built-in engine as "no forced
-    // engine" and speaks with the engine the language loaded (EasyVoiceTtsService,
-    // the forced-load branch), which is the behaviour the J-51 fix depends on.
+    // Google's own engine or none; an empty answer is not a fallback. CODE_NOTES, SERVICE SLICE LO.
     @JvmStatic fun pickBuiltIn(engines: List<EngineService>): String {
         return engines.filter { !isSelfEngine(it.pkg) }
             .sortedWith(compareByDescending<EngineService> { it.system }.thenByDescending { it.priority })
