@@ -43,9 +43,7 @@ object EasyVoiceLogger {
     }
     // EVERY LINE USED TO ASK THE FILESYSTEM TWICE (owner, 2026-10-01): the count is BYTES now, exactly as UTF-8 writes them, so rotate() is asked only when the writer opens or the cap is reached. The file is byte-identical. CODE_NOTES, LOGGER SLICE.
     @PublishedApi @Synchronized internal fun writeLine(level: String, tag: String, msg: String) {
-        // INFO REACHES LOGCAT TOO (2026-12-23): the recall that runs on the update path is what a field report of "engines
-        // stop binding after an update" turns on, and it used to be written at debug, which this logger never sends to
-        // logcat. One line at INFO is the whole addition.
+        // INFO REACHES LOGCAT TOO (2026-12-23): the recall on the update path is what a field report of "engines stop binding" turns on, and debug never reaches logcat. CODE_NOTES, LOGGER SLICE.
         when (level) { "E" -> Log.e(tag, msg); "W" -> Log.w(tag, msg); "I" -> Log.i(tag, msg) }
         if (!loggingOn) return
         val file = logFile ?: return
