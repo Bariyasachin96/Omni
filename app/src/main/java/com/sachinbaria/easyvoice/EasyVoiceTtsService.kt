@@ -4367,15 +4367,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         // Not for a queued chunk that was taken back: it started only
                         // because the chunk in front failed, and it is spoken again later.
                         //
-                        // ONLY FOR A CHUNK QUEUED AHEAD now (owner, 2026-10-07). A chunk
-                        // spoken the ordinary way starts this work the moment its
-                        // speak() is accepted (speakChunk, below): from that instant the
-                        // engine owns it, and waiting for its first audio only spent
-                        // the engine's own start-up time doing nothing. A queued chunk
-                        // cannot start it earlier -- until it is promoted, the chunk in
-                        // front still holds the one prefetch slot.
-                        // Not when no chunk is waiting: both return at once on an empty
-                        // queue (see speakChunk). A taken-back chunk returns anyway.
+                        // ONLY FOR A CHUNK QUEUED AHEAD: a chunk spoken the ordinary way starts this work the moment its speak()
+                        // is accepted. Why, and what owns the prefetch slot: CODE_NOTES, "the post after a taken chunk is made only
+                        // when a chunk is waiting".
                         if (mine != null && synchronized(chunkQueue) { chunkQueue.isNotEmpty() }) speakHandler.post {
                             // Taken back, or the next chunk is already queued
                             // ahead (promote did this work first): it holds the slot.

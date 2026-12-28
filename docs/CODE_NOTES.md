@@ -2109,6 +2109,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CR (2026-12-28): EasyVoiceTtsService.kt, the note above the prefetch post in onStart. 1 comment block, 9
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. NOTHING MOVED -
+CODE_NOTES' THE POST AFTER A TAKEN CHUNK IS MADE ONLY WHEN A CHUNK IS WAITING (owner, 2026-10-14: "aur bhi aisi chijen ...
+faltu mein time badhati hogi ... usi jagah per") already argues it: the engine has the chunk and everything until its last
+word is free time to load the next chunk's language and hand it over, so that work starts now rather than at onStart;
+prefetchNextLanguage and queueNextAhead return at once on an empty queue; the speak thread is the one thread that owns the
+prefetch slot and the ahead chunk; and nothing can refill the queue behind that check without posting itself. The site
+keeps the two lines that say why this branch is only for a chunk queued ahead - until it is promoted, the chunk in front
+holds the one prefetch slot - and points at the entry.
+
 SERVICE SLICE CQ (2026-12-28): EasyVoiceTtsService.kt, the prose under the SETTINGS banner. 1 comment block, 12 comment
 lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. NOTHING MOVED - both halves
 are already recorded, and the block's own subject was the banner's.
