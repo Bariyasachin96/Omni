@@ -2106,6 +2106,15 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BK (2026-12-28): EasyVoiceTtsService.kt, the branch with no engine to hold. 1 comment block, 6 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what the
+walk does when there is no engine to hold yet.
+
+- NO ENGINE TO HOLD: the scan is asked for, and the reader is NOT called back (recallWhenEveryEngineIsHeld). A reader told
+  to come back with nothing of ours behind it is the teardown that silences the engine it leaves - the same rule as the
+  walk's own recall, at the one branch that had no engine to point at. startupScan's result can fill the pool later, and
+  the walk's end recalls then.
+
 SERVICE SLICE BJ (2026-12-28): EasyVoiceTtsService.kt, every engine is held again. 1 comment block, 14 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why every engine
 is bound and started rather than only the ones a language uses.

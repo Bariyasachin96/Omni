@@ -2018,12 +2018,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         firstWaveSize = first.size
         for (myIndex in first) startEngineClient(myIndex)
         if (count == 0) {
-            // No engine to hold: the scan is asked for, the reader is NOT called
-            // back (recallWhenEveryEngineIsHeld). A reader told to come back with
-            // nothing of ours behind it is the teardown that silences the engine
-            // it leaves -- the same rule, at the one branch that had no engine to
-            // point at. startupScan's result can fill the pool later, and the
-            // walk's end recalls then.
+            // No engine to hold: the scan is asked for, the reader is NOT called back (recallWhenEveryEngineIsHeld) -
+            // a reader told to come back with nothing behind it is the teardown that silences its engine (SLICE BK).
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "All tts engines have been initialized. (2)" }
             startupScan()
         }
