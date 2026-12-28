@@ -2999,6 +2999,14 @@ about an engine the platform lists and that is ours.
 - SILENT FOR OUR OWN APPLICATION ID, which the platform lists on every phone that has this app installed and which is not
   news; any other package is logged as US rather than as a broken engine.
 
+SERVICE SLICE LW (2026-12-28): EngineFinder.kt, the record over lastScanUnread. 1 comment block, 4 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to the tip. One behaviour - the engines a scan listed but
+could not read.
+
+- The engines THIS scan listed but could not read, persisted beside the list because it cannot be inferred from the voices:
+  an unread engine keeps the ones it had (2026-12-24, so the harness can assert it from memory instead of from a log line
+  that no longer exists).
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

@@ -535,10 +535,7 @@ object EngineFinder {
     }
     @Volatile @JvmStatic var lastScanVoices: List<ScanVoice> = emptyList()
     @Volatile @JvmStatic var lastScanEngines: List<String> = emptyList()
-    // The engines THIS scan listed but could not read. Persisted beside the list
-    // because it cannot be inferred from the voices: an unread engine keeps the
-    // ones it had (2026-12-24, so the harness can assert it from memory instead of
-    // from a log line that no longer exists).
+    // The engines this scan could not read, persisted because the voices cannot say it. CODE_NOTES, SERVICE SLICE LW.
     @Volatile @JvmStatic var lastScanUnread: List<String> = emptyList()
     // EVERY ENGINE'S VOICES AS THE LAST SCAN READ THEM (owner, 2026-11-19: "Ram mein
     // le jaane layak"), by package: what TextToSpeech.setVoice uses of a voice --
