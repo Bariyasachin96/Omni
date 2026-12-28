@@ -479,7 +479,7 @@ object PiperEngine {
     private fun writeEncoderOrt(ctx: Context, key: String): Boolean {
         val source = PiperVoices.encoderFile(ctx, key)
         val target = PiperVoices.encoderOrtFile(ctx, key)
-        val part = File(target.absolutePath + ".part")
+        val part = PiperVoices.encoderOrtPartFile(ctx, key)
         if (!source.isFile) { noteOrt(key + ": no encoder .onnx to serialise"); EasyVoiceLogger.info(EasyVoiceLogger.TAG, "piper " + ortNote) ; return false }
         // THE ONE-COPY BUDGET: another voice's copy goes only if that voice has not been spoken in this process.
         val owner = ortOwner ?: PiperVoices.encoderOrtOwner(ctx, runtimeId())
@@ -493,24 +493,32 @@ object PiperEngine {
             PiperVoices.forgetEncoderOrt(ctx, owner)
         }
         val started = android.os.SystemClock.uptimeMillis()
+        // WHICH STEP, NOT JUST THAT IT FAILED: each step names itself, and the outer catch keeps that name instead of
+        // overwriting it with a bare "failed" (run 52228695265 cost an emulator run to learn nothing but the exception).
+        var step = "write"
         return try {
             part.delete()
             createSession(source, 2, optimizedModelPath = part.absolutePath).close()
             if (!part.isFile || part.length() == 0L) throw IOException("no .ort was written")
-            createSession(part, 2).close()
-            try { okio.FileSystem.SYSTEM.atomicMove(part.toOkioPath(), target.toOkioPath()) }
-            catch (ex: IOException) { part.delete(); throw IOException("could not move the .ort into place", ex) }
+            step = "move"
+            okio.FileSystem.SYSTEM.atomicMove(part.toOkioPath(), target.toOkioPath())
+            // THE FILE THAT IS PROVED IS THE FILE THAT WILL BE OPENED: the check loads it from its final name, because
+            // that is the name load() hands ONNX Runtime, and the parser is chosen by the name.
+            step = "verify"
+            createSession(target, 2).close()
             PiperVoices.markEncoderOrt(ctx, key, runtimeId())
             ortOwner = key
-            noteOrt(key + ": written, " + (target.length() / 1048576L) + " MB")
+            noteOrt(key + ": written, " + (target.length() / 1048576L) + " MB, loaded from its final name in " +
+                (android.os.SystemClock.uptimeMillis() - started) + " ms")
             EasyVoiceLogger.info(EasyVoiceLogger.TAG,
                 "piper " + key + ": encoder .ort written in " + (android.os.SystemClock.uptimeMillis() - started) +
                     " ms, " + (target.length() / 1048576L) + " MB beside the " + (source.length() / 1048576L) + " MB .onnx")
             true
         } catch (ex: Throwable) {
             part.delete()
-            noteOrt(key + ": failed, " + ex.toString())
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "piper " + key + ": no encoder .ort, reading the .onnx: " + ex.toString())
+            if (step == "verify") target.delete()
+            noteOrt(key + ": " + step + " failed, " + ex.toString())
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "piper " + key + ": no encoder .ort (" + step + " failed), reading the .onnx: " + ex.toString())
             false
         }
     }
