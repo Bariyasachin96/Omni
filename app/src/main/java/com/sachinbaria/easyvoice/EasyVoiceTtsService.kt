@@ -2008,11 +2008,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     override fun onLoadLanguage(langCode: String?, countryCode: String?, variantName: String?): Int =
         loadLanguage(langCode, countryCode, variantName, false) ?: TextToSpeech.LANG_NOT_SUPPORTED
-    // onLoadLanguage's body needs ONE lookup in the language index (LangStore.loadPlan): availability, the target
-    // voice, and for the prefetch whether the raw code has an engine (CODE_NOTES: SERVICE SLICE AM).
-    //
-    // `stale`: the prefetch passes "my utterance has ended", asked AFTER the monitor is taken, so a prefetch that
-    // lost the lock to a swipe does not make a setLanguage for a chunk nobody will hear (SLICE AM).
+    // onLoadLanguage's body needs ONE lookup in the language index (LangStore.loadPlan): availability, the target voice, and for the
+    // prefetch whether the raw code has an engine (CODE_NOTES: SERVICE SLICE AM).
+    // `stale`: the prefetch passes "my utterance has ended", asked AFTER the monitor is taken, so a prefetch that lost the lock to a
+    // swipe does not make a setLanguage for a chunk nobody will hear (SLICE AM).
     private fun loadLanguage(langCode: String?, countryCode: String?, variantName: String?, needEngine: Boolean,
                              stale: (() -> Boolean)? = null): Int? {
         awaitEngineStarting(langCode)
