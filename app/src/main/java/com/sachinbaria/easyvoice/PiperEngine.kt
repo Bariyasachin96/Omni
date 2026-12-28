@@ -480,13 +480,7 @@ object PiperEngine {
         splitThread.post { splitVoice(ctx, key, config, ids) }
     }
 
-    // Split thread: the cut, then the check that it changes nothing -- with no
-    // noise (noise_scale and noise_w 0, so every run is the same) the whole
-    // model's sound, the split's sound decoded at once, and the split's sound
-    // decoded in chunks as it will be spoken, must agree. Only then is the whole
-    // model replaced by the two halves (its file deleted: the halves are the
-    // same weights again). The whole model's loudest sample here is where the
-    // voice's level starts (STREAMED SOUND'S LEVEL).
+    // Split thread: the cut, then the check that it changes nothing - with no noise the whole model's sound, the split's sound decoded at once and the split's decoded in chunks as it will be spoken must agree; only then is the whole model replaced by the two halves, and its loudest sample is where the voice's level starts. CODE_NOTES, PIPERENGINE SLICE ACZ.
     private fun splitVoice(ctx: Context, key: String, config: Config, ids: LongArray) {
         val model = PiperVoices.modelFile(ctx, key)
         val encoderFile = PiperVoices.encoderFile(ctx, key)

@@ -12392,3 +12392,13 @@ behaviour - the failure carries its status and URL rather than a string that die
   raw.githubusercontent.com while the phone's network was up and huggingface.co had just served the voice body.
 - SetupReason carries the detail to the record and to the test's own message ("FETCH:HTTP 429 for <url>"), the way COMPILE already
   carries its status ("COMPILE:8").
+
+PIPERENGINE SLICE ACZ (2026-12-29): PiperEngine.kt, the record over the check a split has to pass. 1 comment block, 7 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - three sounds that must agree before the whole model is replaced.
+
+- Split thread: THE CUT, THEN THE CHECK THAT IT CHANGES NOTHING. With no noise (noise_scale and noise_w 0, so every run is the
+  same) three things must agree: the whole model's sound, the split's sound decoded at once, and the split's sound decoded in
+  chunks as it will be spoken. Only then is the whole model replaced by the two halves (its file deleted: the halves are the same
+  weights again).
+- The whole model's loudest sample here is where the voice's level starts (STREAMED SOUND'S LEVEL).
