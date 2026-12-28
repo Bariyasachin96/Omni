@@ -174,14 +174,7 @@ object EngineFinder {
     private fun clearUnavailable(pkg: String) {
         if (unavailableEngines.remove(pkg) != null) bumpUnavailableVersion()
     }
-    // THE FRAMEWORK'S OWN ANSWERS, PUBLIC SINCE API 14 (owner via main, 2026-12-23).
-    // getEngines() and getDefaultEngine() are INSTANCE methods of TextToSpeech, not statics: asking them as
-    // TextToSpeech.getEngines() does not compile, and that is why these go through one instance. The instance
-    // is constructed with OUR OWN package, so the connection its constructor opens is to us and no other
-    // engine's process is started; both calls read TtsEngines on the context and do not wait for that
-    // connection. Neither binds or wakes another app the way getVoices/synthesize can, which is why they may
-    // run where the scan runs. getEngines() is filtered by package visibility under our uid, so it can only
-    // ever be a SUBSET of installedEngines(): never present it as more.
+    // The framework's own answers through one instance built with our own package. CODE_NOTES, SERVICE SLICE KX.
     class FrameworkEngines(val defaultEngine: String?, val names: List<String>)
     private fun frameworkEngines(ctx: Context): FrameworkEngines {
         var tts: android.speech.tts.TextToSpeech? = null

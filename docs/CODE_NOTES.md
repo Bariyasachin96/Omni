@@ -2793,6 +2793,19 @@ query's answer.
 - withLabels = false leaves `label` empty: loadLabel opens the ENGINE's own resources, which is the slow part of this
   question, and only callers that show a name need it.
 
+SERVICE SLICE KX (2026-12-28): EngineFinder.kt, the record over FrameworkEngines. 1 comment block, 8 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - how the framework's own
+engine answers are read.
+
+- THE FRAMEWORK'S OWN ANSWERS, PUBLIC SINCE API 14 (owner via main, 2026-12-23). getEngines() and getDefaultEngine() are
+  INSTANCE methods of TextToSpeech, not statics - asking them as TextToSpeech.getEngines() does not compile, which is why
+  these go through one instance.
+- The instance is constructed with OUR OWN package, so the connection its constructor opens is to us and no other engine's
+  process is started; both calls read TtsEngines on the context and do not wait for that connection. Neither binds or wakes
+  another app the way getVoices/synthesize can, which is why they may run where the scan runs.
+- getEngines() is filtered by package visibility under our uid, so it can only ever be a SUBSET of installedEngines():
+  never present it as more.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
