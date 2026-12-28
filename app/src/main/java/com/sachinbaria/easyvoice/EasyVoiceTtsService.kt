@@ -913,9 +913,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun languageLoaded(wrapper: EngineWrapper, locale: java.util.Locale, appLoaded: Boolean) {
         wrapper.localeSet = true
         wrapper.loadSucceeded(locale)
-        // IT ANSWERED: setLanguage returned SUCCESS, which is one of the two proofs. The list read below is the
-        // other, and the later of the two wins - a client that answers SUCCESS and lists NOTHING is the stale
-        // client, not an engine that answered.
+        // IT ANSWERED: setLanguage returned SUCCESS, which is one of the two proofs; the list read below is the other, and the later of the two wins - a client that answers SUCCESS and lists NOTHING is the stale client. CODE_NOTES, SERVICE SLICE CG.
         wrapper.currentVoiceKnown = false
         wrapper.namedBy = 0
         wrapper.appLoaded = appLoaded
