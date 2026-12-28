@@ -839,13 +839,7 @@ object PiperEngine {
         }
     }
 
-    // The rest of a compile's refusal, or "" when there is nothing to add: ":ENS_COMPILE_ERROR:Compile
-    // error: /data/.../en_rules.txt". Only -5 has a status behind it (-1, -3 and -4 never reached the
-    // compiler at all), and eSpeak NG's message may be empty even then - it fills the status for every
-    // refusal and an error context only for some - so an empty message is a fact about that path and not a
-    // gap, and the status name alone is then what a reader works from. The number for ENS_COMPILE_ERROR is
-    // espeak_ng.h's at the pinned eSpeak NG commit; it is the only named status this path can produce, the
-    // other two possibilities being plain errno values from a file that would not open.
+    // The rest of a compile's refusal, or "" when there is nothing to add: only -5 has a status behind it (-1, -3 and -4 never reached the compiler), and eSpeak NG's message may be empty even then - so an empty message is a fact about that path, not a gap, and the status name alone is what a reader works from. CODE_NOTES, PIPERENGINE SLICE ADC.
     private fun compileRefusal(status: Int): String {
         if (status != -5) return ""
         val raw = PiperNative.espeakCompileStatus()

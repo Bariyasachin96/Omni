@@ -12421,3 +12421,14 @@ behaviour - the callback, and what its two refusals mean.
 - THE SOUND GOES HERE INSTEAD OF THE PLAYER (owner, 2026-12-22: the player costs latency, and the service's own path should carry
   it). Called on this thread with 16-bit mono PCM and the voice's own rate; FALSE means the other end cannot take it (stopped, or
   the callback refused) and the request ends there; NULL means the in-app player plays it, as before.
+
+PIPERENGINE SLICE ADC (2026-12-29): PiperEngine.kt, the record over the detail that follows a compile failure code. 1 comment
+block, 7 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - what the tail of the label can and cannot say.
+
+- The rest of a compile's refusal, or "" when there is nothing to add: ":ENS_COMPILE_ERROR:Compile error: /data/.../en_rules.txt".
+  ONLY -5 HAS A STATUS BEHIND IT (-1, -3 and -4 never reached the compiler at all), and eSpeak NG's message may be empty even then
+  - it fills the status for every refusal and an error context only for some - so an empty message is a FACT ABOUT THAT PATH AND
+  NOT A GAP, and the status name alone is then what a reader works from.
+- The number for ENS_COMPILE_ERROR is espeak_ng.h's at the pinned eSpeak NG commit; it is the only named status this path can
+  produce, the other two possibilities being plain errno values from a file that would not open.
