@@ -62,10 +62,61 @@ if [ -z "$here_git" ] || [ "$here_git" = "$root_git" ]; then
   exit 1
 fi
 
+# A BREAK THAT CHANGED NOTHING IS A BROKEN CASE, NOT A SLEEPING RULE (2026-12-28), and the tool that decides that has
+# to be able to see a change it makes itself. Twice in one hour a case reported NOT CAUGHT while its rule was fine: #40
+# matched `minFontSize = 6.sp` after the app raised it to 10.sp, #55 matched `info.size` after the app renamed it to
+# `size`. Both breaks left the tree untouched, the check passed for the right reason, and the message blamed the rule.
+# A content hash of the tree before and after the break answers the question the case is really asking.
+#
+# NOT `git status`: it answers from a stat cache, and in a freshly extracted tree that cache said "clean" about a file
+# whose contents had changed - which is how the first version of this guard reported all three of its test cases as
+# unchanged, including the one that had changed a line. The hash reads the bytes.
+treehash() {  # "<file count> <hash of their contents>"
+  # EVERY FILE IN THE COPY, not a list of extensions: the first version hashed only *.kt, *.xml, *.sh, *.py, *.json,
+  # *.toml and *.md, so a break against .github/workflows/build.yml, app/build.gradle.kts or a .cpp file moved nothing
+  # the guard could see, and four good cases were reported stale. The copy this runs in already excludes tools/.cache,
+  # app/build, build and .gradle, so "everything but .git" is cheap here.
+  local list
+  list=$(find . -path ./.git -prune -o -type f -print 2>/dev/null)
+  printf '%s\n' "$(printf '%s\n' "$list" | grep -c .) $(printf '%s\n' "$list" | sort | tr '\n' '\0' | xargs -0 sha256sum 2>/dev/null | sha256sum | cut -d' ' -f1)"
+}
+# THE GUARD PROVES ITSELF BEFORE IT JUDGES ANY CASE: one line added to one app file must move the hash, and putting the
+# file back must return it. A measuring tool that cannot see its own edit would flag all 168 cases as stale.
+guard_selftest() {
+  local probe=app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt
+  local backup="$WORK/.guard-probe" before after
+  cp "$probe" "$backup" || { echo "guard: could not copy $probe"; return 1; }
+  before=$(treehash)
+  printf '\n' >> "$probe"
+  after=$(treehash)
+  cp "$backup" "$probe"
+  [ "$before" != "$after" ] || { echo "guard: the tree hash did not move when a file changed (${before})"; return 1; }
+  [ "$(treehash)" = "$before" ] || { echo "guard: the probe file was not restored"; return 1; }
+  echo "guard: the tree hash sees an edit and the tree is back ($(echo "$before" | cut -d' ' -f1) files)"
+}
+guard_selftest || { echo "selftest: refusing to run - the guard cannot prove it sees a change"; exit 1; }
+
 fail=0
 run() {  # run <label> <expected FAIL tag> <command that breaks the rule>
   printf '  %-52s ' "$1"
+  # A BREAK THAT CHANGED NOTHING IS A BROKEN CASE, NOT A SLEEPING RULE (2026-12-28). Every case is a sed or perl
+  # against a line of the app, and a line that has been renamed or reindented since leaves the tree intact - after
+  # which the check passes for the right reason and the case reports NOT CAUGHT, which reads as "the rule does not
+  # fire" and costs a full run to disprove. It happened twice in one hour: #40 matched `minFontSize = 6.sp` after the
+  # app raised it to 10.sp, and #55 matched `info.size` after the app renamed it to `size`. Neither was a defect.
+  # So the tree is compared before and after the break: unchanged means the case no longer applies, and it says so in
+  # those words rather than blaming the rule. `git status --porcelain` also sees the untracked res/layout that #26's
+  # second case creates, which `git checkout` alone would not.
+  _before=$(treehash)
   bash -c "$3" >/dev/null 2>&1
+  _after=$(treehash)
+  if [ "$_before" = "$_after" ]; then
+    echo "THE BREAK CHANGED NOTHING -- this case no longer applies: the break matched no line in this tree"
+    fail=1
+    git checkout -q -- .
+    git clean -qfd app/src/main/res 2>/dev/null || true
+    return 0
+  fi
   if bash tools/check/invariants.sh 2>&1 | grep -q "FAIL  $2"; then
     echo "caught"
   else
