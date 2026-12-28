@@ -3814,6 +3814,14 @@ lock.
   isAvailable(raw), rawEngine = engineFor(raw, modeInt), and locale / engine / variant from voiceTargetFor(lang, modeInt).
 - `raw` is the code as the caller passed it, `lang` its iso3; they are usually the same string.
 
+SHAREDSENTENCES SLICE OV (2026-12-28): SharedSentences.kt, the record over the opt-in. 1 comment block, 4 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the opt-in sits on one
+function.
+
+- ULongArray IS STILL EXPERIMENTAL (unsigned ARRAYS are, though ULong itself has been stable since Kotlin 1.5), so the two
+  masks below need the opt-in.
+- The annotation sits on this function and not on the file because these are the only two declarations that need it.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
