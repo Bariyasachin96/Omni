@@ -3396,6 +3396,17 @@ engine's name goes into the log as well as its package.
 - engineLabel reads the engine's label out of its APK through PackageManager and never starts or binds its process, so this
   is safe on the path where we have just decided not to bind it again.
 
+SERVICE SLICE NF (2026-12-28): EngineFinder.kt, the record over frameworkVisible. 1 comment block, 6 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to the tip. One behaviour - what the framework itself can
+see.
+
+- WHAT THE FRAMEWORK ITSELF CAN SEE (owner via main, 2026-12-23). AOSP's TtsEngines.getEngineInfo - the call behind
+  TextToSpeech's isEngineInstalled - asks with MATCH_DEFAULT_ONLY, so a service whose TTS intent filter has no
+  android.intent.category.DEFAULT is invisible to TextToSpeech while this app's own MATCH_ALL query still finds it.
+- The app keeps listing such an engine, because hiding something the user can see in their system settings makes the app
+  silently disagree with the platform; it says instead why the engine cannot speak.
+- Null means the question could not be asked, and nothing is marked from that.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

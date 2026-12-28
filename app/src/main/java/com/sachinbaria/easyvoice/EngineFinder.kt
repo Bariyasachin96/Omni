@@ -135,12 +135,7 @@ object EngineFinder {
                     " in the voice list")
         }
     }
-    // WHAT THE FRAMEWORK ITSELF CAN SEE (owner via main, 2026-12-23). AOSP's TtsEngines.getEngineInfo - the
-    // call behind TextToSpeech's isEngineInstalled - asks with MATCH_DEFAULT_ONLY, so a service whose TTS
-    // intent filter has no android.intent.category.DEFAULT is invisible to TextToSpeech while this app's own
-    // MATCH_ALL query still finds it. The app keeps listing such an engine, because hiding something the user
-    // can see in their system settings makes the app silently disagree with the platform; it says instead why
-    // the engine cannot speak. Null means the question could not be asked, and nothing is marked from that.
+    // What the framework itself can see: MATCH_DEFAULT_ONLY versus our MATCH_ALL. CODE_NOTES, SERVICE SLICE NF.
     private fun frameworkVisible(ctx: Context): Set<String>? {
         return try {
             val intent = Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE)
