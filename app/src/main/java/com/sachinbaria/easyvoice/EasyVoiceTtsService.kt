@@ -477,9 +477,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // Asked again in every process: Android drops the request with the process that made it.
         try { PhoneSpeakerRoute.sync(applicationContext) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker route failed: " + ex.toString()) }
         try { pushLanguageSets() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "pushLanguageSets failed: " + ex.toString()) }
-        // THE DETECTOR'S LIBRARY LOADS AT START, NOT ON FIRST USE (2026-12-25). Cld2Bridge.ensureLoaded() used to run on first
-        // use, so dlopen and the table warm landed on the first utterance; the core loaded at start. The answer is logged
-        // because it is the one line that says, in the log of a real build, whether the phone's CLD2 is there at all.
+        // The detector's library loads at start, not on first use: dlopen and the table warm used to land on the first utterance, and the answer is logged. CODE_NOTES, SERVICE SLICE ZZ.
         try {
             val cld2Loaded = Cld2Bridge.ensureLoaded()
             EasyVoiceLogger.info(EasyVoiceLogger.TAG, "CLD2 " + (if (cld2Loaded) "loaded" else "NOT loaded") + " at start")

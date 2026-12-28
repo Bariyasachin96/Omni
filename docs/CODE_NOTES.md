@@ -11795,3 +11795,11 @@ line was a comment. One behaviour - the refusal, in the flag a screen reads and 
 - THE REFUSAL IS RECORDED IN BOTH PLACES (2026-12-25): the flag a screen can see (foregroundRefusedState, which the Advanced
   tab's switch reads) and the log line, so a shared log names the refusal too. toString(), not message: it carries the class and
   is never empty.
+
+SERVICE SLICE ZZ (2026-12-29): EasyVoiceTtsService.kt, the record over when the detector's library loads. 1 comment block, 3
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - the load, and the log line that says whether the phone's CLD2 is there.
+
+- THE DETECTOR'S LIBRARY LOADS AT START, NOT ON FIRST USE (2026-12-25): Cld2Bridge.ensureLoaded() used to run on first use, so
+  dlopen and the table warm landed on the first utterance; the core loaded at start. The answer is logged because it is the one
+  line that says, in the log of a real build, whether the phone's CLD2 is there at all.
