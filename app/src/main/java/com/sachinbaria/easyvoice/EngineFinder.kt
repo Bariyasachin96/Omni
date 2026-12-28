@@ -230,17 +230,10 @@ object EngineFinder {
     @JvmStatic fun scanOwed(): Boolean = changeSeq.get() > coveredSeq
 
     // ==========================================================================
-    //  ONE SCAN, IN THE BACKGROUND, ITS RESULT KEPT IN MEMORY (owner, 2026-11-19: "jitni
-    //  bhi double double scanning ... sirf ek hi Jagah per scanning honi chahie vah bhi
-    //  Ram Ke Andar"). One scan (runScan), one way into it (scanIfOwed), and NO screen
-    //  starts one: it runs only when a change no finished scan has covered is owed, never
-    //  over a running one, never while the service's startup walk is still building its
-    //  clients, and its result lives in memory so opening the app reads nothing.
-    //  THE PACKAGE RECEIVER LIVES AS LONG AS THE MEMORY IT GUARDS: registered once per
-    //  process with the application context, so an engine changed while the service is
-    //  not running still reaches the list - the screen's scan on every open used to hide
-    //  that. What was double before, and what the receiver was before: CODE_NOTES,
-    //  "one scan".
+    //  ONE SCAN, IN THE BACKGROUND, ITS RESULT KEPT IN MEMORY (owner, 2026-11-19: "jitni bhi double double scanning ... sirf ek
+    //  hi Jagah per scanning honi chahie vah bhi Ram Ke Andar"). One scan (runScan), one way into it (scanIfOwed), and no screen
+    //  starts one; the package receiver is registered once per process with the application context, so an engine changed while
+    //  the service is not running still reaches the list. What was double before: CODE_NOTES, "one scan".
     // ==========================================================================
     /** What the screens show of the scan: how many results this process has applied, and the running scan's line. */
     data class ScanState(val applied: Int = 0, val progress: String = "")
