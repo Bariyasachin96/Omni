@@ -500,9 +500,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // The first reason a deferred recall is waiting for, reported at the walk's
     // end so a field log says which event it was.
     @Volatile private var pendingRecallWhy: String? = null
-    // Two tries per instance: here from onCreate, and at the first utterance if
-    // the start has not arrived. A refusal here is harmless, because Android's
-    // own restart after a kill keeps the service started itself.
+    // Two tries per instance: here from onCreate, and at the first utterance if the start has not arrived; a refusal here is harmless, because Android's own restart after a kill keeps the service started itself. CODE_NOTES, "Staying started, so Android brings Easy Voice back after a kill".
     private fun keepStarted(why: String) {
         if (keptStarted || keepStartTries >= 2) return
         keepStartTries++
