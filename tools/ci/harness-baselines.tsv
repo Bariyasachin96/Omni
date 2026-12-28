@@ -34,6 +34,11 @@
 #       line. Both configurations now skip those 8,849 scenarios and print the count; firing that interrupt from the
 #       engine's own speak(), the way race kind 4 already does, is the work that would let a no-sink run cover the whole
 #       space. Until it exists that limit belongs here rather than in someone's memory.
+#   (d) DECIDED 2026-12-28, NOT LEFT OPEN: the limit in (c) stays. The sink-neutrality control runs 191,151 scenarios
+#       with race kind 3 excluded, and the default sweep still measures all 200,000 with kind 3 in, so what the 8,849
+#       are excluded from is the control rather than the measurement of the app. It stops being accepted if the sink
+#       ever leaves the shipping app or if the speak line's shape changes again; in either case kind 3 dies in the arm
+#       that measures it, and anchorMissed is what will say so.
 # A logging switch that changes behaviour would be a real finding on its own; it is not one, and the two runs above are
 # what say so. The figures themselves, and why differ fell while newLonger and startsLater rose, are in the rows below.
 #
