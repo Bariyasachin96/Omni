@@ -199,7 +199,6 @@ class TtsLatencyTest {
                 .put("total", stats(warm.map { it.totalMs }))
                 .put("audio", stats(warm.map { it.audioMs })))
         }
-        val coldTtfa = rows.first { it.phase == "cold" }.ttfaMs
         val warmLabelTtfa = summary.getJSONObject("label").getJSONObject("ttfa").getDouble("median")
 
         val report = JSONObject()
