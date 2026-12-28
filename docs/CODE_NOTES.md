@@ -2369,6 +2369,14 @@ why four cases share one block here.
 - WAS FOUR LINES WITH TWO EARLY RETURNS, identical in all four cases - null callback, not started, already finished, and
   started-and-unfinished - because the block ends in `return` either way, so the guards' only effect was the done() call.
 
+SERVICE SLICE HA (2026-12-28): EasyVoiceTtsService.kt, the record over the moderate trim level. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+why the running-moderate release is scoped to API 34 and up.
+
+- MODERATE IS A 34+ LEVEL HERE (2026-12-23): it is the lowest of the running levels and so arrives far more often than
+  RUNNING_CRITICAL did, and an API 24-33 phone was never missing the old ones. Scoping it keeps the promise above - an
+  older phone releases the voice exactly where it used to.
+
 SERVICE SLICE GV (2026-12-28): EasyVoiceTtsService.kt, the record over the lookup AutoTTS makes and throws away. 1
 comment block, 5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip.
 One behaviour - why no language is asked for here any more.

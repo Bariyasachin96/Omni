@@ -4689,10 +4689,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val legacyCritical = Build.VERSION.SDK_INT < 34 && (
             level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
                 level >= android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
-        // MODERATE IS A 34+ LEVEL HERE (2026-12-23): it is the lowest of the running
-        // levels and so arrives far more often than RUNNING_CRITICAL did, and an API
-        // 24-33 phone was never missing the old ones. Scoping it keeps the promise
-        // above - an older phone releases the voice exactly where it used to.
+        // Scoped to 34+: an older phone releases exactly where it used to. CODE_NOTES, SERVICE SLICE HA.
         val runningModerate = Build.VERSION.SDK_INT >= 34 &&
             level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE
         if (legacyCritical || runningModerate) {
