@@ -3776,6 +3776,15 @@ Voice setup alone.
   came back at the next start, and after a pick a move by Invert TTS or by the scan was put back
   (tools/verify/persist/run.sh, "after a visit").
 
+LANGSTORE SLICE OR (2026-12-28): LangStore.kt, the record over persistEverything's single editor. 1 comment block, 4 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - one commit
+instead of seven.
+
+- ONE COMMIT, NOT SEVEN (owner, 2026-10-01): every onPause, and every Previous/Next on Voice setup, made seven synchronous
+  disk writes on the main thread, one per part.
+- The parts write disjoint keys in the same order into one editor, and the one read among them is of a key none of the parts
+  before it writes (tools/verify/persist/run.sh).
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

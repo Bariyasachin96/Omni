@@ -1148,10 +1148,7 @@ object LangStore {
     // write plus that screen's rows. Called from Voice setup only (invariants #34).
     @JvmStatic
     fun persistVoiceSetup(ctx: Context) { persistEverything(ctx, withVoiceRows = true) }
-    // ONE COMMIT, NOT SEVEN (owner, 2026-10-01): every onPause, and every Previous/Next on Voice setup, made seven
-    // synchronous disk writes on the main thread, one per part. The parts write disjoint keys in the same order into
-    // one editor, and the one read among them is of a key none of the parts before it writes
-    // (tools/verify/persist/run.sh).
+    // One commit instead of seven: disjoint keys, one editor, one read of a key written after it. CODE_NOTES, LANGSTORE SLICE OR.
     private fun persistEverything(ctx: Context, withVoiceRows: Boolean) {
         val editor = mutablePreferencesOf()
         val engines = enginesToWrite()?.also { putEngines(editor, it) }
