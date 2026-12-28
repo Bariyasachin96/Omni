@@ -4933,12 +4933,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // safe where it is: CODE_NOTES, "the native methods live here".
         init { System.loadLibrary("easyvoice") }
 
-        // The segmenter's settings, held by the core until the next call (owner,
-        // 2026-11-20): codes = latinFallback, nonLatinFallback, mode,
-        // numberSpecific, punctuationSpecific, emojiSpecific, neutralDefault;
-        // values = numberMode, punctuationMode, emojiMode, punctuationInFlow,
-        // smartNumber, smartNumberGroupSize, neutralType,
-        // disableAdvancedDetection, detect, singleStops (booleans 0/1).
+        // codes = the seven codes, values = the ten settings, positional: CODE_NOTES, SERVICE SLICE HC.
         @JvmStatic external fun setReadingSettings(codes: Array<String>, values: IntArray)
         // processDirect, nativeFoldAndDetect AND detectWindowOrSpans ARE NO LONGER DECLARED
         // HERE (2026-12-25). The app reads through PortDirect, in Kotlin, and naming the

@@ -2377,6 +2377,17 @@ why the running-moderate release is scoped to API 34 and up.
   RUNNING_CRITICAL did, and an API 24-33 phone was never missing the old ones. Scoping it keeps the promise above - an
   older phone releases the voice exactly where it used to.
 
+SERVICE SLICE HC (2026-12-28): EasyVoiceTtsService.kt, the record over setReadingSettings' two arrays. 1 comment block,
+6 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+the positional contract of the settings the core holds.
+
+- THE SEGMENTER'S SETTINGS, HELD BY THE CORE UNTIL THE NEXT CALL (owner, 2026-11-20). codes = latinFallback,
+  nonLatinFallback, mode, numberSpecific, punctuationSpecific, emojiSpecific, neutralDefault; values = numberMode,
+  punctuationMode, emojiMode, punctuationInFlow, smartNumber, smartNumberGroupSize, neutralType, disableAdvancedDetection,
+  detect, singleStops (booleans 0/1).
+- The order is the JNI contract: both arrays are positional, so a new setting goes on the end of its own array and
+  nowhere else.
+
 SERVICE SLICE GV (2026-12-28): EasyVoiceTtsService.kt, the record over the lookup AutoTTS makes and throws away. 1
 comment block, 5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip.
 One behaviour - why no language is asked for here any more.
