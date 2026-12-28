@@ -116,10 +116,7 @@ object EasyVoiceLogger {
         }
         return "chars=" + text.length + " words=" + words + " script=" + script
     }
-    // THE BYTE COUNT IS OKIO'S, not a counter of ours (owner, 2026-11-19: "manual code likhane ki jarurat nahin hai"):
-    // String.utf8Size() is the count Okio itself encodes by, and DataStore already ships Okio in this APK. Read in
-    // Okio 3.18.2's Utf8.kt: a surrogate pair is four bytes and a lone surrogate one, the '?' the writer puts in its
-    // place. tools/verify/logger: byte-identical.
+    // THE BYTE COUNT IS OKIO'S, not a counter of ours (owner, 2026-11-19): String.utf8Size() is the count Okio encodes by, and DataStore already ships Okio. Byte-identical, tools/verify/logger. CODE_NOTES, LOGGER SLICE.
     private val LINE_SEPARATOR_BYTES = System.lineSeparator().utf8Size()
     private fun rotate(file: File) {
         if (!file.exists() || file.length() < MAX_LOG_BYTES) return
