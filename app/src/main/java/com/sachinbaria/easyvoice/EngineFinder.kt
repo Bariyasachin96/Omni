@@ -22,15 +22,7 @@ object EngineFinder {
     // No package name is written in this app (owner, 2026-09-24): the system names engines. CODE_NOTES, SERVICE SLICE KN.
     // Application context only - never an Activity or the Service (2026-09-10 appCtx leak): CODE_NOTES, SERVICE SLICE KN.
     @Volatile private var appContext: Context? = null
-    // ASKED ONCE, NOT ON EVERY SCREEN (owner, 2026-10-01). Every screen's
-    // onCreate, the service's onCreate and loadMode all came through here, and
-    // each one re-asked the package manager three times for every engine AND
-    // loaded every engine's label -- another app's resources, on the main
-    // thread -- although nothing about the engines had changed. The answer can
-    // only change when a package changes, and this object's own package
-    // receiver refreshes it then for as long as the process lives (2026-11-19:
-    // a scan no longer asks again), so attach asks only the first time in this
-    // process.
+    // Asked once per process: a scan no longer re-asks (2026-11-19). CODE_NOTES, SERVICE SLICE KO.
     @Volatile private var builtInKnown = false
     // WAS THE QUESTION ANSWERABLE AT ALL (J-51, 2026-12-23). builtInEngine is empty
     // for two different reasons and only one of them is an answer: the query was

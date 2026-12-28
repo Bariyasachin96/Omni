@@ -2730,6 +2730,16 @@ and which context the naming uses.
   (LangStore.engineFor runs on binder threads). The APPLICATION context only - never an Activity or the Service, which is
   what the 2026-09-10 appCtx leak held.
 
+SERVICE SLICE KO (2026-12-28): EngineFinder.kt, the record over attach. 1 comment block, 9 comment lines out, 1 in, no code
+line touched: stripped of comments the file is identical to the tip. One behaviour - how often the engine list is asked of
+the package manager.
+
+- ASKED ONCE, NOT ON EVERY SCREEN (owner, 2026-10-01). Every screen's onCreate, the service's onCreate and loadMode all came
+  through here, and each re-asked the package manager three times for every engine AND loaded every engine's label -
+  another app's resources, on the main thread - although nothing about the engines had changed.
+- The answer can only change when a package changes, and this object's own package receiver refreshes it then for as long
+  as the process lives (2026-11-19: a scan no longer asks again), so attach asks only the first time in this process.
+
 SERVICE SLICE JH (2026-12-28): EasyVoiceTtsService.kt, the record over appVoiceMemo. 1 comment block, 4 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - where the app's
 voice for a language is decided.
