@@ -4692,9 +4692,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     val readStarted = android.os.SystemClock.uptimeMillis()
                     var found: String? = lastResumedPackage(usm, 0L, end)
                     if (found == null) {
-                        // Idle reading: no resume in the store at all, so the app in
-                        // front was foregrounded before its retention. The most
-                        // recently used app is the answer.
+    // Idle reading: no resume in the store at all, so the app in front was foregrounded before its retention, and the most recently used app is the answer. CODE_NOTES, SERVICE SLICE ACC.
                         val stats = usm.queryUsageStats(
                             android.app.usage.UsageStatsManager.INTERVAL_BEST,
                             end - FG_STATS_WINDOW_MS, end)

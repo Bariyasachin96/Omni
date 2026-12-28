@@ -12117,3 +12117,10 @@ removed line was a comment. One behaviour - the list is marshalled once, not twi
 
 - THE LOAD'S ONE READ (see voicesOf): the first read of this load answers here too, so a load whose setVoice is refused AND
   whose setLanguage is refused marshals the list once instead of twice.
+
+SERVICE SLICE ACC (2026-12-29): EasyVoiceTtsService.kt, the record over reading the usage store when it holds nothing. 1
+comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line
+was a comment. One behaviour - the answer when there is no resume event at all.
+
+- IDLE READING: with NO RESUME IN THE STORE AT ALL the app in front was foregrounded before the store's own retention, and the
+  most recently used app is the answer.
