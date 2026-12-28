@@ -3018,6 +3018,19 @@ kept.
   voices); the scan is the one place engines' voices are read, and it is run again whenever they can have changed.
 - Saved with the scan (ScanMemory), so a new process has them before its own scan.
 
+SERVICE SLICE LY (2026-12-28): EngineFinder.kt, the record over defaultVoiceNames. 1 comment block, 9 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the engine's own default
+voice name for a language.
+
+- THE ENGINE'S OWN DEFAULT VOICE NAME (owner, 2026-12-23: setVoice with the engine's own default name, no ranking of ours).
+  A client cannot ask for it: TextToSpeech.getDefaultVoice() answers only for the engine's CLIENT-default language, and
+  getDefaultVoiceNameFor is on ITextToSpeechService, the engine side (AOSP TextToSpeech 1817-1837).
+- WHAT DOES ANSWER IT IS setLanguage ITSELF: on success it stores the name the engine chose in its own params. So the load
+  that succeeds BY LANGUAGE records that name here - once per engine and language, one voice-list marshal in the whole life
+  of the install - and every later load of that language sets THAT name. That is why a setLanguage that starts refusing (the
+  owner's own log: -2 nine times in 22 s) no longer costs the language its voice.
+- Saved with the scan, for the same reason the voices are.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

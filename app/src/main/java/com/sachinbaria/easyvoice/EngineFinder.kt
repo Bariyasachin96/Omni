@@ -539,15 +539,7 @@ object EngineFinder {
     @Volatile @JvmStatic var lastScanUnread: List<String> = emptyList()
     // Every engine's voices as the last scan read them, saved with the scan. CODE_NOTES, SERVICE SLICE LX.
     @Volatile @JvmStatic var knownVoices: Map<String, List<ScanMemory.SavedVoice>> = emptyMap()
-    // THE ENGINE'S OWN DEFAULT VOICE NAME FOR A LANGUAGE (owner, 2026-12-23: setVoice with the engine's
-    // own default name, no ranking of ours). A client cannot ask for it: TextToSpeech.getDefaultVoice()
-    // answers only for the engine's CLIENT-default language, and getDefaultVoiceNameFor is on
-    // ITextToSpeechService, the engine side (AOSP TextToSpeech 1817-1837). What does answer it is
-    // setLanguage itself: on success it stores the name the engine chose in its own params. So the load
-    // that succeeds BY LANGUAGE records that name here - once per engine and language, one voice-list
-    // marshal in the whole life of the install - and every later load of that language sets THAT name,
-    // which is why a setLanguage that starts refusing (the owner's own log: -2 nine times in 22 s) no
-    // longer costs the language its voice. Saved with the scan, for the same reason the voices are.
+    // The engine's own default voice name for a language, recorded from a load that succeeded by language. CODE_NOTES, SERVICE SLICE LY.
     @Volatile @JvmStatic var defaultVoiceNames: Map<String, String> = emptyMap()
     @JvmStatic fun defaultVoiceKey(pkg: String, locale: java.util.Locale): String = pkg + "\u0000" + locale.toLanguageTag()
     @JvmStatic fun knownDefaultVoice(pkg: String, locale: java.util.Locale): String? = defaultVoiceNames[defaultVoiceKey(pkg, locale)]
