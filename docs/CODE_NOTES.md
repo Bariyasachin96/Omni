@@ -11977,3 +11977,11 @@ removed line was a comment. One behaviour - ending it rather than speaking it.
 - A CALLBACK THAT IS ALREADY FINISHED CANNOT CARRY THIS UTTERANCE: it is ENDED, not spoken, for the same reason as the null
   callback - the reader asked for silence and the utterance is not this one's to speak - and it is said at INFO, like every
   ending of this kind.
+
+SERVICE SLICE ABH (2026-12-29): EasyVoiceTtsService.kt, the record over the sound that went somewhere this client did not
+ask for. 1 comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every
+removed line was a comment. One behaviour - the error reported, and when it goes out.
+
+- THE SOUND WENT SOMEWHERE THIS CLIENT DID NOT ASK FOR, so its file will carry no audio: ERROR_OUTPUT is the platform's own "a
+  failure related to the output". The answer goes out BEFORE the flags release the tail, which then finds a finished callback and
+  no-ops - so the error is reported once, and not by the tail.

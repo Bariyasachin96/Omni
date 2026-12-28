@@ -3883,9 +3883,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     val weSynthesize = headChunk != null && (appVoiceOf(headChunk) != null ||
                         (headChunk.forcedEngine?.let { InAppVoices.isInApp(it) } ?: false))
                     if (fileClient && !weSynthesize) {
-                        // THE SOUND WENT SOMEWHERE THIS CLIENT DID NOT ASK FOR, so its file will carry no audio: ERROR_OUTPUT is the
-                        // platform's own "a failure related to the output". The answer goes out BEFORE the flags release the tail, which
-                        // then finds a finished callback and no-ops.
+    // THE SOUND WENT SOMEWHERE THIS CLIENT DID NOT ASK FOR, so its file will carry no audio: ERROR_OUTPUT is the platform's own "a failure related to the output", and the answer goes out BEFORE the flags release the tail, which then finds a finished callback and no-ops. CODE_NOTES, SERVICE SLICE ABH.
                         finishCallback(callback, TextToSpeech.ERROR_OUTPUT)
                         synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
                         return
