@@ -68,8 +68,7 @@ class AudioFocus(
             paused = false
             sound()?.end()
         }
-        // The sample ended by itself (it played to its end, it failed, the screen
-        // left): nothing of it is left to resume.
+        // A sample that ended by itself has nothing left to resume. CODE_NOTES, "the focus this app takes".
         fun ended() { paused = false }
     }
 
