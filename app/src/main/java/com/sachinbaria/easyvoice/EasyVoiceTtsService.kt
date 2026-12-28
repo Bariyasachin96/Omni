@@ -922,34 +922,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             currentVoiceKnown = true
             return asked
         }
-        // AutoTTS's c3.k0.java:78 is ThreadPoolExecutor(0, 5, 60s, LinkedBlockingQueue,
-        // h0) with daemon "TtsStop" threads, and k0.m() is just i.execute(new i0(this)).
-        // Queuing is right -- onStop() must return promptly, so the binder call into the
-        // other engine cannot happen on the caller's thread.
-        //
-        // DELIBERATE DEPARTURE (owner request, 2026-09-02): the core size is 1, not 0,
-        // and the thread is prestarted. With a core of 0 the FIRST stop after an idle
-        // spell has to construct a thread before it can even issue the stop, which is
-        // pure added delay on the one call that must not be slow. One idle daemon
-        // thread per engine wrapper is the price, and it is blocked on the queue.
-        //
-        // AT AUDIO PRIORITY (owner, 2026-10-15: "lamba rasta ... directly"). On every
-        // interrupt onStop() hands the speaking engine's stop to this thread, and the
-        // reader's next utterance then speaks to the same engine under the same
-        // speakLock -- so when the stop holds the lock, the next word waits for it.
-        // The thread was made at the default priority (nice 0) while the synthesis
-        // and speak threads run at THREAD_PRIORITY_AUDIO, so on a busy phone (a
-        // swipe is exactly when TalkBack and the focus highlight are drawing) the
-        // stop could be scheduled late and hold the next word up behind it. Same
-        // priority as the two threads it serves; nothing it does changes.
-        // ONE THREAD, SAID ONCE (2026-12-25). It was ThreadPoolExecutor(1, 5, 60 s,
-        // unbounded queue): an unbounded queue's offer() never fails, so execute()
-        // never reaches addWorker and the pool can never grow past one -- the
-        // maximum of 5 and the 60 s keep-alive were configuration that could not be
-        // reached, and the comment below this block already said so. The numbers now
-        // say the same thing the code does. Nothing changes at run time: no thread
-        // above the core ever existed, so there is no keep-alive to shorten, and
-        // prestartCoreThread still makes the one thread now, at audio priority.
+        // AutoTTS's c3.k0.java:78 pool, with daemon "TtsStop" threads: queuing is right, because onStop() must return
+        // promptly and the binder call cannot run on the caller's thread. Three departures - core 1 and prestarted
+        // (2026-09-02), audio priority (2026-10-15), and one thread said once (2026-12-25, the old max 5 and 60 s
+        // keep-alive were unreachable). Why each, and the late-stop consequence: CODE_NOTES, SERVICE SLICE BV.
         val stopExec: java.util.concurrent.ThreadPoolExecutor =
             java.util.concurrent.ThreadPoolExecutor(1, 1, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
                 java.util.concurrent.LinkedBlockingQueue<Runnable>(),

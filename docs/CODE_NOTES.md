@@ -2106,6 +2106,30 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BV (2026-12-28): EasyVoiceTtsService.kt, the stop pool. 1 comment block, 28 comment lines out, 4 in, no code
+line touched: stripped of comments the file is identical to the tip. One behaviour - the shape of stopExec and the three
+departures from AutoTTS's pool.
+
+- AutoTTS's c3.k0.java:78 is ThreadPoolExecutor(0, 5, 60s, LinkedBlockingQueue, h0) with daemon "TtsStop" threads, and
+  k0.m() is just i.execute(new i0(this)). Queuing is right: onStop() must return promptly, so the binder call into the
+  other engine cannot happen on the caller's thread.
+- DELIBERATE DEPARTURE (owner request, 2026-09-02): the core size is 1, not 0, and the thread is prestarted. With a core
+  of 0 the FIRST stop after an idle spell has to construct a thread before it can even issue the stop, which is pure added
+  delay on the one call that must not be slow. One idle daemon thread per engine wrapper is the price, and it is blocked on
+  the queue.
+- AT AUDIO PRIORITY (owner, 2026-10-15: "lamba rasta ... directly"). On every interrupt onStop() hands the speaking
+  engine's stop to this thread, and the reader's next utterance then speaks to the same engine under the same speakLock,
+  so when the stop holds the lock the next word waits for it. The thread was made at the default priority (nice 0) while
+  the synthesis and speak threads run at THREAD_PRIORITY_AUDIO, so on a busy phone (a swipe is exactly when TalkBack and
+  the focus highlight are drawing) the stop could be scheduled late and hold the next word up behind it. Same priority as
+  the two threads it serves; nothing it does changes.
+- ONE THREAD, SAID ONCE (2026-12-25). It was ThreadPoolExecutor(1, 5, 60 s, unbounded queue): an unbounded queue's offer()
+  never fails, so execute() never reaches addWorker and the pool can never grow past one - the maximum of 5 and the 60 s
+  keep-alive were configuration that could not be reached. The numbers now say what the code does. Nothing changes at run
+  time: no thread above the core ever existed, so there is no keep-alive to shorten, and prestartCoreThread still makes the
+  one thread now, at audio priority. What the one-thread shape means for a stop landing on the next utterance is in the
+  FOURTH SLICE entry ("a stop ordered for one utterance must not land on the next one").
+
 SERVICE SLICE BU (2026-12-28): EasyVoiceTtsService.kt, the engine says yes and the client says no. 1 comment block, 12
 comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
 isLanguageAvailable answering while setLanguage refuses means, and why that case is tested first.
