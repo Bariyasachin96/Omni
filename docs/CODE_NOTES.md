@@ -12136,3 +12136,15 @@ the cache, its size and why it is worth having.
 - Loading one costs 0.3 to 1.1 s (measured, x86, the same voice: 308-326 ms, 1,148 ms with the file not yet in the page cache; a
   phone is slower), so every language set up on an in-app voice, and the voice or two tried with Voice setup's Test, stay loaded
   and moving between them loads nothing. Android's memory trim still unloads them all (trim).
+
+PIPERENGINE SLICE ACE (2026-12-29): PiperEngine.kt, the record over the test that a voice can never speak. 1 comment block, 11
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - what counts as a verdict on the voice, and where the question is asked.
+
+- A MODEL THIS RUNTIME CANNOT OPEN (2026-12-10): the model is opened the way a voice is opened to speak (the same session options,
+  ORT_ENABLE_ALL) and closed again, and it answers TRUE ONLY WHEN ONNX RUNTIME REFUSES THE MODEL ITSELF - an invalid graph (the
+  fp16 copy of fa_IR-haaniye-low ran CumSum on float16 while declaring opset 13, whose CumSum takes no float16: a defect in the
+  file's declaration, since corrected to opset 14, not a property of the voice - docs/INVARIANTS.md 53), an operator it has no
+  kernel for, or a file that is not a model. Anything else - memory, a thread - is no verdict on the voice and answers false.
+- A download asks it BEFORE the voice is installed (PiperVoices.download), and a voice already on the phone is asked once
+  (prepare), so a voice that can never speak is never listed as one that can.
