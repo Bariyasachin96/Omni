@@ -11338,3 +11338,79 @@ in, no code line touched: stripped of comments the file is identical to ca3bce3.
 - Every one of them, and only ours: a notification outlives the process that posted it, so a process killed mid-download leaves
   one in the shade that nothing will ever cancel.
 - The next process start cannot know which keys those were, so it clears the tag rather than the ids.
+
+PIPERJSON SLICE TS (2026-12-28): PiperJson.kt, the record over why these classes exist. 1 comment block, 10 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to ca3bce3. One behaviour - the three JSON files this app
+touches are read by a library, not by hand.
+
+- THE PIPER JSON, READ BY A LIBRARY (2026-12-28).
+- Three files of JSON cross this app's path and all three were read and written with org.json by hand: a voice's own config (the
+  .onnx.json beside its model), the catalogue asset (piper/voices.json, 228 entries), and the two small files this app writes
+  itself - voice.json, the installed marker, and split.json, the checked split.
+- kotlinx-serialization is already applied to :app and ScanMemory was moved onto it for exactly this reason on 2026-12-25; these
+  are the classes that move was made for.
+
+PIPERJSON SLICE TT (2026-12-28): PiperJson.kt, the record over the two things the library is told. 1 comment block, 9 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to ca3bce3. One behaviour - unknown keys and
+explicit nulls behave as org.json made them behave.
+
+- WHAT THE LIBRARY DOES NOT DECIDE, AND WHAT STAYS OURS.
+- ignoreUnknownKeys: a Piper config carries many keys this app never reads (dataset, model_type, audio's other fields). org.json
+  ignored them by never asking; the classes ignore them by name.
+- coerceInputValues: an explicit null still means "the default", which is what optInt(key, default) answered and what
+  phonemeType tested with isNull. It is the only reason this Json differs from ScanMemory's.
+
+PIPERJSON SLICE TU (2026-12-28): PiperJson.kt, the record over one bad catalogue entry. 1 comment block, 9 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to d464405. One behaviour - one broken catalogue entry does
+not take the rest.
+
+- ONE BAD CATALOGUE ENTRY DOES NOT TAKE THE REST. parseCatalog decodes the root as a map of JsonElements and then each entry on its
+  own, which is the `?:` and `continue` the org.json version had.
+- A single decode of Map<String, Entry> would turn one broken entry into no voices at all, and "no voices" is a screen a blind
+  user cannot get past.
+- The required-field rule that stood beside this one: audio.sample_rate, language.code and files were getJSONObject / getInt, which
+  threw, and that voice was skipped; they carry no default here, so a malformed file still fails that voice instead of being spoken
+  at a made-up sample rate.
+
+PIPERJSON SLICE TV (2026-12-28): PiperJson.kt, the record over the two files this app writes. 1 comment block, 5 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to d464405. One behaviour - both written files are
+rewritten with these classes, and older ones still read.
+
+- THE TWO FILES THIS APP WRITES ARE REWRITTEN WITH THESE CLASSES, and that is the accepted cost. A marker written by an older
+  build still reads: every field it carries is one of these, and the rest is ignored.
+- A split.json written by an older build reads too, and its own version field already decides whether the split is used. Nothing
+  the user chose lives in either file.
+
+PIPERJSON SLICE TW (2026-12-28): PiperJson.kt, the banner's closing rule. 1 comment line out, nothing kept, no code line touched:
+stripped of comments the file is identical to ca3bce3. The line was the ruled footer of the block above ("// ==========") and
+carried no reason, so nothing moved to CODE_NOTES.
+
+PIPERJSON SLICE TX (2026-12-28): PiperJson.kt, the record over what org.json answered. 1 comment block, 9 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to ca3bce3. One behaviour - a quoted number is still spoken,
+where a library would have dropped the voice.
+
+- WHAT org.json ANSWERED AND THE LIBRARY DOES NOT (2026-12-28).
+- optInt, optDouble, optLong and optString answered with their default when the value was there but of the wrong type. A voice
+  config that wrote "num_speakers": "1", "hop_length": "512" or "noise_scale": "0.667" was spoken before this patch; a library
+  throws on the same input, the callers catch it, and the voice would simply not be there - the failure that reads to a user as
+  "this voice stopped working".
+
+PIPERJSON SLICE TY (2026-12-28): PiperJson.kt, the record over which fields are coerced. 1 comment block, 6 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to ca3bce3. One behaviour - coercion only for the fields
+org.json coerced.
+
+- So the coercion comes back, and ONLY for the fields org.json coerced: the optional scalars, and the two string fields a number
+  could land in.
+- What was strict stays strict - audio.sample_rate, language.code, files and the id map were getInt, getString, getJSONObject and
+  array.getInt, which threw, and a config missing them still fails that voice instead of being spoken wrong.
+
+PIPERJSON SLICE TZ (2026-12-28): PiperJson.kt, the record over the catalogue and the marker. 1 comment block, 4 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to ca3bce3. One behaviour - the same answer applies
+to files written by other builds.
+
+- The catalogue asset and the marker are ours and were checked entry by entry (228 entries, no type that needs this), but a
+  marker written by an older build or by a future one is not ours to assume about, so the same answer applies.
+
+PIPERJSON SLICE UA (2026-12-28): PiperJson.kt, the second block's closing rule. 1 comment line out, nothing kept, no code line
+touched: stripped of comments the file is identical to ca3bce3. The line was the ruled footer ("// ----...") and carried no
+reason, so nothing moved to CODE_NOTES.

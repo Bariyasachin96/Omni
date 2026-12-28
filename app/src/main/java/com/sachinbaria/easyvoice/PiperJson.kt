@@ -7,41 +7,12 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-// ==========================================================================
-//  THE PIPER JSON, READ BY A LIBRARY (2026-12-28).
+// The three JSON files this app touches are read by a library, not by hand (2026-12-28). CODE_NOTES, PIPERJSON SLICE TS.
 //
-//  Three files of JSON cross this app's path and all three were read and written
-//  with org.json by hand: a voice's own config (the .onnx.json beside its model),
-//  the catalogue asset (piper/voices.json, 228 entries), and the two small files
-//  this app writes itself - voice.json, the installed marker, and split.json, the
-//  checked split. kotlinx-serialization is already applied to :app and
-//  ScanMemory was moved onto it for exactly this reason on 2026-12-25; these are
-//  the classes that move was made for.
+// Unknown keys are ignored by name, and an explicit null still means the default. CODE_NOTES, PIPERJSON SLICE TT.
+// A required field still fails its voice; one bad catalogue entry does not take the rest. CODE_NOTES, PIPERJSON SLICE TU.
 //
-//  WHAT THE LIBRARY DOES NOT DECIDE, AND WHAT STAYS OURS:
-//
-//  - ignoreUnknownKeys: a Piper config carries many keys this app never reads
-//    (dataset, model_type, audio's other fields). org.json ignored them by never
-//    asking; the classes ignore them by name.
-//  - coerceInputValues: an explicit null still means "the default", which is what
-//    optInt(key, default) answered and what phonemeType tested with isNull. It is
-//    the only reason this Json differs from ScanMemory's.
-//  - A REQUIRED FIELD STAYS REQUIRED. audio.sample_rate, language.code and files
-//    were getJSONObject / getInt, which threw, and that voice was skipped. They
-//    carry no default here, so a malformed file still fails that voice instead of
-//    being spoken at a made-up sample rate.
-//  - ONE BAD CATALOGUE ENTRY DOES NOT TAKE THE REST. parseCatalog decodes the root
-//    as a map of JsonElements and then each entry on its own, which is the `?:` and
-//    `continue` the org.json version had. A single decode of Map<String, Entry>
-//    would turn one broken entry into no voices at all, and "no voices" is a screen
-//    a blind user cannot get past.
-//
-//  THE TWO FILES THIS APP WRITES ARE REWRITTEN WITH THESE CLASSES, and that is the
-//  accepted cost. A marker written by an older build still reads: every field it
-//  carries is one of these, and the rest is ignored. A split.json written by an
-//  older build reads too, and its own version field already decides whether the
-//  split is used. Nothing the user chose lives in either file.
-// ==========================================================================
+// Both written files are rewritten with these classes, and files from other builds still read. CODE_NOTES, PIPERJSON SLICE TV.
 
 // The two keys the catalogue carries for this app's own additions: the base a
 // voice's files are fetched from, and the preview clip. They are ours, not
@@ -125,24 +96,11 @@ internal data class PiperSplitJson(
 )
 
 // --------------------------------------------------------------------------
-//  WHAT org.json ANSWERED AND THE LIBRARY DOES NOT (2026-12-28).
+// org.json's opt* answered with the default on a wrong type; a library would have dropped the voice (2026-12-28). CODE_NOTES, PIPERJSON SLICE TX.
 //
-//  optInt, optDouble, optLong and optString answered with their default when the
-//  value was there but of the wrong type. A voice config that wrote
-//  "num_speakers": "1", "hop_length": "512" or "noise_scale": "0.667" was spoken
-//  before this patch; a library throws on the same input, the callers catch it,
-//  and the voice would simply not be there - the failure that reads to a user as
-//  "this voice stopped working".
+// Coercion returns only for the fields org.json coerced; what was strict stays strict. CODE_NOTES, PIPERJSON SLICE TY.
 //
-//  So the coercion comes back, and ONLY for the fields org.json coerced: the
-//  optional scalars, and the two string fields a number could land in. What was
-//  strict stays strict - audio.sample_rate, language.code, files and the id map
-//  were getInt, getString, getJSONObject and array.getInt, which threw, and a
-//  config missing them still fails that voice instead of being spoken wrong.
-//
-//  The catalogue asset and the marker are ours and were checked entry by entry
-//  (228 entries, no type that needs this), but a marker written by an older build
-//  or by a future one is not ours to assume about, so the same answer applies.
+// The catalogue and the marker were checked entry by entry; files from other builds get the same answer. CODE_NOTES, PIPERJSON SLICE TZ.
 // --------------------------------------------------------------------------
 
 /** A quoted number where a number belongs: "3" becomes 3, 3 stays 3, anything else is left alone. */
