@@ -3778,12 +3778,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             currentPairLang = queued.lang
             currentListener = queued.listener
             if (piper != null) {
-                // A PIPER CHUNK QUEUED AHEAD BECOMES THE ONE SPOKEN: the same
-                // commit as speakChunk's Piper branch -- still this utterance,
-                // and speakingPkg names Piper, so an interrupt from here on
-                // stops it -- and then it may be heard (startHeld). Before a
-                // failure it held is handed over too: the hand-over looks at
-                // speakingPkg.
+                // The ahead chunk's commit, as speakChunk's Piper branch: an interrupt stops it. CODE_NOTES, SERVICE SLICE ID.
                 val live = synchronized(syncLock) {
                     val ok = myGeneration == synthesisGeneration && !isStopped && !isFlushed
                     if (ok) speakingPkg = queued.wrapper.pkg

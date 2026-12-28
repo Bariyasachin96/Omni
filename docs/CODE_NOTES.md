@@ -2561,6 +2561,14 @@ run's language costs once it is memoised.
 - While logging is on the callers pass no memo, so the log keeps every getEngine4Language block it had. One map per latin
   flag (owner, 2026-10-07): the key is the language itself, no string is joined.
 
+SERVICE SLICE ID (2026-12-28): EasyVoiceTtsService.kt, the record over the ahead Piper chunk being spoken. 1 comment
+block, 6 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - the commit the ahead chunk passes before it is heard.
+
+- A PIPER CHUNK QUEUED AHEAD BECOMES THE ONE SPOKEN: the same commit as speakChunk's Piper branch - still this utterance,
+  and speakingPkg names Piper, so an interrupt from here on stops it - and then it may be heard (startHeld).
+- Before a failure it held is handed over too: the hand-over looks at speakingPkg.
+
 SERVICE SLICE HZ (2026-12-28): EasyVoiceTtsService.kt, the record over the prefetch after a switch. 1 comment block, 7
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 why a prefetch is dropped when the retry has just loaded the language elsewhere.
