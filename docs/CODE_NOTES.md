@@ -2121,6 +2121,17 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DZ (2026-12-28): EasyVoiceTtsService.kt, the record over HINT_TARGET_NANOS. 1 comment block, 12 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - ADPF's
+target for one utterance's work, and that 1 ms is a chosen number rather than a measurement.
+
+- ADPF's target for one utterance's work (see boostSynthesisThread): under it the scheduler eases off, over it it raises
+  the CPU floor.
+- 1 ms IS A CHOSEN TARGET, NOT A MEASURED ONE AND NOT A PLATFORM CONSTANT (2026-12-23). The session's work is measured
+  from entering onSynthesizeText to the first speak() the engine accepts, and nothing waits on this number - it only
+  decides how eagerly the scheduler helps. The app already reports each utterance's actual duration back (reportWork31);
+  nothing reads those reports out or compares them with this target, and that comparison is what would settle the value.
+
 SERVICE SLICE DY (2026-12-28): EasyVoiceTtsService.kt, the record over the detected code. 1 comment block, 9 comment
 lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the whole
 detected code is kept, not its first two letters.
