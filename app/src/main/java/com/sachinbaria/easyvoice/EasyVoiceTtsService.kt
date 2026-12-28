@@ -894,18 +894,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // shut down: here, on the caller's thread.
             try { stopExec.execute(work) } catch (_: java.util.concurrent.RejectedExecutionException) { work.run() }
         }
-        // THIS WRAPPER LEAVES THE POOL (2026-11-21: the owner's bug list, "har
-        // engine ka ek thread kabhi band nahi hota"). stopExec's one thread is a
-        // CORE thread, prestarted, and a ThreadPoolExecutor never ends a core
-        // thread by itself (keepAliveTime applies to core threads only with
-        // allowCoreThreadTimeOut). The service is destroyed and created again
-        // inside one process -- a screen reader unbinding and binding, an
-        // engine's update -- and each new instance builds a new pool, so every
-        // engine wrapper ever made kept its "TtsStop" thread for the life of the
-        // process. release() queues the client's shutdown behind whatever is
-        // still queued (a stop ordered a moment ago runs first) and then lets
-        // the thread end: ThreadPoolExecutor.shutdown() runs what was queued and
-        // takes nothing new.
+        // THIS WRAPPER LEAVES THE POOL (owner's bug list, 2026-11-21: "har engine ka ek thread kabhi band nahi hota"):
+        // stopExec's prestarted core thread is never ended by a ThreadPoolExecutor itself, and the service is destroyed
+        // and re-created inside one process, so every wrapper ever made kept its TtsStop thread. release() queues the
+        // client's shutdown behind what is queued, then lets the thread end. CODE_NOTES, SERVICE SLICE DH.
         fun release() {
             shutdown()
             try { stopExec.shutdown() } catch (_: Throwable) {}

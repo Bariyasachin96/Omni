@@ -2115,6 +2115,18 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DH (2026-12-28): EasyVoiceTtsService.kt, the record over EngineWrapper.release. 1 comment block, 12 comment
+lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what happens
+to a wrapper's stop thread when the wrapper leaves the pool.
+
+- THIS WRAPPER LEAVES THE POOL (2026-11-21: the owner's bug list, "har engine ka ek thread kabhi band nahi hota").
+  stopExec's one thread is a CORE thread, prestarted, and a ThreadPoolExecutor never ends a core thread by itself
+  (keepAliveTime applies to core threads only with allowCoreThreadTimeOut). The service is destroyed and created again
+  inside one process - a screen reader unbinding and binding, an engine's update - and each new instance builds a new
+  pool, so every engine wrapper ever made kept its "TtsStop" thread for the life of the process.
+- release() queues the client's shutdown behind whatever is still queued (a stop ordered a moment ago runs first) and
+  then lets the thread end: ThreadPoolExecutor.shutdown() runs what was queued and takes nothing new.
+
 SERVICE SLICE DG (2026-12-28): EasyVoiceTtsService.kt, the record over the foreground read's timing. 1 comment block, 13
 comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why
 the whole retained history is read every time, and what the timing next to it is for.
