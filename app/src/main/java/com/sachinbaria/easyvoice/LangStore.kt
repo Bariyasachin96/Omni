@@ -125,11 +125,7 @@ object LangStore {
     // opens before the read's apply has run (ensureLoaded). Set once per process
     // by the preload; a screen that finds none starts it.
     @Volatile private var preloaded: Deferred<EngineFinder.Restored?>? = null
-    // THE ONE MOVE, IN THE ORDER IT HAS TO HAPPEN (2026-12-25): read the scan out of the settings file, write it to
-    // the scan's own file, and only THEN remove it from the settings file - the removal is the one write that still
-    // pays the whole ~49 KB, and doing it before the copy lands would lose the scan outright.
-    // A DOWNGRADE FINDS NOTHING and rescans on first start: a slower first open, and the engine's default voice until
-    // the scan lands. Accepted, and written here so it is not rediscovered.
+    // The scan's move: copy first, remove from the settings file last. CODE_NOTES, LANGSTORE SLICE NU.
     @JvmStatic
     suspend fun migrateScan(settings: DataStore<Preferences>, scan: DataStore<Preferences>,
                             key: Preferences.Key<String>) {

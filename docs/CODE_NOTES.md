@@ -3549,6 +3549,16 @@ it.
 - THE SAVED SCAN COMES BACK WITH IT (owner, 2026-11-19): the last scan's result is read here off the main thread
   (EngineFinder.readMemory) and applied on it (EngineFinder.applyMemory), before anything reads an engine.
 
+LANGSTORE SLICE NU (2026-12-28): LangStore.kt, the record over migrateScan. 1 comment block, 5 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - the order the scan's move has to
+happen in.
+
+- THE ONE MOVE, IN THE ORDER IT HAS TO HAPPEN (2026-12-25): read the scan out of the settings file, write it to the scan's
+  own file, and only THEN remove it from the settings file - the removal is the one write that still pays the whole ~49 KB,
+  and doing it before the copy lands would lose the scan outright.
+- A DOWNGRADE FINDS NOTHING and rescans on first start: a slower first open, and the engine's default voice until the scan
+  lands. Accepted, and written here so it is not rediscovered.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
