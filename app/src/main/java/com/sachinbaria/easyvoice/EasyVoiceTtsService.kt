@@ -3300,10 +3300,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             readingMode == "multilingual" -> "multilingual"
             else -> "none"
         }
-        // BEGIN BEFORE THE TRY, END IN ITS FINALLY, NEITHER CONDITIONAL (2026-12-26). Inside the try was tried and is
-        // wrong by lint's rule for a reason that holds: if beginSection itself threw, the finally would end a section
-        // that never opened. Outside, with one unconditional end, every path - the returns inside the phase, the
-        // catch's return, a throw - passes through the finally exactly once.
+        // Begin before the try, one unconditional end in the finally: CODE_NOTES, the UnclosedTrace section.
         android.os.Trace.beginSection("EV.segment")
         try {
         if (!bypassed) when (effectiveMode) {
