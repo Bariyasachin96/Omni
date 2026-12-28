@@ -4809,10 +4809,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             try {
                 val app = ctx.applicationContext
                 val intent = android.content.Intent(app, EasyVoiceTtsService::class.java).setAction(ACTION_KEEP_STARTED)
-                // THE RECALL A COLD OPEN WANTED RIDES THIS START (2026-12-24). It used to
-                // make a start of its own, so opening the app sent two starts and two
-                // onStartCommands for one moment. One moment, one start: the reason is
-                // carried here and onStartCommand does the recall, exactly as before.
+                // The reason rides this start: one moment, one start. CODE_NOTES, SERVICE SLICE CU.
                 recallOnNextStart?.let { why -> recallOnNextStart = null; intent.putExtra(EXTRA_RECALL, why) }
                 app.startService(intent)
             } catch (ex: Throwable) {
