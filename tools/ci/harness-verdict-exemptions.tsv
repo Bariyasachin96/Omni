@@ -63,7 +63,6 @@ knownengines	a	fun check(what: String, ok: Boolean) { if (!ok) { println("FAIL "
 knownvoice	a	if (bad != 0) { println("FAIL"); kotlin.system.exitProcess(1) }
 langnames	a	println(if (ok) "ALL PASS" else "FAILED")
 localespans	a	if (newBad > 0) { println("FAIL"); kotlin.system.exitProcess(1) }
-modegold	a	echo "FAIL: the decisions changed"
 modekeep	a	else { failures++; println(" FAIL $what -> mode $got, wanted $want") }
 modelfmt	d	no pass/fail line in its sources
 namesearch	a	println(if (ok) "ALL PASS" else "FAILED")
@@ -83,7 +82,6 @@ scriptfamily	b	# family that is table 32 on Android and 16 on JDK 19+, and the o
 segmenter	c	# the run must then FAIL against the reference that has the rule:
 sender	a	# EV_NEG=normal|longexp|noaud|topic|link|padding|redirect breaks FcmSender: must FAIL.
 settingsread	a	fun check(name: String, ok: Boolean) { println((if (ok) " ok " else " FAIL ") + name); if 
-smartnumber	d	no pass/fail line in its sources
 streamsched	a	if (og > 0 && (ng * 10 > og || ngs >= ogs)) { println("FAIL at r $r: $og -> $ng gaps, ${"%
 toiso3	a	[ "$ok" = 1 ] || { echo "FAILED: the fold table differs"; exit 1; }
 ttslatency	d	no pass/fail line in its sources
