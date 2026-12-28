@@ -500,13 +500,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val cld2Loaded = Cld2Bridge.ensureLoaded()
             EasyVoiceLogger.info(EasyVoiceLogger.TAG, "CLD2 " + (if (cld2Loaded) "loaded" else "NOT loaded") + " at start")
         } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "CLD2 load failed: " + ex.toString()) }
-        // THE THREE CHECKS IN THE LOG, not only behind the dialog (2026-12-25). They are the only thing that measures the
-        // DEVICE's CLD2 against recorded numbers, so one line here puts that measurement in the log of the build he runs,
-        // before he opens anything. A check that could not run says so.
-        try {
-            EasyVoiceLogger.info(EasyVoiceLogger.TAG,
-                "detector checks: " + DetectorChecks.run(Detectors.cld2) { iso3OfCode(it) }.summary())
-        } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "detector checks failed to run: " + ex.toString()) }
         initDone = true
         try { initAllEngines() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "initAllEngines failed: " + ex.toString()) }
         try { preloadInAppVoices() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voices preload failed: " + ex.toString()) }
