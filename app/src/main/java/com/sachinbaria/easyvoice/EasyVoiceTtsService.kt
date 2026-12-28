@@ -3655,13 +3655,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             params.remove("pitch"); params.remove("rate")
             params.remove("language"); params.remove("country")
             params.remove("variant"); params.remove("voiceName"); params.remove(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID)
-            // "Force to use audio accessibility stream" DID NOT WORK whenever the caller
-            // supplied its own audio attributes: speak() merges mParams as the BASE and puts
-            // our bundle on top, so TalkBack's KEY_PARAM_AUDIO_ATTRIBUTES overwrote ours and
-            // the switch was silently a no-op. Forcing it means removing the caller's too,
-            // which is why this line is shared with strip. The AOSP lines, the @hide keys
-            // read from API 37's android.jar with javap, and the 2026-10-15 exception:
-            // CODE_NOTES, "the accessibility stream".
+            // "Force to use audio accessibility stream" DID NOT WORK when the caller supplied its own attributes: speak() merges mParams
+            // as the base, so TalkBack's overwrote ours and the switch was a no-op. Forcing means removing the caller's too, which is why
+            // this line is shared with strip: CODE_NOTES, "the accessibility stream".
             if (isStripAudioAttr || isForceAccessibility) { params.remove(TextToSpeech.Engine.KEY_PARAM_STREAM); params.remove("audioAttributes") }
             // ...and turning the switch back OFF has to undo it, which is NOT free: setAudioAttributes writes into the
             // client's mParams and nothing takes it back out, so the key is overwritten with what AOSP itself would have
