@@ -55,7 +55,6 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
         Column(modifier = Modifier.fillMaxSize()) {
             // NOT "Languages": that is the heading of the screen Add language opens, and a reader could not tell the two apart by heading. CODE_NOTES, CONFIGURATION SCREEN SLICE.
             SectionHeader(header ?: stringResource(R.string.config_header))
-            // An empty intro is left out (the per-app tab says its piece under its switch instead).
             val introText = intro ?: stringResource(R.string.config_intro)
             if (introText.isNotEmpty()) {
                 Text(
