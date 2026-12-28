@@ -539,11 +539,7 @@ internal object SharedSentences {
     }
 }
 
-// THE LANGUAGE A SCRIPT WAS LAST READ IN, per slot, for the life of the process;
-// a new language list starts afresh (tts_engine_core.cpp:3071). A screen reader
-// reads a page and then, label by label, its parts: a label CLD2 cannot be sure
-// of ("ब्लूटूथ", written alike in Hindi and Marathi) is read in the language the
-// page was.
+// The language a script was last read in, per slot, for the life of the process. CODE_NOTES, SHAREDSENTENCES SLICE PC.
 internal object ScriptContext {
     private var state: HintState? = null
     private val lang = arrayOfNulls<String>(7)

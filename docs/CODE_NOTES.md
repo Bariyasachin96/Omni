@@ -3872,6 +3872,15 @@ taken.
 - cld2Pick (tts_engine_core.cpp:3043): the first of `langs` CLD2 names for a sentence - its summary, then its top three, each
   covering at least one percent - that `allowed` allows, and whether that is CLD2's own first answer.
 
+SHAREDSENTENCES SLICE PC (2026-12-28): SharedSentences.kt, the record over the per-slot context. 1 comment block, 5 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the language a
+script was last read in.
+
+- THE LANGUAGE A SCRIPT WAS LAST READ IN, per slot, for the life of the process; a new language list starts afresh
+  (tts_engine_core.cpp:3071).
+- A screen reader reads a page and then, label by label, its parts: a label CLD2 cannot be sure of ("ब्लूटूथ", written alike
+  in Hindi and Marathi) is read in the language the page was.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
