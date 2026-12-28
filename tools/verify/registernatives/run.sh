@@ -25,7 +25,7 @@ ROOT=$(cd "$HERE/../../.." && pwd)
 # printed its own IDENTICAL or FAILED and then `exit 1` on its own failure - so on a red the annotation carried the SECOND
 # phase's word, and a first-phase failure scrolled away above it. Every phase now records its own result in a flag and the run
 # ends on one line that names all of them. Nothing here changes what is checked; it changes only where the answer is stated.
-appBad=0; exportedBad=0; appJvm=0; piperBad=0; pexportedBad=0; piperJvm=0
+piperBad=0; pexportedBad=0; piperJvm=0
 # THE APP PHASE IS RETIRED WITH THE CORE (2026-12-28). It compared the C++ registerNatives table, read out
 # of tts_engine_core.cpp, against the methods the compiled EasyVoiceTtsService declares - and both sides are
 # gone: the file is deleted and the class now declares one native, nativeRewarmTables. What is still worth
@@ -98,6 +98,13 @@ java -cp "$WORK/piper/cls" com.sachinbaria.easyvoice.PiperNative "$WORK/piper/li
 
 # WHAT WAS CHECKED, IN FIGURES, AS THE LAST LINE (2026-12-25). Each figure is 0 for a phase that passed and 1 for one that did
 # not, so a first-phase failure can no longer hide under the second phase's word. The counts each phase printed stay above it.
-if [ "$appBad$exportedBad$appJvm$piperBad$pexportedBad$piperJvm" = "000000" ]; then rc=0; v=PASS; else rc=1; v=FAIL; fi
-echo "HARNESS VERDICT: $v registernatives appphase=$appBad exported=$exportedBad appjvm=$appJvm piperphase=$piperBad pexported=$pexportedBad piperjvm=$piperJvm"
+#
+# THE RETIRED PHASE'S THREE FIGURES ARE GONE FROM THIS LINE, NOT LEFT AT ZERO (2026-12-29). The app phase was retired with
+# the core, so appphase, exported and appjvm could never be anything but 0 - and a verdict line that carries three figures
+# nothing can move reads to every tool above it, and to every person reading an annotation, as "the app phase passed". A
+# verdict that cannot fail is worse than no verdict, because the layer above trusts it. What is left is the Piper half,
+# which is live and does assert something: the bridge's seven methods against the compiled PiperNative, and the library's
+# export list.
+if [ "$piperBad$pexportedBad$piperJvm" = "000" ]; then rc=0; v=PASS; else rc=1; v=FAIL; fi
+echo "HARNESS VERDICT: $v registernatives piperphase=$piperBad pexported=$pexportedBad piperjvm=$piperJvm"
 exit $rc
