@@ -1505,18 +1505,7 @@ object PiperEngine {
 
     // ----- streaming a split voice (libpiper's synthesize_next_streaming) ----
 
-    // libpiper's chunking (piper1-gpl libpiper/src/piper.cpp, read 2026-11-25):
-    // a context of STREAM_CONTEXT_FRAMES latent frames on each side makes a
-    // chunk's sound the same as decoding the whole piece at once (the decoder's
-    // receptive field is smaller); the first chunk is small for a fast first
-    // sound; later chunks are sized from the measured decoder speed so that
-    // making one takes at most STREAM_BUFFER_SHARE of the sound not yet played.
-    // The context is 16, not libpiper's 12: a "high" voice's decoder reaches
-    // further. Measured with Piper's own split (en_US-lessac-high, 4 texts x 13
-    // chunk schedules, largest difference from decoding the piece at once):
-    // context 12 -> 1.6e-4, 16 -> 4.0e-6, 24 -> 3.1e-6; medium, low and x_low
-    // voices are already exact at 12. Four more frames cost the first chunk
-    // about a millisecond.
+    // libpiper's chunking: a context of STREAM_CONTEXT_FRAMES latent frames on each side makes a chunk's sound the same as decoding the whole piece at once; the first chunk is small for a fast first sound, and later chunks are sized from the measured decoder speed. The context is 16, not libpiper's 12, because a "high" voice's decoder reaches further. CODE_NOTES, PIPERENGINE SLICE ACG.
     private const val STREAM_CONTEXT_FRAMES = 16
     private const val STREAM_FIRST_CHUNK_FRAMES = 32
     private const val STREAM_MIN_CHUNK_FRAMES = 24

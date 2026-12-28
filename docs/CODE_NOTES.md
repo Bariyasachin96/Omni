@@ -12162,3 +12162,16 @@ removed line was a comment. One behaviour - which part ships and which part is f
   downloaded (ensureLanguage), from eSpeak NG's own repository at the commit the APK was built against, each file checked by the
   SHA-256 the build wrote into assets/piper/espeak-languages.txt.xz, and the dictionary compiled on the phone by eSpeak's own
   compiler and checked against that manifest's SHA-256 and size.
+
+PIPERENGINE SLICE ACG (2026-12-29): PiperEngine.kt, the record over the chunking and the context it uses. 1 comment block, 12
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - how a chunk is cut and why the context is 16.
+
+- libpiper's chunking (piper1-gpl libpiper/src/piper.cpp, read 2026-11-25): a context of STREAM_CONTEXT_FRAMES latent frames on
+  each side makes a chunk's sound the same as decoding the whole piece at once (the decoder's receptive field is smaller); the
+  first chunk is small for a fast first sound; later chunks are sized from the measured decoder speed so that making one takes at
+  most STREAM_BUFFER_SHARE of the sound not yet played.
+- THE CONTEXT IS 16, NOT LIBPIPER'S 12, because a "high" voice's decoder reaches further. Measured with Piper's own split
+  (en_US-lessac-high, 4 texts x 13 chunk schedules, largest difference from decoding the piece at once): context 12 -> 1.6e-4,
+  16 -> 4.0e-6, 24 -> 3.1e-6; medium, low and x_low voices are already exact at 12. Four more frames cost the first chunk about a
+  millisecond.
