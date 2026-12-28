@@ -3881,6 +3881,22 @@ script was last read in.
 - A screen reader reads a page and then, label by label, its parts: a label CLD2 cannot be sure of ("ब्लूटूथ", written alike
   in Hindi and Marathi) is read in the language the page was.
 
+ISOCODES SLICE PD (2026-12-28): IsoCodes.kt, the record over the three codes CLD2 spells differently. 1 comment block, 18
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - CLD2's
+code goes to the voice's iso3.
+
+- CLD2 ANSWERS IN ITS OWN SPELLING; THE VOICES USE ANOTHER (owner, 2026-11-06: "Norwegian, Filipino aur Javanese ke code
+  jodna ... ab apna design hai to theek ho sakta hai"). CLD2 names Norwegian "no", Tagalog "tl" and Javanese "jw", while the
+  installed voices - and Locale - spell them "nb"/nob, "fil" and "jv"/jav. So a span CLD2 named reached neither the enabled
+  voice nor the detector's own hint tables, and the text fell to the script's first enabled language (English for a Latin
+  set).
+- These three send CLD2's code to the voice's iso3; toIso3 feeds BOTH the Kotlin routing and the core's own iso map
+  (iso2Pairs -> setIsoMap, so auto mode routes too), and the core's canonicalLanguage() now matches the hint/filter side on
+  the same equivalences (nb/no, fil/tl, jv/jw).
+- This REPLACES the 2026-09-09 note that left "jw" unhandled for AutoTTS (c3.e) parity: that pair was kept only because rule
+  5 then governed detection, and the owner retired rule 5 on 2026-11-03 ("ab apna design hai"). The fourth pre-1989 pair (jw)
+  is ours to add now, together with the two code-vocabulary fixes it belongs with.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
