@@ -42,6 +42,7 @@ on:
       - 'tools/ci/harness-baselines.tsv'
       - 'tools/ci/harness-verdict-exemptions.tsv'
       - 'tools/check/brace.sh'
+      - 'tools/check/minsdk-api.sh'   # the step this job runs last
       - 'tools/bootstrap.sh'
       - 'gradle/libs.versions.toml'
       - 'tools/ci/clone-cld2.sh'
@@ -159,6 +160,34 @@ jobs:
         run: bash tools/ci/harness-inputs.sh
       - name: build every harness, run none
         run: bash tools/ci/harness-compile.sh
+      # THE APP AGAINST minSdk's OWN android.jar, AFTER THE HARNESS BUILD RATHER THAN BEFORE IT (2026-12-29). The
+      # check found two NoClassDefFoundErrors nothing else in the project could see - AudioFocusRequest and
+      # NotificationChannel, both API 26, called from a minSdk 24 app - and it had no CI step at all: tools/check-all.sh
+      # is a local command, so on a runner it had never run once. It belongs in this job rather than in app-compile
+      # because of what it needs: it curls the platform package from dl.google.com into tools/.cache and compiles with
+      # kotlinc from there, and this job already has both (the inputs step bootstraps kotlinc, the cache restore before
+      # it brings the app's resolved classpath). app-compile installs an SDK, which is not the jar this check uses, and
+      # has no kotlinc: wired there it would have failed every run on "no kotlinc" and said nothing about minSdk.
+      #
+      # WHY IT MOVED HERE. It first ran BEFORE the harness build, and on its first runner run (2026-12-29, e1b53d4) it
+      # failed on fourteen symbols, not one of them an unguarded API-24+ call, and the harness build was skipped behind
+      # it: the whole job red over a check that was wrong, with every push from then on reporting the same red. A check
+      # that can skip the harness build can cost the branch its regression signal at exactly the moment something is
+      # being diagnosed, which is when that signal is worth most. So the build goes first and this follows it.
+      #
+      # WHAT BEING LATE COSTS: a call above minSdk is now named at the end of the job instead of in its first two
+      # minutes - the twenty minutes of harness build waited out before the answer rather than after it. Accepted.
+      #
+      # AND A RED HERE STILL FAILS THE JOB. There is no continue-on-error and no warning annotation on this step, so
+      # the failure comes after the build rather than instead of it; being last must not turn a red into a green. The
+      # `if: always()` is the other half of that: when the harness build is red this check still runs and still says
+      # what it found, so a tree with two problems reports both in one run instead of one at a time. A skip is a
+      # fault, not a condition - minsdk-api exits non-zero when it cannot run, and only --allow-skip (which this step
+      # does not pass) turns that into a recorded skip.
+      - name: the app against minSdk's own android.jar
+        if: always()
+        timeout-minutes: 15
+        run: bash tools/check/minsdk-api.sh
 
   # A HARNESS NOTHING RUNS IS INDISTINGUISHABLE FROM ONE THAT PASSES (2026-12-24). The job above proves every
   # harness still BUILDS; it says nothing about whether any of them is right. Three were in that state until
