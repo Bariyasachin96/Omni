@@ -36,10 +36,7 @@ fun modeIntOf(mode: String): Int =
 // "None" is never a row, and a stored "none" resolves to "auto" the caller writes back. "Google TTS" is NOT mapped (owner, 2026-08-27): the mode is hidden, not converted. CODE_NOTES, MODES SCREEN SLICE.
 private fun shownMode(stored: String): String =
     if (stored == "none") "auto" else stored
-// THE MODE'S SETTINGS ARE REACHED FROM THE FAB, NOT FROM A BUTTON IN THE ROW (owner, 2026-09-09): it sat on the
-// SELECTED radio's own row, so its position moved every time the mode changed - the hardest kind of control to
-// find again. Material's FAB is the primary action anchored bottom right, and `onModeChanged` is what keeps it
-// honest: the radio writes the mode straight to the store, so this screen cannot learn it from a refresh key.
+// THE MODE'S SETTINGS ARE REACHED FROM THE FAB, NOT FROM A BUTTON IN THE ROW (owner, 2026-09-09): on the selected row its position moved every time the mode changed. CODE_NOTES, MODES SCREEN SLICE.
 @Composable
 fun ModesScreen(
     refreshKey: Int,
