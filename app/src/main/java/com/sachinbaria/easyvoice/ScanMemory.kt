@@ -18,7 +18,7 @@ import kotlinx.serialization.json.Json
 //
 // Pure on purpose: tools/verify/scanmemory/run.sh round-trips it on the JVM. CODE_NOTES, SCANMEMORY SLICE UP.
 object ScanMemory {
-    // The version is at the root of the wire (Wire), and one build reads only its own. CODE_NOTES, SCANMEMORY SLICE UT.
+    // One build writes one version and reads only its own, as the old decoder did. CODE_NOTES, SCANMEMORY SLICE UT.
     private const val VERSION = 1
     // The saved scan is kotlinx-serialization's now, and the format break is the accepted cost (2026-12-25). CODE_NOTES, SCANMEMORY SLICE UQ.
     @Serializable data class SavedVoice(val name: String, @Serializable(with = LocaleSerializer::class) val locale: Locale,
