@@ -3375,9 +3375,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 prefetchedResult = loadLanguage(lang, "", "", true, stale) ?: return
                 prefetchedReady = engineIndex >= 0 || inAppChosen()
                 prefetchedLang = lang
-                // The number is the language's availability in Easy Voice's own
-                // list, not the engine's answer: a load the engine refused still
-                // reads 0 (owner's log, 2026-11-25), so the refusal is named here.
+    // The number is the language's availability in Easy Voice's own list, not the engine's answer: a load the engine refused still reads 0, which is why the refusal is named here. CODE_NOTES, SERVICE SLICE AAV.
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
                     val w = enginePool.getOrNull(engineIndex)
                     "prefetch " + lang + " on " + w?.rawPkg + " = " + prefetchedResult +

@@ -11897,3 +11897,10 @@ behaviour - the shape of the comparison, chosen so the self-test has something t
 
 - WRITTEN AS "live", not as the commit's "!= ... false" line: that line is the one tools/check/selftest.sh breaks to wake #30,
   and a twin of it here took the hit instead (2026-11-19).
+
+SERVICE SLICE AAV (2026-12-29): EasyVoiceTtsService.kt, the record over the number a refusal is reported with. 1 comment
+block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - the value the caller sees when a load is refused.
+
+- The number is the language's availability IN EASY VOICE'S OWN LIST, not the engine's answer: a load the engine refused still
+  reads 0 (owner's log, 2026-11-25), which is why the refusal is named here rather than left to the number.
