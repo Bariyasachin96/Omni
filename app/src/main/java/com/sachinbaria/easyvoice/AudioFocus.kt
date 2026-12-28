@@ -82,8 +82,6 @@ class AudioFocus(
         private var speaking = false
         // Said FROM HERE, not from the client's onStart: our own engine never starts the utterance callback, so onDone is the signal. CODE_NOTES, "the focus this app takes".
         fun spoken(text: String) { last = text; cut = null; speaking = true }
-        // The client's own progress: the sentence has begun (when an engine says
-        // so), or is over.
         fun started() { speaking = true }
         fun finished() { speaking = false; cut = null }
         override fun onDuck() { }
