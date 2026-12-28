@@ -12337,3 +12337,13 @@ One behaviour - the level, and why it cannot be Piper's own.
   fifth as loud as Piper's own scaling).
 - So a streamed voice is scaled by the loudest raw sample it has made SO FAR, starting from its split check's: that is a sentence's
   own peak for its loudest sentence, and nothing clips - a louder chunk raises it before it is scaled.
+
+PIPERENGINE SLICE ACV (2026-12-29): PiperEngine.kt, the record over the language list being read again. 1 comment block, 8
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - why the data directory is read instead of eSpeak's own cached list.
+
+- eSpeak NG reads the language files when it first needs its voice list and then keeps that list FOR THE LIFE OF THE PROCESS. This
+  reads the data directory again, which is what makes a language installed on the phone AFTER eSpeak NG started speakable without a
+  restart (2026-12-22): espeak_SetVoiceByName only looks for <data>/voices/<name> and <data>/lang/<name> as files, and nearly every
+  language lives in a group subdirectory of lang/, so the cached list is the only route to it.
+- 0 on success, -3 when eSpeak NG is not started.

@@ -40,14 +40,7 @@ object PiperNative {
     init { System.loadLibrary("easyvoicepiper") }
     @JvmStatic external fun espeakInit(dir: ByteArray): Int
     @JvmStatic external fun espeakVoice(name: ByteArray): Int
-    // eSpeak NG reads the language files when it first needs its voice list and
-    // then keeps that list for the life of the process. This reads the data
-    // directory again, which is what makes a language installed on the phone
-    // AFTER eSpeak NG started speakable without a restart (2026-12-22):
-    // espeak_SetVoiceByName only looks for <data>/voices/<name> and
-    // <data>/lang/<name> as files, and nearly every language lives in a group
-    // subdirectory of lang/, so the cached list is the only route to it.
-    // 0 on success, -3 when eSpeak NG is not started.
+    // eSpeak NG reads the language files when it first needs its voice list and keeps that list for the life of the process; this reads the data directory again, which is what makes a language installed AFTER eSpeak NG started speakable without a restart. 0 on success, -3 when eSpeak NG is not started. CODE_NOTES, PIPERENGINE SLICE ACV.
     @JvmStatic external fun espeakReload(): Int
     @JvmStatic external fun espeakPhonemes(text: ByteArray): ByteArray?
     // One dictionary compiled from its sources in `dir` (ends with the separator)
