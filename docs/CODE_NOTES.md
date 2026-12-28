@@ -12148,3 +12148,17 @@ One behaviour - what counts as a verdict on the voice, and where the question is
   kernel for, or a file that is not a model. Anything else - memory, a thread - is no verdict on the voice and answers false.
 - A download asks it BEFORE the voice is installed (PiperVoices.download), and a voice already on the phone is asked once
   (prepare), so a voice that can never speak is never listed as one that can.
+
+PIPERENGINE SLICE ACF (2026-12-29): PiperEngine.kt, the record over how eSpeak NG's data is split between the APK and the
+downloads. 1 comment block, 13 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every
+removed line was a comment. One behaviour - which part ships and which part is fetched.
+
+- eSPEAK NG'S DATA, IN TWO PARTS (owner, 2026-12-22: "nahin nahin nahin, data hamen app mein nahin rakhna hai"). The tables EVERY
+  language shares ship in the APK (assets/piper/espeak-ng-core.zip.xz, written by tools/ci/espeak-data.py): phondata, phontab,
+  phonindex, intonations, plus the voice variants. phondata-manifest is NOT there: only eSpeak's own phoneme compile reads it, and
+  a phone compiles dictionaries. They are eSpeak NG's own build products, not files in its repository, and eSpeak cannot start
+  without them - the one part that genuinely cannot leave the APK.
+- What a LANGUAGE needs - its language file and its dictionary's sources - is downloaded when a voice of that language is
+  downloaded (ensureLanguage), from eSpeak NG's own repository at the commit the APK was built against, each file checked by the
+  SHA-256 the build wrote into assets/piper/espeak-languages.txt.xz, and the dictionary compiled on the phone by eSpeak's own
+  compiler and checked against that manifest's SHA-256 and size.
