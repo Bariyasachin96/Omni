@@ -158,11 +158,7 @@ object HebrewFrontend {
 
     fun sentences(text: String, session: OrtSession, env: OrtEnvironment): List<List<String>> {
         val spelled = HebrewNumbers.spell(text)
-        // PIPER'S OWN TEST for "already pointed" (its _NIQQUD_PATTERN), with one
-        // addition: a spelled number or letter is a NEW word with no points, so a
-        // pointed sentence that gained one is pointed again whole rather than left
-        // with a vowelless word in it. Nakdimon strips what is there first, so
-        // re-pointing costs the original points nothing.
+        // Piper's own already-pointed test, plus a word that gained a spelled number. CODE_NOTES, HEBREWFRONTEND SLICE PT.
         val pointed = if (spelled == text && hasNiqqud(text)) spelled else diacritize(spelled, session, env)
         val ipa = HebrewRules.toIpa(pointed)
         if (ipa.isEmpty()) return emptyList()

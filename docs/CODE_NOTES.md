@@ -10420,3 +10420,11 @@ at a script change, and what leaves the Hebrew side.
   Spaces, commas, digits and a lone dash belong to the side they sit in, so "שלום, iPhone!" keeps its comma with the Hebrew
   and its exclamation with the Latin, and a text that is only digits stays on the Hebrew side, where HebrewNumbers spells it
   as the Hebrew word this voice was trained to say.
+
+HEBREWFRONTEND SLICE PT (2026-12-28): HebrewFrontend.kt, the record over the already-pointed test. 1 comment block, 5 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - when a text is
+pointed again.
+
+- PIPER'S OWN TEST for "already pointed" (its _NIQQUD_PATTERN), with one addition: a spelled number or letter is a NEW word
+  with no points, so a pointed sentence that gained one is pointed again whole rather than left with a vowelless word in it.
+- Nakdimon strips what is there first, so re-pointing costs the original points nothing.
