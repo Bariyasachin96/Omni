@@ -987,12 +987,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
         } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onEngineProcessGone: " + ex.toString()) }
     }
-    // THE ENGINE'S VOICE LIST, READ ONCE PER LOAD. The three readers below (this one, a
-    // refused setLanguage, a refused setVoice) ask the same client the same question
-    // inside one load, so the first read answers for all of them. What can change an
-    // engine's list between those points is a voice-data install (its own broadcast,
-    // which starts a new load) or the client being replaced (cleared by
-    // forgetClientState); neither can happen between two reads of one load.
+    // THE ENGINE'S VOICE LIST IS READ ONCE PER LOAD: the three readers ask the same client the same question, and
+    // nothing that changes the list can happen between two reads. CODE_NOTES, SERVICE SLICE FL.
     private fun voicesOf(wrapper: EngineWrapper): Set<android.speech.tts.Voice>? {
         if (wrapper.loadVoicesRead) return wrapper.loadVoices
         val read = try { wrapper.tts?.voices } catch (_: Exception) { null }

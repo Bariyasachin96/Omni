@@ -2121,6 +2121,15 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE FL (2026-12-28): EasyVoiceTtsService.kt, the record over voicesOf. 1 comment block, 6 comment lines out,
+2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - one voice-list read
+answers every reader in a load.
+
+- THE ENGINE'S VOICE LIST, READ ONCE PER LOAD. The three readers below (this one, a refused setLanguage, a refused
+  setVoice) ask the same client the same question inside one load, so the first read answers for all of them. What can
+  change an engine's list between those points is a voice-data install (its own broadcast, which starts a new load) or the
+  client being replaced (cleared by forgetClientState); neither can happen between two reads of one load.
+
 SERVICE SLICE FK (2026-12-28): EasyVoiceTtsService.kt, the record over piperChoice. 1 comment block, 7 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the in-app voice
 the last load chose is held instead of an engine index.
