@@ -2131,6 +2131,17 @@ failed load records, and who reads it.
 - It says the load failed, not that it will keep failing: an engine that is away leaves voiceLoadLasting false, so a load
   that failed only because the engine was not there yet is retried rather than moved.
 
+SERVICE SLICE FV (2026-12-28): EasyVoiceTtsService.kt, the record over voiceLoadLasting. 1 comment block, 5 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which
+failures will not end by waiting.
+
+- AND THAT FAILURE WILL NOT END BY WAITING: the engine answered and has no data for the language, or lists voices and
+  none installed for it (setLanguageFailed). An engine that is away - not ready, restoring, dead, or up and still
+  loading its voices - leaves it false, so waiting is still worth something for those.
+- Read with voiceLoadFailed, by failureIsLasting (SERVICE SLICE AU): FAIL_LOAD takes this flag, FAIL_SPEAK takes
+  engineUpAndAnswering. An in-app voice that could not speak is not evidence about the language's engine, and AU says
+  why.
+
 SERVICE SLICE FR (2026-12-28): EasyVoiceTtsService.kt, the record over the entry line. 1 comment block, 8 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what arrives is
 logged before anything can return, so a request that leaves no line can be placed.

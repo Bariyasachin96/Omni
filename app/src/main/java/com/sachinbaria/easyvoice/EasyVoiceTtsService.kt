@@ -850,11 +850,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
 
     // voiceLoadFailed: the load could not put the language on its engine. CODE_NOTES, SERVICE SLICE FU.
     @Volatile private var voiceLoadFailed = false
-    // ... and that failure will not end by waiting: the engine answered and has
-    // no data for the language, or lists voices and none installed for it
-    // (setLanguageFailed). An engine that is away -- not ready, restoring,
-    // dead, or up and still loading its voices -- leaves it false. Read with
-    // voiceLoadFailed, by failureIsLasting.
+    // voiceLoadLasting: the failure will not end by waiting. CODE_NOTES, SERVICE SLICE FV.
     @Volatile private var voiceLoadLasting = false
     // THE IN-APP VOICE THE LAST LOAD CHOSE (owner, 2026-11-25), or null for an engine's client: loadVoice sets this
     // instead of engineIndex, and speakChunk speaks it through PiperEngine. CODE_NOTES, SERVICE SLICE FK.
