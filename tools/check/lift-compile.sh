@@ -16,6 +16,8 @@
 #   tools/check/lift-compile.sh --since REF     the files changed against a base ref, for a pre-push run
 #   tools/check/lift-compile.sh --dry-run       which harnesses it would compile, and nothing else
 #   tools/check/lift-compile.sh --harness piper compile that harness whether or not its list changed
+#   tools/check/lift-compile.sh --allow-skip    record a no-base checkout as a SKIP and say so; without this a
+#                                               checkout it cannot compare FAILS, which is what CI needs
 #
 # WHAT IT COSTS: a named-list harness compiles in about five seconds, so the whole set is a minute or so when nothing
 # changed (it compiles nothing), and a handful of harnesses on an ordinary app change. speechtext is the exception --
@@ -31,18 +33,44 @@ cd "$ROOT" || exit 2
 
 SINCE=""
 DRY=0
+ALLOW_SKIP=0
 ONLY=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --since) SINCE="${2:-}"; shift 2 ;;
     --dry-run) DRY=1; shift ;;
     --harness) ONLY+=("${2:-}"); shift 2 ;;
+    --allow-skip) ALLOW_SKIP=1; shift ;;
     *) echo "lift-compile: unknown argument '$1'" >&2; exit 2 ;;
   esac
 done
 
 APP_REL=app/src/main/java/com/sachinbaria/easyvoice
 APP="$ROOT/$APP_REL"
+
+# NO BASE IS NOT "NOTHING CHANGED" (2026-12-29). With no git history, or a --since that does not resolve, every
+# `git diff` below fails quietly (2>/dev/null), the change list comes back empty, and this script reported "no app
+# file changed, so no harness's list can be short -- nothing to compile" and exited 0. That is the same shape as a
+# skip that exits 0: a green for a run that compared nothing. In CI the checkout has history, so a no-base case
+# there is a fault in the job rather than a condition to pass on. --allow-skip is the local escape hatch, and it
+# says in the log that it tolerated it. Do not soften this back into a warning: the whole point is that the green
+# has to mean the comparison happened.
+no_base=""
+if [ -n "$SINCE" ]; then
+  git rev-parse --verify --quiet "$SINCE^{commit}" >/dev/null || no_base="--since $SINCE is not a commit in this checkout"
+else
+  git rev-parse --verify --quiet HEAD >/dev/null || no_base="this checkout has no commit to compare against (no git history)"
+fi
+if [ -n "$no_base" ]; then
+  if [ "$ALLOW_SKIP" = 1 ]; then
+    echo "lift-compile: NO BASE TO COMPARE, NOT A PASS (tolerated by --allow-skip) -- $no_base"
+    exit 0
+  fi
+  echo "lift-compile: FAILED -- no base to compare: $no_base"
+  echo "  Nothing was compared, so nothing is known about any harness's list. In CI the checkout has history;"
+  echo "  a no-base case there is a fault in the job. Locally, --allow-skip records it as a skip and says so."
+  exit 1
+fi
 
 # THE CHANGED APP FILES, as basenames. Untracked files count: a new app file that a listed file starts calling is
 # exactly the case this exists for, and `git diff` alone does not see it.
