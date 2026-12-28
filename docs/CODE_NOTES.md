@@ -3539,6 +3539,16 @@ when the read fails.
 - AND WHILE IT RUNS ON DEFAULTS IT WRITES NOTHING (`readFailed`): persisting those defaults would put them over the user's
   real settings the moment the file can be read again.
 
+LANGSTORE SLICE NT (2026-12-28): LangStore.kt, the record over preload. 1 comment block, 5 comment lines out, 1 in, no code
+line touched: stripped of comments the file is identical to the tip. One behaviour - reading ahead, and what comes back with
+it.
+
+- READ AHEAD, OFF THE MAIN THREAD (2026-10-08): the guide's own advice for a synchronous read - start it early and
+  asynchronously, so the blocking read later is answered from memory. SettingsPreload (an androidx.startup Initializer) calls
+  this as the process starts, before the service's onCreate or the first screen.
+- THE SAVED SCAN COMES BACK WITH IT (owner, 2026-11-19): the last scan's result is read here off the main thread
+  (EngineFinder.readMemory) and applied on it (EngineFinder.applyMemory), before anything reads an engine.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

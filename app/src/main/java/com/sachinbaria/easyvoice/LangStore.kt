@@ -97,11 +97,7 @@ object LangStore {
             }
             .first()
     }
-    // READ AHEAD, OFF THE MAIN THREAD (2026-10-08): the guide's own advice for a synchronous read - start it early
-    // and asynchronously, so the blocking read later is answered from memory. SettingsPreload (an androidx.startup
-    // Initializer) calls this as the process starts, before the service's onCreate or the first screen.
-    // THE SAVED SCAN COMES BACK WITH IT (owner, 2026-11-19): the last scan's result is read here off the main thread
-    // (EngineFinder.readMemory) and applied on it (EngineFinder.applyMemory), before anything reads an engine.
+    // Read ahead off the main thread, and the saved scan comes back with it. CODE_NOTES, LANGSTORE SLICE NT.
     private val preloads = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @JvmStatic
     fun preload(ctx: Context) {
