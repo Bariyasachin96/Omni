@@ -11780,3 +11780,10 @@ One behaviour - the channel every user sees, and what it says in the system's no
 - A CHANNEL WITH A NAME AND NOTHING ELSE (2026-12-27, audit item 9): the downloads channel next door has carried a description
   since it was written; this one, the one every user sees, said only "Easy Voice" in the system's own notification settings and
   left the person guessing what it was for.
+
+SERVICE SLICE ZT (2026-12-29): EasyVoiceTtsService.kt, the record over the order onCreate's steps run in. 1 comment block, 3
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - the notification start, and what it has to wait for.
+
+- AFTER loadAllSettings: showNotificationFlag is a static that loadAllSettings fills, and in a fresh process it was still false
+  here. The catch keeps the message, never `message!!`: many exceptions carry a null message, and this is the reporting path.

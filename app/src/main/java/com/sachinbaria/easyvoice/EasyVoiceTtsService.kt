@@ -478,9 +478,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // here any more: the reader takes it for its own speech, and taking it at service start stopped the music.
         try { initIsoMaps() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "initIsoMaps failed: " + ex.toString()) }
         try { loadAllSettings(settings) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "loadAllSettings failed: " + ex.toString()) }
-        // AFTER loadAllSettings: showNotificationFlag is a static that loadAllSettings fills, and in a fresh process it was
-        // still false here. The catch keeps the message, never `message!!`: many exceptions carry a null message, and this is
-        // the reporting path.
+        // AFTER loadAllSettings, because showNotificationFlag is the static it fills and was still false here in a fresh process; the catch keeps the message, never message!!. CODE_NOTES, SERVICE SLICE ZT.
         try { if (showNotificationFlag) startForegroundIfPossible() } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: ex.toString()) }
         // Asked again in every process: Android drops the request with the process that made it.
         try { PhoneSpeakerRoute.sync(applicationContext) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker route failed: " + ex.toString()) }
