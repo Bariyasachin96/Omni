@@ -23,6 +23,32 @@
 # that is NOT on that list fails the run, which is exactly the moment to add a
 # guard. A stale entry only warns, because deleting code should not fail a run.
 set -u
+
+# A SKIP IS NOT A PASS (2026-12-29). Five conditions in this script used to print SKIPPED and exit 0: no egress, no
+# platform package for this API level, the download failed, no android.jar, no kotlinc. Every one of them means the
+# check did not run, and exit 0 made that indistinguishable from "the tree is well formed" -- in a workflow it would
+# wear a green badge for a run that measured nothing. A precondition it cannot meet now FAILS by default, because
+# the job this is wired into (app-compile) installs the SDK and the JDK, so a skip there is a fault in the job
+# rather than in the environment. `--allow-skip` is the local escape hatch and it says in the log that it tolerated
+# the skip, so a local run can still record an unbootstrapped box without reporting it as a pass.
+ALLOW_SKIP=0
+for arg in "$@"; do
+  case "$arg" in
+    --allow-skip) ALLOW_SKIP=1 ;;
+    *) echo "minsdk-api: unknown argument '$arg'" >&2; exit 2 ;;
+  esac
+done
+skip() {
+  if [ "$ALLOW_SKIP" = 1 ]; then
+    echo "minsdk-api  SKIPPED, NOT A PASS (tolerated by --allow-skip) -- $1"
+    exit 0
+  fi
+  echo "minsdk-api  FAILED -- it could not run: $1"
+  echo "  A skip is not a pass: this check measured nothing about the tree. In app-compile the SDK and the JDK"
+  echo "  are installed, so this is a fault in the job. Locally, --allow-skip records it as a skip and says so."
+  exit 1
+}
+
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 CACHE="$ROOT/tools/.cache"
 SRC="$ROOT/app/src/main/java/com/sachinbaria/easyvoice"
@@ -39,7 +65,7 @@ if [ ! -f "$JAR" ]; then
   mkdir -p "$WORK"
   curl -sSf -m 180 -o "$WORK/repo.xml" \
     https://dl.google.com/android/repository/repository2-3.xml 2>/dev/null || {
-      echo "minsdk-api  SKIPPED -- dl.google.com unreachable (egress policy, not an error)"; exit 0; }
+      skip "dl.google.com is unreachable, so the API $MIN platform cannot be fetched"; }
   ZIP=$(python3 - "$WORK/repo.xml" "$MIN" <<'PY'
 import re,sys
 s=open(sys.argv[1],encoding='utf-8',errors='replace').read()
@@ -47,18 +73,18 @@ m=re.search(r'<remotePackage path="platforms;android-%s".*?</remotePackage>'%sys
 print(re.search(r'<url>([^<]+)</url>',m.group(0)).group(1) if m else '')
 PY
 )
-  [ -n "$ZIP" ] || { echo "minsdk-api  SKIPPED -- no platform package for android-$MIN"; exit 0; }
+  [ -n "$ZIP" ] || skip "Google's repository index has no platform package for android-$MIN"
   curl -sSf -m 600 -o "$WORK/p.zip" "https://dl.google.com/android/repository/$ZIP" || {
-      echo "minsdk-api  SKIPPED -- could not fetch $ZIP"; exit 0; }
+      skip "the platform package $ZIP could not be downloaded"; }
   # Into a scratch dir, never straight into $CACHE: the extracted file is called
   # android.jar and must not be mistaken for anything else there.
   rm -rf "$WORK/x" && mkdir -p "$WORK/x"
   unzip -q -o -j "$WORK/p.zip" "*/android.jar" -d "$WORK/x" && mv "$WORK/x/android.jar" "$JAR"
 fi
-[ -f "$JAR" ] || { echo "minsdk-api  SKIPPED -- no android-$MIN.jar"; exit 0; }
+[ -f "$JAR" ] || skip "the platform package for android-$MIN carries no android.jar"
 
 KOTLINC="$CACHE/kotlinc/bin/kotlinc"
-[ -x "$KOTLINC" ] || { echo "minsdk-api  SKIPPED -- run tools/bootstrap.sh"; exit 0; }
+[ -x "$KOTLINC" ] || skip "no kotlinc at $KOTLINC -- run tools/bootstrap.sh"
 CP="$JAR"
 # A STALE CLASSPATH LOOKS LIKE 400 UNGUARDED CALLS (2026-11-06). The file lists
 # Gradle's transformed jars (caches/<v>/transforms/<hash>/...); an AGP update
