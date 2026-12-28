@@ -82,18 +82,7 @@ fun localeOf(language: String, country: String = "", variant: String = ""): Loca
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.BAKLAVA) Locale.of(language, country, variant)
     else @Suppress("DEPRECATION") Locale(language, country, variant)
 
-// A LANGUAGE CODE AS THE SETTINGS AND THE ENGINES KEY IT: three letters. A
-// two-letter code becomes its ISO 639-2 code through Locale, anything else is
-// kept as it is, and the Chinese macrolanguage codes fold to "zho".
-//
-// Called several times per chunk with the same few codes. A code's answer never
-// changes within a process (Locale's ISO tables are fixed), so it is remembered:
-// a two-letter code built a Locale and looked it up every time (owner,
-// 2026-10-01). Same answers -- tools/verify/toiso3. Bounded, because a client
-// could send endless odd codes: androidx.collection's LruCache (owner,
-// 2026-11-19: "manual code likhane ki jarurat nahin hai"), which computes a
-// missing answer itself (create) and keeps the 512 codes used most recently,
-// where the hand-written cap kept the first 512 it ever saw for good.
+// A code's three-letter answer is cached, bounded, and computed by the cache itself. CODE_NOTES, ISOCODES SLICE PI.
 private val iso3OfCodeCache = androidx.collection.lruCache<String, String>(512, create = ::iso3OfCodeUncached)
 fun iso3OfCode(lang: String): String = iso3OfCodeCache[lang] ?: iso3OfCodeUncached(lang)
 fun iso3OfCodeUncached(lang: String): String {

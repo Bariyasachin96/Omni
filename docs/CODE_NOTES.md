@@ -3936,6 +3936,19 @@ phone has it.
   method it has. Both build the same object: BaseLocale.getInstance with the same old-ISO-code conversion and the same
   compatibility extensions (checked: tools/verify/toiso3 runs both over every code the app meets).
 
+ISOCODES SLICE PI (2026-12-28): IsoCodes.kt, the record over the iso3 code cache. 1 comment block, 12 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to the tip. One behaviour - a code's answer is remembered,
+bounded, and computed by the cache itself.
+
+- A LANGUAGE CODE AS THE SETTINGS AND THE ENGINES KEY IT: three letters. A two-letter code becomes its ISO 639-2 code through
+  Locale, anything else is kept as it is, and the Chinese macrolanguage codes fold to "zho".
+- Called several times per chunk with the same few codes. A code's answer never changes within a process (Locale's ISO tables
+  are fixed), so it is remembered: a two-letter code built a Locale and looked it up every time (owner, 2026-10-01). Same
+  answers - tools/verify/toiso3.
+- Bounded, because a client could send endless odd codes: androidx.collection's LruCache (owner, 2026-11-19: "manual code
+  likhane ki jarurat nahin hai"), which computes a missing answer itself (create) and keeps the 512 codes used most recently,
+  where the hand-written cap kept the first 512 it ever saw for good.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
