@@ -5799,34 +5799,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (default != app.packageName) return
             recallWhenBound(app, "Easy Voice was updated")
         }
-        // THE SCREEN READER IS RECALLED ONLY ONCE EASY VOICE HOLDS ITS ENGINES
-        // (owner's log, 2026-11-25: "jaise hi application ko update kiya ... us
-        // TTS se koi language read nahin kari" -- Google TTS refused Hindi,
-        // setLanguage = -2, and never answered a speak, not even with onStop,
-        // until its process was killed; the same as "force stop karta hun to
-        // Google mar jata hai", 2026-09-23, and "ram ko clear karke ... fir
-        // chalna shuru ho jata hai", 2026-11-11).
-        //
-        // The order was the fault, and it is read in the sources, not assumed:
-        //   * during the install our process is dead, so TalkBack fails over to
-        //     the next engine -- Google -- and reads the installer's own screens
-        //     with it (see afterAppUpdated above);
-        //   * the recall (notifyChange of TTS_DEFAULT_SYNTH) reaches TalkBack's
-        //     FailoverTextToSpeech.updateDefaultEngine -> setTtsEngine, whose
-        //     first act is TextToSpeechUtils.attemptTtsShutdown(tts): its
-        //     Google client is shut down AT ONCE, while it may still be speaking;
-        //   * that client was the only binding Google's TTS service had (ours
-        //     died with our process), and AOSP's ActiveServices brings a service
-        //     that is neither started nor bound down -- Google's service was
-        //     destroyed mid-sentence, and re-created a moment later in the same
-        //     process by our own bind. Google came out of that refusing Hindi.
-        // Recalling AFTER this process holds its engines is what keeps Google's service alive through the
-        // recall (onCreate's initAllEngines builds the first wave before it returns; onStartCommand always runs
-        // after onCreate). CORRECTED 2026-12-27: this used to say "our own keep-alive binding to every engine",
-        // and that binding is gone. What holds them now is our own CLIENTS - a TextToSpeech per engine, built by
-        // the walk - so TalkBack leaving Google still takes away one binding of two: the service stays, and
-        // TalkBack's request is only stopped (stopForApp). So the recall still goes through the service's own
-        // start: onStartCommand does it.
+        // THE SCREEN READER IS RECALLED ONLY ONCE EASY VOICE HOLDS ITS ENGINES (owner's log, 2026-11-25): recalling
+        // earlier lets TalkBack's own failover shut Google's client down mid-sentence, which destroyed Google's service
+        // and left it refusing Hindi. What holds the engines now is our clients, not the deleted keep-alive binding.
+        // The AOSP path, the owner's logs and the 2026-12-27 correction: CODE_NOTES, SERVICE SLICE BQ.
         // WHAT A LOG STARTS WITH WHEN IT IS SWITCHED ON (owner's log, 2026-11-25).
         // That log was switched on after the problem began, so it named neither
         // the build nor what any engine had answered: the one line that said why
