@@ -10384,3 +10384,12 @@ in, the voice's phonemes out.
 - ONE CHUNK IN, THE VOICE'S PHONEMES OUT, in Piper's own order (phonemize_hebrew.py): the numbers are spoken first, then
   Nakdimon points the text, then HebrewRules makes the IPA, and that IPA is the phoneme stream - one list, because Piper's
   Hebrew frontend returns one sentence and the app's chunker has already cut the text.
+
+HEBREWFRONTEND SLICE PQ (2026-12-28): HebrewFrontend.kt, the record over the number spelling. 1 comment block, 6 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - numbers are spelled
+before the model sees them.
+
+- THE NUMBER SPELLING IS NOT PIPER'S (HebrewNumbers.kt), and it is here because Piper's frontend drops a digit: it reaches the
+  model as the token "5" and comes back as nothing.
+- A screen reader that reads "יש לי 3 תפוחים" as "יש לי תפוחים" has lost the number, so the number is spelled as the Hebrew
+  word a speaker says, and it then goes through Nakdimon like any other word, so the phonemes stay the voice's own.

@@ -111,12 +111,7 @@ object HebrewFrontend {
 
     // One chunk in, the voice's phonemes out, in Piper's own order. CODE_NOTES, HEBREWFRONTEND SLICE PP.
     //
-    // THE NUMBER SPELLING IS NOT PIPER'S (HebrewNumbers.kt), and it is here because
-    // Piper's frontend drops a digit: it reaches the model as the token "5" and
-    // comes back as nothing. A screen reader that reads "יש לי 3 תפוחים" as "יש לי
-    // תפוחים" has lost the number, so the number is spelled as the Hebrew word a
-    // speaker says, and it then goes through Nakdimon like any other word, so the
-    // phonemes stay the voice's own.
+    // Numbers are spelled before the model sees them, because Piper drops a digit. CODE_NOTES, HEBREWFRONTEND SLICE PQ.
     //
     // LATIN LETTERS ARE STILL DROPPED HERE, AS PIPER DROPS THEM. There used to be a HebrewLatin.kt beside this
     // file that spelled a Latin word a letter at a time by its name ("iPhone" -> איי-פי-איי-או-אן-איי), which is
