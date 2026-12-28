@@ -138,10 +138,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                                     onClick = { menuOpen = false; onDisable(index) },
                                     modifier = Modifier.semantics { contentDescription = disableName }
                                 )
-                                // THE ENGINE'S OWN VOICE DATA SCREEN (owner, 2026-10-07: "download voice data ... jo TTS select kiya hai ... available
-                                // hai vahan per"). Offered only when the engine set up for this language answers ACTION_INSTALL_TTS_DATA, which
-                                // <queries> declares. Asked here, inside the menu's content, so the package manager is asked only when the menu is
-                                // opened.
+                                // THE ENGINE'S OWN VOICE DATA SCREEN (owner, 2026-10-07): offered only when the engine answers ACTION_INSTALL_TTS_DATA, and asked only when the menu opens. CODE_NOTES, CONFIGURATION SCREEN SLICE.
                                 val installData = remember(enginePkg, showVoiceData) { if (showVoiceData) voiceDataIntent(context, enginePkg) else null }
                                 if (installData != null) {
                                     DropdownMenuItem(
