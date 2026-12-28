@@ -155,14 +155,7 @@ object PiperEngine {
     // (InAppPlayer.kt), on its own thread.
     private val player = InAppPlayer("EasyVoicePiperPlay")
 
-    // THE STAGES OF ONE REQUEST, MEASURED WHERE THEY HAPPEN (2026-12-27). The latency lane could say, from a desktop,
-    // that the decoder is most of what the producer does; it could not say what the producer costs on HIS phone, and
-    // the two levers it has (a faster execution provider, fewer chunk boundaries) cannot be chosen between without
-    // that. So every stage a request already passes is recorded: the voice's load, the phonemes, the chunker's pieces,
-    // the encoder, the first chunk, every later chunk's decode, how many latent frames of context those re-decoded,
-    // and the hand-off to the player. Every number is a nanoTime pair the engine already takes; nothing new is timed
-    // on the path, no flag chooses a different program, and a shipped build fills the record exactly as a measured one
-    // does. Read it after the utterance's end (TtsLatencyTest writes it into its report): it is the LAST request's.
+    // THE STAGES OF ONE REQUEST, MEASURED WHERE THEY HAPPEN: every stage a request already passes is recorded from nanoTime pairs the engine already takes - nothing new is timed on the path, no flag chooses a different program, and a shipped build fills the record exactly as a measured one does. Read after the utterance's end; it is the LAST request's. CODE_NOTES, PIPERENGINE SLICE ACW.
     class Stages {
         @Volatile var order = Long.MIN_VALUE
         @Volatile var loadNs = 0L

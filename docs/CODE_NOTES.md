@@ -12347,3 +12347,16 @@ One behaviour - why the data directory is read instead of eSpeak's own cached li
   restart (2026-12-22): espeak_SetVoiceByName only looks for <data>/voices/<name> and <data>/lang/<name> as files, and nearly every
   language lives in a group subdirectory of lang/, so the cached list is the only route to it.
 - 0 on success, -3 when eSpeak NG is not started.
+
+PIPERENGINE SLICE ACW (2026-12-29): PiperEngine.kt, the record over the per-stage trace of a request. 1 comment block, 8
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - what is recorded, and that recording it costs the path nothing.
+
+- THE STAGES OF ONE REQUEST, MEASURED WHERE THEY HAPPEN (2026-12-27). The latency lane could say, from a desktop, that the decoder
+  is most of what the producer does; it could not say what the producer costs on HIS phone, and the two levers it has (a faster
+  execution provider, fewer chunk boundaries) cannot be chosen between without that. So every stage a request already passes is
+  recorded: the voice's load, the phonemes, the chunker's pieces, the encoder, the first chunk, every later chunk's decode, how many
+  latent frames of context those re-decoded, and the hand-off to the player.
+- Every number is a nanoTime pair the engine ALREADY takes: nothing new is timed on the path, no flag chooses a different program,
+  and a shipped build fills the record exactly as a measured one does. Read it after the utterance's end (TtsLatencyTest writes it
+  into its report): it is the LAST request's.
