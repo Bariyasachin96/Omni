@@ -2115,6 +2115,22 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CX (2026-12-28): EasyVoiceTtsService.kt, the record over stopsSeen and stopsAtLastEnd. 1 comment block, 15
+comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a
+stop that arrives between two utterances, and the two counters that see it.
+
+- AN INTERRUPT THAT ARRIVES BETWEEN TWO UTTERANCES (owner, 2026-11-04): "jaldi-jaldi swipe karta hai to ... pahla wala text
+  bolna jari rakhta hai fir dusra wala text bolata hi nahin hai jab tak pahla wala text band nahin ho jata ... kabhi
+  kabhar." Read in AOSP (TextToSpeechService, the same in android-7.0.0_r1, android-10.0.0_r1 and main):
+  SynthesisSpeechItem.playImpl sets mSynthesisCallback under its lock and only THEN calls our onSynthesizeText; stopImpl,
+  on the reader's binder thread, calls synthesisCallback.stop() and then our onStop() as soon as that callback is set. So
+  the reader's next swipe can run our onStop() for an utterance whose onSynthesizeText has not reached its first line yet
+  - and that first line used to set isStopped/isFlushed back to false. The stop was lost: the utterance spoke to its end
+  with the synthesis thread parked on it, and the next utterance waited in AOSP's queue behind it - the report, exactly.
+- stopsSeen counts every onStop(); stopsAtLastEnd is its value when the last onSynthesizeText returned. Both under
+  syncLock. (Where each is read, and why this utterance's own count is captured rather than read from stopsAtLastEnd, is
+  in the entry on the count an utterance began with.)
+
 SERVICE SLICE CW (2026-12-28): EasyVoiceTtsService.kt, the record over mainHandler. 1 comment block, 15 comment lines
 out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - one main-looper
 handler for the whole service, and why it is asynchronous.

@@ -170,21 +170,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private val syncLock = Object()
     @Volatile private var isStopped = false
     @Volatile private var isFlushed = false
-    // ---- AN INTERRUPT THAT ARRIVES BETWEEN TWO UTTERANCES (owner, 2026-11-04) --
-    // "jaldi-jaldi swipe karta hai to ... pahla wala text bolna jari rakhta hai
-    // fir dusra wala text bolata hi nahin hai jab tak pahla wala text band nahin
-    // ho jata ... kabhi kabhar." Read in AOSP (TextToSpeechService, the same in
-    // android-7.0.0_r1, android-10.0.0_r1 and main): SynthesisSpeechItem.playImpl
-    // sets mSynthesisCallback under its lock and only THEN calls our
-    // onSynthesizeText; stopImpl, on the reader's binder thread, calls
-    // synthesisCallback.stop() and then our onStop() as soon as that callback is
-    // set. So the reader's next swipe can run our onStop() for an utterance
-    // whose onSynthesizeText has not reached its first line yet -- and that
-    // first line used to set isStopped/isFlushed back to false. The stop was
-    // lost: the utterance spoke to its end with the synthesis thread parked on
-    // it, and the next utterance waited in AOSP's queue behind it -- the report,
-    // exactly. stopsSeen counts every onStop(); stopsAtLastEnd is its value when
-    // the last onSynthesizeText returned. Both under syncLock.
+    // ---- AN INTERRUPT THAT ARRIVES BETWEEN TWO UTTERANCES (owner, 2026-11-04, the fast-swipe report): AOSP sets
+    // mSynthesisCallback before calling onSynthesizeText, so a stop can run for an utterance that has not started,
+    // and the first line used to lose it. stopsSeen counts every onStop, stopsAtLastEnd its value at the last end,
+    // both under syncLock: CODE_NOTES, SERVICE SLICE CX.
     private var stopsSeen = 0L
     private var stopsAtLastEnd = 0L
     // THE COUNT THIS UTTERANCE BEGAN WITH, AND WHY IT IS NOT stopsAtLastEnd (2026-12-26). That field is refreshed
