@@ -2121,6 +2121,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE ES (2026-12-28): EasyVoiceTtsService.kt, the record over the foreground-read line. 1 comment block, 7
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why
+the one number the owner asked for is logged at INFO.
+
+- AT INFO, NOT DEBUG (2026-12-23). This is the one number the owner asked for - how long the app-in-front read takes -
+  and debug never reaches logcat, so a phone's log could not show it: the harness wrote the logging switch into the app's
+  own store, correctly, and the line still never appeared because the file log is only written when that switch is on.
+  One line per utterance, the same precedent as the recall line and the playback trace. The switch still governs
+  everything else.
+
 SERVICE SLICE EQ (2026-12-28): EasyVoiceTtsService.kt, the record over the running service. 1 comment block, 6 comment
 lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what the
 running reference is for, and why it is weak.
