@@ -2661,6 +2661,16 @@ the package broadcast, and how the service's half reaches it.
   it missing entirely while it did not.
 - EngineFinder's receiver lives as long as the process, so it hands this half here, through the running instance.
 
+SERVICE SLICE IP (2026-12-28): EasyVoiceTtsService.kt, the record over an engine that lists no voices. 1 comment block, 5
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
+is done when an engine answers with an empty voice list, and what is not.
+
+- SAID PLAINLY, BECAUSE IT IS THE ONLY THING THAT WORKS (owner, 2026-12-24: "force stop karta hun to Google mar jata hai
+  ... chalna shuru ho jata hai"). An engine that answers with an empty voice list is stuck INSIDE ITS OWN PROCESS, and
+  nothing this app can call repairs that: the process has to go.
+- Telling him beats silence, and it is not an engine switch - the words for this language end here, with a reason on
+  screen.
+
 SERVICE SLICE IJ (2026-12-28): EasyVoiceTtsService.kt, the record over this utterance's identity. 1 comment block, 8
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 where the identity is taken, and where a stop from before it is answered.

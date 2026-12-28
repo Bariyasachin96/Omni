@@ -1077,11 +1077,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         " setLanguage(" + locale + ") refused and the client lists NO voices at all -- the engine was" +
                         " let go of and is NOT restored: rebuilding a client over the same connection is what" +
                         " defeated the release, so this instance is left to the system")
-                    // SAID PLAINLY, BECAUSE IT IS THE ONLY THING THAT WORKS (owner, 2026-12-24: "force stop karta
-                    // hun to Google mar jata hai ... chalna shuru ho jata hai"). An engine that answers with an
-                    // empty voice list is stuck INSIDE ITS OWN PROCESS, and nothing this app can call repairs that:
-                    // the process has to go. Telling him beats silence, and it is not an engine switch - the words
-                    // for this language end here, with a reason on screen.
+                    // An empty voice list is stuck inside its own process: say so, do not switch. CODE_NOTES, SERVICE SLICE IP.
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, "ACTION: " + wrapper.rawPkg + " is stuck (no voices for" +
                         " any language). Force-stop it in Android Settings > Apps > " + wrapper.rawPkg + " > Force stop." +
                         " That clears it; nothing inside Easy Voice can.")
