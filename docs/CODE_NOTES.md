@@ -2464,6 +2464,15 @@ why buildEngineList runs after the languages, the mode and the built-in engine.
 - No engine was put first, and engine_0 - whatever the scan stored first, used or not - was started in the first wave as
   "the phone language's engine" (usedEnginePkgs).
 
+SERVICE SLICE HN (2026-12-28): EasyVoiceTtsService.kt, the record over the two settings readers. 1 comment block, 5
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+why the Kotlin detector and the native fallback are fed from one place.
+
+- THE SAME VALUES GO TO BOTH (2026-12-25). The Kotlin detector reads EngineSettings; the native path, still linked and
+  the fallback, reads its own copy through setReadingSettings.
+- Feeding both from one place is what makes the next commit a change of READER rather than of behaviour, and what lets
+  the fallback answer with the settings the ported path was given.
+
 SERVICE SLICE HE (2026-12-28): EasyVoiceTtsService.kt, the record over enabledIso2. 1 comment block, 7 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the enabled
 set is one HashSet for the life of the process.

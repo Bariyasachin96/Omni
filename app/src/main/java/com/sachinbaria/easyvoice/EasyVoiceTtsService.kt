@@ -2927,11 +2927,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // The phone's own language against the non-Latin fallback, as AutoTTS's
         // d0.t sets its neutral type (2 when they match, else 1).
         val neutralType = if (localeIso3(key.deviceLocale) == iso3OfCode(nonLatin)) 2 else 1
-        // THE SAME VALUES GO TO BOTH (2026-12-25). The Kotlin detector reads
-        // EngineSettings; the native path, still linked and the fallback, reads its
-        // own copy through setReadingSettings. Feeding both from one place is what
-        // makes the next commit a change of READER rather than of behaviour, and
-        // what lets the fallback answer with the settings the ported path was given.
+        // Both readers fed from one place, so the port is a change of reader. CODE_NOTES, SERVICE SLICE HN.
         val readingCodes = arrayOf(latin, nonLatin, mode, normalizeLangCode(key.numberSpecific), normalizeLangCode(key.puncSpecific),
                 normalizeLangCode(key.emojiSpecific), key.neutralDefault)
         val readingValues = intArrayOf(key.numberMode, key.puncMode, key.emojiMode, if (key.punctuationInFlow) 1 else 0,
