@@ -23,6 +23,21 @@
 #
 #   tools/check/brace.sh            the repo's app/ and sender/ (what the gate runs)
 #   tools/check/brace.sh DIR        every .kt under DIR (how the negative is run)
+#
+# THE COUNT CHECKS ITSELF AGAINST GIT (2026-12-29). This gate walks app/ and sender/ and prints how many Kotlin files it
+# read. That number moved from 105 to 104 on 2026-12-28 and a lane stopped work until it was explained, which is the right
+# instinct: a gate whose input set shrank is green and measuring less, the same shape as a selftest that passes while
+# measuring nothing. The cause was DetectorChecks.kt, deleted with the selfcheck harness it belonged to - a real change,
+# correctly made, that this gate could not say a word about.
+#
+# So the walk is now compared with the index, in both directions: a .kt file git tracks that the walk did not read, and a
+# .kt file the walk read that git does not track, are both a failure that names the file. The green line prints both
+# numbers, so a reader comparing two runs sees which half moved.
+#
+# WHAT IT STILL CANNOT SEE, said here rather than assumed: a file deleted from the tree AND from git in the same commit.
+# Then both counts agree and this check is silent, because there is nothing left to disagree about - that is a deletion
+# somebody chose, and the way to read it is `git log --diff-filter=D -- app sender`. This check exists to catch the case
+# where the two disagree without anybody choosing it, not to make deletions impossible.
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
@@ -92,6 +107,33 @@ for root in roots:
         for f in fs:
             if f.endswith(".kt"):
                 files.append(os.path.join(d, f))
+# THE WALK AGAINST THE INDEX, BOTH DIRECTIONS (2026-12-29). Only for the gate's own run over app/ and sender/: the DIR mode
+# is how the negative is run and has no index to compare with. A tree that is not a git checkout says so loudly and does
+# not fail - an exported tarball has no index, and a check that cannot run must not pass silently either.
+if mode == "app":
+    import subprocess
+    walked = {os.path.relpath(p, scan) for p in files}
+    try:
+        out = subprocess.run(["git", "-C", scan, "ls-files", "--", "app", "sender"],
+                             capture_output=True, text=True)
+        tracked = {l for l in out.stdout.split("\n") if l.endswith(".kt")} if out.returncode == 0 else None
+    except OSError:
+        tracked = None
+    if tracked is None:
+        print("braces: NO GIT INDEX in %s, so the walk's count could not be checked against it; "
+              "the brace check below is still the tree's own" % scan)
+    else:
+        unread = sorted(tracked - walked)
+        untracked = sorted(walked - tracked)
+        if unread or untracked:
+            for p in unread:
+                print("FAIL  %s is tracked by git and the walk did not read it" % p)
+            for p in untracked:
+                print("FAIL  %s was walked and git does not track it" % p)
+            print("FAIL the walk read %d Kotlin files, git tracks %d: the two must be the same set"
+                  % (len(walked), len(tracked)))
+            sys.exit(1)
+        print("braces: the walk and the index agree on %d Kotlin files" % len(walked))
 bad = 0
 for p in sorted(files):
     ok, why = check(p)
