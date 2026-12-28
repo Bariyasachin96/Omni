@@ -10339,3 +10339,18 @@ unlockSynthesis split ("The two ways an utterance ends"). What was only in the c
   the tear-down it replaced - and on the same main thread the immediate path used.
 - A TRACK THAT WILL NOT START IS NOT A SILENCE (2026-12-25): the chunk's listener ends the utterance with an error, and
   the log line says why it was not heard.
+
+HEBREWFRONTEND SLICE PM (2026-12-28): HebrewFrontend.kt, the record over the file's opening banner. 1 comment block, 20
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what the
+Hebrew frontend is and what it must not lose.
+
+- THE HEBREW FRONTEND (2026-12-23): Nakdimon, then Piper's Hebrew rules. he_IL-saspeech-medium was trained on this pair and
+  on nothing else. Nakdimon restores the niqqud a Hebrew text is written without (a 21.3 MB ONNX model, MIT,
+  elazarg/nakdimon v2, downloaded on demand like a voice, never in the APK), and HebrewRules turns the pointed text into IPA.
+- THE INPUT ALPHABET IS THE MODEL'S OWN (nakdimon-onnx config.json, embedded in the file so nothing is parsed at run time):
+  Hebrew letters, a handful of punctuation marks, and two placeholder tokens - "5" for a digit, "O" for anything else it does
+  not know. So a digit is not dropped here, it is marked; what it sounds like is decided by HebrewNumbers BEFORE the model
+  sees it, and anything that lands on "O" (Arabic, Cyrillic, a stray symbol) is counted in droppedOther so the loss is visible
+  rather than silent.
+- THE OUTPUT IS THREE CLASSIFICATIONS per input character (niqqud, dagesh, sin), put back on the letter dagesh first, then
+  the sin dot, then the point, exactly as the Python does.
