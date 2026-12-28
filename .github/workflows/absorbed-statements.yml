@@ -56,6 +56,22 @@ jobs:
           # instinct/scriptroute c993b3cd, run 52232395316: exit 2, and the run's only annotation was "Process
           # completed with exit code 2", the message this step was given two days earlier to stop that happening.
           # `cmd && status=0 || status=$?` keeps -e satisfied and keeps the status.
+          # A PRE-IMAGE THAT IS NOT IN THE CLONE IS A SKIP, NOT A FAILURE (2026-12-28, run 52232395316). A branch that
+          # was rebased or re-pointed has a github.event.before that no longer exists anywhere, so this check cannot
+          # run. It exited 2, the job went red, and the only annotation was "Process completed with exit code 2" -
+          # which reads to anyone looking as "this push moved a statement into a branch". It had not: the same pair
+          # run locally, absorbed.py df1925b0 c993b3cd, exited 0. A check that reports the wrong reason is worse than
+          # no check, because it sends the person who made the change looking at their own code.
+          #
+          # THE SUBSTITUTE IS A SKIP THAT NAMES THE MISSING SHA, NOT A MERGE-BASE. A merge-base against the default
+          # branch would quietly widen the range to every commit this branch adds, so an older commit's defect would
+          # be reported against this push - the same wrong reason, one step further out. Nothing is compared here and
+          # the step says so; the next push whose pre-image is present is checked as usual, so a rewritten branch is
+          # covered from the push after it.
+          if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            echo "::notice::absorbed: skipped, the pre-image ${base} is not a commit in this clone (the branch was rewritten). Nothing was compared and this is not a pass; the next push whose pre-image is present is checked."
+            exit 0
+          fi
           out=$(python3 tools/check/absorbed.py "$base" "$HEAD_SHA" 2>&1) && status=0 || status=$?
           printf '%s\n' "$out"
           if [ "$status" -ne 0 ]; then
