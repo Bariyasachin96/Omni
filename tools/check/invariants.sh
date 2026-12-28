@@ -2050,6 +2050,31 @@ EOF
   && ok "#75 a dropped request is answered, never left silent" \
   || bad "#75 a request is left with no answer at all: $fail75"
 
+# --- 76. every per-stage mark is written, read and printed (2026-12-28) ------
+# This todo owns the measurement the logging used to carry, and invariants #57 records why it has to be asserted
+# rather than trusted: the first-sound timing had a writer, a reader and a discard, and it went away with the log line
+# that used it. PiperEngine.Stages is the measurement now - where an utterance's time went, in milliseconds, per
+# request - TtsLatencyTest puts it in the report JSON, and report.py prints it as its own table. The check fails if
+# any field of Stages stops being written on the speak path, stops being reported, or the report stops reading it.
+f76=""
+PE76=app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt
+TT76=app/src/androidTest/java/com/sachinbaria/easyvoice/TtsLatencyTest.kt
+RP76=tools/verify/ttslatency/report.py
+st76=$(awk '/^    class Stages \{/{f=1;next} f&&/^    \}$/{f=0} f' $PE76 | sed -n 's/^ *@Volatile var \([A-Za-z]*\).*/\1/p')
+for core in order loadNs phonemesNs pieces encoderNs firstChunkNs decodeNs deliverNs chunks ownFrames contextFrames frameMs; do
+  printf '%s\n' "$st76" | grep -qx "$core" || f76="$f76 the-$core-stage-is-gone;"
+done
+grep -q 'fun lastStages(): Stages = stages' $PE76 || f76="$f76 nothing-reads-the-stages;"
+for fld in $st76; do
+  grep -q "stage\.$fld\b" $PE76 || f76="$f76 $fld-is-never-written;"
+  grep -q "stage\.$fld\b" $TT76 || f76="$f76 $fld-never-reaches-the-report;"
+done
+grep -q 'PiperEngine.lastStages()' $TT76 || f76="$f76 the-latency-test-reads-no-stages;"
+grep -q 'row.get("stages")' $RP76 || f76="$f76 report.py-does-not-print-them;"
+[ -z "$f76" ] \
+  && ok "#76 every per-stage mark is written on the speak path, reported per row and printed (load, phonemes, pieces, encoder, first chunk, decode, deliver, chunks, own/context frames, frameMs)" \
+  || bad "#76 the per-stage marks are not end to end:$f76"
+
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"

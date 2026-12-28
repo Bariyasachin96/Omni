@@ -3281,3 +3281,23 @@ the flags and wrong about the client.
 **Gated by:** `tools/check/invariants.sh` #75 (a bare return on those conditions in `app/` or `sender/` Kotlin, naming
 the file and the line, with `no-client` as the declared exception for a place where nothing is waiting - the language
 prefetch is the only one), and `tools/check/selftest.sh` (both shapes must be caught).
+
+## 76. The per-stage marks are written, reported and printed
+
+**Rule.** `PiperEngine.Stages` is the record of where an utterance's time went: the voice's load, the phonemes, the
+pieces, the encoder, the first chunk, the chunks' total decode, the hand-off to the player, how many chunks and frames
+there were, how many of those frames were context re-decoded, and the voice's measured decoder speed. Every field of it
+must be written on the speak path, carried into `TtsLatencyTest`'s report JSON for that row, and printed by
+`report.py` as its own table.
+
+**Why.** A measurement with no consumer is the shape that lost the last one. The engine's first-sound timing had a
+writer, a reader and a discard; the log line that justified it went away, and the timing went with it (see #57). This
+one is the answer to "was that utterance slow in the load, the first chunk or the rest of the decoder", which is the
+question every latency decision in this workstream is made from, so it is not allowed to rot quietly. The device
+reports it in JSON rather than a log line because the harnesses do not capture logcat and the file log is behind the
+Advanced switch.
+
+**Gated by:** `tools/check/invariants.sh` #76 (the field set of `Stages`, each field written as `stage.<field>` in
+`PiperEngine.kt` and read as `stage.<field>` by `TtsLatencyTest.kt`, `lastStages()` still the reader, and `report.py`
+still reading the row's `stages`), and `tools/check/selftest.sh` (a stage dropped from the record, a stage the engine
+stops writing, and a stage the report stops carrying must each be caught).

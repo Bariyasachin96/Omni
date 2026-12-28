@@ -479,6 +479,15 @@ run "#75 a dropped request is left with no answer" "#75" \
     "perl -0pi -e 's/if \(isStopped \|\| isFlushed\) \{ answerDropped\(\"stopped before the in-app voice took the chunk\"\); return \}/if (isStopped || isFlushed) return/' $K/EasyVoiceTtsService.kt"
 run "#75 a failed commit is left with no answer" "#75" \
     "perl -0pi -e 's/if \(!ownCommitted\) \{ answerDropped\(\"stopped before the in-app voice committed the chunk\"\); return \}/if (!ownCommitted) return/' $K/EasyVoiceTtsService.kt"
+# #76's three ends: a stage the record no longer has, a stage the engine stops writing, and a stage the report stops
+# carrying. The measurement is only worth having if all three still line up, and it is asserted because the one
+# before it (the first-sound timing, invariants #57) quietly lost its consumer and went away with a log line.
+run "#76 a stage is dropped from the record" "#76" \
+    "perl -0pi -e 's/\n *\@Volatile var frameMs = 0\.0//' $K/PiperEngine.kt"
+run "#76 the engine stops writing a stage" "#76" \
+    "perl -0pi -e 's/\n *stage\.loadNs = System\.nanoTime\(\) - loadStart//' $K/PiperEngine.kt"
+run "#76 the report stops carrying a stage" "#76" \
+    "perl -0pi -e 's/\n *\.put\(\"firstChunkMs\", ms\(stage\.firstChunkNs\)\)//' app/src/androidTest/java/com/sachinbaria/easyvoice/TtsLatencyTest.kt"
 
 echo
 if [ "$fail" = 0 ]; then
