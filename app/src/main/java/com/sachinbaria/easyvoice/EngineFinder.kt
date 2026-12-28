@@ -744,11 +744,7 @@ object EngineFinder {
         // watchdog must say what it cut short, or it is a silent truncation
         // (J-23, 2026-12-23).
         var walkingPkg = ""
-        // The walk's pacing: the scan reads an engine only while nothing is being
-        // spoken (ScanYield) -- once memory holds a scan result. With nothing in
-        // memory, the scanning page and the voices set from memory are waiting for
-        // exactly this scan, so it does not wait for speech. Its watchdog counts
-        // walking time only.
+        // The walk waits for speech only once memory holds a scan result. CODE_NOTES, SERVICE SLICE MM.
         scanFlow.update { it.copy(progress = "") }
         val walk = ScanYield({ scanFlow.value.applied > 0 }, { ScanYield.budgetFor(engines.size) }, { android.os.SystemClock.uptimeMillis() },
             { ms -> myTimeout[0]?.let { globalTimeoutHandler.removeCallbacks(it); globalTimeoutHandler.postDelayed(it, ms) } },

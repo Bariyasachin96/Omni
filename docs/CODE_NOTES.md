@@ -3190,6 +3190,15 @@ scan does not ask the built-in engine again.
   package, and the package receiver - registered by the attach above, alive with the process - asks again on every one.
 - A scan used to cost three more package-manager queries for an answer memory already held.
 
+SERVICE SLICE MM (2026-12-28): EngineFinder.kt, the record over the walk's pacing. 1 comment block, 5 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - when the walk waits for
+speech.
+
+- THE WALK'S PACING: the scan reads an engine only while nothing is being spoken (ScanYield) - once memory holds a scan
+  result. With nothing in memory, the scanning page and the voices set from memory are waiting for exactly this scan, so it
+  does not wait for speech.
+- Its watchdog counts walking time only.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
