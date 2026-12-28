@@ -2121,6 +2121,17 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EL (2026-12-28): EasyVoiceTtsService.kt, the record over the one line per utterance. 1 comment block, 7
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+what the per-utterance line says, and why it costs no call.
+
+- ONE LINE PER UTTERANCE, AND IT ANSWERS THE QUESTION THREE OF US ARGUED ABOUT (owner via main, 2026-12-23): which voice
+  is speaking and at what rate. It reads only values already in hand - the requested variant, the voice this client is
+  KNOWN to hold, and the rate/pitch multipliers - so it adds no binder call: asking the client for its voice (voiceNow)
+  would marshal the whole voice list on the speaking path, which is the cost this app has spent the day removing. The
+  ENGINE'S OWN OUTPUT RATE IS NOT PRINTABLE from a chained client - the engine plays its own audio - so the line prints
+  the callback rate we would declare for our own sound, and says so.
+
 SERVICE SLICE EK (2026-12-28): EasyVoiceTtsService.kt, the record over the engine-settled ticks. 1 comment block, 6
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a
 Test waits on its own screen for its engine, and the synthesis thread never does.
