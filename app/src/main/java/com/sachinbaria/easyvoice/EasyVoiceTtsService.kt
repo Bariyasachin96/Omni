@@ -199,11 +199,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     @Volatile private var lastEnginePkg = ""
 
     private fun createNotificationChannel() {
-        // NO BADGE, AND NOT YET A DESCRIPTION (2026-12-27). A badge is the platform's "something new here" mark, and a
-        // service that is running is not news: it would put a dot on the launcher for as long as Easy Voice is in the
-        // foreground. The description is the half of this channel that needs a sentence nobody has written, and it is not
-        // written here because the strings are the owner's (2026-12-27: "kuchh bhi strings ko kuchh bhi chhedna nahi hai");
-        // it stays in the audit ledger rather than being dropped or done quietly.
+        // No badge, and no description written here: the strings are the owner's. CODE_NOTES, SERVICE SLICE A.
         val channel = NotificationChannelCompat.Builder(FOREGROUND_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
             .setName(getString(R.string.app_name))
             // A CHANNEL WITH A NAME AND NOTHING ELSE (2026-12-27, audit item 9). The downloads channel next door has carried a
