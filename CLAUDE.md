@@ -39,9 +39,25 @@ one a process start meets. The copy is made after a voice's FIRST utterance (not
 that is never used must not evict the copy of the voice that is), so the first utterance after an install pays what it
 always did and the next one, and the next process start, do not.
 
+**THE BUDGET'S FIRST VERSION COST 1.6 S, AND THE REASON IS WORTH KEEPING (run 52221535838).** Cold load 2054.6 ms
+against 444.1, and all three warm medians up 40-70 ms - a shape that says the cost is on a path every utterance takes.
+It was: that version wrote the copy AFTER a voice's first utterance and had no attempt guard, so every utterance
+re-posted a full encoder session open (~400 ms) plus a 57 MB write on the split thread, and the next utterance raced
+it. Two more things that run taught: the app's own log is OFF unless the Advanced switch is on, so "no `.ort` line in
+the log" proved nothing about whether the copy was written - which is why the report now carries
+`voice.encoderOrtBytes` (0 = none) instead of a line nobody could see.
+
+**What the third version does.** The copy is written at SPLIT time - the quiet moment, a download rather than an
+utterance - and BEFORE `split.json` says the split is done, so whatever waits for that marker (the latency harness
+does) waits for the copy too and the first utterance cannot race it. A voice that was split before this existed gets
+its copy once per process, three seconds after it has spoken, re-posted two seconds at a time while anything is
+waiting to speak, never retried after a failure. The one-copy budget is unchanged, so the disk bound is still 57.1 MB
+for one voice or ten.
+
 **Why it is still not landed.** It changes which file a voice speaks from, on the path where a mistake is a silent
-screen reader, and the run above proved the unbudgeted version; the budgeted one needs its own run (same dispatch,
-same pass condition: every row speaks, and the cold row's `load` falls for the voice that holds the copy). The gates that did run on the branch, each unpiped with its
+screen reader. The run above proved the unbudgeted version; the budgeted one has now been measured once and regressed,
+and its third version needs its own run (same dispatch, same pass condition: every row speaks, `voice.encoderOrtBytes`
+is not 0, and the cold row's `load` falls). The gates that did run on the branch, each unpiped with its
 exit code read: `tools/verify/pipersplitload` exit 0 (HARNESS VERDICT: PASS, 9 checks - it lifts the two-thread load
 verbatim, so the block the copy is chosen in is compiled and its failure cases still hold), `tools/verify/streamsched`
 200 exit 0 (ALL PASS), `tools/check/invariants.sh` exit 0, and `tools/verify/piper`'s gen.py + kotlinc exit 0.
