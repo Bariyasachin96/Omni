@@ -2106,6 +2106,23 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CK (2026-12-28): EasyVoiceTtsService.kt, the banner over boostSynthesisThread and createHintSession31.
+1 comment block, 21 comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the
+tip. One behaviour - telling the scheduler which threads the screen reader is waiting on.
+
+- THE SCHEDULER IS TOLD WHICH THREADS THE SCREEN READER IS WAITING ON (owner, 2026-10-07: "Karnal level per ... bahut
+  jyada hi fast").
+- AOSP builds the synthesis thread at THREAD_PRIORITY_DEFAULT (TextToSpeechService.SynthThread: super(SYNTH_THREAD_NAME,
+  Process.THREAD_PRIORITY_DEFAULT)), and onSynthesizeText runs on it - segmentation, detection, the language load and the
+  first speak(). It is raised to THREAD_PRIORITY_AUDIO, the priority the speak thread already has, once, the first time
+  this thread enters (the thread lives as long as the service). A phone busy with something else no longer runs that work
+  after its own.
+- Android 12+: an ADPF hint session (PerformanceHintManager) for the synthesis and speak threads. Each utterance reports
+  how long its work took, from entering onSynthesizeText to the first speak() accepted; the kernel's scheduler raises
+  those threads' CPU floor (uclamp) when that is over the target and lowers it again when it is under. The target is the
+  session's required parameter, not a wait: nothing here waits. A device that does not support it answers null and
+  nothing changes.
+
 SERVICE SLICE CJ (2026-12-28): EasyVoiceTtsService.kt, the record of `appCtx` and `googleEngineIndex` in the companion.
 1 comment block, 21 comment lines out, 3 in, no code line touched: stripped of comments the file is identical to the tip.
 One behaviour - two companion fields that nothing read, and why one of them leaked the service.

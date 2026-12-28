@@ -3448,25 +3448,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
     }
     // ==========================================================================
-    //  THE SCHEDULER IS TOLD WHICH THREADS THE SCREEN READER IS WAITING ON
-    //  (owner, 2026-10-07: "Karnal level per ... bahut jyada hi fast").
-    //
-    //  1. AOSP builds the synthesis thread at THREAD_PRIORITY_DEFAULT
-    //     (TextToSpeechService.SynthThread: super(SYNTH_THREAD_NAME,
-    //     Process.THREAD_PRIORITY_DEFAULT)), and onSynthesizeText runs on it --
-    //     segmentation, detection, the language load and the first speak(). It is
-    //     raised to THREAD_PRIORITY_AUDIO, the priority the speak thread already
-    //     has, once, the first time this thread enters (the thread lives as long
-    //     as the service). A phone busy with something else no longer runs that
-    //     work after its own.
-    //
-    //  2. Android 12+: an ADPF hint session (PerformanceHintManager) for the
-    //     synthesis and speak threads. Each utterance reports how long its work
-    //     took, from entering onSynthesizeText to the first speak() accepted; the
-    //     kernel's scheduler raises those threads' CPU floor (uclamp) when that
-    //     is over the target and lowers it again when it is under. The target is
-    //     the session's required parameter, not a wait: nothing here waits.
-    //     A device that does not support it answers null and nothing changes.
+    //  THE SCHEDULER IS TOLD WHICH THREADS THE SCREEN READER IS WAITING ON (owner, 2026-10-07): the synthesis
+    //  thread's priority and the Android 12+ ADPF hint session. Why each, read in AOSP: CODE_NOTES, SERVICE SLICE CK.
     // ==========================================================================
     private val synthesisThreadBoosted = ThreadLocal<Boolean>()
     @Volatile private var hintSession: Any? = null          // PerformanceHintManager.Session, API 31+
