@@ -5008,14 +5008,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // Announcements from the developer (Announcements.kt): on unless switched off.
         @Volatile @JvmField var announcementsFlag = true
         @Volatile @JvmField var localeSpansFlag = false
-        // PER-APP VOICE (owner, 2026-11-10). When the master switch is ON and the
-        // app in front has languages set up for it, those languages are read with
-        // THE APP'S voice for each (engine, voice, variant, speed, volume, pitch).
-        // Every language not set up for the app, every app with nothing set up --
-        // and the whole service when the switch is OFF or Usage Access is not
-        // granted -- behaves exactly as before: a pure override, never a change to
-        // the normal path. The map is replaced whole, never changed in place,
-        // like backupLangs (LangStore's per-app functions are its only writers).
+        // Per-app voice is a pure override; the map is replaced whole, never changed in place. CODE_NOTES, SERVICE SLICE IG.
         @Volatile @JvmField var perAppVoiceFlag = false
         @Volatile @JvmField var perAppSetups: Map<String, LangStore.AppSetup> = emptyMap()
 

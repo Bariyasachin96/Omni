@@ -2586,6 +2586,16 @@ loaded at startup, and where the work runs.
 - At most PiperEngine.KEEP_LOADED, the order the list has them in, on PiperEngine's own thread; the list is read here, the
   voices on the phone off this thread.
 
+SERVICE SLICE IG (2026-12-28): EasyVoiceTtsService.kt, the record over perAppVoiceFlag. 1 comment block, 8 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the one
+condition under which an app's voice is used at all.
+
+- PER-APP VOICE (owner, 2026-11-10). When the master switch is ON and the app in front has languages set up for it,
+  those languages are read with THE APP'S voice for each (engine, voice, variant, speed, volume, pitch).
+- Every language not set up for the app, every app with nothing set up - and the whole service when the switch is OFF or
+  Usage Access is not granted - behaves exactly as before: a pure override, never a change to the normal path. The map is
+  replaced whole, never changed in place, like backupLangs (LangStore's per-app functions are its only writers).
+
 SERVICE SLICE HZ (2026-12-28): EasyVoiceTtsService.kt, the record over the prefetch after a switch. 1 comment block, 7
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 why a prefetch is dropped when the retry has just loaded the language elsewhere.
