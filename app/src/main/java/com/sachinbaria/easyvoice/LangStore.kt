@@ -461,13 +461,7 @@ object LangStore {
         if (EasyVoiceTtsService.emojiModeInt == 3) out.add(EasyVoiceTtsService.emojiSpecificLang)
         return out
     }
-    // SORTED BY THE COLLATOR'S OWN KEYS (owner, 2026-11-19: "manual code likhane ki jarurat nahin hai ... library ke
-    // hisab se"). Each name used to be folded by hand first (NFD, every combining mark removed) and the folds compared
-    // with the Collator; a Collator already compares accents and case only where the base letters tie, and \p{M}
-    // includes the Indic vowel signs and the virama, so Hindi, Gujarati, Marathi, Bengali, Tamil and Telugu names sorted
-    // as if their matras were not there (117 to 126 of 184 names out of place), Russian й became и, and Swedish ä/ö,
-    // Polish ó and Turkish İ moved. A CollationKey is the library's own way to compare each name once
-    // (tools/verify/sortkeys/run.sh).
+    // Names sorted by the Collator's own keys, not by a hand fold. CODE_NOTES, LANGSTORE SLICE OB.
     @JvmStatic
     fun <T> sortedByName(items: Collection<T>, name: (T) -> String): List<T> {
         val collator = java.text.Collator.getInstance()

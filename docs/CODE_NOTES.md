@@ -3614,6 +3614,17 @@ setup does.
   prefs.
 - The stored keys have to be removed rather than blanked, because rebuildFromScan reads them straight back in.
 
+LANGSTORE SLICE OB (2026-12-28): LangStore.kt, the record over sortedByName. 1 comment block, 7 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - names are sorted by the Collator's
+own keys.
+
+- SORTED BY THE COLLATOR'S OWN KEYS (owner, 2026-11-19: "manual code likhane ki jarurat nahin hai ... library ke hisab se").
+  Each name used to be folded by hand first (NFD, every combining mark removed) and the folds compared with the Collator; a
+  Collator already compares accents and case only where the base letters tie, and \p{M} includes the Indic vowel signs and
+  the virama, so Hindi, Gujarati, Marathi, Bengali, Tamil and Telugu names sorted as if their matras were not there (117 to
+  126 of 184 names out of place), Russian й became и, and Swedish ä/ö, Polish ó and Turkish İ moved.
+- A CollationKey is the library's own way to compare each name once (tools/verify/sortkeys/run.sh).
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
