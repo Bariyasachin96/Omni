@@ -506,11 +506,7 @@ object LangStore {
         !(country.length == 2 && country.all { it in 'a'..'z' || it in 'A'..'Z' }) && !(country.length == 3 && country.all { it in '0'..'9' }) -> country
         else -> namesTable().third.regionDisplayName(country.uppercase(java.util.Locale.ROOT))
     }
-    // A LANGUAGE'S NAMES, KEPT IN MEMORY PER PHONE LANGUAGE (owner, 2026-11-19): what a list needs of a voice's
-    // language depends only on the locale's language subtag and on the phone's language, and every rebuild and every
-    // scan asked the locale data for them again (some 150 languages). Each subtag is worked out once for the phone's
-    // language and kept for the process; when that changes, the table starts afresh. getDisplayLanguage() names in the
-    // DISPLAY category's default locale, so that is the key (tools/verify/rebuild runs under four default locales).
+    // A language's names worked out once per phone language. CODE_NOTES, LANGSTORE SLICE OC.
     class LanguageNames(@JvmField val shown: String, @JvmField val iso3: String, @JvmField val listName: String)
     // The phone's language, its names so far, and its LocaleDisplayNames.
     @Volatile private var namesTable: Triple<String, java.util.concurrent.ConcurrentHashMap<String, LanguageNames>,

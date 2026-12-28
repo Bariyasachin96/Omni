@@ -3625,6 +3625,17 @@ own keys.
   126 of 184 names out of place), Russian й became и, and Swedish ä/ö, Polish ó and Turkish İ moved.
 - A CollationKey is the library's own way to compare each name once (tools/verify/sortkeys/run.sh).
 
+LANGSTORE SLICE OC (2026-12-28): LangStore.kt, the record over the per-language name cache. 1 comment block, 5 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a language's names are
+worked out once per phone language.
+
+- A LANGUAGE'S NAMES, KEPT IN MEMORY PER PHONE LANGUAGE (owner, 2026-11-19): what a list needs of a voice's language depends
+  only on the locale's language subtag and on the phone's language, and every rebuild and every scan asked the locale data
+  for them again (some 150 languages).
+- Each subtag is worked out once for the phone's language and kept for the process; when that changes, the table starts
+  afresh. getDisplayLanguage() names in the DISPLAY category's default locale, so that is the key (tools/verify/rebuild runs
+  under four default locales).
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
