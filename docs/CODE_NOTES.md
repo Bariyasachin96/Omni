@@ -2616,6 +2616,17 @@ the detect sets are pushed per utterance and never the hints.
 - Since 2026-11-20 it is one list, built only when its inputs change (LangStore.ensureList), and the rule stands. AutoTTS
   rebuilds its hint set (c3.n.f) only inside s0(), which it never calls from onSynthesizeText.
 
+SERVICE SLICE IK (2026-12-28): EasyVoiceTtsService.kt, the record over routedNow. 1 comment block, 8 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the set of languages
+the app in front reads with its own voice, and when it counts as unchanged.
+
+- EVERY LANGUAGE THE APP READS WITH ITS OWN VOICE NOW, routed as the app's and handed to the detector for this utterance.
+  Nothing at all when there is no app setup: applyAppLanguages returns at once unless an earlier utterance left an app's
+  languages in the detector.
+- The same set as the last utterance's is kept AS THE SAME OBJECT, which is how applyAppLanguages knows nothing changed
+  (owner, 2026-11-20). Each language is still decided afresh above: an engine can go away at any moment, and that decision
+  is the only way to notice it.
+
 SERVICE SLICE IJ (2026-12-28): EasyVoiceTtsService.kt, the record over this utterance's identity. 1 comment block, 8
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 where the identity is taken, and where a stop from before it is answered.

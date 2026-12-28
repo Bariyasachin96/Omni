@@ -3186,14 +3186,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             appVoiceMemo[iso3] = usable
             return usable
         }
-        // Every language the app reads with its own voice now, routed as the
-        // app's and handed to the detector for this utterance. Nothing at all
-        // when there is no app setup: applyAppLanguages returns at once unless an
-        // earlier utterance left an app's languages in the detector.
-        // The same set as the last utterance's is kept AS THE SAME OBJECT, which
-        // is how applyAppLanguages knows nothing changed (owner, 2026-11-20).
-        // Each language is still decided afresh above: an engine can go away at
-        // any moment, and that decision is the only way to notice it.
+        // Routed now, kept as the same object when unchanged; each language still decided afresh. CODE_NOTES, SERVICE SLICE IK.
         val routedNow = if (appSetup == null) emptySet()
             else appSetup.langs.mapNotNullTo(HashSet()) { voice -> if (appVoiceForLang(voice.iso3) != null) voice.iso3 else null }
         if (routedNow != appRoutedLangs) appRoutedLangs = routedNow
