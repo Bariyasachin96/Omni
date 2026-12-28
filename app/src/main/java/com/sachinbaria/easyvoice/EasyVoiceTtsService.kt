@@ -3348,14 +3348,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         val chunkOutput = PortDirect.records(spanChunk.text)
                         forEachRecord(chunkOutput) { at, n ->
                             if (n >= 4) {
-                                // AutoTTS branches on the type d0.t RESOLVED, never on what
-                                // the text looks like. A type of 3, 4 or 5 survives only when
-                                // that mode int is 3 ("Specific language"), and the caller
-                                // then maps 3 -> K, 4 -> M, 5 -> O -- which is already the
-                                // language the segmenter put in this chunk. Types 0, 1 and 2
-                                // all go to clsCLD2.e, and modes 1 and 2 rely on that: the
-                                // segment was re-typed so it MERGES with the Latin or the
-                                // non-Latin run and is detected together with it.
+                                // Branches on the resolved type; 0, 1 and 2 merge with their run. CODE_NOTES, SERVICE SLICE HO.
                                 val spanMixType = fieldInt(chunkOutput[at]) ?: 0
                                 if (spanMixType == 3 || spanMixType == 4 || spanMixType == 5) {
                                     joiner.separate(TextChunk(chunkOutput[at + 3], iso3OfCode(normalizeLangCode(chunkOutput[at + 2]))))

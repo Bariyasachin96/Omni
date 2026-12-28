@@ -2473,6 +2473,16 @@ why the Kotlin detector and the native fallback are fed from one place.
 - Feeding both from one place is what makes the next commit a change of READER rather than of behaviour, and what lets
   the fallback answer with the settings the ported path was given.
 
+SERVICE SLICE HO (2026-12-28): EasyVoiceTtsService.kt, the record over the span's resolved type. 1 comment block, 8
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+how a chunk's type decides which language it is read in.
+
+- AutoTTS BRANCHES ON THE TYPE d0.t RESOLVED, never on what the text looks like. A type of 3, 4 or 5 survives only when
+  that mode int is 3 ("Specific language"), and the caller then maps 3 -> K, 4 -> M, 5 -> O, which is already the
+  language the segmenter put in this chunk.
+- Types 0, 1 and 2 all go to clsCLD2.e, and modes 1 and 2 rely on that: the segment was re-typed so it MERGES with the
+  Latin or the non-Latin run and is detected together with it.
+
 SERVICE SLICE HE (2026-12-28): EasyVoiceTtsService.kt, the record over enabledIso2. 1 comment block, 7 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the enabled
 set is one HashSet for the life of the process.
