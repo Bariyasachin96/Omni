@@ -3121,6 +3121,22 @@ are repointed off an engine that is gone.
 - With no voice of the language in the scan, that one goes back to not set up instead of naming an engine that will never
   exist again.
 
+SERVICE SLICE MH (2026-12-28): EngineFinder.kt, the record over previousEngines. 1 comment block, 22 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to the tip. One behaviour - which engines the walk reads
+first.
+
+- THE ENGINES THE LAST SAVED SCAN FOUND, from every place they are kept, in the order the walk should read them (J-12,
+  2026-12-23).
+- THREE SOURCES, AND WHY EACH ONE IS HERE. They agree in the normal case; they differ only in the windows where one of them
+  is the only survivor: lastScanEngines is this process's own scan result, or the scan saved by the last one - the newest,
+  so it goes first; the service's engineList is the live list the service is binding from, built by buildEngineList from the
+  stored list WITH THE DEVICE'S DEFAULT ENGINE PREPENDED - the one entry the stored list can lack, when the engine chosen in
+  the system's TTS settings could not be read by the last scan; the stored engine_N list is the durable one persistAll
+  writes, and the only one that survives a process started on a sub-screen before the service has built its list.
+- A UNION AND NOT A PRECEDENCE. "The newer result wins" cannot be expressed on sets without dropping engines the newer scan
+  merely could not READ - an engine mid-update is absent from the scan result and present in the other two, and dropping it
+  is the defect the union was added for. So nothing is dropped and the order is the precedence: the newest result first.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
