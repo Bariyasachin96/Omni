@@ -640,28 +640,7 @@ object EngineFinder {
         IsoCodes.foldChinese(loc.cachedIso3Language())
     } catch (_: Exception) { "zxx" }
     @JvmStatic fun iso3CountryOf(loc: Locale?): String = if (loc == null) "" else try { loc.cachedIso3Country() } catch (_: Exception) { "" }
-    // ONE VOICE INTO THE SCAN'S ROWS, found through a map (owner, 2026-11-20:
-    // "jo bhi item mili hai sabhi fix kar do"). A row is an engine's voices of
-    // one language and country. The voice joins the row of its engine whose
-    // ISO3 language and country equal its own, compared as String.equalsIgnoreCase
-    // compares them (the map's order, rowKeyOrder), else it starts a new row with
-    // "*Default" first; its name is added once.
-    //
-    // It used to walk every row of the list for every voice, rebuilding each
-    // row's Locale from its ISO3 codes (normalizeLocale) and asking ICU for the
-    // codes of that copy -- two native calls and a new Locale per row per voice,
-    // on the main thread -- and after adding a row it walked the whole list
-    // again to put the name in it. Measured on the lifted code: an engine
-    // shaped like Google's (431 voices, 75 languages) asked ICU 33,039 times and
-    // built 15,798 Locales in one scan; now 150 and none. The
-    // copy's codes are the row's own codes (a code is three letters or empty,
-    // and Locale answers a three-letter code itself), equalsIgnoreCase is an
-    // equivalence (String.CASE_INSENSITIVE_ORDER is equal exactly where it is),
-    // and a row is only ever added where none
-    // matched, so the first matching row the walk found is the one row of its
-    // key: the map gives the same rows, in the same order, with the same names
-    // (tools/verify/scanmerge). Each voice now asks for its own two codes once,
-    // and those come from the Locale cache (IsoCodes.cachedIso3Language).
+    // One voice into the scan's rows, found through a map; each voice asks for its own two codes once. CODE_NOTES, SERVICE SLICE MF.
     @JvmStatic fun mergeVoice(rows: ArrayList<ScanVoice>, byKey: MutableMap<Triple<String, String, String>, ScanVoice>,
                               pkg: String, engineName: String, loc: Locale, iso3: String, voiceName: String) {
         val row = byKey.getOrPut(Triple(pkg, iso3, iso3CountryOf(loc))) {

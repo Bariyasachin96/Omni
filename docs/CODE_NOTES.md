@@ -3093,6 +3093,25 @@ voice rows are found.
   the walk found them.
 - The lists it hands out are never changed by their readers.
 
+SERVICE SLICE MF (2026-12-28): EngineFinder.kt, the record over mergeVoice. 1 comment block, 22 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - how one voice joins the scan's
+rows.
+
+- ONE VOICE INTO THE SCAN'S ROWS, FOUND THROUGH A MAP (owner, 2026-11-20: "jo bhi item mili hai sabhi fix kar do"). A row is
+  an engine's voices of one language and country. The voice joins the row of its engine whose ISO3 language and country
+  equal its own, compared as String.equalsIgnoreCase compares them (the map's order, rowKeyOrder), else it starts a new row
+  with "*Default" first; its name is added once.
+- IT USED TO WALK EVERY ROW of the list for every voice, rebuilding each row's Locale from its ISO3 codes (normalizeLocale)
+  and asking ICU for the codes of that copy - two native calls and a new Locale per row per voice, on the main thread - and
+  after adding a row it walked the whole list again to put the name in it.
+- MEASURED ON THE LIFTED CODE: an engine shaped like Google's (431 voices, 75 languages) asked ICU 33,039 times and built
+  15,798 Locales in one scan; now 150 and none.
+- WHY THE ANSWER IS THE SAME: the copy's codes are the row's own codes (a code is three letters or empty, and Locale answers
+  a three-letter code itself), equalsIgnoreCase is an equivalence (String.CASE_INSENSITIVE_ORDER is equal exactly where it
+  is), and a row is only ever added where none matched, so the first matching row the walk found is the one row of its key -
+  the map gives the same rows, in the same order, with the same names (tools/verify/scanmerge). Each voice now asks for its
+  own two codes once, and those come from the Locale cache (IsoCodes.cachedIso3Language).
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
