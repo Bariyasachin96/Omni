@@ -2870,6 +2870,13 @@ code line touched: stripped of comments the file is identical to the tip. One be
 - So a result is applied at once only while the main screen is the one in front, or while none of the app's screens shows;
   otherwise it waits for the main screen to come back or for the app to close - events, not a delay.
 
+SERVICE SLICE LF (2026-12-28): EngineFinder.kt, the record over resultApplied. 1 comment block, 4 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - what an applied result sets off.
+
+- A result was applied (scanRunning cleared, its changes covered, the lists rebuilt and saved).
+- The running service adds any engine it found that its pool does not have yet; the result is in memory, so the screens that
+  show it hear about it; and a change that arrived during the scan is scanned now.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

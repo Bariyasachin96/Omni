@@ -356,10 +356,7 @@ object EngineFinder {
             heldApply = apply
         }
     }
-    // A result was applied (scanRunning cleared, its changes covered, the lists
-    // rebuilt and saved). The running service adds any engine it found that its
-    // pool does not have yet; the result is in memory, so the screens that show
-    // it hear about it; and a change that arrived during the scan is scanned now.
+    // Applied: the service takes new engines, the screens hear, and a change during the scan scans now. CODE_NOTES, SERVICE SLICE LF.
     private fun resultApplied(ctx: Context, languages: Int) {
         EasyVoiceTtsService.scanFinished()
         scanFlow.update { ScanState(applied = it.applied + 1) }
