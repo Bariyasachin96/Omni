@@ -2121,6 +2121,17 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE FP (2026-12-28): EasyVoiceTtsService.kt, the record over taking a client away. 1 comment block, 7 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a scan's
+omission is not enough to take a live engine's client away; the package manager has to agree.
+
+- AND ONLY WHEN THE PACKAGE MANAGER AGREES (2026-12-24): a scan can leave an engine out for a moment (mid-update it is
+  briefly not a TTS service, and publishScan already adds those back), and taking a live engine's client away on the
+  strength of one omission is how a language goes silent for no reason. The scan says which engines it kept; the package
+  manager says whether the package is really gone.
+- KNOWN GONE, not "not installed" (2026-12-24): with UNKNOWN read as absent, one unreadable answer would take a live
+  engine's client away.
+
 SERVICE SLICE FO (2026-12-28): EasyVoiceTtsService.kt, the record over pendingClients. 1 comment block, 7 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - clients whose init
 has not arrived are held, so onDestroy can release them too.

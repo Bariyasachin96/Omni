@@ -1758,13 +1758,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                                 continue
                             }
                             if (wrapper.notInstalled) continue
-                            // AND ONLY WHEN THE PACKAGE MANAGER AGREES (2026-12-24): a scan can leave an engine out
-                            // for a moment (mid-update it is briefly not a TTS service, and publishScan already
-                            // adds those back), and taking a live engine's client away on the strength of one
-                            // omission is how a language goes silent for no reason. The scan says which engines it
-                            // kept; the package manager says whether the package is really gone.
-                            // KNOWN GONE, not "not installed" (2026-12-24): with UNKNOWN read as
-                            // absent, one unreadable answer would take a live engine's client away.
+                            // AND ONLY WHEN THE PACKAGE MANAGER AGREES (2026-12-24): a scan's omission is not evidence, and only a KNOWN
+                            // absent answer counts. CODE_NOTES, SERVICE SLICE FP.
                             if (!EngineFinder.isKnownAbsent(this@EasyVoiceTtsService, wrapper.rawPkg)) continue
                             wrapper.notInstalled = true
                             try { wrapper.stop() } catch (_: Throwable) {}
