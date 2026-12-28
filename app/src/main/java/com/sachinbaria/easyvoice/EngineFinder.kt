@@ -537,15 +537,7 @@ object EngineFinder {
     @Volatile @JvmStatic var lastScanEngines: List<String> = emptyList()
     // The engines this scan could not read, persisted because the voices cannot say it. CODE_NOTES, SERVICE SLICE LW.
     @Volatile @JvmStatic var lastScanUnread: List<String> = emptyList()
-    // EVERY ENGINE'S VOICES AS THE LAST SCAN READ THEM (owner, 2026-11-19: "Ram mein
-    // le jaane layak"), by package: what TextToSpeech.setVoice uses of a voice --
-    // read in AOSP, it sends the NAME to the engine and puts the ISO3 parts of the
-    // LOCALE in the client's params -- with quality, latency and the network flag
-    // as the engine gave them. The speaking path sets a named voice from here and
-    // never asks an engine for its voice list (Google's is hundreds of voices); the
-    // scan is the one place engines' voices are read, and it is run again whenever
-    // they can have changed. Saved with the scan (ScanMemory), so a new process has
-    // them before its own scan.
+    // Every engine's voices as the last scan read them, saved with the scan. CODE_NOTES, SERVICE SLICE LX.
     @Volatile @JvmStatic var knownVoices: Map<String, List<ScanMemory.SavedVoice>> = emptyMap()
     // THE ENGINE'S OWN DEFAULT VOICE NAME FOR A LANGUAGE (owner, 2026-12-23: setVoice with the engine's
     // own default name, no ranking of ours). A client cannot ask for it: TextToSpeech.getDefaultVoice()

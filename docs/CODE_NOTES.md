@@ -3007,6 +3007,17 @@ could not read.
   an unread engine keeps the ones it had (2026-12-24, so the harness can assert it from memory instead of from a log line
   that no longer exists).
 
+SERVICE SLICE LX (2026-12-28): EngineFinder.kt, the record over knownVoices. 1 comment block, 9 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - where every engine's voices are
+kept.
+
+- EVERY ENGINE'S VOICES AS THE LAST SCAN READ THEM (owner, 2026-11-19: "Ram mein le jaane layak"), by package: what
+  TextToSpeech.setVoice uses of a voice - read in AOSP, it sends the NAME to the engine and puts the ISO3 parts of the
+  LOCALE in the client's params - with quality, latency and the network flag as the engine gave them.
+- THE SPEAKING PATH SETS A NAMED VOICE FROM HERE AND NEVER ASKS AN ENGINE FOR ITS VOICE LIST (Google's is hundreds of
+  voices); the scan is the one place engines' voices are read, and it is run again whenever they can have changed.
+- Saved with the scan (ScanMemory), so a new process has them before its own scan.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
