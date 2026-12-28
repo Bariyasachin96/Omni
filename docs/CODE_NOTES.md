@@ -11999,3 +11999,10 @@ line was a comment. One behaviour - why the routing listener goes in when it doe
 
 - The chunk in front's first sound USUALLY COMES AFTER this routing listener is installed: it is queued the moment the engine
   accepts the chunk in front, so the listener has to be in place before that sound rather than after it.
+
+SERVICE SLICE ABK (2026-12-29): EasyVoiceTtsService.kt, the record over a recall asked for while no service instance exists.
+1 comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed
+line was a comment. One behaviour - the flag that carries the request across a cold open.
+
+- A recall asked for while no service instance exists (MainActivity, on a cold open) is CLEARED AS IT IS USED, and if no start
+  follows nothing is lost: the startup walk's own end recalls anyway.

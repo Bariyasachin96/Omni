@@ -4384,9 +4384,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "visible-moment start: " + ex.toString() }
             }
         }
-        // A recall asked for while no service instance exists (MainActivity, on a cold
-        // open). Cleared as it is used; if no start follows, nothing is lost, because the
-        // startup walk's own end recalls anyway.
+    // A recall asked for while no service instance exists (MainActivity, on a cold open): cleared as it is used, and if no start follows nothing is lost, because the startup walk's own end recalls anyway. CODE_NOTES, SERVICE SLICE ABK.
         @Volatile private var recallOnNextStart: String? = null
         // No start of its own: the running instance recalls, or the visible moment does. CODE_NOTES, SERVICE SLICE CU.
         @JvmStatic fun recallWhenBound(ctx: android.content.Context, why: String) {
