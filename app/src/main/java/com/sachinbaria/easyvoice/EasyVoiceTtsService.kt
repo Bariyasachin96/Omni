@@ -706,15 +706,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //                 forgetClientState), so the stale-client question is asked once per client and never
         //                 once per utterance.
         @Volatile var voicesSeen: Boolean = false
-        // THE ANSWER THIS LOAD GOT FROM THE CLIENT (2026-12-24). One load asks the engine
-        // for its voice list at up to three places - a refused setVoice, a refused
-        // setLanguage, and the stale-client test on a successful load - and every read
-        // marshals EVERY Voice the engine has (hundreds on Google TTS) across a binder.
-        // They are one question to one client inside one load, so the first answer is
-        // kept and the others use it. Cleared by forgetClientState (the client is gone)
-        // and at the top of EVERY function that can read it: loadVoiceImpl,
-        // loadVoiceOriginal and loadVoiceDedicated. Each one clears it itself, so a new
-        // load can never answer from the last one's read.
+        // THE VOICE LIST IS READ ONCE PER LOAD, not once per question: three places ask and a read marshals every
+        // Voice across a binder. Cleared per load by each loadVoice* function. CODE_NOTES, SERVICE SLICE DL.
         var loadVoices: Set<android.speech.tts.Voice>? = null
         var loadVoicesRead = false
         @Volatile var restoreWanted: Boolean = false

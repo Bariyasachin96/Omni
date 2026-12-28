@@ -2115,6 +2115,18 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DL (2026-12-28): EasyVoiceTtsService.kt, the record over loadVoices. 1 comment block, 9 comment lines
+out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the client's
+voice list is read once per load, not once per question.
+
+- ONE VOICE-LIST READ PER LOAD (2026-12-24). One load asks the engine for its voice list at up to three places - a
+  refused setVoice, a refused setLanguage, and the stale-client test on a successful load - and every read marshals
+  EVERY Voice the engine has (hundreds on Google TTS) across a binder. They are one question to one client inside one
+  load, so the first answer is kept in loadVoices (with loadVoicesRead saying it was read) and the others use it. It is
+  cleared by forgetClientState, because the client it describes is gone, and at the top of EVERY function that can read
+  it: loadVoiceImpl, loadVoiceOriginal and loadVoiceDedicated. Each clears it itself, so a new load can never answer
+  from the last one's read.
+
 SERVICE SLICE DK (2026-12-28): EasyVoiceTtsService.kt, the record over synthesisGeneration. 1 comment block, 12
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 who writes the utterance's generation, and why the read-modify-write needs no lock.
