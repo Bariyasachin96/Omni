@@ -2844,12 +2844,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // exactly as c3.d0.t does. The resolved type and language now come straight
     // from the segmenter, which is what AutoTTS reads.
     private fun preflightLanguage(lang: String): Boolean {
-        // Interrupted while the text was being split (owner, 2026-11-04: "TTS
-        // ke pass text jaldi pahunch nahin raha"): this utterance will not speak
-        // (speakChunk's commit refuses it), and the reader's next one waits in
-        // AOSP's queue behind this thread. A language load here can be several
-        // binder calls (setLanguage on *Default is four), all in front of the
-        // next word. Nothing to load: the speak loop ends it at once.
+        // A stopped or flushed split loads no language: the next utterance is queued behind it. CODE_NOTES, SERVICE SLICE GA.
         if (isStopped || isFlushed) return true
         val loaded = onLoadLanguage(lang, "", "")
         return loaded != TextToSpeech.LANG_MISSING_DATA && loaded != TextToSpeech.LANG_NOT_SUPPORTED

@@ -2177,6 +2177,16 @@ why the locale comparison runs even when the wrapper's locale is null.
   "". Skipping the whole test on null is not the same thing - a request whose own iso3 also resolves to "zxx" would match
   and AutoTTS would do nothing, where a null check falls through to setLanguage.
 
+SERVICE SLICE GA (2026-12-28): EasyVoiceTtsService.kt, the record over a load in the middle of a split. 1 comment
+block, 6 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - why a stopped or flushed split loads no language.
+
+- INTERRUPTED WHILE THE TEXT WAS BEING SPLIT (owner, 2026-11-04: "TTS ke pass text jaldi pahunch nahin raha"): this
+  utterance will not speak - speakChunk's commit refuses it - and the reader's next one waits in AOSP's queue behind this
+  thread.
+- A language load here can be several binder calls (setLanguage on *Default is four), all of them in front of the next
+  word. There is nothing to load for an utterance that will not speak, so the speak loop ends it at once.
+
 SERVICE SLICE FR (2026-12-28): EasyVoiceTtsService.kt, the record over the entry line. 1 comment block, 8 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what arrives is
 logged before anything can return, so a request that leaves no line can be placed.
