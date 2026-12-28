@@ -3441,6 +3441,15 @@ not retried.
   thing - the retry cost two binds and up to 60 s to arrive back here.
 - A transient read failure is still retried; this is not that.
 
+SERVICE SLICE NJ (2026-12-28): EngineFinder.kt, the record over reading while another engine speaks. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - an
+engine is not read while another one holds the utterance.
+
+- NOT WHILE ANOTHER ENGINE IS SPEAKING (2026-12-24, his 1215 log): a background read of an engine that is not the one
+  holding the utterance is exactly the touch that put Google in the state it is in.
+- This engine is left unread for THIS pass and picked up by the next one (the scan is re-armed by every change, and by the
+  end of the walk), so nothing is lost but the overlap.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
