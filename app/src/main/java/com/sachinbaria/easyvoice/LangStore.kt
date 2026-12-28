@@ -1141,12 +1141,7 @@ object LangStore {
             index++
         }
     }
-    // What the screens hold, to the file, in one write -- WITHOUT Voice setup's rows, and so with no read of the
-    // stored copy. VOICE SETUP'S ROWS ARE WRITTEN BY VOICE SETUP ALONE (owner, 2026-11-20): currentVoiceRows describes
-    // the language last open on that screen and stays in memory after the screen is gone, and this function used to
-    // write them on every call, so that language's voice was written again over any change made since - a "Delete
-    // configuration" made after visiting the language came back at the next start, and after a pick a move by Invert
-    // TTS or by the scan was put back. tools/verify/persist/run.sh, "after a visit".
+    // Voice setup's rows are written by Voice setup alone (owner, 2026-11-20). CODE_NOTES, LANGSTORE SLICE OQ.
     @JvmStatic
     fun persistAll(ctx: Context) { persistEverything(ctx, withVoiceRows = false) }
     // Voice setup's own save -- its onPause and every Previous/Next: persistAll's

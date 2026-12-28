@@ -3766,6 +3766,16 @@ language's voice key is written on a choice, not on every persist.
 - Now it is written when the user picked a voice here, or when nothing was stored yet (the first-use default AutoTTS relies
   on). The order weight is still written every time; it only sorts the list.
 
+LANGSTORE SLICE OQ (2026-12-28): LangStore.kt, the record over persistAll. 1 comment block, 6 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - Voice setup's rows are written by
+Voice setup alone.
+
+- VOICE SETUP'S ROWS ARE WRITTEN BY VOICE SETUP ALONE (owner, 2026-11-20): currentVoiceRows describes the language last open
+  on that screen and stays in memory after the screen is gone, and this function used to write them on every call, so that
+  language's voice was written again over any change made since - a "Delete configuration" made after visiting the language
+  came back at the next start, and after a pick a move by Invert TTS or by the scan was put back
+  (tools/verify/persist/run.sh, "after a visit").
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
