@@ -11621,3 +11621,10 @@ does not cover, and to the Latin letters this voice cannot say.
 - LATIN LETTERS ARE NOT SPOKEN, deliberately and visibly: this voice has no letter names in its phoneme set, and Piper's own
   frontend drops them too (g2pW answers nothing for them). They are counted in droppedLatin so the choice is visible rather than
   an accident of a loop.
+
+PINYIN SLICE YG (2026-12-29): Pinyin.kt, the record over the measurement that closed the file's argument. 1 comment block, 2
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to 45d7edd. One behaviour - the four
+steps above were proved end to end on a host.
+
+- MEASURED (host, 2026-12-23): "你好，今天天气很好。", "我有3个苹果。" and "银行在哪里？" all transcribe back word for word through
+  zh_CN-chaowen-medium. The polyphone case (银行) and the number case (3) are both in that set, which is why the set is those three.

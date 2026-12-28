@@ -19,8 +19,7 @@ import net.sourceforge.pinyin4j.format.HanyuPinyinVCharType
 // POLYPHONES COME FROM pypinyin's own phrase dictionary (piper/zh_phrases.tsv.gz), LONGEST PHRASE FIRST. CODE_NOTES, PINYIN SLICE YE.
 // A character the dictionary does not cover takes its first reading from pinyin4j; LATIN LETTERS ARE NOT SPOKEN and are counted in droppedLatin. CODE_NOTES, PINYIN SLICE YF.
 //
-//  MEASURED (host, 2026-12-23): "你好，今天天气很好。", "我有3个苹果。" and
-//  "银行在哪里？" all transcribe back word for word through zh_CN-chaowen-medium.
+// MEASURED (host, 2026-12-23): three sentences, the polyphone and the number among them, transcribe back word for word through zh_CN-chaowen-medium. CODE_NOTES, PINYIN SLICE YG.
 // ==========================================================================
 object Pinyin {
     // Longest first, as piper's PINYIN_INITIALS is ordered.
