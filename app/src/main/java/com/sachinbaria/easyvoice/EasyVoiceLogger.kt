@@ -30,15 +30,7 @@ object EasyVoiceLogger {
         if (!enabled) closeWriter()
     }
     fun isLoggingEnabled(): Boolean = loggingOn
-    // @Synchronized, and it is the same monitor writeLine takes: `logFile` is a plain field written here on the MAIN
-    // thread and read by writeLine on the synthesis and binder threads, so without a common lock there is no
-    // happens-before edge and a reader could see null for ever - the log silently never written, on exactly the device
-    // whose owner is trying to report a bug.
-    // GUARDED 2026-09-11. This is the FIRST line of the TTS service's onCreate, before super.onCreate(), so a throw out
-    // of it leaves the phone with no voice at all - and it does real filesystem work: getFilesDir() can fail on a device
-    // whose storage is not ready, and mkdirs() can throw SecurityException. Logging must never be the reason the app
-    // cannot speak. ONCE PER PROCESS (2026-12-11): the process start sets it and the service asks again; a file already
-    // set is kept, and a start that could not set it is retried by the next caller.
+    // @Synchronized, the same monitor writeLine takes: logFile is written on the main thread and read on the synthesis and binder threads. GUARDED 2026-09-11 - it is the first line of the service's onCreate, and logging must never be why the app cannot speak. CODE_NOTES, LOGGER SLICE.
     @Synchronized fun init(ctx: Context) {
         if (logFile != null) return
         try {
