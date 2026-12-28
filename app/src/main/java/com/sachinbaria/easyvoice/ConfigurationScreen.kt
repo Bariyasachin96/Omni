@@ -86,8 +86,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                 contentPadding = PaddingValues(bottom = 88.dp)
             ) {
                 items(count = labels.size, key = { index -> rowKeys[index] }) { index ->
-                    // Without this the list gave no way to tell which languages already have a voice chosen and which are untouched;
-                    // naming the engine answers both at once.
+                    // The engine's name in the second line answers both: which languages have a voice chosen, and which engine. CODE_NOTES, CONFIGURATION SCREEN SLICE.
                     val enginePkg = engines.getOrElse(index) { "" }
                     val status = statuses?.getOrNull(index)
                         ?: if (enginePkg.isEmpty()) (notSetUpLabel ?: stringResource(R.string.config_not_set_up))
