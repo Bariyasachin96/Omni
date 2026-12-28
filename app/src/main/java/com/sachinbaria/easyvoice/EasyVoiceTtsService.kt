@@ -1331,21 +1331,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         wrapper.tts = null; wrapper.forgetClientState()
         restoreEngine(wrapper.pkg, why)
     }
-    // A READY CLIENT THAT REFUSES TO SPEAK (owner, 2026-11-11: "update ... vah
-    // Nahin chalta hai ... ram ko clear Karke ... Chalna shuru ho jata hai").
-    // Only a failed setLanguage / setVoice, a re-bound client and our binding's
-    // death notice ever took a ready (2) wrapper out of use. But a load that
-    // finds the voice already in place makes no call at all (the params-locale
-    // and "Do nothing!" paths), and a client whose system session went away
-    // answers every call with its error value -- AOSP TextToSpeech.Connection.
-    // runAction: `if (mService == null) return errorResult`, no reconnect -- so
-    // speak() failed on every utterance, the wrapper stayed at 2, and nothing
-    // looked at it again: every event that hands a restore back acts only on
-    // a -1 wrapper. Only this process dying cleared it. Now the refusal is
-    // checked the way setVoiceFailed checks a refused voice: a client that
-    // still answers getVoices() through its own engine is kept (the engine
-    // refused this request); one that does not is dead, and its engine's
-    // restore is asked for.
+    // A READY CLIENT THAT REFUSES TO SPEAK (owner, 2026-11-11): only a failed setLanguage/setVoice, a re-bound
+    // client or the binding's death notice took a ready wrapper out of use, and a client whose session went away
+    // answers every call with its error value while the wrapper stays at 2 - so the refusal is checked the way
+    // setVoiceFailed checks a refused voice: CODE_NOTES, SERVICE SLICE CZ.
     private fun speakRefused(wrapper: EngineWrapper, client: TextToSpeech, why: String) {
         try {
             if (wrapper.tts !== client || wrapper.state != 2) return
