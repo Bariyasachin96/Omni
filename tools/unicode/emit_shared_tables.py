@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Emit SharedTables.kt: the shared-script tables nameSharedSentences reads.
 
+THE HEADER IS A FROZEN COPY (2026-12-28): tools/unicode/data/unicode_tables.h,
+taken by tools/unicode/freeze.py, because app/src/main/cpp/unicode_tables.h is
+being deleted. --header reads the live file.
+
 Three tables in unicode_tables.h decide which language writes a letter, which
 languages share a script, and which letters say nothing beside a sign:
 
@@ -19,7 +23,12 @@ import os
 import re
 import sys
 
-HEADER = "app/src/main/cpp/unicode_tables.h"
+# THE HEADER IS FROZEN (2026-12-28): tools/unicode/data/unicode_tables.h is a copy
+# taken by tools/unicode/freeze.py, because app/src/main/cpp/unicode_tables.h is
+# being deleted and this table has to stay regenerable. --header reads the live
+# file when the port is re-derived; tools/check/frozen-inputs.sh proves the two
+# still agree.
+HEADER = "tools/unicode/data/unicode_tables.h"
 OUT = "app/src/main/java/com/sachinbaria/easyvoice/SharedTables.kt"
 
 
@@ -125,7 +134,18 @@ def render():
     return "\n".join(o)
 
 
+def override():
+    """--header PATH: read the live header instead of the frozen copy."""
+    global HEADER
+    if "--header" in sys.argv:
+        at = sys.argv.index("--header")
+        if at + 1 >= len(sys.argv):
+            sys.exit("emit_shared_tables: --header needs a path")
+        HEADER = sys.argv[at + 1]
+
+
 def main():
+    override()
     text = render()
     if "--check" in sys.argv:
         try:

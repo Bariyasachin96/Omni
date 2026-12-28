@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Emit the segmenter's Unicode tables as Kotlin, from the generated C++ header.
 
+THE HEADER IS READ FROM A FROZEN COPY (2026-12-28): tools/unicode/data/
+unicode_tables.h, taken by tools/unicode/freeze.py, because
+app/src/main/cpp/unicode_tables.h is being deleted. --header reads the live one.
+
 The header (app/src/main/cpp/unicode_tables.h) is itself generated from UCD 18
 by tools/unicode/gen_tables.py. This reads it and writes the same ranges as
 Kotlin IntArrays, so the ported segmenter answers from byte-identical data
@@ -44,7 +48,11 @@ def parse(src, name):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--header", required=True)
+    # THE HEADER IS FROZEN (2026-12-28): the default is the copy taken by
+    # tools/unicode/freeze.py, because app/src/main/cpp/unicode_tables.h is being
+    # deleted. Pass --header to read the live file; tools/check/frozen-inputs.sh
+    # proves the two still agree while both exist.
+    ap.add_argument("--header", default="tools/unicode/data/unicode_tables.h")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     src = open(a.header, encoding="utf-8").read()

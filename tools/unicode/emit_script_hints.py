@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Emit HintTables.kt from the core and CLD2's own language table.
 
+THE PAIRS ARE A FROZEN COPY (2026-12-28): tools/unicode/data/core_tables.txt
+holds kScriptLangPairs, taken from the core by tools/unicode/freeze.py, because
+the core is being deleted. CLD2's generated_language.h is the library's and is
+read where it always was. --core reads the live C file.
+
 kScriptLangPairs (tts_engine_core.cpp:2262) is 48 rows of (script slot, CLD2
 language), and rebuildScriptLanguageTables turns it into the per-script hint
 tables at setLanguageHints time. The rows name languages by CLD2 enum, so the
@@ -15,7 +20,12 @@ import os
 import re
 import sys
 
-CORE = "app/src/main/cpp/tts_engine_core.cpp"
+# THE PAIRS ARE FROZEN (2026-12-28): kScriptLangPairs lives in
+# tools/unicode/data/core_tables.txt, copied out of the core by
+# tools/unicode/freeze.py, because the core is being deleted. CLD2's own
+# generated_language.h stays where it is: it belongs to the library, which is not
+# going anywhere. --core points at the live C file when the port is re-derived.
+CORE = "tools/unicode/data/core_tables.txt"
 GEN = "app/src/main/cpp/cld2_src/internal/generated_language.h"
 OUT = "app/src/main/java/com/sachinbaria/easyvoice/HintTables.kt"
 
@@ -89,6 +99,16 @@ def render(rows):
     out.append("}")
     out.append("")
     return "\n".join(out)
+
+
+def override():
+    """--core PATH: read the live C file instead of the frozen copy."""
+    global CORE
+    if "--core" in sys.argv:
+        at = sys.argv.index("--core")
+        if at + 1 >= len(sys.argv):
+            sys.exit("emit_script_hints: --core needs a path")
+        CORE = sys.argv[at + 1]
 
 
 def main():

@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Emit FixedSlots.kt from the two C sources, so no slot is ever hand-copied.
 
+THE SOURCES ARE FROZEN COPIES (2026-12-28): tools/unicode/data/ holds the header
+and the two arrays, taken from the C files by tools/unicode/freeze.py, because
+those files are being deleted. --core and --header read the live ones.
+
 Two tables in the native core answer a script by its slot and never ask CLD2:
 
   SCRIPT_FIXED_LANG[19]      tts_engine_core.cpp   scripts 7..25
@@ -18,8 +22,14 @@ that happened to hit it.
 import re
 import sys
 
-CORE = "app/src/main/cpp/tts_engine_core.cpp"
-HEADER = "app/src/main/cpp/unicode_tables.h"
+# THE INPUTS ARE FROZEN (2026-12-28). The two arrays live in tools/unicode/data,
+# copied out of the C sources by tools/unicode/freeze.py, because those files are
+# being deleted and this table has to stay regenerable after they are gone.
+# --core and --header point the parser at the live C files when the port has to be
+# re-derived from them; tools/check/frozen-inputs.sh proves the copies still match.
+DATA = "tools/unicode/data"
+CORE = DATA + "/core_tables.txt"
+HEADER = DATA + "/unicode_tables.h"
 OUT = "app/src/main/java/com/sachinbaria/easyvoice/FixedSlots.kt"
 
 
@@ -93,7 +103,22 @@ def render():
     return "\n".join(out)
 
 
+def override():
+    """--core PATH / --header PATH: read the live C files instead of the frozen copies."""
+    global CORE, HEADER
+    for flag, name in (("--core", "CORE"), ("--header", "HEADER")):
+        if flag in sys.argv:
+            at = sys.argv.index(flag)
+            if at + 1 >= len(sys.argv):
+                sys.exit("emit_fixed_slots: %s needs a path" % flag)
+            if name == "CORE":
+                CORE = sys.argv[at + 1]
+            else:
+                HEADER = sys.argv[at + 1]
+
+
 def main():
+    override()
     text = render()
     if "--check" in sys.argv:
         try:

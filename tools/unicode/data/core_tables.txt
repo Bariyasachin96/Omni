@@ -1,0 +1,41 @@
+// THE TWO ARRAYS THE KOTLIN TABLES ARE GENERATED FROM, frozen (2026-12-28).
+//
+// Copied verbatim out of app/src/main/cpp/tts_engine_core.cpp by
+// tools/unicode/freeze.py, because that file is being deleted and two
+// generators still read these two arrays:
+//
+//   SCRIPT_FIXED_LANG[19]   emit_fixed_slots.py  -> FixedSlots.kt (scripts 7..25)
+//   kScriptLangPairs[48]    emit_script_hints.py -> HintTables.kt
+//
+// This file is not compiled and nothing includes it. It is data: the text the
+// generators match on, kept so the tables stay regenerable after the core is
+// gone. tools/check/frozen-inputs.sh fails if it stops matching the core while
+// the core still exists.
+//
+// Refresh it with tools/unicode/freeze.py, never by hand.
+
+static const char* const SCRIPT_FIXED_LANG[19] = {
+    "el", "hy", "iw", "ka", "pa", "gu", "or", "ta", "te", "kn",
+    "ml", "si", "th", "lo", "bo", "my", "km", "am", "ko"
+};
+
+static const struct { int script; CLD2::Language lang; } kScriptLangPairs[48] = {
+    { 3, CLD2::ARABIC},   { 3, CLD2::PERSIAN},    { 3, CLD2::URDU},
+    { 3, CLD2::PASHTO},   { 3, CLD2::SINDHI},
+    { 2, CLD2::RUSSIAN},  { 2, CLD2::UKRAINIAN},  { 2, CLD2::BULGARIAN},
+    { 2, CLD2::SERBIAN},  { 2, CLD2::MACEDONIAN}, { 2, CLD2::BELARUSIAN},
+    { 2, CLD2::MONGOLIAN},{ 2, CLD2::TAJIK},      { 2, CLD2::KAZAKH},
+    { 2, CLD2::KYRGYZ},
+    { 4, CLD2::HINDI},    { 4, CLD2::MARATHI},    { 4, CLD2::NEPALI},
+    { 4, CLD2::SANSKRIT},
+    { 6, CLD2::BENGALI},  { 6, CLD2::ASSAMESE},
+    { 5, CLD2::CHINESE},  { 5, CLD2::CHINESE_T},  { 5, CLD2::JAPANESE},
+    { 1, CLD2::ENGLISH},  { 1, CLD2::SPANISH},    { 1, CLD2::FRENCH},
+    { 1, CLD2::PORTUGUESE},{ 1, CLD2::GERMAN},    { 1, CLD2::ITALIAN},
+    { 1, CLD2::VIETNAMESE},{ 1, CLD2::INDONESIAN},{ 1, CLD2::TURKISH},
+    { 1, CLD2::DUTCH},    { 1, CLD2::POLISH},     { 1, CLD2::ROMANIAN},
+    { 1, CLD2::CZECH},    { 1, CLD2::HUNGARIAN},  { 1, CLD2::SWEDISH},
+    { 1, CLD2::DANISH},   { 1, CLD2::NORWEGIAN},  { 1, CLD2::FINNISH},
+    { 1, CLD2::SLOVAK},   { 1, CLD2::CROATIAN},   { 1, CLD2::MALAY},
+    { 1, CLD2::TAGALOG},  { 1, CLD2::SWAHILI},    { 1, CLD2::AFRIKAANS}
+};
