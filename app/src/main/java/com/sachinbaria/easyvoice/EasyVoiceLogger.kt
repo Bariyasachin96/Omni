@@ -119,9 +119,7 @@ object EasyVoiceLogger {
         for (idx in 2 downTo 1) { val src = File(parent, "easy_voice.log.$idx"); if (src.exists()) src.renameTo(File(parent, "easy_voice.log.${idx + 1}")) }
         file.renameTo(File(parent, "easy_voice.log.1"))
     }
-    // THE MESSAGE IS BUILT ONLY WHEN IT WILL BE WRITTEN (owner, 2026-10-01): about 150 call sites built their string and
-    // only then found logging switched off. Inline with a lambda, nothing is joined when logging is off and no lambda
-    // is allocated either. Every message expression was checked when the call sites moved: none has a side effect.
+    // THE MESSAGE IS BUILT ONLY WHEN IT WILL BE WRITTEN (owner, 2026-10-01): inline with a lambda, so nothing is joined and no lambda is allocated when logging is off. Every message expression was checked: none has a side effect. CODE_NOTES, LOGGER SLICE.
     inline fun debug(tag: String, msg: () -> String) { if (loggingOn) writeLine("D", tag, msg()) }
     fun info(tag: String, msg: String) = writeLine("I", tag, msg)
     fun error(tag: String, msg: String) = writeLine("E", tag, msg)
