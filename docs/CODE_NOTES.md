@@ -11912,3 +11912,10 @@ line was a comment. One behaviour - which path loads that chunk.
 - NOT AFTER AN INTERRUPT (see preflightLanguage): a first chunk the app in front reads with its own voice is loaded by
   speakChunk's forced load, as it is in the other branches, so the language it needs is loaded there rather than by the
   preflight.
+
+SERVICE SLICE AAX (2026-12-29): EasyVoiceTtsService.kt, the record over where the trace section ends. 1 comment block, 3
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - the close that runs however the phase ends.
+
+- HOWEVER THE PHASE ENDS - and the refusals inside it return - THE SECTION ENDS HERE. An unbalanced beginSection corrupts the
+  thread's trace, which is worse than no trace at all, so the close is outside every path that can return early.

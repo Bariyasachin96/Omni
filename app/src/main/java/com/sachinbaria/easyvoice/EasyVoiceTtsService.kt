@@ -3236,9 +3236,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             finishCallback(callback, TextToSpeech.ERROR_SERVICE)
             return
         } finally {
-            // However the phase ends -- and the refusals inside it return -- the section
-            // ends here. An unbalanced beginSection corrupts the thread's trace, which is
-            // worse than no trace at all.
+            // However the phase ends - and the refusals inside it return - the section ends here: an unbalanced beginSection corrupts the thread's trace, which is worse than no trace at all. CODE_NOTES, SERVICE SLICE AAX.
             android.os.Trace.endSection()
         }
         if (forceGoogle && !bypassed) { chunks.forEach { it.forcedEngine = EngineFinder.builtInEngine } }
