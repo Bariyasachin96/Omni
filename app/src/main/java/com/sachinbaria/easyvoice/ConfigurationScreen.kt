@@ -101,9 +101,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                         ListItem(
                             supportingContent = { Text(status) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            // A LIST ITEM, not a button: `clickable(onClickLabel)` leaves `role` null on purpose. The LazyColumn publishes its own
-                            // CollectionInfo and Compose sets `collectionItemInfo` on no lazy item by itself, so the row's position is declared
-                            // here.
+                            // A LIST ITEM, not a button: role stays null on purpose, and the row declares its own collectionItemInfo. CODE_NOTES, CONFIGURATION SCREEN SLICE.
                             // NEVER put the clearing node on anything that CONTAINS an interactive child: clearing drops the whole subtree,
                             // which is how builds 832 and 833 lost the three-dot menu. That is why the button is a sibling.
                             modifier = Modifier
