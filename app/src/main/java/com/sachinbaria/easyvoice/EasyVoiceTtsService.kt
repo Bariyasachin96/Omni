@@ -2940,11 +2940,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     override fun onGetVoices(): MutableList<Voice> {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onGetVoices" }
         if (calledFromOwnClient("onGetVoices")) return mutableListOf()
-        // Built once per language-list version (owner, 2026-10-01): a screen
-        // reader's every setLanguage asks for the whole list, and it was rebuilt
-        // -- one Voice and one Locale per language -- each time. The names come
-        // only from iso3 and disabled, and LangStore.listVersion moves on every
-        // write to either. A Voice is immutable; each caller gets its own list.
+        // BUILT ONCE PER LANGUAGE-LIST VERSION (owner, 2026-10-01): a screen reader's every setLanguage asks for the
+        // whole list, and the names come only from iso3 and disabled, so the build waits on LangStore.listVersion
+        // (CODE_NOTES: SERVICE SLICE AQ).
         val version = LangStore.listVersion.get()
         val cached = serviceVoices
         if (cached != null && cached.first == version) return ArrayList(cached.second)

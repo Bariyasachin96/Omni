@@ -2084,6 +2084,14 @@ SEVENTEENTH SLICE (2026-12-26): one block in `PiperEngine.kt`, 19 comment lines 
   the network from the app with it, and neither could the next person to read the screen. One code per site that can
   fail, and no site invents one.
 
+SERVICE SLICE AQ (2026-12-28): EasyVoiceTtsService.kt, the voice list handed to a client. 1 comment block, 5 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
+onGetVoices answers and how often it builds it.
+
+- BUILT ONCE PER LANGUAGE-LIST VERSION (owner, 2026-10-01): a screen reader's every setLanguage asks for the whole list,
+  and it was rebuilt - one Voice and one Locale per language - each time. The names come only from iso3 and disabled, and
+  LangStore.listVersion moves on every write to either. A Voice is immutable; each caller gets its own list.
+
 EIGHTEENTH SLICE (2026-12-26): the palette block in `ComposeTheme.kt`, 90 comment lines out, 13 in, no code line
 touched. It is the most load-bearing comment in the UI and it all moves here:
 - THE APP IS PITCH BLACK, AND THE PALETTE IS STILL THE LIBRARY'S (owner, 2026-09-17): "Set a pure, pitch-black
