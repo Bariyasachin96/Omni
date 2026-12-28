@@ -217,10 +217,7 @@ fun PerAppScreen(modeRefresh: Int, onOpenApp: (String) -> Unit) {
     )
 }
 
-// A TICK LIST, THE LANGUAGES SCREEN'S OWN SHAPE: heading, a line of help, Select all / Clear all / the filter chip,
-// the search field, then one checkbox row per item - the Add language screen's pieces (LanguageCheckRow, the capped
-// header, the same empty messages), for a list that is not the main language list. `onChanged` runs after every
-// change and reads `checked` itself.
+// A tick list in the languages screen's own shape, for a list that is not the main language list. CODE_NOTES, PERAPP SLICE ST.
 @Composable
 fun CheckListScreen(
     header: String,
@@ -332,9 +329,7 @@ fun CheckListScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
-            // Only rows in the list, so the LazyColumn's own count is the number of items. A ROW IS ITS LANGUAGE, NOT ITS
-            // POSITION (2026-12-26): the same key the configuration list uses (rowKeysOf, ConfigurationScreen.kt), so a tick
-            // does not move to another language when the filter or the search changes what is above it.
+            // A row is its language, not its position, so a tick does not move when the filter changes (2026-12-26). CODE_NOTES, PERAPP SLICE SU.
             val rowKeys = remember(visibleIdx, labels) { rowKeysOf(visibleIdx.map { labels.getOrElse(it) { "" } }) }
             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 items(visibleIdx.size, key = { position -> rowKeys[position] }) { position ->
@@ -348,9 +343,6 @@ fun CheckListScreen(
     }
 }
 
-// ---------------------------------------------------------------------------
-//  ADD APP
-// ---------------------------------------------------------------------------
 class AppsActivity : EvActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -398,9 +390,6 @@ fun AppsScreen() {
     }
 }
 
-// ---------------------------------------------------------------------------
-//  ONE APP: ITS LANGUAGES AND THEIR VOICES
-// ---------------------------------------------------------------------------
 class AppConfigActivity : EvActivity() {
     private var refresh by mutableIntStateOf(0)
     override fun onCreate(savedInstanceState: Bundle?) {

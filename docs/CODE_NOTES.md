@@ -11129,3 +11129,76 @@ the hand-written observer.
   to the activity plus DisposableEffect and a LifecycleEventObserver used to be.
 - Read in the library: an observer added to a resumed lifecycle is handed ON_RESUME at once, so the check also runs when the tab
   first shows; and the block is held with rememberUpdatedState, so the newest one runs without registering again.
+
+PERAPP SLICE ST (2026-12-28): PerAppScreens.kt, the record over CheckListScreen. 1 comment block, 4 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to d06dfe6. One behaviour - the tick list's shape.
+
+- A TICK LIST, THE LANGUAGES SCREEN'S OWN SHAPE: heading, a line of help, Select all / Clear all / the filter chip, the search
+  field, then one checkbox row per item - the Add language screen's pieces (LanguageCheckRow, the capped header, the same empty
+  messages), for a list that is not the main language list.
+- `onChanged` runs after every change and reads `checked` itself.
+
+PERAPP SLICE SU (2026-12-28): PerAppScreens.kt, the record over the row key. 1 comment block, 3 comment lines out, 1 in, no code
+line touched: stripped of comments the file is identical to d06dfe6. One behaviour - a row is its language, not its position.
+
+- Only rows in the list, so the LazyColumn's own count is the number of items.
+- A ROW IS ITS LANGUAGE, NOT ITS POSITION (2026-12-26): the same key the configuration list uses (rowKeysOf,
+  ConfigurationScreen.kt), so a tick does not move to another language when the filter or the search changes what is above it.
+
+PERAPP SLICE SV (2026-12-28): PerAppScreens.kt, the ADD APP divider. 3 comment lines out, nothing kept, no code line touched:
+stripped of comments the file is identical to d06dfe6. The three lines were a ruled heading ("// ----", "//  ADD APP", "// ----")
+and carried no reason, so nothing moved to CODE_NOTES.
+
+PERAPP SLICE SW (2026-12-28): PerAppScreens.kt, the ONE APP divider. 3 comment lines out, nothing kept, no code line touched:
+stripped of comments the file is identical to d06dfe6. The three lines were a ruled heading ("// ----", "//  ONE APP: ITS
+LANGUAGES AND THEIR VOICES", "// ----") and carried no reason, so nothing moved to CODE_NOTES.
+
+PHONESPEAKER SLICE SX (2026-12-28): PhoneSpeakerRoute.kt, the record over askedAt. 1 comment block, 5 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to d06dfe6. One behaviour - the diagnostic timestamp, for the log
+only.
+
+- When the request was last made (elapsedRealtime), for the log only: AudioDeviceBroker re-checks the requesting app's activity
+  6 s after a request (setForceCommunicationClientStateAndDelayedCheck / CHECK_CLIENT_STATE_DELAY_MS), so a route lost about 6 s
+  after every request means the app was not counted as playing on that phone.
+- That line is the diagnostic for the device check now that there is no empty player.
+
+PHONESPEAKER SLICE SY (2026-12-28): PhoneSpeakerRoute.kt, the record over the six-second re-check. 1 comment block, 6 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to d06dfe6. One behaviour - the route holds
+while we speak, and nothing props it open while we are silent.
+
+- An idle app's request is honoured at once and re-checked six seconds later (AudioDeviceBroker.addCommunicationRouteClient /
+  setForceCommunicationClientStateAndDelayedCheck, CHECK_CLIENT_STATE_DELAY_MS; isActive() = privileged || recording || playing).
+- While we speak we are playing, so the route holds. It is no longer propped open while we are silent: the owner had the empty
+  player removed (2026-12-23), and a route lost about six seconds after a request is the first thing to look for on a phone
+  where that matters. Device check, not build check.
+
+PHONESPEAKER SLICE SZ (2026-12-28): PhoneSpeakerRoute.kt, the record over reading the device. 1 comment block, 5 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to d06dfe6. One behaviour - the device is never asked
+on the main thread and never under the lock.
+
+- AN EVENT SAID THE ROUTE MAY HAVE MOVED (the route's own thread). `knownType` is the device the listener was handed; otherwise
+  it is asked.
+- AudioDeviceBroker.getCommunicationDevice waits while an update is pending (up to SET_COMMUNICATION_DEVICE_TIMEOUT_MS, 3 s), so
+  never on the main thread and never under the lock.
+
+PHONESPEAKER SLICE TA (2026-12-28): PhoneSpeakerRoute.kt, the record over `immediate`. 1 comment block, 8 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to d06dfe6. One behaviour - which Android events make the
+request again, and that no clock does.
+
+- `immediate`: the event says a call, a voice chat or another app's voice session has just ENDED, so the request is made again
+  now.
+- A change of the communication device itself may be another app about to talk - an app asks for its device first and plays after
+  (a voice note held to the ear) - so then the NEXT playback or recording change decides: a voice session is waited out, anything
+  else (the screen reader's own next sentence) makes the request again.
+- No clock: each request made again follows one of Android's events, and the next sentence is the moment it matters.
+
+PHONESPEAKER SLICE TB (2026-12-28): PhoneSpeakerRoute.kt, the record over which output plays what. 1 comment block, 8 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to d06dfe6. One behaviour - on a phone with one
+audio output, media and the reader's voice share it, and no app chooses another app's output.
+
+- Media playing now (the log only). On a phone where media and the screen reader's voice play through ONE audio output, Android
+  gives that output the device of the first of their strategies in its list (AudioPolicyManager.getNewOutputDevices).
+- Android 14 and 15 number the strategies in the config's order, accessibility before media, so media comes to the phone speaker
+  while the screen reader talks; Android 16 numbers them by their fixed ids, media 0 and accessibility 7, so the screen reader
+  follows media to Bluetooth while media plays.
+- No app chooses another app's output, so no request changes that.

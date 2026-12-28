@@ -30,11 +30,7 @@ import androidx.core.content.getSystemService
 object PhoneSpeakerRoute {
     private val lock = Any()
     private var requested = false
-    // When the request was last made (elapsedRealtime), for the log only: AudioDeviceBroker
-    // re-checks the requesting app's activity 6 s after a request
-    // (setForceCommunicationClientStateAndDelayedCheck / CHECK_CLIENT_STATE_DELAY_MS), so a route
-    // lost about 6 s after every request means the app was not counted as playing on that phone.
-    // That line is the diagnostic for the device check now that there is no empty player.
+    // askedAt is the log's diagnostic: a route lost six seconds after a request means we were not counted as playing. CODE_NOTES, PHONESPEAKER SLICE SX.
     @Volatile private var askedAt = 0L
     private var watching = false
     private var appContext: Context? = null
@@ -77,12 +73,7 @@ object PhoneSpeakerRoute {
             val speaker = if (want) am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } else null
             if (want && !requested) {
                 if (speaker != null) {
-                    // An idle app's request is honoured at once and re-checked six seconds later
-                    // (AudioDeviceBroker.addCommunicationRouteClient / setForceCommunicationClientStateAndDelayedCheck,
-                    // CHECK_CLIENT_STATE_DELAY_MS; isActive() = privileged || recording || playing). While we speak we
-                    // are playing, so the route holds. It is no longer propped open while we are silent: the owner had
-                    // the empty player removed (2026-12-23), and a route lost about six seconds after a request is the
-                    // first thing to look for on a phone where that matters. Device check, not build check.
+                    // The route holds while we speak and nothing props it open while we are silent (owner, 2026-12-23). CODE_NOTES, PHONESPEAKER SLICE SY.
                     requested = am.setCommunicationDevice(speaker)
                 }
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "screen reader voice on the phone speaker: " + (if (requested) "asked" else "refused") }
@@ -94,19 +85,8 @@ object PhoneSpeakerRoute {
         }
     }
 
-    // AN EVENT SAID THE ROUTE MAY HAVE MOVED (the route's own thread). `knownType`
-    // is the device the listener was handed; otherwise it is asked -- and
-    // AudioDeviceBroker.getCommunicationDevice waits while an update is pending
-    // (up to SET_COMMUNICATION_DEVICE_TIMEOUT_MS, 3 s), so never on the main
-    // thread and never under the lock.
-    // `immediate`: the event says a call, a voice chat or another app's voice
-    // session has just ENDED, so the request is made again now. A change of the
-    // communication device itself may be another app about to talk -- an app asks
-    // for its device first and plays after (a voice note held to the ear) -- so
-    // then the NEXT playback or recording change decides: a voice session is
-    // waited out, anything else (the screen reader's own next sentence) makes the
-    // request again. No clock: each request made again follows one of Android's
-    // events, and the next sentence is the moment it matters.
+    // The device is asked only off the main thread and never under the lock; the read can wait 3 s. CODE_NOTES, PHONESPEAKER SLICE SZ.
+    // `immediate` for a voice session ending; a device change waits for the next playback or recording change. CODE_NOTES, PHONESPEAKER SLICE TA.
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun recheck(app: Context, knownType: Int?, why: String, immediate: Boolean) {
         try {
@@ -146,14 +126,7 @@ object PhoneSpeakerRoute {
         }
     }
 
-    // Media playing now (the log only). On a phone where media and the screen
-    // reader's voice play through ONE audio output, Android gives that output the
-    // device of the first of their strategies in its list (AudioPolicyManager.
-    // getNewOutputDevices): Android 14 and 15 number the strategies in the config's
-    // order, accessibility before media, so media comes to the phone speaker while
-    // the screen reader talks; Android 16 numbers them by their fixed ids, media 0
-    // and accessibility 7, so the screen reader follows media to Bluetooth while
-    // media plays. No app chooses another app's output, so no request changes that.
+    // On one output media and the reader share a device by strategy order, and no request changes that. CODE_NOTES, PHONESPEAKER SLICE TB.
     // THE FLOOR HERE IS O AND THE ANNOTATION IS THE WHOLE GUARD (2026-12-25). The two members this
     // calls arrived in O, and its only caller is recheck(), which is itself @RequiresApi(TIRAMISU) and
     // is reached only from Watch33 - constructed in sync33, which sync() does not enter below
