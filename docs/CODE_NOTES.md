@@ -2305,6 +2305,14 @@ tip. One behaviour - how such a language's chunks are set up.
   variant (the same forced load the Test button uses), and its rate, volume and pitch come from the app's voice
   (appChunkVoices, SERVICE SLICE GK). The language is the one speakChunk speaks it as.
 
+SERVICE SLICE GR (2026-12-28): EasyVoiceTtsService.kt, the record over a restore handed back when an engine spoke. 1
+comment block, 4 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip.
+One behaviour - what a real speak says about an engine's episode.
+
+- THE ENGINE REALLY SPOKE, SO ITS EPISODE IS OVER and its one restore is handed back: an event that means exactly "it
+  worked", instead of a "healthy for N seconds" clock.
+- True whichever utterance it belongs to, so it is not gated on the utterance.
+
 SERVICE SLICE GL (2026-12-28): EasyVoiceTtsService.kt, the record over findAppBackup. 1 comment block, 5 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which engine an
 app's backup TTS picks.

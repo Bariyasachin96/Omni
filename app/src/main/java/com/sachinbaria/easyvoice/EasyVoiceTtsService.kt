@@ -3940,10 +3940,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             object : UtteranceProgressListener() {
                 init { mine?.handOver = { code, n -> handOver(code, n) } }
                 override fun onStart(id: String) {
-                    // The engine really spoke, so its episode is over and its
-                    // one restore is handed back: an event that means exactly
-                    // "it worked", instead of a "healthy for N seconds" clock.
-                    // True whichever utterance it belongs to, so it is not gated.
+                    // It spoke: the episode is over and the restore goes back. CODE_NOTES, SERVICE SLICE GR.
                     try {
                         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onStart " + id }
                         // IT SPOKE: the engine is not wedged and its failed builds are history (2026-12-24).
