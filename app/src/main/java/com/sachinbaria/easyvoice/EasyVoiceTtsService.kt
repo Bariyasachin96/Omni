@@ -460,10 +460,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val tap = android.app.PendingIntent.getActivity(this, 0, open,
             android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
         return NotificationCompat.Builder(this, FOREGROUND_CHANNEL_ID)
-            // THE ONE WORD THE APP SAYS OUTSIDE A SCREEN, NOW A RESOURCE (2026-12-27, audit item 8). It was a literal here and
-            // the only string in the app that no resource held, so nothing could reach it. The words are unchanged: the same
-            // title, in strings.xml. The ICON half of that item is not in this patch - a monochrome drawable and how it reads in
-            // the shade are a device check, not a string.
+            // THE ONE WORD THE APP SAYS OUTSIDE A SCREEN IS A RESOURCE NOW (2026-12-27, audit item 8); the words are
+            // unchanged. CODE_NOTES, SERVICE SLICE FJ.
             .setContentTitle(getString(R.string.notification_title))
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setOngoing(true)

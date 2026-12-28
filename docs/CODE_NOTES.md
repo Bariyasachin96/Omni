@@ -2121,6 +2121,15 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE FJ (2026-12-28): EasyVoiceTtsService.kt, the record over the notification's title. 1 comment block, 4
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the
+one word the app says outside a screen is a resource, and the icon half of the audit item is not.
+
+- THE ONE WORD THE APP SAYS OUTSIDE A SCREEN, NOW A RESOURCE (2026-12-27, audit item 8). It was a literal here and the only
+  string in the app that no resource held, so nothing could reach it. The words are unchanged: the same title, in
+  strings.xml. The ICON half of that item is not in this patch - a monochrome drawable and how it reads in the shade are a
+  device check, not a string.
+
 SERVICE SLICE FI (2026-12-28): EasyVoiceTtsService.kt, the record over RESTORE_INIT_BOUND_MS. 1 comment block, 5
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why
 a restore's init gets 30 s, and how the number is meant to be replaced.
