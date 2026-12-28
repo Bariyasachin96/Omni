@@ -11992,3 +11992,10 @@ and every removed line was a comment. One behaviour - which listener hears which
 
 - UNTIL THE CHUNK IN FRONT IS DONE THE CLIENT CARRIES BOTH LISTENERS: the queued chunk's id goes to its own, and everything else
   goes to the one that was there - exactly what that one received before the routing listener was installed.
+
+SERVICE SLICE ABJ (2026-12-29): EasyVoiceTtsService.kt, the record over when the chunk in front makes its first sound. 1
+comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed
+line was a comment. One behaviour - why the routing listener goes in when it does.
+
+- The chunk in front's first sound USUALLY COMES AFTER this routing listener is installed: it is queued the moment the engine
+  accepts the chunk in front, so the listener has to be in place before that sound rather than after it.

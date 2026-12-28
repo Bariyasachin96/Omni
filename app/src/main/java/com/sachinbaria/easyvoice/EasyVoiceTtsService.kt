@@ -3828,9 +3828,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 override fun onError(id: String) { @Suppress("DEPRECATION") route(id).onError(id) }
                 override fun onError(id: String, errorCode: Int) { route(id).onError(id, errorCode) }
                 override fun onStop(id: String, interrupted: Boolean) { route(id).onStop(id, interrupted) }
-                // The chunk in front's first sound, which usually comes after
-                // this routing listener is installed (it is queued the moment the
-                // engine accepts the chunk in front).
+    // The chunk in front's first sound usually comes AFTER this routing listener is installed, because it is queued the moment the engine accepts the chunk in front - so the listener has to be in place before that sound. CODE_NOTES, SERVICE SLICE ABJ.
                 override fun onAudioAvailable(id: String?, audio: ByteArray?) { route(id).onAudioAvailable(id, audio) }
             })
             val params = buildParams(wrapper, finalVolume)
