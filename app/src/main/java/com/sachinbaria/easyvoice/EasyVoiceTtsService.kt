@@ -5645,21 +5645,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile @JvmField var engineList: ArrayList<String> = ArrayList()
         @Volatile @JvmField var voiceList: ArrayList<String> = ArrayList()
         @Volatile @JvmField var dedicatedEnginesFlag = false
-        // @Volatile ADDED ON THE OWNER'S OVERRIDE (2026-09-10). This file used
-        // to record it as "left alone deliberately" because AutoTTS's K is a
-        // plain static and rule 5 forbids a "defensive" change. The owner has
-        // reversed that, and the read is genuinely cross-thread: speakChunk
-        // WRITES it (`if (currentChunk == 1) chunkCounter = 1`) and READS it
-        // into expectedId, and speakChunk is reached from three threads -- the
-        // synthesis thread for the first chunk and the SPEAK THREAD from onDone's
-        // post (which also does chunkCounter++; until 2026-10-01 that was the main
-        // looper, and an empty queue was ended on a BINDER thread directly).
-        // The main-looper write and the binder-thread read are ordered only by
-        // the two binder round trips that happen to sit between them, which is
-        // a practical barrier and not a guarantee. A stale read builds the
-        // wrong expectedId, and every callback for that chunk is then dropped
-        // by the id guard -- silence, not a crash, which is the failure this
-        // app can least afford to leave to luck.
+        // @Volatile ADDED ON THE OWNER'S OVERRIDE (2026-09-10): AutoTTS's K is a plain static and rule 5 forbade a
+        // defensive change, but speakChunk writes chunkCounter and reads it into expectedId from three threads, and
+        // only binder round trips sit between them - a practical barrier, not a guarantee, and a stale read builds the
+        // wrong expectedId so every callback is dropped by the id guard. CODE_NOTES, SERVICE SLICE DB.
         @Volatile @JvmField var chunkCounter = 0
         @Volatile @JvmField var utteranceId = ""
         // ANDROID 17 AND ABOVE: THE FOREGROUND SERVICE IS THE DEFAULT (2026-12-24, the build the

@@ -2115,6 +2115,20 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DB (2026-12-28): EasyVoiceTtsService.kt, the record over chunkCounter. 1 comment block, 15 comment lines
+out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why chunkCounter
+is volatile, on the owner's override.
+
+- @Volatile ADDED ON THE OWNER'S OVERRIDE (2026-09-10). This file used to record it as "left alone deliberately" because
+  AutoTTS's K is a plain static and rule 5 forbids a "defensive" change. The owner has reversed that, and the read is
+  genuinely cross-thread: speakChunk WRITES it (`if (currentChunk == 1) chunkCounter = 1`) and READS it into expectedId,
+  and speakChunk is reached from three threads - the synthesis thread for the first chunk and the SPEAK THREAD from
+  onDone's post (which also does chunkCounter++; until 2026-10-01 that was the main looper, and an empty queue was ended
+  on a BINDER thread directly). The main-looper write and the binder-thread read are ordered only by the two binder round
+  trips that happen to sit between them, which is a practical barrier and not a guarantee. A stale read builds the wrong
+  expectedId, and every callback for that chunk is then dropped by the id guard - silence, not a crash, which is the
+  failure this app can least afford to leave to luck.
+
 SERVICE SLICE DA (2026-12-28): EasyVoiceTtsService.kt, the record over the stoppedBeforeStart log line. 1 comment block,
 15 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. NOTHING MOVED -
 CODE_NOTES already carries it under WHOSE WAS THE STOP THAT CAME BETWEEN UTTERANCES (owner, 2026-11-04): the two things
