@@ -12473,3 +12473,14 @@ which voice holds the copy, and when it moves.
 - So EXACTLY ONE voice has a copy, the voice spoken most recently, and it moves only when another voice is spoken in a process
   where the current owner was NOT - which is what keeps a mixed-language reader from rewriting 57 MB every time the language
   changes under it.
+
+PIPERENGINE SLICE ADH (2026-12-29): PiperEngine.kt, the record over when the copy is attempted. 1 comment block, 6 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - one attempt, never during speech, never retried.
+
+- ONE ATTEMPT PER VOICE PER PROCESS, AND NEVER WHILE SOMETHING IS WAITING TO SPEAK (2026-12-28, from a run that measured the cost
+  of forgetting both). A copy written right after an utterance collides with the next one: the write is a full session open (~400
+  ms) plus 57 MB, and on a phone that is the synthesis thread's own CPU. The run of 52221535838 read cold load 2054.6 ms and warm
+  medians 64.9 / 130.5 / 185.7 against 444.1 and 47.6 / 83.4 / 116.3 - because every utterance re-posted an attempt that the next
+  utterance then raced.
+- So: attempted ONCE, three seconds after a voice has spoken, re-posted while speech is waiting, never retried after a failure.

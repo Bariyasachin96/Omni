@@ -365,12 +365,7 @@ object PiperEngine {
     // THE COPY IS BUDGETED TO ONE VOICE: ONNX Runtime's own format costs 57.1 MB for a 28.6 MB fp16 encoder, at every level, and ten voices would pay it ten times (286 MB -> 857 MB was the trade refused). Exactly one voice has a copy - the voice spoken most recently - and it moves only when another voice is spoken in a process where the owner was not. CODE_NOTES, PIPERENGINE SLICE ADG.
     private val spokenThisProcess: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet<String>())
     @Volatile private var ortOwner: String? = null
-    // ONE ATTEMPT PER VOICE PER PROCESS, AND NEVER WHILE SOMETHING IS WAITING TO SPEAK (2026-12-28, from a run that
-    // measured the cost of forgetting both). A copy written right after an utterance collides with the next one: the
-    // write is a full session open (~400 ms) plus 57 MB, and on a phone that is the synthesis thread's own CPU. The
-    // run of 52221535838 read cold load 2054.6 ms and warm medians 64.9 / 130.5 / 185.7 against 444.1 and 47.6 / 83.4
-    // / 116.3 - because every utterance re-posted an attempt that the next utterance then raced. So: attempted once,
-    // three seconds after a voice has spoken, re-posted while speech is waiting, never retried after a failure.
+    // ONE ATTEMPT PER VOICE PER PROCESS, AND NEVER WHILE SOMETHING IS WAITING TO SPEAK: a copy written right after an utterance collides with the next one - a full session open (~400 ms) plus 57 MB on the synthesis thread - which run 52221535838 measured as cold 2054.6 ms and warm medians 64.9/130.5/185.7 against 444.1 and 47.6/83.4/116.3. Attempted once, three seconds after a voice has spoken, re-posted while speech is waiting, never retried after a failure. CODE_NOTES, PIPERENGINE SLICE ADH.
     private val ortTried: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet<String>())
     // WHAT THE ATTEMPT DECIDED, FOR THE REPORT AND NOT ONLY FOR LOGCAT (2026-12-28). A run came back with
     // `encoderOrtBytes` 0 and every silent exit of the writer looked the same from the outside: an early return on a
