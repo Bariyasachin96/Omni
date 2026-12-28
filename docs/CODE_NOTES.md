@@ -3347,6 +3347,14 @@ engine up.
 - AN EMPTY VOICE LIST IS NOT ONE OF THEM ANY MORE (J-22, 2026-12-23): the engine answered SUCCESS and had nothing loaded
   yet, so a fresh bind starts the same race over. That case waits on the client it already answered on - see applyRead.
 
+SERVICE SLICE NA (2026-12-28): EngineFinder.kt, the record over applyRead's first guard. 1 comment block, 5 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - who owns the step
+when two answers arrive.
+
+- The per-engine timeout got there first: it already released the client and moved the walk on. Checked rather than taken
+  over, because the empty-list wait below runs with that bound still armed (J-22) - and the attempt is claimed here, once, so
+  a second answer cannot drive the same step twice.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

@@ -1012,11 +1012,7 @@ object EngineFinder {
                 return true
             }
             fun applyRead(engineVoices: Set<android.speech.tts.Voice>?, attempt: Int = 0, threw: String? = null) {
-                // The per-engine timeout got there first: it already released the
-                // client and moved the walk on. Checked rather than taken over,
-                // because the empty-list wait below runs with that bound still
-                // armed (J-22) -- and the attempt is claimed here, once, so a
-                // second answer cannot drive the same step twice.
+                // The per-engine timeout owns the step when it got there first. CODE_NOTES, SERVICE SLICE NA.
                 if (handled) return
                 if (attempt == 0) {
                     if (readStarted) return
