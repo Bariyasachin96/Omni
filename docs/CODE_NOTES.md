@@ -2339,6 +2339,14 @@ One behaviour - why a failure is only acted on while its utterance is still the 
   sets flags every utterance shares: the new one ended at once, its text cut.
 - Its own callback is finished either way.
 
+SERVICE SLICE GW (2026-12-28): EasyVoiceTtsService.kt, the record over the branch that ends without speaking. 1 comment
+block, 4 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - why this branch releases the parked thread itself.
+
+- SAME HOLE AS THE TWO GUARDS ABOVE: this branch ends the utterance without speaking, so the parked synthesis thread has
+  to be released here too (releaseWaitWithoutSpeaking, before the error line). Its sibling branch, the auto/Google one
+  just below, always did.
+
 SERVICE SLICE GV (2026-12-28): EasyVoiceTtsService.kt, the record over the lookup AutoTTS makes and throws away. 1
 comment block, 5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip.
 One behaviour - why no language is asked for here any more.

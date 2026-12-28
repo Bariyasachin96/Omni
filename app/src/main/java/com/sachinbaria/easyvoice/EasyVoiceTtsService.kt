@@ -4015,10 +4015,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             val loadRes = loadOrPrefetched(nextLang)
                             if (loadRes == TextToSpeech.LANG_NOT_SUPPORTED || loadRes == TextToSpeech.LANG_MISSING_DATA) {
                                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Language " + nextLang + " is not supported. " + EasyVoiceLogger.shape(next.text))
-                                // Same hole as the two guards above: this ends the
-                                // utterance without speaking, so the parked thread
-                                // has to be released here too. Its sibling branch
-                                // (the auto/Google one just below) always did.
+                                // Ends the utterance without speaking: the parked thread is released here too. CODE_NOTES, SERVICE SLICE GW.
                                 releaseWaitWithoutSpeaking("next chunk language not supported")
                                 advance = false
                             }
