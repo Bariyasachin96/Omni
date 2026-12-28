@@ -1127,10 +1127,7 @@ object LangStore {
     // Voice setup's rows: every row's order weight (its key -> its index) and,
     // with row 0, the language's own key. Only persistVoiceSetup writes them.
     private fun putVoiceRows(ctx: Context, editor: MutablePreferences) {
-        // ONE COMMIT FOR ALL ROWS (owner, 2026-10-01): this was one synchronous disk write PER ROW - dozens on a
-        // language with many voices, on the main thread, on every Previous/Next. The only read below (the language's
-        // own key) happens at index 0, before any write, so collecting the puts and committing once leaves the same
-        // file. THE STORED COPY IS READ ONLY FOR THAT QUESTION, AND ONLY WHEN NO VOICE WAS PICKED (owner, 2026-11-20).
+        // One commit for all the voice rows, because the only read happens before any write. CODE_NOTES, LANGSTORE SLICE OO.
         val rows = currentVoiceRows
         var index = 0
         while (index < rows.size) {
