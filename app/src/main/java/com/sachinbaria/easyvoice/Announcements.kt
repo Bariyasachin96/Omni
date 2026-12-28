@@ -26,11 +26,7 @@ import java.util.concurrent.Executors
 
 // The developer's message reaching a phone: the sender app, FCM, the topic, the service. CODE_NOTES, ANNOUNCEMENTS SLICE PW.
 // Nothing of Firebase runs at the process start, and what starts it instead. CODE_NOTES, ANNOUNCEMENTS SLICE PX.
-// - AN ARRIVING MESSAGE NEEDS NO FIREBASE START: the receiver, the broadcast
-//   processor and FirebaseMessagingService's dispatch use no FirebaseApp, and its
-//   analytics are guarded and off unless the message asks for them
-//   (MessagingAnalytics: "google.c.a.e" = "1", and BigQuery export, default off) --
-//   the sender sends neither, so nothing about a message is logged anywhere.
+// An arriving message needs no Firebase start, and nothing about it is logged. CODE_NOTES, ANNOUNCEMENTS SLICE PY.
 // - THE TOPIC FOLLOWS THE INSTALLATION: TopicSubscriptionClient joins it at
 //   fcmregistrations.googleapis.com/.../registrations/{installation id}/
 //   topicSubscriptions/announcements, so joining once per installation is enough;

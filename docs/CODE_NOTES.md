@@ -10463,3 +10463,12 @@ of Firebase runs at the process start.
   service is ready (its startup walk has ended), when the main screen opens, and when the switch changes - and not at all
   once the user has switched announcements off and the topic was left. Started, the SDK keeps its registration fresh itself
   (Store.Token: once a week).
+
+ANNOUNCEMENTS SLICE PY (2026-12-28): Announcements.kt, the record over an arriving message. 1 comment block, 5 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - an arriving message
+needs no Firebase start.
+
+- AN ARRIVING MESSAGE NEEDS NO FIREBASE START: the receiver, the broadcast processor and FirebaseMessagingService's dispatch
+  use no FirebaseApp, and its analytics are guarded and off unless the message asks for them (MessagingAnalytics: "google.c.a.e"
+  = "1", and BigQuery export, default off).
+- The sender sends neither, so nothing about a message is logged anywhere.
