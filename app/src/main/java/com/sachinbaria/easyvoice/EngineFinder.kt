@@ -65,15 +65,10 @@ object EngineFinder {
     }
 
     // ==========================================================================
-    //  THE SYSTEM'S OWN LIST OF VOICE ENGINES, ASKED IN ONE PLACE (2026-09-24): an
-    //  engine is an app with a service for TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE,
-    //  its name is that service's label, it is a system engine when its app is in the
-    //  system image, and the filter's priority ranks it - AOSP's own TtsEngines shape.
-    //  ONE query, and its WIDTH COMES FROM OMITTING MATCH_DEFAULT_ONLY, NOT FROM
-    //  MATCH_ALL (a no-op for a service query). The order is the system's own and is
-    //  NOT re-sorted. What the five places it replaced did, why TextToSpeech.getEngines
-    //  being public matters, and the <queries> TTS_SERVICE entry: CODE_NOTES, "the
-    //  system's own list of engines".
+    //  THE SYSTEM'S OWN LIST OF VOICE ENGINES, ASKED IN ONE PLACE (2026-09-24): an engine is an app with a service for
+    //  INTENT_ACTION_TTS_SERVICE, its name is that service's label, a system engine is one in the system image, and the filter's
+    //  priority ranks it. ONE query, its width from omitting MATCH_DEFAULT_ONLY, and the order is the system's own.
+    //  What the five places it replaced did: CODE_NOTES, "the system's own list of engines".
     // ==========================================================================
     data class EngineService(val pkg: String, val label: String, val system: Boolean, val priority: Int)
     @JvmStatic
