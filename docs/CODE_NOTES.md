@@ -2924,6 +2924,21 @@ code line touched: stripped of comments the file is identical to the tip. One be
   certificate changes only with a reinstall. Why a cached answer is re-asked when a package changes: "a package that
   changed is asked again", above.
 
+SERVICE SLICE LM (2026-12-28): EngineFinder.kt, the record over GOOGLE_NAMESPACE. 1 comment block, 15 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which engine Google mode
+reads with.
+
+- GOOGLE'S OWN TTS WHENEVER IT IS INSTALLED (owner, 2026-12-02: "Samsung ka phone hoga to Samsung ka TTS dhundhega ...
+  Google ko to Leta hi Nahin Hai ... Google ka TTS to aana hi chahie Har halat mein").
+- THE ENGINE IS ONE WHOSE PACKAGE IS IN GOOGLE'S NAMESPACE - a vendor's prefix rather than one package name, so a renamed
+  Google engine is still found. Among those, engines in the system image first, then the intent filter's priority.
+- UNTIL 2026-12-02 THE ANSWER WAS ONLY WHAT AOSP RANKS FIRST. TtsEngines.getEngines() sorts installed engines with
+  EngineInfoComparator - engines in the system image first, then by priority - and on a phone whose maker's engine ranks
+  above Google's (Samsung's, Xiaomi's) Google mode, its language list, its voice rows and its restores all named the maker's
+  engine. That ranking is the answer now only on a phone without Google's TTS.
+- Ours is never it. Empty when the phone has neither, which is where "Google installed" used to be false. Asked on the first
+  attach and on a package change.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

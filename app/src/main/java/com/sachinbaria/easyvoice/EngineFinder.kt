@@ -449,21 +449,7 @@ object EngineFinder {
         selfCache[pkg] = same
         return same
     }
-    // THE ENGINE "GOOGLE TTS" MODE READS WITH (owner, 2026-12-02: "Samsung ka
-    // phone hoga to Samsung ka TTS dhundhega ... Google ko to Leta hi Nahin Hai
-    // ... Google ka TTS to aana hi chahie Har halat mein"): GOOGLE'S OWN TTS
-    // whenever it is installed -- the voice engine whose package is in Google's
-    // namespace (GOOGLE_NAMESPACE: a vendor's prefix, not one package name, so a
-    // renamed Google engine is still found), engines in the system image first,
-    // then by the intent filter's priority. Until 2026-12-02 the answer was only
-    // what AOSP ranks first -- TtsEngines.getEngines() sorts installed engines
-    // with EngineInfoComparator: engines in the SYSTEM IMAGE first, then by
-    // priority -- and on a phone whose maker's engine ranks above Google's
-    // (Samsung's, Xiaomi's) Google mode, its language list, its voice rows and
-    // its restores all named the maker's engine. That ranking is now only the
-    // answer on a phone without Google's TTS. Ours is never it. Empty when the
-    // phone has neither, which is where "Google installed" used to be false.
-    // Asked on the first attach and on a package change.
+    // Google's own TTS whenever it is installed, by package namespace; empty when the phone has neither. CODE_NOTES, SERVICE SLICE LM.
     private const val GOOGLE_NAMESPACE = "com.google."
 
     // AN ENGINE THAT ANSWERED BEFORE ITS VOICES WERE LOADED IS NOT A FAILURE
