@@ -4935,12 +4935,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
 
         // codes = the seven codes, values = the ten settings, positional: CODE_NOTES, SERVICE SLICE HC.
         @JvmStatic external fun setReadingSettings(codes: Array<String>, values: IntArray)
-        // processDirect, nativeFoldAndDetect AND detectWindowOrSpans ARE NO LONGER DECLARED
-        // HERE (2026-12-25). The app reads through PortDirect, in Kotlin, and naming the
-        // native entry points was the last thing that made the C++ the app's detector. The
-        // C++ bodies are still compiled, because eight harnesses in tools/verify link those
-        // three symbols by name - that deletion is its own change, with the retirement of
-        // those harnesses in it. Nothing below this line calls them.
+        // Declared nowhere: the app reads through PortDirect, and tools/verify still links the three. CODE_NOTES, SERVICE SLICE HD.
         @JvmStatic external fun setIsoMap(iso2: Array<String>, iso3: Array<String>)
         @JvmStatic external fun setLanguageHints(langs: Array<String>)
         @JvmStatic external fun setDetectSets(detectOkIso3: Array<String>, enabledLangs: Array<String>)

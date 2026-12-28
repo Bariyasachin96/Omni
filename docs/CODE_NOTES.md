@@ -2388,6 +2388,16 @@ the positional contract of the settings the core holds.
 - The order is the JNI contract: both arrays are positional, so a new setting goes on the end of its own array and
   nowhere else.
 
+SERVICE SLICE HD (2026-12-28): EasyVoiceTtsService.kt, the record over the native detector entry points. 1 comment
+block, 6 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - why three native functions are no longer declared to the app.
+
+- processDirect, nativeFoldAndDetect AND detectWindowOrSpans ARE NO LONGER DECLARED HERE (2026-12-25). The app reads
+  through PortDirect, in Kotlin, and naming the native entry points was the last thing that made the C++ the app's
+  detector.
+- The C++ bodies are still compiled, because eight harnesses in tools/verify link those three symbols by name - deleting
+  them is its own change, with the retirement of those harnesses in it. Nothing below this line calls them.
+
 SERVICE SLICE GV (2026-12-28): EasyVoiceTtsService.kt, the record over the lookup AutoTTS makes and throws away. 1
 comment block, 5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip.
 One behaviour - why no language is asked for here any more.
