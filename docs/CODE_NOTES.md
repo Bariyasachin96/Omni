@@ -2749,6 +2749,16 @@ question from an answered one.
 - A caller about to ACT on the empty field - LangStore.loadMode changes the stored mode with it - has to be able to tell
   them apart.
 
+SERVICE SLICE KQ (2026-12-28): EngineFinder.kt, the record over engineLabel. 1 comment block, 9 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - which name an engine is given.
+
+- THE ENGINE'S OWN NAME, AS ANDROID GIVES IT (2026-09-24). The scan has always names every engine with
+  resolveInfo.loadLabel - the label of the engine's TTS service, the same name Android's own TTS settings list it under.
+- Before this, the Voice setup screen named an engine one way and the Configuration list another, and an engine newer than
+  the old table got a name built from its package. This answers what Android answers: the last scan's label, else the
+  installed service's own label (cached; a label changes only with an update), and for a package that is not installed at
+  all - an imported configuration can name one - a name built from the package itself.
+
 SERVICE SLICE JH (2026-12-28): EasyVoiceTtsService.kt, the record over appVoiceMemo. 1 comment block, 4 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - where the app's
 voice for a language is decided.

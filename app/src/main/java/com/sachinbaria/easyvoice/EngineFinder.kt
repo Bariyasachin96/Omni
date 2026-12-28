@@ -31,15 +31,7 @@ object EngineFinder {
         refreshBuiltInEngine()
         watchPackages()
     }
-    // THE ENGINE'S OWN NAME, AS ANDROID GIVES IT (2026-09-24). The scan has always
-    // names every engine with resolveInfo.loadLabel -- the label of the engine's
-    // TTS service, the same name Android's own TTS settings list it under. So
-    // the Voice setup screen named an engine one way and the Configuration list
-    // another, and an engine newer than the table got a name built from its
-    // package. This answers what Android answers: the last scan's label, else
-    // the installed service's own label (cached; a label changes only with an
-    // update), and for a package that is not installed at all -- an imported
-    // configuration can name one -- a name built from the package itself.
+    // The engine's own label, as Android gives it: last scan's label, else the service's, else the package. CODE_NOTES, SERVICE SLICE KQ.
     private val labelCache = java.util.concurrent.ConcurrentHashMap<String, String>()
     // The last scan's label for a package: the FIRST voice of that package in
     // lastScanVoices, as `firstOrNull { it.pkg == pkg }` gave it -- but looked
