@@ -536,9 +536,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // Cancelled in onDestroy: structured concurrency, not a GlobalScope launch.
     private val backgroundWork = kotlinx.coroutines.CoroutineScope(
         kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
-    // THREE KINDS OF START ARRIVE HERE: a screen's, ours (ACTION_KEEP_STARTED), and Android's restart after a kill
-    // (intent == null). Only a screen's clears an earlier foreground refusal. Switching the notification off drops the
-    // foreground only, never the start: the start is what Android restarts us on.
+    // THREE KINDS OF START ARRIVE HERE: a screen's, ours (ACTION_KEEP_STARTED), and Android's restart after a kill (intent == null); only a screen's clears an earlier refusal, and switching the notification off drops the foreground, never the start. CODE_NOTES, SERVICE SLICE A.
     override fun onStartCommand(intent: android.content.Intent?, flags: Int, startId: Int): Int {
         keptStarted = true
         try {
