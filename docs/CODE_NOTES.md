@@ -3949,6 +3949,18 @@ bounded, and computed by the cache itself.
   likhane ki jarurat nahin hai"), which computes a missing answer itself (create) and keeps the 512 codes used most recently,
   where the hand-written cap kept the first 512 it ever saw for good.
 
+ISOCODES SLICE PJ (2026-12-28): IsoCodes.kt, the record over the separator before the lookup. 1 comment block, 8 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the part before
+the first separator is looked up.
+
+- THE PART BEFORE THE FIRST '-' OR '_' FIRST, because that is what the core's toIso3 did (tts_engine_core.cpp:1744, "One
+  copy: the part before any '-' / '_'"). This function did not, and the windowed detector reads it through
+  PortDirect.windowed: a detected "zh-Hant" or "sr-ME" was answered as itself, matched no ISO3 set (which holds "zho" and
+  "srp"), and routed as if the phone had no voice for it. The core answered "zho" and "srp".
+- A code with no separator, and a three-letter code the maps do not know, still answer exactly what they answered before - the
+  case is left alone too, which is the core's one difference that no caller can reach, because every caller lowercases first
+  and the harness pins the uppercase answers as they are.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
