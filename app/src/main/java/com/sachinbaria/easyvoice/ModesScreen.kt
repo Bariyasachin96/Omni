@@ -254,8 +254,7 @@ fun ModeSettingsScreen(mode: String) {
                 ReadingSettings(codes, labels)
             }
             if (mode == "mix" || mode == "multilingual") {
-                // NO SectionHeader here either (owner, 2026-09-03): both dropdowns are already named in full ("Preferred language
-                // for Latin text"), so it only repeated them.
+                // NO SectionHeader here either (owner, 2026-09-03): both dropdowns are already named in full, so it only repeated them. CODE_NOTES, MODES SCREEN SLICE.
                 LanguageChoice(stringResource(R.string.preferred_latin), codes, labels,
                     EasyVoiceTtsService.mixLatinLang) { EasyVoiceTtsService.mixLatinLang = it }
                 LanguageChoice(stringResource(R.string.preferred_non_latin), codes, labels,
