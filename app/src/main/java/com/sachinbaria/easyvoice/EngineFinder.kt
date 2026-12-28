@@ -452,13 +452,7 @@ object EngineFinder {
     // Google's own TTS whenever it is installed, by package namespace; empty when the phone has neither. CODE_NOTES, SERVICE SLICE LM.
     private const val GOOGLE_NAMESPACE = "com.google."
 
-    // AN ENGINE THAT ANSWERED BEFORE ITS VOICES WERE LOADED IS NOT A FAILURE
-    // (J-22, 2026-12-23). It used to be retried the same way an ERROR was - with a
-    // fresh bind - which starts the same race again and, when it lost twice, left
-    // the engine out of the list the scan persists. It is asked again on the
-    // client it already answered on, eight times at a quarter second: two seconds
-    // is far past any real engine's voice load, and the per-engine bound still
-    // covers an engine that never answers at all.
+    // An engine that answered before its voices loaded is asked again on the same client, not rebound. CODE_NOTES, SERVICE SLICE LN.
     @Volatile @JvmStatic var builtInEngine: String = ""
         private set
     // WHICH ENGINE GOOGLE MODE READS WITH: GOOGLE'S OWN, OR NONE (2026-12-23).

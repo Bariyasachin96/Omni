@@ -2939,6 +2939,16 @@ reads with.
 - Ours is never it. Empty when the phone has neither, which is where "Google installed" used to be false. Asked on the first
   attach and on a package change.
 
+SERVICE SLICE LN (2026-12-28): EngineFinder.kt, the record over builtInEngine. 1 comment block, 7 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - an engine that answered before its
+voices were loaded.
+
+- AN ENGINE THAT ANSWERED BEFORE ITS VOICES WERE LOADED IS NOT A FAILURE (J-22, 2026-12-23). It used to be retried the way an
+  ERROR was, with a fresh bind, which starts the same race again and, when it lost twice, left the engine out of the list the
+  scan persists.
+- IT IS ASKED AGAIN ON THE CLIENT IT ALREADY ANSWERED ON, eight times at a quarter second: two seconds is far past any real
+  engine's voice load, and the per-engine bound still covers an engine that never answers at all.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
