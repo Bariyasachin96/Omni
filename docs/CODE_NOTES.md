@@ -2109,6 +2109,23 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CO (2026-12-28): EasyVoiceTtsService.kt, the record over queuePiperAhead. 1 comment block, 20 comment lines
+out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a Piper chunk made
+ahead of the one playing.
+
+- A PIPER CHUNK QUEUED AHEAD (owner, 2026-12-08: "paper voices ki bhi apni speak wali aur Hamara speakpipe wala Agar
+  donon mix hota hai ... processing Thodi Jyada Ho Jaati Hai To time Jyada Lagta Hai ... speak wala Jo system Hai vah Ek Hi
+  Jagah ka use Karen"). An engine's next chunk on the same engine has been queued ahead since 2026-10-01 (QUEUE_ADD): the
+  engine makes it while the one in front plays, and it is heard the moment that one ends. A Piper chunk was handed over
+  only when the one in front had ENDED, and was heard only after its own first synthesis (phonemes, encoder, first decoder
+  chunk): a silence at every change into a Piper voice and between two Piper chunks. Now it goes the same way: the same
+  id, listener, rate, pitch, volume and commit as speakChunk's Piper branch, handed to PiperEngine HELD - made at once,
+  its sound kept in memory - and let play by promote when the chunk in front ends, on whichever engine that one is (Piper
+  plays on its own track, so it can wait; an engine's chunk queued on ANOTHER engine could not, and still is not). The
+  commit does not move speakingPkg (the chunk in front still speaks); it records the utterance in piperAheadGeneration,
+  so an interrupt stops Piper too. The request is the real next chunk, made from its own text by Piper's own steps, not a
+  guess made ahead (CLAUDE.md, 2026-12-03).
+
 SERVICE SLICE CN (2026-12-28): EasyVoiceTtsService.kt, the record over the stop/release monitor entry. 1 comment block, 20
 comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
 the release does to a stop that arrives on the reader's binder thread.

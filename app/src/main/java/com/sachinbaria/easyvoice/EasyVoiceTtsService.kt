@@ -4614,26 +4614,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // the latency workstream reintroduces the measurement with a consumer
                 // (todo-01MAGHCW7P8SD78GTCAZMDC10N).
             }
-        // A PIPER CHUNK QUEUED AHEAD (owner, 2026-12-08: "paper voices ki bhi
-        // apni speak wali aur Hamara speakpipe wala Agar donon mix hota hai ...
-        // processing Thodi Jyada Ho Jaati Hai To time Jyada Lagta Hai ... speak
-        // wala Jo system Hai vah Ek Hi Jagah ka use Karen"). An engine's next
-        // chunk on the same engine has been queued ahead since 2026-10-01
-        // (QUEUE_ADD): the engine makes it while the one in front plays, and it
-        // is heard the moment that one ends. A Piper chunk was handed over only
-        // when the one in front had ENDED, and was heard only after its own
-        // first synthesis (phonemes, encoder, first decoder chunk): a silence at
-        // every change into a Piper voice and between two Piper chunks. Now it
-        // goes the same way: the same id, listener, rate, pitch, volume and
-        // commit as speakChunk's Piper branch, handed to PiperEngine HELD --
-        // made at once, its sound kept in memory -- and let play by promote
-        // when the chunk in front ends, on whichever engine that one is (Piper
-        // plays on its own track, so it can wait; an engine's chunk queued on
-        // ANOTHER engine could not, and still is not). The commit does not move
-        // speakingPkg (the chunk in front still speaks); it records the
-        // utterance in piperAheadGeneration, so an interrupt stops Piper too.
-        // The request is the real next chunk, made from its own text by Piper's
-        // own steps -- not a guess made ahead (CLAUDE.md, 2026-12-03).
+        // A PIPER CHUNK QUEUED AHEAD (owner, 2026-12-08): handed to PiperEngine held and let play by promote when
+        // the chunk in front ends, on whichever engine that one is, because Piper plays on its own track; the commit
+        // records the utterance in piperAheadGeneration so an interrupt stops Piper too. Why, and the owner's
+        // words: CODE_NOTES, SERVICE SLICE CO.
         fun queuePiperAhead(pair: Pair<Int, TextChunk>, nextApp: LangStore.AppLangVoice?, loadLang: String, voice: InAppVoices.Choice) {
             val savedCounter = chunkCounter
             val savedLang = prefetchedLang
