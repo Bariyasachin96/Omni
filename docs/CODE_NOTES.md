@@ -10439,3 +10439,14 @@ frontend with every non-Hebrew run spoken by the caller's voice.
 - A run whose phonemes come back empty is left out rather than kept as a gap, and a frontend that throws for one run does not
   take the Hebrew down with it. A text with no Latin word in it is exactly the three-argument call, so a Hebrew sentence is
   pointed and read whole, as before.
+
+ANNOUNCEMENTS SLICE PW (2026-12-28): Announcements.kt, the record over the pipeline. 1 comment block, 9 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - how a developer's message
+reaches a phone.
+
+- ANNOUNCEMENTS FROM THE DEVELOPER (owner, 2026-12-16: "notification user ko bhej sakun ... notification ko aani chahie ...
+  notification bhejne ke liye ek alag sa app"). The owner writes a message in the sender app (the :sender module); it goes to
+  Firebase Cloud Messaging, Android's push service, as a data message to the topic "announcements"; every phone with Easy
+  Voice joined that topic once, and Google Play services - which keeps one connection open for every app - hands the message
+  to AnnouncementService, which shows it as a notification on the "Announcements" channel. A screen reader reads it as it
+  arrives.

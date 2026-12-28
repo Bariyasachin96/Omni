@@ -24,15 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.util.concurrent.Executors
 
-// ANNOUNCEMENTS FROM THE DEVELOPER (owner, 2026-12-16: "notification user ko bhej
-// sakun ... notification ko aani chahie ... notification bhejne ke liye ek alag sa
-// app"). The owner writes a message in the sender app (the :sender module); it goes
-// to Firebase Cloud Messaging, Android's push service, as a data message to the
-// topic "announcements"; every phone with Easy Voice joined that topic once, and
-// Google Play services -- which keeps one connection open for every app -- hands
-// the message to AnnouncementService, which shows it as a notification on the
-// "Announcements" channel. A screen reader reads it as it arrives.
-//
+// The developer's message reaching a phone: the sender app, FCM, the topic, the service. CODE_NOTES, ANNOUNCEMENTS SLICE PW.
 // WHAT RUNS, AND WHEN, read in the Firebase SDK's own source (firebase-android-sdk,
 // firebase-messaging 26.0.3):
 // - NOTHING AT THE PROCESS START. Firebase's FirebaseInitProvider would start
