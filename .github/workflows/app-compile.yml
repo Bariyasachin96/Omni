@@ -86,6 +86,14 @@ jobs:
         timeout-minutes: 5
         run: EV_GRADLE=tools/check/invariants.sh bash tools/ci/gradle-retry.sh
 
+      # THE TABLE THAT RECONCILES THE TWO NUMBERINGS IS CHECKED WHERE THE GATE RUNS (2026-12-29). tools/check-all.sh is
+      # a local command - nothing in .github/workflows invokes it - so a step added there runs only when a person
+      # remembers. The check needs nothing but python3 and takes under a second, and this workflow already triggers on
+      # tools/check/**, so it is three lines to make it real. It fails when the checker labels a rule the table has no
+      # row for, when a row points at a heading that is not there, or when a row's stated rule is not its heading.
+      - name: the invariant numbering table still matches both sides
+        run: bash tools/check/invariant-numbers.sh
+
       - name: Setup Java 21
         uses: actions/setup-java@v6
         with:
