@@ -11675,3 +11675,11 @@ engines' folders are cleared in.
 - As the service starts (off its main thread): the folders the removed engines downloaded to are deleted - AFTER sherpa-onnx's
   Piper voices are taken back into Piper's own folder (PiperVoices.adoptSherpaVoices), so a voice downloaded with that build is not
   downloaded again. The order is the whole point: clear first and a user's downloaded voices go with the folders.
+
+IN-APP VOICES SLICE ZE (2026-12-29): InAppVoices.kt, the record over the unfinished Piper folders. 1 comment block, 2 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to f8a7440. One behaviour - when a half-written
+voice folder may be deleted.
+
+- Then Piper's folders no voice will ever be read from (a download the process died in) are deleted, AFTER the take-back, which
+  writes its voice.json last. That write is what makes the folder complete, so clearing before it would delete a voice the
+  take-back had just rescued.
