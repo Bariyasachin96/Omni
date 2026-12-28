@@ -836,16 +836,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // shut down already, so there is nothing to stop.
             if (stopExec.isShutdown) return
             try { stopExec.execute {
-                // A stop ordered for an older utterance runs only if no newer
-                // utterance has flushed this engine since (owner, 2026-10-01).
-                // If one has, that flush already ended the old audio, and the stop
-                // would cut the NEW utterance -- the explore-by-touch regression of
-                // 2026-09-17. If none has -- the new utterance has not reached this
-                // engine yet, or speaks on another one -- the old audio is still
-                // playing, and skipping the stop (as the old test
-                // `forGeneration != synthesisGeneration` did) left it playing over
-                // the new utterance. Under speakLock, so a flush cannot slip in
-                // between the test and the stop.
+                // A stop for an older utterance runs only if nothing has flushed this engine since (owner, 2026-10-01);
+                // under speakLock, so a flush cannot slip in between the test and the stop. CODE_NOTES, SERVICE SLICE DO.
                 synchronized(speakLock) {
                     if (forGeneration >= 0 && flushedGeneration > forGeneration) {
                         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
