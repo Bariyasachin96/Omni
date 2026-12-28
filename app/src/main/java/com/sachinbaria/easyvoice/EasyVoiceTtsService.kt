@@ -2449,32 +2449,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //  se hi problem ho rahi hai ... ek bar mein sab restore ho jaaye").
     // ==========================================================================
     //
-    // WHAT A RESTORE IS FOR, read from AOSP rather than assumed. Every client
-    // connects through the system's TextToSpeechManagerService, whose session
-    // connection does, when the engine's process dies:
-    //
-    //     if (!connected) { runSessionCallbackMethod(mCallback::onDisconnected);
-    //                       ...; mCallback = null; }
-    //
-    // so the client's Connection loses mService AND mServiceConnection, and
-    // nothing ever reconnects it -- the manager has dropped the callback. A
-    // client whose engine died is dead for good, and building a new one is the
-    // only cure. That is what a restore is. It cures NOTHING else: a live engine
-    // that says no (no voice data, still loading its voices) is kept, never
-    // restored -- setLanguageFailed / setVoiceFailed decide that first.
-    //
-    // WHAT WAS WRONG WITH THE OLD ONE. AutoTTS's shape, carried over: one global
-    // slot (restoringIndex), so a second engine could not be restored while the
-    // first was in flight; ten tries per engine, refilled every time the engine
-    // said anything (onStart) or reconnected; and called from every failure
-    // path, so a language on a broken engine tore that engine down again on
-    // every utterance until the ten ran out -- each teardown a new session
-    // through the system's TTS manager, each cutting off whatever else the
-    // engine was saying. And on a process death it restored TWICE: once from
-    // onServiceDisconnected, while the process was still down and the new bind
-    // could only wait for the system's own restart (a bind to a service pending
-    // restart does nothing, ActiveServices.bringUpServiceLocked), and again from
-    // onServiceConnected when it came back.
+    // WHAT A RESTORE IS FOR, and what was wrong with the old one: a dead engine's client can never be reconnected
+    // (the system's manager drops the callback), so a new client is the only cure; and AutoTTS's global slot, ten
+    // tries and double restore on a process death are the shape this replaced. CODE_NOTES, SERVICE SLICE BC.
     //
     // WHAT IT IS NOW:
     //   * per engine: `restoring` instead of the global slot, so every engine
