@@ -12266,3 +12266,16 @@ comment. One behaviour - the held voice is re-loaded as its halves rather than d
   should not have happened). A held voice is re-loaded here as its halves, on the synthesis thread, with the whole one closed
   first, so no request can run between the two and the voice is held continuously in the form the requests will use.
 - A voice nobody holds keeps the old behaviour: the whole model goes and the next chunk loads the halves.
+
+PIPERENGINE SLICE ACO (2026-12-29): PiperEngine.kt, the record over when a voice's dictsource files are deleted. 1 comment
+block, 9 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - the delete moves after the loop.
+
+- THE SOURCES GO ONCE, AFTER EVERY LANGUAGE THIS VOICE NEEDS HAS COMPILED (2026-12-26). The delete used to run inside
+  compileLanguage, per language - and a voice needs TWO languages, its own and English, which for an English voice SHARE English's
+  three dictsource files. So compiling en-US deleted the files "en" was about to compile, "en" found them gone, and
+  awaitLanguage's retry downloaded the same three again: for the commonest case there is - an English voice - the app deleted what
+  it had just verified and fetched it back, and a network that dropped between the two failed the install with FETCH although the
+  first language had compiled. Deleting after the loop costs the same disk and one download instead of two.
+- A failed compile still deletes that language's own sources in its own catch, which is where a retry should start from bytes the
+  catalogue vouches for.

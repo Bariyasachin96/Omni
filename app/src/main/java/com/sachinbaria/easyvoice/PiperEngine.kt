@@ -820,15 +820,7 @@ object PiperEngine {
             if (ready(dir, language)) continue
             compileLanguage(dir, language)?.let { return it }
         }
-        // THE SOURCES GO ONCE, AFTER EVERY LANGUAGE THIS VOICE NEEDS HAS COMPILED (2026-12-26). The delete used
-        // to run inside compileLanguage, per language - and a voice needs TWO languages, its own and English,
-        // which for an English voice SHARE English's three dictsource files. So compiling en-US deleted the
-        // files "en" was about to compile, "en" found them gone, and awaitLanguage's retry downloaded the same
-        // three again: for the commonest case there is - an English voice - the app deleted what it had just
-        // verified and fetched it back, and a network that dropped between the two failed the install with
-        // FETCH although the first language had compiled. Deleting after the loop costs the same disk and one
-        // download instead of two. A failed compile still deletes that language's own sources in its own catch,
-        // which is where a retry should start from bytes the catalogue vouches for.
+        // THE SOURCES GO ONCE, AFTER EVERY LANGUAGE THIS VOICE NEEDS HAS COMPILED: deleting per language deleted the files the second language was about to compile - and for an English voice both languages share English's three dictsource files - so the retry fetched the same three again. Deleting after the loop costs the same disk and one download instead of two. CODE_NOTES, PIPERENGINE SLICE ACO.
         for (language in languages) deleteOwnSources(dir, language)
         // The voice this phone had set may have just gained its dictionary.
         espeakVoiceSet = null
