@@ -63,9 +63,7 @@ object EasyVoiceLogger {
                 out = java.io.BufferedWriter(FileWriter(file, true))
                 writer = out
                 writtenBytes = if (file.exists()) file.length() else 0L
-                // THE FILE EXPLAINS ITSELF (2026-12-24): written when the file is created and again after every rotation, so no part
-                // of a log can be read without knowing what it is. It is a log the owner reads himself and then sends to someone
-                // else.
+                // THE FILE EXPLAINS ITSELF (2026-12-24): written when the file is created and again after every rotation, so no part of the log is read without knowing what it is. CODE_NOTES, LOGGER SLICE.
                 if (writtenBytes == 0L) {
                     for (header in headerLines()) {
                         out.write(header)
