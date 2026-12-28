@@ -282,8 +282,14 @@ run "#36 the empty player comes back" "#36" \
     "sed -i 's/^    private val lock = Any()$/    private val keeper: AudioTrack? = null\n    private val lock = Any()/' $K/PhoneSpeakerRoute.kt"
 run "#36 nothing asks for the speaker" "#36" \
     "sed -i 's/requested = am.setCommunicationDevice(speaker)/requested = false/' $K/PhoneSpeakerRoute.kt"
+# RE-ANCHORED 2026-12-28. This case broke #36 by adding a second PhoneSpeakerRoute
+# call after the service's "try { nativeRewarmTables() } catch" line, and the C++
+# removal deleted that line: the sed matched nothing, the tree hash did not move,
+# and the selftest reported "THE BREAK CHANGED NOTHING" on the 1328 build. The rule
+# is alive and its other five cases caught; only the anchor went. It now hangs off
+# the library-load line, which is what that class cannot lose.
 run "#36 the speaking path calls the feature" "#36" \
-    "sed -i 's/^        try { nativeRewarmTables() } catch (_: Throwable) {}$/&\\n        PhoneSpeakerRoute.sync(applicationContext)/' $K/EasyVoiceTtsService.kt"
+    "sed -i 's/^        init { System.loadLibrary(\"easyvoice\") }$/&\\n        PhoneSpeakerRoute.sync(applicationContext)/' $K/EasyVoiceTtsService.kt"
 run "#36 the request is made again during a call" "#36" \
     "sed -i 's/                if (am.mode != AudioManager.MODE_NORMAL) {/                if (false) {/' $K/PhoneSpeakerRoute.kt"
 run "#36 a device change is answered at once" "#36" \
