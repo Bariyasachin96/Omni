@@ -31,6 +31,14 @@ appBad=0; exportedBad=0; appJvm=0; piperBad=0; pexportedBad=0; piperJvm=0
 # gone: the file is deleted and the class now declares one native, nativeRewarmTables. What is still worth
 # checking here is the Piper bridge's seven, below, and the exported-symbol count above.
 
+# WHAT THE RETIRED APP PHASE DEFINED, AND WHAT THE PHASE BELOW STILL READS (2026-12-28). Deleting a block
+# deletes the variables it set, not only the things it called: this harness then died at line 74 with
+# "WORK: unbound variable" under set -u, before it could print a verdict. These two are the whole list -
+# JH for the gcc -I flags and WORK for the build directory - and the app phase's other definitions (CPP,
+# INC, objs) went with it because nothing below reads them.
+JH=${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")}
+WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-registernatives${EV_NEG:+-$EV_NEG}
+
 # ---- the Piper bridge (2026-12-09) ------------------------------------------
 PCLS=$(find "$ROOT/app/build/intermediates" -path "*compileDebugKotlin/classes/com/sachinbaria/easyvoice/PiperNative.class" | head -1)
 [ -n "$PCLS" ] || { echo "no compiled PiperNative.class -- run tools/check/gradle-compile.sh"; exit 2; }
