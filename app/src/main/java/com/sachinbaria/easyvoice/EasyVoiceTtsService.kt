@@ -2637,15 +2637,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (piperAhead && (speakingNow == null || !InAppVoices.isInApp(speakingNow))) {
             try { InAppVoices.stop(PiperVoices.ENGINE, orderOf(stoppingGeneration)) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voice stop: " + ex.toString()) }
         }
-        // ONLY THE ENGINE THAT IS SPEAKING (owner, 2026-10-14). Nothing of this
-        // utterance plays until speakingPkg is set, so with none there is nothing
-        // to stop. Queued on its own thread (EngineWrapper.stop): onStop must
-        // return at once. STAMPED WITH THE GENERATION: a newer utterance that has
-        // already flushed that engine makes this stop spent, so it cannot cut
-        // the new one (EngineWrapper.stop). Not gated on isSpeaking() (AutoTTS's
-        // third condition, dropped 2026-09-02): that binder query answers false
-        // between a speak() and the engine's first audio, exactly when a fast
-        // swipe lands.
+        // ONLY THE ENGINE THAT IS SPEAKING (owner, 2026-10-14): nothing plays before speakingPkg is set, the stop is
+        // queued on its own thread and stamped, and isSpeaking() is not asked. CODE_NOTES, SERVICE SLICE DV.
         val pkg = speakingNow ?: return
         // An in-app chunk: its engine stops it (its inference and its track).
         if (InAppVoices.isInApp(pkg)) {

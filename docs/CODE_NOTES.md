@@ -2121,6 +2121,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DV (2026-12-28): EasyVoiceTtsService.kt, the record over the speaking engine's stop. 1 comment block, 9
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+what onStop stops, and the condition it deliberately does not use.
+
+- ONLY THE ENGINE THAT IS SPEAKING (owner, 2026-10-14). Nothing of this utterance plays until speakingPkg is set, so
+  with none there is nothing to stop. Queued on its own thread (EngineWrapper.stop), because onStop must return at once.
+  Stamped with the generation: a newer utterance that has already flushed that engine makes this stop spent, so it
+  cannot cut the new one. NOT gated on isSpeaking() (AutoTTS's third condition, dropped 2026-09-02): that binder query
+  answers false between a speak() and the engine's first audio, exactly when a fast swipe lands.
+
 SERVICE SLICE DU (2026-12-28): EasyVoiceTtsService.kt, the record over the bypass branch's prefix. 1 comment block, 12
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 what an empty engine and an empty locale in the prefix mean, and the runtime read that was removed.
