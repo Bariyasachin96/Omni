@@ -24,11 +24,7 @@ object EngineFinder {
     @Volatile private var appContext: Context? = null
     // Asked once per process: a scan no longer re-asks (2026-11-19). CODE_NOTES, SERVICE SLICE KO.
     @Volatile private var builtInKnown = false
-    // WAS THE QUESTION ANSWERABLE AT ALL (J-51, 2026-12-23). builtInEngine is empty
-    // for two different reasons and only one of them is an answer: the query was
-    // answered and this phone has no engine, or the package manager could not be
-    // asked. A caller that is about to ACT on the empty field - LangStore.loadMode
-    // changes the stored mode with it - has to be able to tell them apart.
+    // Empty builtInEngine is two answers; builtInEngineKnown tells them apart (J-51). CODE_NOTES, SERVICE SLICE KP.
     @JvmStatic fun builtInEngineKnown(): Boolean = builtInKnown
     @JvmStatic fun attach(ctx: Context) {
         if (appContext == null) appContext = ctx.applicationContext

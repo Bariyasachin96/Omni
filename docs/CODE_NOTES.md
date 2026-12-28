@@ -2740,6 +2740,15 @@ the package manager.
 - The answer can only change when a package changes, and this object's own package receiver refreshes it then for as long
   as the process lives (2026-11-19: a scan no longer asks again), so attach asks only the first time in this process.
 
+SERVICE SLICE KP (2026-12-28): EngineFinder.kt, the record over builtInEngineKnown. 1 comment block, 5 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - telling an unanswerable
+question from an answered one.
+
+- WAS THE QUESTION ANSWERABLE AT ALL (J-51, 2026-12-23). builtInEngine is empty for two different reasons and only one of
+  them is an answer: the query was answered and this phone has no engine, or the package manager could not be asked.
+- A caller about to ACT on the empty field - LangStore.loadMode changes the stored mode with it - has to be able to tell
+  them apart.
+
 SERVICE SLICE JH (2026-12-28): EasyVoiceTtsService.kt, the record over appVoiceMemo. 1 comment block, 4 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - where the app's
 voice for a language is decided.
