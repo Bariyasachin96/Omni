@@ -2121,6 +2121,18 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EE (2026-12-28): EasyVoiceTtsService.kt, the record over handingAhead. 1 comment block, 11 comment lines
+out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the window
+between a chunk leaving the queue and being published as the one ahead, and the utterance that ended inside it.
+
+- A CHUNK BETWEEN THE QUEUE AND `ahead` (2026-12-16). queueNextAhead and queuePiperAhead take the next chunk off
+  chunkQueue and publish it in `ahead` only after building its listener and parameters. In between the queue is empty and
+  nothing is ahead, and onDone's binder-thread ending read exactly that as "no more text": it ended the utterance, the
+  chunk being queued was taken back after the end, and the rest of the text was never spoken (found by the JVM torture
+  test: Gujarati then Hindi on one engine, the Hindi lost). Set with the pop and cleared with the publish, both under
+  chunkQueue's monitor; onDone reads it under the same monitor and, while a hand-over is in flight, leaves the step to the
+  speak thread, which runs after the hand-over.
+
 SERVICE SLICE ED (2026-12-28): EasyVoiceTtsService.kt, the record over the stale-callback guard. 1 comment block, 9
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 why a callback for an interrupted utterance arrives at the next utterance's listener.
