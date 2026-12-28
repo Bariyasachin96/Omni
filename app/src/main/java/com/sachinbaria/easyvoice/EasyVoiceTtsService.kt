@@ -683,11 +683,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile var namedBy: Int = 0
         // An app's load is not the language's first load; the language's voice is loaded back. CODE_NOTES, SERVICE SLICE IX.
         @Volatile var appLoaded: Boolean = false
-        // CALLED WHEREVER `tts` IS REPLACED. A new TextToSpeech is a new connection
-        // with empty mParams, so everything cleared here describes the client that
-        // just went away. localeSet belongs in this set because a stale true is
-        // fatal, not merely untidy, once "use dedicated engines" is on. See
-        // docs/CODE_NOTES.md.
+        // CALLED WHEREVER `tts` IS REPLACED: a new TextToSpeech is a new connection with empty mParams, so everything cleared here
+        // describes the client that just went away. localeSet belongs in the set because a stale true is fatal, not untidy, once
+        // "use dedicated engines" is on. See docs/CODE_NOTES.md.
         fun forgetClientState() {
             currentVoice = null
             currentVoiceKnown = true
