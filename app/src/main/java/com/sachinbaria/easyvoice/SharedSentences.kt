@@ -500,10 +500,7 @@ internal object SharedSentences {
             ?: throw IllegalStateException("CLD2 gave no answer for a sentence of slot $s")
     }
 
-    // cld2Pick (tts_engine_core.cpp:3043): the first of `langs` CLD2 names for a
-    // sentence -- its summary, then its top three, each covering at least one
-    // percent -- that `allowed` allows, and whether that is CLD2's own first
-    // answer.
+    // cld2Pick: the first of CLD2's names that `allowed` allows, and whether it is CLD2's first answer. CODE_NOTES, SHAREDSENTENCES SLICE PB.
     private fun pick(answer: Detected, langs: List<String>, allowed: ULong, detector: Detector): Pick {
         val lCount = langs.size
         fun indexOf(lang: Int): Int {

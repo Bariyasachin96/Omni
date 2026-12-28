@@ -3865,6 +3865,13 @@ and that a null is a failure.
 - NO ANSWER IS A FAILURE, not a default: the core always has CLD2 in process, so a null here means the port asked something
   the core never asked, and a plausible answer would hide it.
 
+SHAREDSENTENCES SLICE PB (2026-12-28): SharedSentences.kt, the record over cld2Pick. 1 comment block, 4 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which of CLD2's names is
+taken.
+
+- cld2Pick (tts_engine_core.cpp:3043): the first of `langs` CLD2 names for a sentence - its summary, then its top three, each
+  covering at least one percent - that `allowed` allows, and whether that is CLD2's own first answer.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
