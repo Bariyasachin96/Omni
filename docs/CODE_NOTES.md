@@ -2121,6 +2121,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE ET (2026-12-28): EasyVoiceTtsService.kt, the record over onTrimMemory's suppression. 1 comment block, 8
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the
+annotation goes on the function, not on the first read.
+
+- THE SUPPRESSION COVERS THE WHOLE FUNCTION, NOT ONE STATEMENT (2026-12-23, run #1163). TRIM_MEMORY_RUNNING_CRITICAL,
+  TRIM_MEMORY_COMPLETE and TRIM_MEMORY_RUNNING_MODERATE are ALL deprecated in API 35, and the annotation sat on the first
+  val only, so -Werror failed the build on the MODERATE read while the deprecated-API gate counted the file's suppressions
+  and passed: a gate that counts per file cannot see which line an annotation covers, and the compiler can. One annotation
+  on the function covers both reads, and the count in tools/check/deprecated-allowlist.txt stays three.
+
 SERVICE SLICE ES (2026-12-28): EasyVoiceTtsService.kt, the record over the foreground-read line. 1 comment block, 7
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why
 the one number the owner asked for is logged at INFO.
