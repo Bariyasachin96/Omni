@@ -923,8 +923,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         try {
             val client = wrapper.tts
             val available = try { client?.isLanguageAvailable(locale) } catch (_: Exception) { null }
-            // THE LOAD'S ONE READ (see voicesOf): a refused setVoice earlier in this same
-            // load already asked, and this is that answer.
+    // THE LOAD'S ONE READ (see voicesOf): a refused setVoice earlier in this same load already asked, and this is that answer. CODE_NOTES, SERVICE SLICE ACA.
             val voices = voicesOf(wrapper)
             val forLang = voices?.count { v -> try { v.locale.cachedIso3Language() == locale.cachedIso3Language() } catch (_: Exception) { false } }
             // THE ENGINE'S ANSWER (owner, 2026-12-24): a voice list is one, and -2 or an empty list is COLD. A list

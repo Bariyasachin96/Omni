@@ -12103,3 +12103,10 @@ comment. One behaviour - the four cases that leave it null, and what that costs.
 - PER-APP VOICE (owner, 2026-11-10): the app in front and the languages set up for it there, resolved once per utterance. THE
   SWITCH OFF (the default), NO USAGE ACCESS, THE TEST BUTTON'S OWN TEXT, or an app with nothing set up LEAVE IT NULL, and then
   nothing below differs from the path without the feature - no query runs either.
+
+SERVICE SLICE ACA (2026-12-29): EasyVoiceTtsService.kt, the record over the voice list a refused setVoice already asked for.
+1 comment block, 2 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed
+line was a comment. One behaviour - where this answer comes from.
+
+- THE LOAD'S ONE READ (see voicesOf): a refused setVoice earlier in this same load already asked, and this is that answer rather
+  than a second read.
