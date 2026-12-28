@@ -1175,12 +1175,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (wrapper.tts !== client || wrapper.state != 2) return
             val voices = try { client.voices } catch (_: Exception) { null }
             if (voices != null && isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {
-                // A SENTENCE THAT DID NOT SPEAK IS THE PLAINEST EVIDENCE OF A STALE CLIENT (owner, 2026-12-23: "whatever
-                // happens ... the client should restore again, meaning refresh again"; and his phone: "Hindi does not
-                // read at all"). This used to answer "kept" - a client that still lists voices was believed - so a
-                // client that answered every call and spoke nothing was never refreshed, and no ask ever happened.
-                // It refreshes now. The coalescing in restoreEngine (restoring, restoreWanted) is what stops a storm:
-                // one refresh per client at a time, and the utterance that failed is handed on as before.
+                // Spoke nothing: a stale client, refreshed once per client at a time. CODE_NOTES, SERVICE SLICE IB.
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " " + why + " while it is connected and" +
                     " answering -- the client is stale, so it is refreshed")
                 val spokeWhy = "refresh[spoke-nothing] " + why + " while the engine answers"

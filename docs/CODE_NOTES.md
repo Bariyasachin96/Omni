@@ -2539,6 +2539,17 @@ count now means, and what it no longer does.
   more (the guard that once read it is gone).
 - It is still counted, still logged, and cleared by a sound (onStart).
 
+SERVICE SLICE IB (2026-12-28): EasyVoiceTtsService.kt, the record over a client that spoke nothing. 1 comment block, 6
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+which evidence makes a client stale, and what stops the refresh becoming a storm.
+
+- A SENTENCE THAT DID NOT SPEAK IS THE PLAINEST EVIDENCE OF A STALE CLIENT (owner, 2026-12-23: "whatever happens ... the
+  client should restore again, meaning refresh again"; and his phone: "Hindi does not read at all").
+- This used to answer "kept" - a client that still lists voices was believed - so a client that answered every call and
+  spoke nothing was never refreshed, and no ask ever happened. It refreshes now. The coalescing in restoreEngine
+  (restoring, restoreWanted) is what stops a storm: one refresh per client at a time, and the utterance that failed is
+  handed on as before.
+
 SERVICE SLICE HZ (2026-12-28): EasyVoiceTtsService.kt, the record over the prefetch after a switch. 1 comment block, 7
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 why a prefetch is dropped when the retry has just loaded the language elsewhere.
