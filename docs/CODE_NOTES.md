@@ -2519,6 +2519,17 @@ behaviour - why the generation is compared here and not only the id.
 - The id check above cannot see that: the id was true when we posted, which is why the generation is compared here too
   (INVARIANTS #26).
 
+SERVICE SLICE HY (2026-12-28): EasyVoiceTtsService.kt, the record over what the core holds. 1 comment block, 9 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the
+per-utterance push is skipped when the core already holds the same sets.
+
+- WHAT THE CORE HOLDS NOW (owner, 2026-10-01: "jab badle tabhi bhejo"). The per-utterance push marshalled both arrays
+  across JNI and rebuilt two unordered_sets in C++ every time, though the language list changes only when a settings
+  screen rebuilds it.
+- Compared as SETS: the core stores them as unordered_sets, so order cannot change what it holds, and enabledIso2 is one
+  HashSet refilled in place whose iteration order may move. A push that throws is not remembered, so the next utterance
+  tries again; pushLanguageSets (= s0) always sends, as AutoTTS's s0 does, and records what it sent.
+
 SERVICE SLICE HO (2026-12-28): EasyVoiceTtsService.kt, the record over the span's resolved type. 1 comment block, 8
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 how a chunk's type decides which language it is read in.

@@ -4986,15 +4986,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         private var appAppliedOk: Set<String>? = null
         private var appAppliedEnabled: Set<String>? = null
         private var appAppliedHints: Array<String>? = null
-        // WHAT THE CORE HOLDS NOW (owner, 2026-10-01: "jab badle tabhi bhejo").
-        // The per-utterance push marshalled both arrays across JNI and rebuilt
-        // two unordered_sets in C++ every time, though the language list changes
-        // only when a settings screen rebuilds it. Compared as SETS: the core
-        // stores them as unordered_sets, so order cannot change what it holds,
-        // and enabledIso2 is one HashSet refilled in place whose iteration order
-        // may move. A push that throws is not remembered, so the next utterance
-        // tries again. pushLanguageSets (= s0) always sends, as AutoTTS's s0 does,
-        // and records what it sent.
+        // What the core holds now, compared as sets: CODE_NOTES, SERVICE SLICE HY.
         private val sentDetectLock = Any()
         private var sentDetectOk: Set<String>? = null
         private var sentEnabled: Set<String>? = null
