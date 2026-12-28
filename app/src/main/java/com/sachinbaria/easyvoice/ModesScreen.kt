@@ -296,10 +296,7 @@ class ModeSettingsActivity : EvActivity() {
         // fresh process. No-op whenever anything is already loaded (LangStore.ensureLoaded).
         LangStore.ensureLoaded(this)
         val mode = intent.getStringExtra("mode") ?: LangStore.readingMode()
-        // NO setTitle HERE ANY MORE: the window already has a title from the manifest and a reader speaks it when the
-        // window appears, so changing it during onCreate produced a SECOND window-state-changed event and therefore a
-        // second announcement - the doubling the owner reported on 2026-09-04. The mode's own name is the screen's first
-        // heading, "<Mode> settings", which is where the reader lands.
+        // NO setTitle HERE ANY MORE: the manifest's title is spoken when the window appears, and changing it in onCreate produced a SECOND announcement (owner, 2026-09-04). CODE_NOTES, MODES SCREEN SLICE.
         setContent { EasyVoiceTheme { ModeSettingsScreen(mode) } }
     }
     override fun onPause() {
