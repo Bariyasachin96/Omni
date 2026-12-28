@@ -2535,9 +2535,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (text.isEmpty()) return "un"
         return aggregateOf(foldAndDetect(text).asList(), 0, quickCharacterFlag)
     }
-    // clsCLD2.f's weighing, over a fold-and-detect answer whose element `first`
-    // is the folded text -- nativeFoldAndDetect's array, or the tail of
-    // detectWindowOrSpans's.
+    // clsCLD2.f's weighing, over a fold-and-detect answer whose element `first` is the folded text - nativeFoldAndDetect's array, or the tail of detectWindowOrSpans's. CODE_NOTES, SERVICE SLICE ABX.
     private fun aggregateOf(flat: List<String>, first: Int, quick: Boolean): String {
         if (quick && flat[first].length == 1) return "un"
         val size = flat.size - first

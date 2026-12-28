@@ -12080,3 +12080,10 @@ line was a comment. One behaviour - the length is taken after the fold, as clsCL
 
 - clsCLD2.e FOLDS FIRST AND ONLY THEN MEASURES THE LENGTH: a lone maths-bold letter is two UTF-16 units, so testing the raw text
   would miss the single-character case that folding creates.
+
+SERVICE SLICE ABX (2026-12-29): EasyVoiceTtsService.kt, the record over what the weighing is given. 1 comment block, 3
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - the array the weighting runs over.
+
+- clsCLD2.f's weighing, over a fold-and-detect answer whose element `first` is the FOLDED TEXT: nativeFoldAndDetect's array, or
+  the tail of detectWindowOrSpans's.
