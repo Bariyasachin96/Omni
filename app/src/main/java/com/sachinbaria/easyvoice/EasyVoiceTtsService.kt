@@ -242,12 +242,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val stopped = synchronized(syncLock) { stopsSeen > stopsAtUtteranceStart }
             val fileClient = callback.javaClass.simpleName == "FileSynthesisCallback"
             val started = callback.hasStarted()
-            // THE BOUNDARY BETWEEN UTTERANCES IS HERE, WHERE THE CLIENT IS TOLD (2026-12-27, port wiring #118). Recorded only in
-            // the finally at the end of onSynthesizeText, a stop that arrived between the client's onDone and that finally was
-            // absorbed by the refresh, so the next utterance read stoppedBeforeStart false and the late-stop guard was skipped
-            // - which made PortWiringTest:299 a race against the emulator's speed. This is the choke point every answering
-            // path goes through. NOT WHEN THE CLIENT STOPPED US: that branch is a no-op, not an answer, and recording there
-            // would move the boundary for a stop that IS this utterance's.
+            // The boundary is written where the client is told: CODE_NOTES, SERVICE SLICE B.
             if (!stopped) synchronized(syncLock) { stopsAtLastEnd = stopsSeen }
             if (stopped) {
                 try { callback.done() } catch (_: Throwable) {}
