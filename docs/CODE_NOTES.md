@@ -2689,6 +2689,14 @@ behaviour - what happens when the stop that ended the wait is this utterance's o
 - And with a line at INFO, which logcat carries and the log file carries, because the reason this took a whole evening to
   find is that the drop left no line a person could see.
 
+SERVICE SLICE IX (2026-12-28): EasyVoiceTtsService.kt, the record over appLoaded. 1 comment block, 5 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why an app's load does
+not count as the language's first load.
+
+- The last change to the client's voice was an APP's load (its own voice or its Test), named or the engine's default.
+- "Use dedicated engines" keeps whatever a language loaded first; a voice an app put on the engine is not that, so the
+  language's own voice is loaded back first and then kept again.
+
 SERVICE SLICE IT (2026-12-28): EasyVoiceTtsService.kt, the record over disableAdvancedFlag's initializer. 1 comment
 block, 5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One
 behaviour - why the advanced-detection switch starts OFF.

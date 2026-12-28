@@ -692,11 +692,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // 1 a named voice a language's MAIN setup asked for; 2 a named voice an
         // APP's voice (or its Test) asked for. See docs/CODE_NOTES.md.
         @Volatile var namedBy: Int = 0
-        // The last change to the client's voice was an APP's load (its own voice
-        // or its Test), named or the engine's default. "Use dedicated engines"
-        // keeps whatever a language loaded first; a voice an app put on the engine
-        // is not that, so the language's own voice is loaded back first and then
-        // kept again.
+        // An app's load is not the language's first load; the language's voice is loaded back. CODE_NOTES, SERVICE SLICE IX.
         @Volatile var appLoaded: Boolean = false
         // CALLED WHEREVER `tts` IS REPLACED. A new TextToSpeech is a new connection
         // with empty mParams, so everything cleared here describes the client that
