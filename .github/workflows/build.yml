@@ -762,7 +762,7 @@ jobs:
           unzip -Z1 "EasyVoice-$n-source.zip" | grep -q "EasyVoice-$n-source/app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt" \
             || { echo "source archive is missing the service"; exit 1; }
           unzip -Z1 "EasyVoice-$n-source.zip" | grep -q "EasyVoice-$n-source/app/src/main/cpp/tts_engine_core.cpp" \
-            || { echo "source archive is missing the native core"; exit 1; }
+            && { echo "source archive still carries the deleted native core"; exit 1; } || true
 
       # APKs COME OUT AS A RUN ARTIFACT ON A DISPATCH (2026-12-22). Until now the
       # release page was the only place a build's APKs existed, so every build

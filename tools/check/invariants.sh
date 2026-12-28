@@ -39,7 +39,6 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT"
 KT=app/src/main/java/com/sachinbaria/easyvoice
 SERVICE=$KT/EasyVoiceTtsService.kt
-CPP=app/src/main/cpp/tts_engine_core.cpp
 
 fail=0
 ok()   { printf '  ok    %s\n' "$1"; }
@@ -402,7 +401,7 @@ done
 # comes back by accident: no CLD3 symbol, no second detector, no useCld3 flag.
 # See CLAUDE.md, "CLD3 IS GONE", for why, and for the measurements that decided
 # it. Comments are stripped, because that section quotes these very names.
-strays=$(sed 's://.*::' $CPP $KT/*.kt |
+strays=$(sed 's://.*::' $KT/*.kt |
          grep -oE '\b(cld3[A-Za-z]*|useCld3[A-Za-z]*|NNetLanguageIdentifier|isRomanisedTag)\b' |
          sort -u || true)
 [ -z "$strays" ] \

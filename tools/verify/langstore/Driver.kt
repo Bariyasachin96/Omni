@@ -20,9 +20,21 @@
 // fails the run.
 var portFeeds = 0
 fun feedPortSettings(what: String, block: () -> Unit) { portFeeds++; block() }
+// THE PORT IS WHAT THE APP PUBLISHES TO NOW (2026-12-28). Until the four setters left the service, a lifted
+// function called the native setter and the port feed side by side, and this harness read the NATIVE stub: the
+// sets the app pushed into the core. That call is gone, so the same assertions would watch a variable nothing
+// writes any more and report every step as a difference. What the app publishes did not change - it publishes
+// the same sets to EngineSettings, which is what the port reads - so these two stubs now record what they are
+// given, and the assertions keep their exact meaning: after every kind of edit, the sets the app publishes are
+// the right ones. The native setter stubs below still count, so a call that stops happening is still visible.
 object EngineSettings {
-    fun setLanguageHints(langs: Array<String>?) {}
-    fun setDetectSets(ok: Array<String>?, enabled: Array<String>?) {}
+    fun setLanguageHints(langs: Array<String>?) {
+        if (langs != null) { Svc.coreHints = langs.copyOf(); Svc.hintSends++ }
+    }
+    fun setDetectSets(ok: Array<String>?, enabled: Array<String>?) {
+        if (ok == null || enabled == null) return
+        Svc.coreOk = ok.toHashSet(); Svc.coreEnabled = enabled.toHashSet(); Svc.sends++
+    }
 }
 object Lists {
     val languages = ArrayList<LangEntry>()

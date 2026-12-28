@@ -195,8 +195,6 @@ run "#18 contentDescription on a heading" "#18" \
     "perl -0pi -e 's/\\.semantics \\{ heading\\(\\) \\}/.semantics { heading(); contentDescription = title }/' $K/ModesScreen.kt"
 run "#17 persist without loading" "#17" \
     "sed -i '/LangStore.ensureLoaded(this)/d' $K/LanguagesActivity.kt"
-run "#16 bring a CLD3 symbol back into the core" "#16" \
-    "perl -0pi -e 's/static std::string detectWindowLang/static std::string cld3DetectRaw(const std::string\&, bool*, bool);\\nstatic std::string detectWindowLang/' app/src/main/cpp/tts_engine_core.cpp"
 run "#16 bring a useCld3 flag back into the service" "#16" \
     "sed -i 's/var utteranceId = \"\"/var useCld3Flag = false/' $K/EasyVoiceTtsService.kt"
 run "#14 log with a stray tag literal" "#14" \

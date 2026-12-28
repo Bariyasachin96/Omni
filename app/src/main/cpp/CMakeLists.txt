@@ -54,7 +54,6 @@ project("easyvoice_native")
 
 set(CLD2_DIR ${CMAKE_CURRENT_SOURCE_DIR}/cld2_src/internal)
 add_library(easyvoice SHARED
-    tts_engine_core.cpp
     # THE PORT'S NATIVE HALF, AND IT WAS NOT IN THIS LIST UNTIL 2026-12-25 (owner,
     # 249935725: "I am not talking about removing CLD2. What WE wrote in C++ - that
     # is what has to go to Kotlin"). CLD2 is the library and it stays; our
@@ -105,7 +104,7 @@ target_include_directories(easyvoice PRIVATE ${CLD2_DIR}/../public ${CLD2_DIR})
 # Measured (run.sh, x86_64-android, callgrind): the core's own instructions
 # -8.9% (buildMixChunks -13%, CLD2's DetectLanguageSummaryV2 -7.6%); every
 # answer byte-identical to the plain build over 917,754 cases; the library
-# +15 KB raw, +10 KB gzipped per ABI. After ANY change to tts_engine_core.cpp,
+# +15 KB raw, +10 KB gzipped per ABI. After ANY change to the CLD2 sources,
 # run tools/pgo/run.sh --update (check-all fails on a stale profile).
 set(EV_PGO_PROFILE ${CMAKE_CURRENT_SOURCE_DIR}/pgo/easyvoice.profdata)
 target_compile_options(easyvoice PRIVATE "-fprofile-instr-use=${EV_PGO_PROFILE}")
