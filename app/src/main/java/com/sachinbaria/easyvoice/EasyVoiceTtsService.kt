@@ -666,10 +666,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 (refusedIso3 != null && try { loc.cachedIso3Language() == refusedIso3 } catch (_: Exception) { false }))
             if (same) { refusedLocale = null; refusedLasting = false; refusedIso3 = null; refusedWhy = null }
         }
-        // WHAT `TextToSpeech.getVoice()` WOULD ANSWER, WITHOUT ASKING (2026-09-11):
-        // the name it looks up is AOSP's KEY_PARAM_VOICE_NAME, which is written in
-        // exactly two places, so this pair mirrors it rather than approximating it.
-        // A binder call only where the answer is genuinely unknown, never on the
+        // WHAT TextToSpeech.getVoice() WOULD ANSWER, WITHOUT ASKING (2026-09-11): the name it looks up is AOSP's KEY_PARAM_VOICE_NAME,
+        // written in exactly two places, so this pair mirrors it; a binder call only where the answer is genuinely unknown, never on the
         // repeat path. See docs/CODE_NOTES.md.
         @Volatile var currentVoice: android.speech.tts.Voice? = null
         @Volatile var currentVoiceKnown: Boolean = true
