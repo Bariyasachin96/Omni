@@ -11772,3 +11772,11 @@ missing engine means before the startup walk has built the pool.
 
 - Set in onCreate just before the startup walk begins (initAllEngines), and recoverEngineNotReadyMain reads it: an engine missing
   from the pool before then is not missing, the walk has not built the pool yet.
+
+SERVICE SLICE ZS (2026-12-29): EasyVoiceTtsService.kt, the record over the foreground channel's description. 1 comment block, 3
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - the channel every user sees, and what it says in the system's notification settings.
+
+- A CHANNEL WITH A NAME AND NOTHING ELSE (2026-12-27, audit item 9): the downloads channel next door has carried a description
+  since it was written; this one, the one every user sees, said only "Easy Voice" in the system's own notification settings and
+  left the person guessing what it was for.

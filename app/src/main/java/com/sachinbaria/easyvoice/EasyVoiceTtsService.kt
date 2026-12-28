@@ -193,9 +193,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // No badge, and no description written here: the strings are the owner's. CODE_NOTES, SERVICE SLICE A.
         val channel = NotificationChannelCompat.Builder(FOREGROUND_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
             .setName(getString(R.string.app_name))
-            // A CHANNEL WITH A NAME AND NOTHING ELSE (2026-12-27, audit item 9). The downloads channel next door has carried a
-            // description since it was written; this one, the one every user sees, said only "Easy Voice" in the system's own
-            // notification settings and left the person guessing what it was for.
+            // A channel with a name and nothing else: the one every user sees had no description, so the system showed only "Easy Voice". CODE_NOTES, SERVICE SLICE ZS.
             .setDescription(getString(R.string.notification_channel_description))
             .setShowBadge(false)
             .build()
