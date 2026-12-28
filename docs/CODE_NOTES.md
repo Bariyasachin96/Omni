@@ -3269,6 +3269,15 @@ survives a failed read, and what does not.
   before, and none it answered earlier in this scan survive either. This is what lets a package REMOVED mid-scan be left to
   this scan instead of a second one.
 
+SERVICE SLICE MT (2026-12-28): EngineFinder.kt, the record over the kept configuration of an unread engine. 1 comment block,
+7 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a
+language's own setting is kept as a voice when the engine could not be read.
+
+- THE CONFIGURATION IS THE LAST RECORD AND IT IS KEPT TOO. voice_N is rewritten by every persist, so a build that once
+  dropped an engine from the scan left it with no voice_N history at all - and then this engine contributed nothing, its
+  languages lost the voice, and the owner heard Google "go away" for every language configured on it.
+- Each language's own "<pkg>#<locale>" key names the voice it was set up with, so that voice is kept as well.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

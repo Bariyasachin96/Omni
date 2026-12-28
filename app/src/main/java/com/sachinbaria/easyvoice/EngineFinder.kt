@@ -846,13 +846,7 @@ object EngineFinder {
                         keptVoices.add(ScanVoice(failedPkg, label, parseStoredLocale(parts[1]), arrayListOf("*Default")))
                     }
                 }
-                // THE CONFIGURATION IS THE LAST RECORD AND IT IS KEPT TOO. voice_N
-                // is rewritten by every persist, so a build that once dropped an
-                // engine from the scan left it with no voice_N history at all --
-                // and then this engine contributed nothing, its languages lost the
-                // voice, and the owner heard Google "go away" for every language
-                // configured on it. Each language's own "<pkg>#<locale>" key names
-                // the voice it was set up with, so that voice is kept as well.
+                // The language's own setting is kept as a voice when its engine could not be read. CODE_NOTES, SERVICE SLICE MT.
                 for ((prefKey, value) in stored.asMap()) {
                     if (prefKey.name.length != 3 || value !is String) continue
                     val parts = value.split("#")
