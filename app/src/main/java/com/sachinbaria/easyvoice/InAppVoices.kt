@@ -8,13 +8,7 @@ import android.content.Context
 // An in-app engine is an engine NAME, not a package: no TextToSpeech client may ever be built for one, because AOSP's initTts binds the DEFAULT engine - this app - when the one asked for is not installed. CODE_NOTES, IN-APP VOICES SLICE ZB.
 // ==========================================================================
 object InAppVoices {
-    // ENGINES REMOVED FROM THE APP -- Supertonic (2026-11-26), Meta MMS and
-    // Ninada (2026-12-02): the engine name a language set up on one still carries
-    // in the settings (EngineFinder.repointUninstalled moves such a language to
-    // the first voice the scan found for it, whatever its Backup TTS switch says:
-    // the engine went with an update, not with the user) and its name for the log.
-    // sherpa-onnx kept Piper's engine name, so a language set up on it is a Piper
-    // language again.
+    // ENGINES REMOVED FROM THE APP: Supertonic, Meta MMS and Ninada. A language set up on one is repointed by EngineFinder.repointUninstalled whatever its Backup TTS switch says - the engine went with an update, not with the user. CODE_NOTES, IN-APP VOICES SLICE ZC.
     const val REMOVED_SUPERTONIC = "com.sachinbaria.easyvoice.supertonic"
     const val REMOVED_MMS = "com.sachinbaria.easyvoice.mms"
     const val REMOVED_NINADA = "com.sachinbaria.easyvoice.ninada"

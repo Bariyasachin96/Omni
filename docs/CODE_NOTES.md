@@ -11658,3 +11658,12 @@ test every caller uses to tell an in-app name from an installed engine.
   ever be built for one. AOSP's initTts binds the DEFAULT engine - Easy Voice itself - when the engine asked for is not installed,
   so a client built for a name would come back as this app talking to itself.
 - Every place that must tell such a name from an installed engine's asks here (isInApp), which is why this file exists at all.
+
+IN-APP VOICES SLICE ZC (2026-12-29): InAppVoices.kt, the record over the engines that were removed from the app. 1 comment block,
+7 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to f8a7440. One behaviour - the three
+names a stored language may still carry, and what happens to it.
+
+- ENGINES REMOVED FROM THE APP: Supertonic (2026-11-26), Meta MMS and Ninada (2026-12-02). The engine name a language set up on
+  one still carries it in the settings, and EngineFinder.repointUninstalled moves such a language to the first voice the scan found
+  for it, WHATEVER ITS BACKUP TTS SWITCH SAYS: the engine went with an update, not with the user.
+- sherpa-onnx kept Piper's engine name, so a language set up on it is a Piper language again - which is why it is not in this list.
