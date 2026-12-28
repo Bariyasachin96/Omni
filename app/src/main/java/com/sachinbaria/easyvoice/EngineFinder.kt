@@ -1182,13 +1182,7 @@ object EngineFinder {
             }
             walk.step { if (!finalized) startEngine("(3)") }
         }
-        // THE ENGINE LIST IS THE PACKAGE MANAGER'S, ONCE (2026-09-30, owner: "koi
-        // chijen double double nahin honi chahie"). A second list used to be
-        // asked for first: a TextToSpeech bound to OUR OWN service, only to call
-        // getEngines() -- which asks the package manager the same TTS-service
-        // question getEngines(ctx) above already asked.
-        // It cost a bind of Easy Voice on every open, and when it failed the
-        // whole scan finalized having read no engine at all.
+        // The engine list is the package manager's, once. CODE_NOTES, SERVICE SLICE NP.
         scanFirstEngine()
     }
 }

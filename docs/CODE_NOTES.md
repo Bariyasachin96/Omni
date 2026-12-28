@@ -3493,6 +3493,15 @@ context the scan's clients hang off.
   saved the lists without their voices.
 - The scan outlives the screen by design, so its clients hang off the application.
 
+SERVICE SLICE NP (2026-12-28): EngineFinder.kt, the record over the second engine list that is gone. 1 comment block, 7
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the
+engine list comes from the package manager once.
+
+- THE ENGINE LIST IS THE PACKAGE MANAGER'S, ONCE (2026-09-30, owner: "koi chijen double double nahin honi chahie"). A second
+  list used to be asked for first: a TextToSpeech bound to OUR OWN service, only to call getEngines() - which asks the
+  package manager the same TTS-service question getEngines(ctx) above already asked.
+- It cost a bind of Easy Voice on every open, and when it failed the whole scan finalized having read no engine at all.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
