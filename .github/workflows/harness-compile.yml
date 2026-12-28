@@ -157,6 +157,19 @@ jobs:
           key: harness-inputs-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'tools/verify/libjar.sh') }}
       - name: the harnesses' inputs
         run: bash tools/ci/harness-inputs.sh
+      # THE APP AGAINST minSdk's OWN android.jar (2026-12-29). This check found two NoClassDefFoundErrors nothing else
+      # in the project could see, and it had no CI step at all: tools/check-all.sh is a local command, so on a runner
+      # it had never run once. It goes here rather than in app-compile because of what it actually needs - it curls
+      # the platform package from dl.google.com into tools/.cache and compiles with kotlinc from there, and this job
+      # is the one that already has both (the step above bootstraps kotlinc, and the cache restore before it brings
+      # the app's resolved classpath). app-compile installs an SDK, which is not the jar this check uses, and has no
+      # kotlinc: wired there it would have failed every run on "no kotlinc" and said nothing about minSdk.
+      # It runs BEFORE the harness compile, so a call above minSdk fails in a couple of minutes instead of after
+      # twenty. A skip here is a fault, not a condition: minsdk-api exits non-zero when it cannot run, and only
+      # --allow-skip (which this step does not pass) turns that into a recorded skip.
+      - name: the app against minSdk's own android.jar
+        timeout-minutes: 15
+        run: bash tools/check/minsdk-api.sh
       - name: build every harness, run none
         run: bash tools/ci/harness-compile.sh
 
