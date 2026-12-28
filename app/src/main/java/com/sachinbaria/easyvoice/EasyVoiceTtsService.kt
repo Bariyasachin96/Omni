@@ -4074,18 +4074,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     return
                 }
                 if (!callback.hasStarted()) {
-                    // CAN WE SERVE THIS CLIENT? (2026-12-27, the question this guard was always trying to ask.) It used to ask what KIND
-                    // of callback it had - `callback.javaClass.simpleName == "FileSynthesisCallback"` - and answer -5 on that alone,
-                    // before anything asked whether the app could serve the client at all. It asks the capability question now,
-                    // because the callback's class is AOSP's plumbing and whether we can deliver is the app's own fact: a file client
-                    // asked for bytes in its file, and only a voice we synthesize ourselves puts bytes there - a wrapped engine plays
-                    // on its own AudioTrack in its own process and its audio never reaches this callback - while a playback client
-                    // asked to hear the sentence, which either kind of engine does.
-                    // WHAT WOULD HAVE HAPPENED WITHOUT THIS: a file client arriving on this path for a language an in-app voice could
-                    // serve was told -5, "the sound went to a device this client did not ask for", for a service the app can provide -
-                    // silently, and only on this path. WHAT IS UNCHANGED: a file client we cannot serve is still answered -5 here,
-                    // which is t0b's honest answer on a fresh install; it is now reached by asking whether a voice of ours speaks
-                    // this utterance, not by asking what class the callback is.
+                    // The capability question, not the callback's class: CODE_NOTES, SERVICE SLICE D.
                     val fileClient = callback.javaClass.simpleName == "FileSynthesisCallback"
                     val headChunk = synchronized(chunkQueue) { chunkQueue.firstOrNull()?.second }
                     val weSynthesize = headChunk != null && (appVoiceOf(headChunk) != null ||
