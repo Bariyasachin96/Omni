@@ -112,16 +112,7 @@ object Announcements {
         refresh(ctx, "a new installation id")
     }
 
-    // THE CHANNEL EXISTS BEFORE THE FIRST ANNOUNCEMENT (2026-12-24). It used to be
-    // created inside show(), so until the developer's first message arrived the
-    // channel was not in system Settings at all: a user who wanted to allow it, or
-    // to silence it, had nothing to look at. And a channel first created by an older
-    // build keeps that build's importance for good, because Android does not let an
-    // app raise a channel's importance after the user has seen it. LangStore.preload
-    // calls this on its own background thread as the process starts, so the channel
-    // is there the moment the app first runs; show() calls the same function, so
-    // there is exactly one definition of the level.
-    //
+    // The channel exists before the first announcement, created at the process start. CODE_NOTES, ANNOUNCEMENTS SLICE QB.
     // HIGH, not DEFAULT (owner, 2026-12-22: the announcement is the kind that comes
     // to the top of the screen). IMPORTANCE_HIGH is what makes a notification a
     // heads-up one: it drops over whatever is on screen and rings, instead of

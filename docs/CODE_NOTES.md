@@ -10489,3 +10489,14 @@ the app without Firebase configured.
 
 - WITHOUT app/google-services.json at build time nothing of this exists in the app's behaviour: configured() is false, the
   switch is not drawn, nothing starts.
+
+ANNOUNCEMENTS SLICE QB (2026-12-28): Announcements.kt, the record over when the channel is created. 1 comment block, 11 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the channel
+exists before the first announcement.
+
+- THE CHANNEL EXISTS BEFORE THE FIRST ANNOUNCEMENT (2026-12-24). It used to be created inside show(), so until the
+  developer's first message arrived the channel was not in system Settings at all: a user who wanted to allow it, or to
+  silence it, had nothing to look at. And a channel first created by an older build keeps that build's importance for good,
+  because Android does not let an app raise a channel's importance after the user has seen it. LangStore.preload calls this on
+  its own background thread as the process starts, so the channel is there the moment the app first runs; show() calls the
+  same function, so there is exactly one definition of the level.
