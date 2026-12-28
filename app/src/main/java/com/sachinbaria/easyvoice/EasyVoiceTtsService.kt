@@ -710,14 +710,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             loadVoices = null
             loadVoicesRead = false
         }
-        // The locale of the voice the client's params name, read with
-        // TextToSpeech.getLanguage(), whose body is "No service call, but we're
-        // accessing mParams". It STAYS DEPRECATED ON PURPOSE: its replacement,
-        // getVoice(), marshals the engine's whole voice set on the load path that
-        // was cleared of exactly that marshal. It also answers null where
-        // getLanguage answered the params' locale, and its only caller handles
-        // that. The full reasoning, and why the allowlist names this call, is in
-        // docs/CODE_NOTES.md and tools/check/deprecated-allowlist.txt.
+        // The locale of the voice the client's params name, read with TextToSpeech.getLanguage(): STAYS DEPRECATED ON PURPOSE,
+        // because getVoice() marshals the engine's whole voice set on the load path that was cleared of exactly that marshal.
+        // The full reasoning, and why the allowlist names this call, is in docs/CODE_NOTES.md and tools/check/deprecated-allowlist.txt.
         @Suppress("DEPRECATION")
         fun paramsLocaleNow(): Array<String>? {
             val l = try { tts?.language } catch (_: Exception) { null } ?: return null
