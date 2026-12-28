@@ -1020,11 +1020,7 @@ object EngineFinder {
                 }
                 val expectedPkg = engines[myIndex].pkg
                 var added = 0
-                // null and empty are different failures and the log said "no
-                // voices yet" for both.
-                // A THROW IS NOT "CONNECTION LOST" (owner via main, 2026-12-23). This line used to give a cause
-                // it had never established: on the owner's rig the read threw a NullPointerException and the log
-                // said the connection was lost, which sent two people looking at the wrong thing for an hour.
+                // null, empty and a throw are three reasons, each said as it was established. CODE_NOTES, SERVICE SLICE NB.
                 val noVoicesWhy = when {
                     threw != null -> "the voice read THREW (" + threw + ")"
                     engineVoices == null -> "no voices yet: getVoices gave null, connection lost"

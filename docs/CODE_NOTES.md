@@ -3355,6 +3355,15 @@ when two answers arrive.
   over, because the empty-list wait below runs with that bound still armed (J-22) - and the attempt is claimed here, once, so
   a second answer cannot drive the same step twice.
 
+SERVICE SLICE NB (2026-12-28): EngineFinder.kt, the record over noVoicesWhy. 1 comment block, 5 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - the reason a read gave no voices,
+said as it was established.
+
+- null and empty are different failures, and the log said "no voices yet" for both.
+- A THROW IS NOT "CONNECTION LOST" (owner via main, 2026-12-23). This line used to give a cause it had never established: on
+  the owner's rig the read threw a NullPointerException and the log said the connection was lost, which sent two people
+  looking at the wrong thing for an hour.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
