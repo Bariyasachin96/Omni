@@ -11933,3 +11933,10 @@ chunk the prefetch was made for.
 
 - The chunk whose APP voice the prefetch loaded (prefetchAppVoice), or null. It is THE SAME ONE SLOT as prefetchedLang: at most
   one of the two is set, and only ever for the chunk at the head of the queue.
+
+SERVICE SLICE ABA (2026-12-29): EasyVoiceTtsService.kt, the record over a prefetch that ran too early. 1 comment block, 3
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - what happens to the answer of a prefetch made before the engine had a client.
+
+- A prefetch that ran while the engine was still starting found no client (engineIndex -1), and ITS ANSWER IS NOT REUSED: the
+  chunk loads again, now able to wait for that engine, instead of being dropped.

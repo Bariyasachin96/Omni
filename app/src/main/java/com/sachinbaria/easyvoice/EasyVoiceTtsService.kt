@@ -3311,9 +3311,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         var prefetchedResult = 0
         // The chunk whose APP voice the prefetch loaded (prefetchAppVoice), or null - the same one slot as prefetchedLang: at most one of the two is set, and only ever for the chunk at the head of the queue. CODE_NOTES, SERVICE SLICE AAZ.
         var prefetchedApp: TextChunk? = null
-        // A prefetch that ran while the engine was still starting found no
-        // client (engineIndex -1). Its answer is not reused: the chunk loads
-        // again, now able to wait for that engine, instead of being dropped.
+        // A prefetch that ran while the engine was still starting found no client (engineIndex -1); its answer is not reused - the chunk loads again, now able to wait for that engine, instead of being dropped. CODE_NOTES, SERVICE SLICE ABA.
         var prefetchedReady = false
         fun loadOrPrefetched(lang: String): Int {
             if (prefetchedLang == lang && prefetchedReady) { val cached = prefetchedResult; prefetchedLang = ""; return cached }
