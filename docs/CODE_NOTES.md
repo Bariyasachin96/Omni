@@ -2121,6 +2121,19 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DU (2026-12-28): EasyVoiceTtsService.kt, the record over the bypass branch's prefix. 1 comment block, 12
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+what an empty engine and an empty locale in the prefix mean, and the runtime read that was removed.
+
+- AutoTTS's bypass branch runs f0 only when the prefix actually carried an engine or a locale, and hands the parsed
+  fields straight through:
+      if (!engine.isEmpty() || !locale.isEmpty())
+          f0(engine, j0(locale), variant, false);
+  An empty engine means "keep the last one" inside loadVoice, and j0("") is Locale(""). Ours used to substitute the
+  resolved engine and, with no locale in the prefix, read one back out of the stored settings - a runtime read, which is
+  exactly what the settings-live-in-statics rule forbids, and on the Test button of all places: the user changes a voice
+  and presses Test before anything has been persisted.
+
 SERVICE SLICE DT (2026-12-28): EasyVoiceTtsService.kt, the record over the last chunk's ending. 1 comment block, 11
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 the last chunk is ended here, on the binder thread, with no hop.

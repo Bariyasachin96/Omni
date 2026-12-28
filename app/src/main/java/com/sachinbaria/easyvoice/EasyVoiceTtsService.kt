@@ -4670,18 +4670,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             currentPair = pair
             currentPairFirst = first
             currentPairLang = effectiveLang
-            // AutoTTS's bypass branch runs f0 only when the prefix actually
-            // carried an engine or a locale, and hands the parsed fields
-            // straight through:
-            //     if (!engine.isEmpty() || !locale.isEmpty())
-            //         f0(engine, j0(locale), variant, false);
-            // An empty engine means "keep the last one" inside loadVoice, and
-            // j0("") is Locale(""). Ours used to substitute the resolved engine
-            // and, with no locale in the prefix, read one back out of the stored
-            // settings -- a runtime read, which is exactly what the
-            // settings-live-in-statics rule forbids, and on the Test button
-            // of all places: the user changes a voice and presses Test before
-            // anything has been persisted.
+            // AutoTTS's bypass branch runs f0 only when the prefix carried an engine or a locale, and an empty one of
+            // each keeps what is there. CODE_NOTES, SERVICE SLICE DU.
             val chunkAppVoice = appVoiceOf(chunk)
             // Its app voice already loaded while the chunk before was heard
             // (prefetchAppVoice) -- that load is this one, and engineIndex is where
