@@ -69,13 +69,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // so the view system's SYNC BARRIER on the main queue cannot hold speech behind a frame: CODE_NOTES, SERVICE
     // SLICE CW.
     private val mainHandler: android.os.Handler = androidx.core.os.HandlerCompat.createAsync(android.os.Looper.getMainLooper())
-    // THE SPEAK THREAD (owner, 2026-10-01). Every step of an utterance after its
-    // first chunk -- the next chunk, the prefetch, the chunk queued ahead, the
-    // hand-over after an error or an engine's death -- runs here, one at a time,
-    // as it used to on the main looper. Those steps share currentPair, the queue
-    // and the queued chunk without locks, so they must stay on ONE thread; this
-    // one does nothing else, so the settings screens, a restore or a scan on the
-    // main thread can no longer hold the next chunk up.
+    // THE SPEAK THREAD (owner, 2026-10-01): every step after the first chunk runs here, one at a time, because
+    // those steps share state without locks. CODE_NOTES, SERVICE SLICE EY.
     private val speakThread = android.os.HandlerThread("EasyVoiceSpeak", android.os.Process.THREAD_PRIORITY_AUDIO).also { it.start() }
     private val speakHandler: android.os.Handler = androidx.core.os.HandlerCompat.createAsync(speakThread.looper)
     // NO KEEP-ALIVE, NO COMPONENTS (2026-12-24). engineComponents, engineServicesStarted and

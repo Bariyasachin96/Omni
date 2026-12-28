@@ -2121,6 +2121,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EY (2026-12-28): EasyVoiceTtsService.kt, the record over the speak thread. 1 comment block, 7 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - every step
+after an utterance's first chunk runs on one thread, and nothing else does.
+
+- THE SPEAK THREAD (owner, 2026-10-01). Every step of an utterance after its first chunk - the next chunk, the prefetch,
+  the chunk queued ahead, the hand-over after an error or an engine's death - runs here, one at a time, as it used to on
+  the main looper. Those steps share currentPair, the queue and the queued chunk without locks, so they must stay on ONE
+  thread; this one does nothing else, so the settings screens, a restore or a scan on the main thread can no longer hold
+  the next chunk up.
+
 SERVICE SLICE EX (2026-12-28): EasyVoiceTtsService.kt, the record over feedPortSettings. 1 comment block, 8 comment
 lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the ported
 setters are fed in parallel and a failure there must not stop speech, and the helper sits at file scope.
