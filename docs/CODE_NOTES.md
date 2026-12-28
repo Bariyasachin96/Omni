@@ -3373,6 +3373,20 @@ cannot be used.
 - The service marks it here so the person hears why its voices cannot be used - this used to be a log line, and when the
   logging went it was the only report the engine had.
 
+SERVICE SLICE ND (2026-12-28): EngineFinder.kt, the record over unavailableVersionState. 1 comment block, 9 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark moves a
+Compose state, not just a number.
+
+- THE MARK MOVES A COMPOSE STATE, NOT JUST A NUMBER, SO THE SCREEN CANNOT MISS IT (owner via main, 2026-12-23). The voice
+  list builds its row text once and only rebuilds it when the row list changes; a scan that marks an engine while that
+  screen is open leaves the rows exactly as they were, so a plain counter read there would show the sentence only after the
+  user left the screen and came back.
+- A mark that does not appear when the condition does is the same silent failure the sentence exists to fix, which is why
+  this is a state and not an AtomicInteger. A Compose state is written safely from the scan's own thread and read by
+  VoiceScreen inside composition, so the write invalidates the screen and the row text is built again.
+- This object carries it rather than the UI because the mark is set deep in the scan, and a second copy of the truth in the
+  UI layer is how the two drift apart.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

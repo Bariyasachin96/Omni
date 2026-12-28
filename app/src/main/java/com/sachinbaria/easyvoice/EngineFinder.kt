@@ -110,15 +110,7 @@ object EngineFinder {
     // The engine that stopped answering: a third reason, and the only report it had. CODE_NOTES, SERVICE SLICE NC.
     const val WHY_WEDGED = "wedged"
     private val unavailableEngines = java.util.concurrent.ConcurrentHashMap<String, Unavailable>()
-    // THE MARK MOVES A COMPOSE STATE, NOT JUST A NUMBER, SO THE SCREEN CANNOT MISS IT (owner via main,
-    // 2026-12-23). The voice list builds its row text once and only rebuilds it when the row list changes;
-    // a scan that marks an engine while that screen is open leaves the rows exactly as they were, so a plain
-    // counter read there would show the sentence only after the user left the screen and came back. A mark
-    // that does not appear when the condition does is the same silent failure the sentence exists to fix,
-    // which is why this is a state and not an AtomicInteger. A Compose state is written safely from the
-    // scan's own thread and read by VoiceScreen inside composition, so the write invalidates the screen and
-    // the row text is built again. This object carries it rather than the UI because the mark is set deep in
-    // the scan, and a second copy of the truth in the UI layer is how the two drift apart.
+    // The mark moves a Compose state, so the screen cannot miss it. CODE_NOTES, SERVICE SLICE ND.
     private val unavailableVersionState = androidx.compose.runtime.mutableIntStateOf(0)
     @JvmStatic fun unavailableEngine(pkg: String): Unavailable? = unavailableEngines[pkg]
     @JvmStatic fun unavailableVersion(): Int = unavailableVersionState.intValue
