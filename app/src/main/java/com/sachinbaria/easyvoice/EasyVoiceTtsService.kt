@@ -49,20 +49,10 @@ data class TextChunk(var text: String, var lang: String, var typeCode: Int = 0, 
         return iso3OfCode(l).also { iso3Memo = Pair(l, it) }
     }
 }
-// ONE speak() FOR NEIGHBOURING TEXT OF ONE LANGUAGE (owner, 2026-11-06:
-// "switching or fast kar dena hai ... latency bilkul bhi nahin chahie").
-// The segmenter cuts the text wherever the script buffer changes, and a symbol
-// outside c3.w's Latin blocks -- an arrow, a music note, a CJK middle dot --
-// is a non-Latin piece of its own. Each detected run became its own chunk, so
-// its own speak(): its own utterance in the engine, with its own synthesis
-// start, its own AudioTrack and its own sentence-final pause. "Tap → next" was
-// three utterances and "lua・13 new messages from 7 chats" three, all of them
-// English (the real core, 2026-11-06). Neighbouring DETECTED runs whose final
-// language is the same are now one chunk, the text joined exactly as it was.
-// Nothing else joins: a locale span, and a number, punctuation or emoji piece
-// read in its "Specific language" (types 3/4/5), stay chunks of their own and
-// end the run. Mixed and multilingual modes; dual and auto build no such runs.
-// Proof: tools/verify/runjoin/run.sh lifts this class.
+// ONE speak() FOR NEIGHBOURING TEXT OF ONE LANGUAGE (owner, 2026-11-06): neighbouring detected runs whose
+// final language is the same are one chunk with the text joined exactly as it was, while a locale span and a
+// number, punctuation or emoji piece read in its Specific language stay chunks of their own. Why, and the proof:
+// CODE_NOTES, SERVICE SLICE DD.
 class ChunkJoiner(private val chunks: MutableList<TextChunk>) {
     private var last: TextChunk? = null
     fun detected(text: String, lang: String) {

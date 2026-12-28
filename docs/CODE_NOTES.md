@@ -2115,6 +2115,21 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DD (2026-12-28): EasyVoiceTtsService.kt, the header of ChunkJoiner. 1 comment block, 14 comment lines out,
+4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - when two neighbouring
+pieces of text become one speak().
+
+- ONE speak() FOR NEIGHBOURING TEXT OF ONE LANGUAGE (owner, 2026-11-06: "switching or fast kar dena hai ... latency bilkul
+  bhi nahin chahie"). The segmenter cuts the text wherever the script buffer changes, and a symbol outside c3.w's Latin
+  blocks - an arrow, a music note, a CJK middle dot - is a non-Latin piece of its own. Each detected run became its own
+  chunk, so its own speak(): its own utterance in the engine, with its own synthesis start, its own AudioTrack and its own
+  sentence-final pause. "Tap → next" was three utterances and "lua・13 new messages from 7 chats" three, all of them
+  English (the real core, 2026-11-06). Neighbouring DETECTED runs whose final language is the same are now one chunk, the
+  text joined exactly as it was.
+- Nothing else joins: a locale span, and a number, punctuation or emoji piece read in its "Specific language" (types
+  3/4/5), stay chunks of their own and end the run. Mixed and multilingual modes; dual and auto build no such runs. Proof:
+  tools/verify/runjoin/run.sh lifts this class.
+
 SERVICE SLICE DB (2026-12-28): EasyVoiceTtsService.kt, the record over chunkCounter. 1 comment block, 15 comment lines
 out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why chunkCounter
 is volatile, on the owner's override.
