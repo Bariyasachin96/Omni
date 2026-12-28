@@ -3141,13 +3141,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun reportWork31(session: Any, nanos: Long) {
         if (nanos > 0) (session as android.os.PerformanceHintManager.Session).reportActualWorkDuration(nanos)
     }
-    // THE CALLBACK ID, IN ONE PLACE (2026-12-25). Four sites in onSynthesizeTextImpl built this
-    // string by hand -- the ahead chunk, the ordinary chunk, the Piper chunk and the engine's
-    // speak -- and the four were verified IDENTICAL character for character before folding,
-    // retry suffix included: the utterance, the generation, the chunk, and "_r<retry>" only
-    // when a retry happened. The format is copied verbatim, so each listener still matches the
-    // id its own speaker declared. Four copies is how one of them gets changed and the other
-    // three stop matching their own listeners, which costs a chunk its end.
+    // One builder for the id every listener matches; the format is copied verbatim. CODE_NOTES, SERVICE SLICE GB.
     private fun callbackId(utteranceId: String, generation: Int, chunk: Int, retry: Int): String =
         "${utteranceId}_${generation}_${chunk}" + (if (retry > 0) "_r$retry" else "")
 
