@@ -448,9 +448,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             foregroundStarted = true
             noteForegroundRefused(false)
         } catch (ex: Exception) {
-            // THE REFUSAL IS RECORDED IN BOTH PLACES (2026-12-25): the flag a screen can see (foregroundRefusedState, which the
-            // Advanced tab's switch reads) and the log line, so a shared log names the refusal too. toString(), not message: it
-            // carries the class and is never empty.
+            // The refusal is recorded in both places - the flag the Advanced tab reads and the log line - with toString(), never message. CODE_NOTES, SERVICE SLICE ZY.
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "foreground service refused: " + ex.toString())
             foregroundRefused = true
             noteForegroundRefused(true)

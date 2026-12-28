@@ -11787,3 +11787,11 @@ One behaviour - the notification start, and what it has to wait for.
 
 - AFTER loadAllSettings: showNotificationFlag is a static that loadAllSettings fills, and in a fresh process it was still false
   here. The catch keeps the message, never `message!!`: many exceptions carry a null message, and this is the reporting path.
+
+SERVICE SLICE ZY (2026-12-29): EasyVoiceTtsService.kt, the record over what a refused foreground start leaves behind. 1
+comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed
+line was a comment. One behaviour - the refusal, in the flag a screen reads and in the log.
+
+- THE REFUSAL IS RECORDED IN BOTH PLACES (2026-12-25): the flag a screen can see (foregroundRefusedState, which the Advanced
+  tab's switch reads) and the log line, so a shared log names the refusal too. toString(), not message: it carries the class and
+  is never empty.
