@@ -2408,11 +2408,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             "bringing up " + started.joinToString(", ") + " to look for " + lang + " on the next chunk")
         return null
     }
-    // The same write the Voice setup screen makes when a voice is picked there:
-    // "<iso3>" = "<pkg>#<locale>", and the variant back to the engine's default,
-    // because a variant name belongs to the engine it came from. The in-memory
-    // entry is updated under the list monitor (this -> languages, the order
-    // onLoadLanguage already uses), so the very next utterance routes to it.
+    // The screen's own write, and the in-memory entry under the list monitor. CODE_NOTES, SERVICE SLICE HI.
     private fun setUpAlternative(lang: String, pkg: String, loc: Locale) {
         synchronized(LangStore.languages) {
             for (entry in LangStore.languages) {

@@ -2417,6 +2417,15 @@ a LocaleSpan's language before the language list is asked about it.
 - The check compared the two-letter code with that list (AutoTTS's Q(e0.b()) does the same), so it never matched and
   every span was read in the auto-mode language, whatever it said.
 
+SERVICE SLICE HI (2026-12-28): EasyVoiceTtsService.kt, the record over setUpAlternative's write. 1 comment block, 5
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+what an alternative engine is stored as, and when the next utterance sees it.
+
+- THE SAME WRITE THE VOICE SETUP SCREEN MAKES when a voice is picked there: "<iso3>" = "<pkg>#<locale>", and the variant
+  back to the engine's default, because a variant name belongs to the engine it came from.
+- The in-memory entry is updated under the list monitor (this -> languages, the order onLoadLanguage already uses), so
+  the very next utterance routes to it.
+
 SERVICE SLICE HE (2026-12-28): EasyVoiceTtsService.kt, the record over enabledIso2. 1 comment block, 7 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the enabled
 set is one HashSet for the life of the process.
