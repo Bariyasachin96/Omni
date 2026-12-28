@@ -3398,18 +3398,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
 
         // ==========================================================================
         //  THE SPEAK LOOP
-        //  Rate, pitch and volume are each the system request times the per-language
-        //  setting. onDone arrives on a BINDER thread and posts the next chunk to the
-        //  speak thread, because the next step may create or shut down a TextToSpeech.
+        //  Rate, pitch and volume are each the system request times the per-language setting.
         // ==========================================================================
-        // DELIBERATE DEPARTURE, and the fix for "beech mein TTS ruk jata hai, force stop
-        // karne ke baad phir chalta hai" (owner, 2026-09-03): onSynthesizeText parks the
-        // screen reader's ONE synthesis thread until a callback sets isStopped or
-        // isFlushed, so every exit from speakChunk that never reaches speak() must release
-        // it by hand - three did not, and engineIndex = -1 (no wrapper in state 2, what a
-        // restore leaves behind) parked the whole device until the process was killed.
-        // AutoTTS returns from the METHOD there and never enters the wait. CODE_NOTES,
-        // "the wait is released by hand".
+        //  Every exit from speakChunk that never reaches speak() releases the parked thread by hand: CODE_NOTES, "the wait is released by hand".
         fun releaseWaitWithoutSpeaking(why: String, code: Int = TextToSpeech.ERROR_NOT_INSTALLED_YET) {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "unlockSynthesis: " + why }
             // The flag BEFORE the done(), as endSynthesis does: on the speak thread
