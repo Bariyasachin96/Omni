@@ -43,8 +43,9 @@
 #   added 2026-12-25  awaitlang, 9 s, green: the one re-fetch and one retry in PiperEngine.awaitLanguage, which
 #            espeakunpack could not lift (a suspend function that posts to eSpeak's Handler). It is on this list in
 #            the commit that adds it, for the reason the scanblob line below gives.
-#   added 2026-12-27  endsynth, 11 s at its default 600 cases (200 rounds of each of its three), green: the answer
-#            before the release in endSynthesis, over a real FileChannel. It is here in the commit that adds it for
+#   added 2026-12-27  endsynth, 13 s at its default 1000 cases (200 rounds of each of its five), green: the answer
+#            before the release in endSynthesis, over a real FileChannel, and the tail's own answer to a stopped
+#            utterance. It is here in the commit that adds it for
 #            the reason scanblob is - a harness no list names is compiled and never run. Measured on this box's
 #            Temurin 17 with kotlinc 2.5.0 from tools/.cache; EV_NEG=releasefirst is the control and is not run here
 #            (it takes ~10 s per failing case, because each one waits out the close that the wrong order never

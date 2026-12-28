@@ -114,6 +114,9 @@ class Obs {
     @Volatile var doneResult = Int.MIN_VALUE
     @Volatile var answerExitSeq = -1L
     @Volatile var closeSeq = -1L
+    // THE THREAD THE FRAMEWORK CLOSES ON: the synthesis thread. An answer running ON it cannot be overtaken by the
+    // close, because the close is what happens after our method returns; an answer on any other thread can be.
+    @Volatile var synthesisThread: Thread? = null
     private val closed = CountDownLatch(1)
 
     fun answerEnter() { answerInFlight = true; answers++; seq.incrementAndGet() }
@@ -172,7 +175,8 @@ class FileSynthesisCallback(private val ch: FileChannel, private val obs: Obs) :
             }
             // THE WORST SCHEDULE, MADE CERTAIN: released first means the close has landed before
             // this answer touches the channel. Answer-first means this is false and nothing waits.
-            if (obs.releaseIssued() && !obs.awaitClose(10000)) obs.answerFailed(IllegalStateException("the released synthesis thread never closed the stream"))
+            if (obs.releaseIssued() && Thread.currentThread() !== obs.synthesisThread &&
+                !obs.awaitClose(10000)) obs.answerFailed(IllegalStateException("the released synthesis thread never closed the stream"))
             try {
                 ch.position(0)
                 ch.write(ByteBuffer.wrap(wavHeader(rate)))
@@ -294,6 +298,7 @@ fun fileCase(r: Report, round: Int, base: File, started: Boolean, spoken: Boolea
     val fos = FileOutputStream(f)
     val cb = FileSynthesisCallback(fos.channel, obs)
     val synthesis = Thread {
+        obs.synthesisThread = Thread.currentThread()
         if (started) {
             cb.start(22050, 2, 1)
             cb.audioAvailable(AUDIO, 0, AUDIO.size)
@@ -352,6 +357,7 @@ fun playbackCase(r: Report, round: Int) {
     val obs = Obs()
     val cb = PlaybackSynthesisCallback(obs)
     val synthesis = Thread {
+        obs.synthesisThread = Thread.currentThread()
         cb.start(22050, 2, 1)
         cb.audioAvailable(AUDIO, 0, AUDIO.size)
         Svc.callbackCarriesAudio = true
@@ -369,6 +375,45 @@ fun playbackCase(r: Report, round: Int) {
     if (Svc.endedByEngine != null) r.fail("$tag: the mark was left behind")
 }
 
+// THE TAIL'S OWN ANSWER: an utterance that was STOPPED rather than ended. unlockSynthesis releases the
+// synthesis thread and nothing answers the client from outside, so the tail is the only answer - exactly
+// once, done() for a client that spoke and -5 then done() for one that never started. It is also the one
+// path where an answer legitimately runs ON the synthesis thread, after the release.
+fun stoppedCase(r: Report, round: Int, base: File, started: Boolean) {
+    val tag = "stopped started=$started #$round"
+    val f = File(base, "stop-$round.wav")
+    resetUtterance()
+    val obs = Obs()
+    val fos = FileOutputStream(f)
+    val cb = FileSynthesisCallback(fos.channel, obs)
+    val synthesis = Thread {
+        obs.synthesisThread = Thread.currentThread()
+        if (started) {
+            cb.start(22050, 2, 1)
+            cb.audioAvailable(AUDIO, 0, AUDIO.size)
+            Svc.callbackCarriesAudio = true
+        }
+        Svc.tail(cb)
+        if (cb.hasStarted() && !cb.hasFinished()) cb.done()
+        obs.close(fos.channel)
+    }
+    synthesis.start()
+    if (!Ev.awaitParked(10000)) { r.fail("$tag: the synthesis thread never reached its park"); return }
+    Svc.unlockSynthesis("$round")
+    if (!obs.awaitClose(10000)) { r.fail("$tag: the stream never closed"); return }
+    synthesis.join(10000)
+    if (obs.answers != 1) r.fail("$tag: the tail answered the client " + obs.answers + " times, not once")
+    if (obs.answerFailed != null) r.fail("$tag: the answer failed: " + obs.answerFailed)
+    if (obs.closeDuringAnswer) r.fail("$tag: the stream closed while an answer was in flight")
+    val wantDone = if (started) TextToSpeech.SUCCESS else TextToSpeech.ERROR_OUTPUT
+    if (obs.doneResult != wantDone) r.fail("$tag: done() answered " + obs.doneResult + ", not " + wantDone)
+    if (started && obs.errors.isNotEmpty()) r.fail("$tag: a client that spoke was told " + obs.errors)
+    if (!started && (obs.errors.size != 1 || obs.errors[0] != TextToSpeech.ERROR_OUTPUT))
+        r.fail("$tag: the client was told " + obs.errors + ", not just " + TextToSpeech.ERROR_OUTPUT)
+    if (Svc.endedByEngine != null) r.fail("$tag: a mark was left behind by an utterance no engine ended")
+    f.delete()
+}
+
 fun main(args: Array<String>) {
     val rounds = args.getOrNull(0)?.toInt() ?: 200
     val base = File(System.getProperty("java.io.tmpdir"), "ev-endsynth-" + ProcessHandle.current().pid())
@@ -377,8 +422,11 @@ fun main(args: Array<String>) {
     for (i in 0 until rounds) r.case { fileCase(r, i, base, started = true, spoken = true) }
     for (i in 0 until rounds) r.case { fileCase(r, rounds + i, base, started = false, spoken = true) }
     for (i in 0 until rounds) r.case { playbackCase(r, i) }
+    for (i in 0 until rounds) r.case { stoppedCase(r, i, base, started = true) }
+    for (i in 0 until rounds) r.case { stoppedCase(r, rounds + i, base, started = false) }
     base.deleteRecursively()
-    println("cases: " + r.cases + " (a file client that spoke, a file client that did not, a playback client), " +
+    println("cases: " + r.cases + " (an ended utterance: a file client that spoke, a file client that did not, a " +
+        "playback client; a stopped utterance: a file client that spoke, a file client that did not), " +
         "cases wrong " + r.casesWrong + ", checks failed " + r.fails)
     println("RESULT fails=" + r.fails + " cases=" + r.cases + " wrong=" + r.casesWrong)
     // A VERDICT LINE ON BOTH COLOURS, WITH FIGURES (2026-12-27). tools/ci/harness-run.sh quotes this

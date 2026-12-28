@@ -10,8 +10,14 @@
 # EasyVoiceTtsService.kt; Driver.kt drives them with AOSP's two callback classes over a real
 # FileChannel. The close is the framework's: it happens when our method returns.
 #
+# Five cases, twice over: an ENDED utterance (a file client that spoke, a file client that never started, a
+# playback client) and a STOPPED one (a file client that spoke, a file client that never started) - the second
+# is the only path where the tail of onSynthesizeText answers the client on its own.
+#
 #   run.sh [rounds]                    PASS expected (default 200 rounds per case)
 #   EV_NEG=releasefirst                the two statements swapped back; MUST FAIL
+#   EV_NEG=tailmute                    the tail always believes the engine ended it, so a stopped utterance
+#                                      that never started is left unanswered; MUST FAIL
 #
 # WHAT THIS PROVES AND WHAT IT DOES NOT. It proves the ORDER: with the answer first, no schedule can
 # land the close under it, and the harness takes the worst schedule there is. It does not prove that
@@ -35,6 +41,11 @@ case "${EV_NEG:-}" in
       -e 's|^\( *\)synchronized(syncLock) { endedByEngine = callback; isStopped = true; syncLock.notifyAll() }$|\1finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS, spoken = true)|' \
       -e 's|^\( *\)@@SWAP@@$|\1synchronized(syncLock) { endedByEngine = callback; isStopped = true; syncLock.notifyAll() }|' \
       "$WORK/Svc.kt"
+    ;;
+  tailmute)
+    # THE TAIL'S ANSWER REMOVED, without touching the line gen.py anchors on: the mark is read as
+    # "mine" whatever it says, so a stopped utterance nobody else answered gets no answer at all.
+    sed -i 's|^            val mine = endedByEngine === callback$|            val mine = true|' "$WORK/Svc.kt"
     ;;
   "") ;;
   *) echo "unknown EV_NEG"; exit 1 ;;
