@@ -2084,12 +2084,23 @@ SEVENTEENTH SLICE (2026-12-26): one block in `PiperEngine.kt`, 19 comment lines 
   the network from the app with it, and neither could the next person to read the screen. One code per site that can
   fail, and no site invents one.
 
+SERVICE SLICE AS (2026-12-28): EasyVoiceTtsService.kt, the locale answers cached by their string. 1 comment block,
+2 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+how a stored locale tag is turned into a Locale, and why the answer is cached.
+
+- The block is the note on parsedLocales, parseVoiceNameAsLocale and NO_LOCALE. Its argument is already in the
+  SERVICE SLICE AP entry below, line for line - the same tags parsed again on every language switch, a Locale
+  being immutable and compared by value, NO_LOCALE standing in for null because a cache holds no null, and the bound
+  being androidx.collection's own LruCache at 256 rather than a hand-written cap (owner dates 2026-10-06 and
+  2026-11-19). Nothing was moved that was not already recorded there; the cited label was checked and exists.
+- One line stays at the cache, pointing at the AP entry.
+
 SERVICE SLICE AR (2026-12-28): EasyVoiceTtsService.kt, the parsed voice list and its two lookups. 2 comment blocks,
 5 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 how the list is read: each entry split once, the two lookups taken at parse time.
 
 - Both blocks are the notes on VoiceEntry and ParsedVoices. Their argument is already in the SERVICE SLICE AP entry
-  above, line for line - the four callers that walked voiceList and split every entry, findEngineForLocale's three
+  below, line for line - the four callers that walked voiceList and split every entry, findEngineForLocale's three
   walks, the owner dates (2026-10-01, 2026-11-20), and the fact that a walk's answer is the first entry in list order.
   Nothing was moved that was not already recorded there; the label both blocks cited was checked and exists.
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is

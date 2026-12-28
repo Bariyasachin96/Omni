@@ -2991,8 +2991,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         return ParsedVoices(list, parsed, byPkgLocale, byPkg).also { parsedVoices = it }
     }
     private fun voiceEntries(): List<VoiceEntry> = parsedVoiceList().entries
-    // ANSWERS CACHED BY THE STRING (owner, 2026-10-06): a Locale is immutable and compared by value, NO_LOCALE stands
-    // in for null, and androidx.collection's LruCache keeps the 256 most recent (owner, 2026-11-19).
+    // Answers cached by the string; NO_LOCALE stands in for null, 256 kept (CODE_NOTES: SERVICE SLICE AP).
     private fun parseVoiceNameAsLocale(voiceName: String?): java.util.Locale? {
         if (voiceName == null) return null
         val parsed = parsedLocales[voiceName] ?: return parseVoiceNameAsLocaleUncached(voiceName)
