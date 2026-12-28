@@ -2454,6 +2454,16 @@ the two shapes a fold-and-detect answer arrives in.
 - sameAs (processDirect records only, owner 2026-10-01): the core sends the fold, and a span covering the whole fold, as
   "" there, because both are the record's own text; a real fold or span text is never empty.
 
+SERVICE SLICE HM (2026-12-28): EasyVoiceTtsService.kt, the record over the order of the startup work. 1 comment block,
+8 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+why buildEngineList runs after the languages, the mode and the built-in engine.
+
+- AFTER THE LANGUAGES, THE MODE AND THE BUILT-IN ENGINE (2026-11-21). buildEngineList puts the phone language's engine
+  first (engineFor(the device language, the mode)) and falls back to the built-in engine when nothing is stored; it ran
+  first, so in a fresh process the language list was still empty, modeInt was 0 and EngineFinder.attach had not run.
+- No engine was put first, and engine_0 - whatever the scan stored first, used or not - was started in the first wave as
+  "the phone language's engine" (usedEnginePkgs).
+
 SERVICE SLICE HE (2026-12-28): EasyVoiceTtsService.kt, the record over enabledIso2. 1 comment block, 7 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the enabled
 set is one HashSet for the life of the process.

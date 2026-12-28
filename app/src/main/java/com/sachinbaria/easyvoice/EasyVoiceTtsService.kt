@@ -2829,14 +2829,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         languagesLoaded = true
         // The Backup TTS set is inside it (loadFlags).
         LangStore.ensureSettings(applicationContext, settings)
-        // AFTER the languages, the mode and the built-in engine (2026-11-21).
-        // buildEngineList puts the phone language's engine first (engineFor(
-        // the device language, the mode)) and falls back to the built-in engine
-        // when nothing is stored; it ran first, so in a fresh process the
-        // language list was still empty, modeInt was 0 and EngineFinder.attach
-        // had not run: no engine was put first, and engine_0 -- whatever the
-        // scan stored first, used or not -- was started in the first wave as
-        // "the phone language's engine" (usedEnginePkgs).
+        // Built after the languages, the mode and the built-in engine: a fresh process got engine_0. CODE_NOTES, SERVICE SLICE HM.
         buildEngineList(settings)
         loadVoiceList(settings)
     }
