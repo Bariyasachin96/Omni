@@ -2106,6 +2106,24 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CA (2026-12-28): EasyVoiceTtsService.kt, the record of the removed engine-gone fallback above
+findEngineForLocale. 1 comment block, 24 comment lines out, 4 in, no code line touched: stripped of comments the file is
+identical to the tip. One behaviour - what was removed there and why it must not come back.
+
+- THE ENGINE-GONE FALLBACK WAS HERE AND IS REMOVED (owner, 2026-09-17: "vah sahi tarike se hua nahin hai ... to usko code
+  hata dena, uski jarurat nahin hai"). It was `engineIsLive(pkg)` plus `findLiveEngineForLocale(locale)`, called from
+  onLoadLanguage: when the configured engine was not in the pool at state 2, it searched voiceList for another LIVE
+  engine speaking the same language and silently used that instead. It was a DELIBERATE DEPARTURE - AutoTTS's `d0` falls
+  back only when the engine string is EMPTY, never when it names something absent - and it did not do what the owner
+  asked for on his device, so the departure is withdrawn and this path is AutoTTS's again.
+- DO NOT REINSTATE IT WITHOUT THE OWNER ASKING. The gap it aimed at is real and is written down so the next session does
+  not rediscover it as a bug: a LangStore entry keeps the package it was configured with, so if that engine is
+  uninstalled or mid-update, `engineFor` still answers it, `loadVoice` finds no wrapper at state 2, `engineIndex` goes to
+  -1 and the utterance ends through `releaseWaitWithoutSpeaking`. That language stays silent until the engine is back or
+  the configuration changes. THAT IS AutoTTS'S BEHAVIOUR TOO. Repairing it properly is a STORAGE change - the stored
+  entry re-pointed and persisted, which is what a fresh engine scan already does - not a substitution made silently on
+  the speaking path, which is what this was and is why it did not hold up.
+
 SERVICE SLICE BZ (2026-12-28): EasyVoiceTtsService.kt, the invert-TTS header above engineGoneForGood. 24 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. NOTHING MOVED - this is a
 delete-with-pointer. The argument is already in CODE_NOTES, FORTY-EIGHTH SLICE (2026-12-26), which records this very

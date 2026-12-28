@@ -2805,30 +2805,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         try { LangStore.persistAppLangVoice(this, appPkg, voice.iso3, later = true) } catch (_: Throwable) { }
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, voice.iso3 + " in " + appPkg + " is now set up on " + pkg + " " + loc)
     }
-    // THE ENGINE-GONE FALLBACK WAS HERE AND IS REMOVED (owner, 2026-09-17:
-    // "vah sahi tarike se hua nahin hai ... to usko code hata dena, uski jarurat
-    // nahin hai").
-    //
-    // It was `engineIsLive(pkg)` plus `findLiveEngineForLocale(locale)`, called
-    // from onLoadLanguage: when the configured engine was not in the pool at
-    // state 2, it searched voiceList for another LIVE engine speaking the same
-    // language and silently used that instead. It was a DELIBERATE DEPARTURE --
-    // AutoTTS's `d0` falls back only when the engine string is EMPTY, never when
-    // it names something absent -- and it did not do what the owner asked for on
-    // their device, so the departure is withdrawn and this path is AutoTTS's
-    // again.
-    //
-    // DO NOT REINSTATE IT WITHOUT THE OWNER ASKING. The gap it aimed at is real
-    // and is written down so the next session does not rediscover it as a bug: a
-    // LangStore entry keeps the package it was configured with, so if that engine
-    // is uninstalled or mid-update, `engineFor` still answers it, `loadVoice`
-    // finds no wrapper at state 2, `engineIndex` goes to -1 and the utterance
-    // ends through `releaseWaitWithoutSpeaking`. That language stays silent until
-    // the engine is back or the configuration changes. THAT IS AutoTTS'S
-    // BEHAVIOUR TOO. Repairing it properly is a STORAGE change -- the stored
-    // entry re-pointed and persisted, which is what a fresh engine scan already
-    // does -- not a substitution made silently on the speaking path, which is
-    // what this was and is why it did not hold up.
+    // THE ENGINE-GONE FALLBACK WAS HERE AND IS REMOVED (owner, 2026-09-17). A fallback that silently
+    // substituted another live engine was withdrawn and must not come back without the owner asking; the
+    // real gap it aimed at, and why the repair is a storage change rather than a substitution on the
+    // speaking path, are in CODE_NOTES, SERVICE SLICE CA.
     private fun findEngineForLocale(locale: java.util.Locale): String {
         val requestedIso3 = localeIso3(locale)
         val requestedCountry = try { locale.cachedIso3Country() } catch (_: Exception) { "" }
