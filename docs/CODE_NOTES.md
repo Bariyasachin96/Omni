@@ -3233,6 +3233,27 @@ read of the settings for the whole publish.
   in repointUninstalled, and persistAll one after that (owner, 2026-11-20).
 - persistAll reads nothing now - its only read was Voice setup's rows, which it no longer writes.
 
+SERVICE SLICE MR (2026-12-28): EngineFinder.kt, the record over the empty-list floor. 1 comment block, 27 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - an empty list is never
+written over a platform that names an engine.
+
+- AN EMPTY LIST IS NEVER WRITTEN OVER A PLATFORM THAT NAMES AN ENGINE (owner via main, 2026-12-23). Engine scenario 1 of run
+  51267731211: Google's engine disabled, a second engine installed and listed by the platform, and this scan persisted an
+  EMPTY list - so nothing bound and every language went silent. The rule is: the app either lists what the platform lists or
+  records why it dropped each one.
+- THE SECOND OPINION IS THE FRAMEWORK'S OWN, ON PUBLIC API (owner via main, 2026-12-23): TextToSpeech.getDefaultEngine() and
+  TextToSpeech.getEngines() are public since API 14 - the comment above said @hide, which is what made this fall back to a
+  raw settings read.
+- getDefaultEngine() IS STRICTLY BETTER THAN tts_default_synth: it returns the setting's engine only if that engine is
+  installed, and otherwise the highest-ranked system engine - it answers "which engine would the framework actually bind",
+  not "which name is written down".
+- WHAT IT IS NOT: getEngines() runs under OUR uid, so package visibility filters it exactly as it filters our own query. It is
+  a subset of our own answer, not a superset and not a way around visibility. It is still worth asking, because it is the
+  framework's own filter (a service with no CATEGORY_DEFAULT is absent from it, and the framework would never bind such a
+  service), so a disagreement between the two lists is a fact worth logging.
+- AND IF IT IS STILL EMPTY, this says SO IN WORDS. The silence was the defect: a scan that wrote an empty list and logged
+  nothing looked exactly like a scan that never finished.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
