@@ -11667,3 +11667,11 @@ names a stored language may still carry, and what happens to it.
   one still carries it in the settings, and EngineFinder.repointUninstalled moves such a language to the first voice the scan found
   for it, WHATEVER ITS BACKUP TTS SWITCH SAYS: the engine went with an update, not with the user.
 - sherpa-onnx kept Piper's engine name, so a language set up on it is a Piper language again - which is why it is not in this list.
+
+IN-APP VOICES SLICE ZD (2026-12-29): InAppVoices.kt, the record over the folders deleted at start. 1 comment block, 4 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to f8a7440. One behaviour - the ORDER the removed
+engines' folders are cleared in.
+
+- As the service starts (off its main thread): the folders the removed engines downloaded to are deleted - AFTER sherpa-onnx's
+  Piper voices are taken back into Piper's own folder (PiperVoices.adoptSherpaVoices), so a voice downloaded with that build is not
+  downloaded again. The order is the whole point: clear first and a user's downloaded voices go with the folders.

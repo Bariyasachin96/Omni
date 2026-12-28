@@ -14,10 +14,7 @@ object InAppVoices {
     const val REMOVED_NINADA = "com.sachinbaria.easyvoice.ninada"
     @JvmStatic fun isRemoved(pkg: String?): Boolean = pkg == REMOVED_SUPERTONIC || pkg == REMOVED_MMS || pkg == REMOVED_NINADA
 
-    // As the service starts (off its main thread): the folders the removed
-    // engines downloaded to are deleted -- after sherpa-onnx's Piper voices are
-    // taken back into Piper's own folder (PiperVoices.adoptSherpaVoices), so a
-    // voice downloaded with that build is not downloaded again.
+    // As the service starts: the removed engines' folders are deleted AFTER sherpa-onnx's Piper voices are taken back, so a voice downloaded with that build is not downloaded again. CODE_NOTES, IN-APP VOICES SLICE ZD.
     @JvmStatic fun deleteRemovedFiles(ctx: Context) {
         try { PiperVoices.adoptSherpaVoices(ctx) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voices from sherpa-onnx: " + ex.toString()) }
         // Then Piper's folders no voice will ever be read from (a download the
