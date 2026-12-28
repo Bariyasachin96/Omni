@@ -12066,3 +12066,10 @@ comment. One behaviour - the cost avoided on a language change.
 
 - voiceNow(), for the reason written on the field: `tts.voice` is a full voice-set marshal, and this path runs on every language
   change when "Use dedicated engines" is on.
+
+SERVICE SLICE ABV (2026-12-29): EasyVoiceTtsService.kt, the record over where the languages set up on an engine come from. 1
+comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line
+was a comment. One behaviour - the list, and what it replaced.
+
+- The languages set up on this engine, IN LIST ORDER, FROM THE LANGUAGE INDEX (owner, 2026-11-20): the old shape walked every
+  language with a lock per entry to find them.

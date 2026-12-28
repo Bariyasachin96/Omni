@@ -1346,9 +1346,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val stored = parsedVoiceList().firstOfPkg[normPkg]
             if (stored != null) {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " *" + stored.raw }
-                // The languages set up on this engine, in list order, from the
-                // language index (owner, 2026-11-20): this walked every language
-                // with a lock per entry to find them.
+    // The languages set up on this engine, in list order, from the language index (owner, 2026-11-20): this walked every language with a lock per entry to find them. CODE_NOTES, SERVICE SLICE ABV.
                 for (entry in LangStore.entriesOnEngine(normPkg)) {
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "  -" + entry.enginePkg + " " + entry.localeTag + " " + entry.variant }
                     if (!localeMatches(locale, parseVoiceNameAsLocale(entry.localeTag)) || entry.variant.isEmpty()) continue
