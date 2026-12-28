@@ -1213,16 +1213,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // connection is dead and its restore is asked for, and one that lists NO voices
     // is a cold engine, which is let go of so the system can build it fresh.
     private fun setVoiceFailed(wrapper: EngineWrapper, voice: android.speech.tts.Voice, result: Int?): Boolean {
-        // A REFUSAL IS NOT AN ANSWER (owner, 2026-12-24, his 1227 log). This used to read the return value as the
-        // answer - "the engine answered and refused this name" - and then KEEP the client on that word. His log has
-        // "setVoice(hi-IN-language) = -1 (the engine answered and refused this name)" followed immediately by
-        // "is connected and answering -- kept, not restored", and 2 ms later the same client answered
-        // "isLanguageAvailable = -2, voices = 0". AOSP says why a -1 cannot be read that way: setVoice passes
-        // LANG_NOT_SUPPORTED as runAction's errorResult, so a client that is gone answers -2, and ERROR (-1) comes
-        // back from the engine refusing that name OR from an engine with no voices to load - the cold Google in that
-        // very log. So the answer is read the way setLanguageFailed reads it: the voice list. One read, on a path
-        // that has already failed, never per utterance - INVARIANT #32 names this function as one of the places
-        // allowed to ask. What it answers is the voice list below, and that value is used on the spot.
+        // A REFUSAL IS NOT AN ANSWER (owner, 2026-12-24, his 1227 log): the voice list decides, not setVoice's
+        // return value. CODE_NOTES, SERVICE SLICE CG.
         val client = wrapper.tts
         val returned = result != null && result >= TextToSpeech.ERROR
         // THE LOAD'S ONE READ (see voicesOf): the first read of this load answers here

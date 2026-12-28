@@ -2558,7 +2558,12 @@ behaviour - what the engine's "answering" meant, and why nothing records it any 
   and then refused the restore that asks again - 21 times. It was set where an answer is actually read (languageLoaded,
   setLanguageFailed, setVoiceFailed, clientListsNoVoices, speakRefused, onStart), and NOT cleared by forgetClientState:
   the question is about the engine INSTANCE the release let go of, and a new client on that instance does not change what
-  the engine last answered.
+  the engine last answered. setVoice's return value is not the answer either: AOSP's setVoice passes LANG_NOT_SUPPORTED
+  as runAction's errorResult, so a client that is gone answers -2, and ERROR (-1) comes back from the engine refusing
+  that name OR from an engine with no voices to load - the cold Google in that same log, which said
+  "setVoice(hi-IN-language) = -1 (the engine answered and refused this name)", "is connected and answering -- kept, not
+  restored", and then "isLanguageAvailable = -2, voices = 0" 2 ms later. So setVoiceFailed reads the voice list the way
+  setLanguageFailed does: one read, on a path that has already failed, never per utterance (INVARIANTS #32).
 - `answered` IS GONE (2026-12-27). It was written at seven places and read at none: its only reader was
   releasedEngineRefusesRebuild, deleted the same day. What it was for is answered where it happens: each decision below
   reads the engine's answer at the moment it arrives and acts on that value, rather than on a field recording that some
