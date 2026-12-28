@@ -11268,3 +11268,71 @@ no code line touched: stripped of comments the file is identical to 0147e98. One
 - THE TAP OPENS EASY VOICE (the owner's complaint was that it opened Downloads).
 - The same flags as an announcement's tap, for the same reason: CLEAR_TOP alone destroys the stack above MainActivity, and
   SINGLE_TOP is what makes it reuse the running screen instead.
+
+VOICEDOWNLOAD SLICE TK (2026-12-28): VoiceDownloadNotice.kt, the record over the file's rule, opened. 1 comment block, 5 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to ca3bce3. One behaviour - a download is
+announced by Easy Voice, not by the phone's Downloads.
+
+- A DOWNLOAD IS ANNOUNCED BY EASY VOICE, NOT BY THE PHONE'S DOWNLOADS (owner, 2026-12-24: "download ho raha hai to notification
+  aata hai ... tap karne par download mein le jaata hai").
+
+VOICEDOWNLOAD SLICE TL (2026-12-28): VoiceDownloadNotice.kt, the record over the notification this file replaced. 1 comment
+block, 9 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to ca3bce3. One behaviour - why
+the system downloader's notification was not ours to shape, and where the bytes actually go.
+
+- Until this file the only progress outside the voices screen was the system downloader's own notification, and that notification
+  is not ours to shape: its tap opens the phone's Downloads screen, and it lists every voice there as if Easy Voice had saved a
+  file into the user's Downloads folder.
+- It never did: VoiceStaging puts the bytes in Android/data/<package>/files/piper-staging (app-specific external storage, no other
+  app can read it, the phone's Files app cannot delete it), and they are copied into files/piper/voices/<key>/ only after their
+  size and hash match the published ones. But the notification is what a person sees, and it said otherwise.
+
+VOICEDOWNLOAD SLICE TM (2026-12-28): VoiceDownloadNotice.kt, the record over the one notification. 1 comment block, 8 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to ca3bce3. One behaviour - both download
+requests are hidden and this is the one notification, cancelled on every ending.
+
+- So both of a voice's requests are VISIBILITY_HIDDEN (PiperVoices.request) and this is the one notification: Easy Voice's own, on
+  Easy Voice's own channel, one per voice, whose tap opens Easy Voice.
+- PiperVoices draws it from the same map the voices screen draws from, so the two can never disagree, and cancels it on EVERY way
+  a download ends - installed, failed, cancelled, or refused before it began - because a notification that outlives its download
+  is the same defect as a receiver that outlives what it waits for.
+
+VOICEDOWNLOAD SLICE TN (2026-12-28): VoiceDownloadNotice.kt, the record over what this file never does. 1 comment block, 9
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to ca3bce3. One behaviour - it draws a
+download, it never decides one, and no notification never means no download.
+
+- WHAT THIS NEVER DOES: decide anything about a download. Whether one is running is PiperVoices' answer; this only draws it.
+- A phone where notifications are blocked (POST_NOTIFICATIONS denied on Android 13 and newer, or Easy Voice's notifications
+  switched off in the phone's Settings) gets none of this and the download runs, installs and reports on the screen exactly as it
+  does with them: the voices screen's row is then the only place the progress is, which is where it was before this file existed.
+- Nothing anywhere reads "no notification" as "no download".
+
+VOICEDOWNLOAD SLICE TO (2026-12-28): VoiceDownloadNotice.kt, the banner's closing rule. 1 comment line out, nothing kept, no code
+line touched: stripped of comments the file is identical to ca3bce3. The line was the ruled footer of the block above
+("// ==========") and carried no reason, so nothing moved to CODE_NOTES.
+
+VOICEDOWNLOAD SLICE TP (2026-12-28): VoiceDownloadNotice.kt, the record over an unknown percent. 1 comment block, 3 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to ca3bce3. One behaviour - a percent that is not
+there is drawn as unknown.
+
+- `percent` null draws an indeterminate bar: the system downloader reports bytes only when it is asked (PiperVoices asks it once a
+  second), and a number that is not there yet is drawn as unknown rather than as a confident 0%.
+
+VOICEDOWNLOAD SLICE TQ (2026-12-28): VoiceDownloadNotice.kt, the record over ProgressStyle. 1 comment block, 8 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to ca3bce3. One behaviour - Android 16 and above draw the
+progress with the platform's own template, and nothing changes below 36.
+
+- THE PROGRESS IS THE PLATFORM'S OWN TEMPLATE ON ANDROID 16 AND ABOVE (whole-app platform audit, 2026-12-28).
+  NotificationCompat.ProgressStyle is one call and no new dependency - androidx.core 1.20.0 is already in the APK - and below 36
+  its apply() IS the line that used to be here, builder.setProgress(100, min(progress, 100), indeterminate): read in that
+  library's NotificationCompat.java, where 100 is the default max when no segments are set.
+- So on Android 7 to 15 this notification does not change at all; on 16 and above the platform draws progress with its own
+  template (its tint and its tracker) instead of the generic bar. The words, the tap, the tag, the channel and the ongoing flag
+  are untouched, and a null percent is still "unknown", never a 0%.
+
+VOICEDOWNLOAD SLICE TR (2026-12-28): VoiceDownloadNotice.kt, the record over cancelAll. 1 comment block, 4 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to ca3bce3. One behaviour - it clears the tag, not the ids.
+
+- Every one of them, and only ours: a notification outlives the process that posted it, so a process killed mid-download leaves
+  one in the shade that nothing will ever cancel.
+- The next process start cannot know which keys those were, so it clears the tag rather than the ids.

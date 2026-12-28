@@ -11,38 +11,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 
-// ==========================================================================
-//  A DOWNLOAD IS ANNOUNCED BY EASY VOICE, NOT BY THE PHONE'S DOWNLOADS (owner,
-//  2026-12-24: "download ho raha hai to notification aata hai ... tap karne par
-//  download mein le jaata hai").
+// A download is announced by Easy Voice, not by the phone's Downloads (owner, 2026-12-24). CODE_NOTES, VOICEDOWNLOAD SLICE TK.
+// The system downloader's notification was not ours to shape, and it said the bytes were in Downloads. CODE_NOTES, VOICEDOWNLOAD SLICE TL.
 //
-//  Until this file the only progress outside the voices screen was the system
-//  downloader's own notification, and that notification is not ours to shape:
-//  its tap opens the phone's Downloads screen, and it lists every voice there as
-//  if Easy Voice had saved a file into the user's Downloads folder. It never
-//  did: VoiceStaging puts the bytes in Android/data/<package>/files/piper-staging
-//  (app-specific external storage, no other app can read it, the phone's Files
-//  app cannot delete it), and they are copied into files/piper/voices/<key>/
-//  only after their size and hash match the published ones. But the notification
-//  is what a person sees, and it said otherwise.
-//
-//  So both of a voice's requests are VISIBILITY_HIDDEN (PiperVoices.request) and
-//  this is the one notification: Easy Voice's own, on Easy Voice's own channel,
-//  one per voice, whose tap opens Easy Voice. PiperVoices draws it from the same
-//  map the voices screen draws from, so the two can never disagree, and cancels
-//  it on EVERY way a download ends -- installed, failed, cancelled, or refused
-//  before it began -- because a notification that outlives its download is the
-//  same defect as a receiver that outlives what it waits for.
-//
-//  WHAT THIS NEVER DOES: decide anything about a download. Whether one is running
-//  is PiperVoices' answer; this only draws it. A phone where notifications are
-//  blocked (POST_NOTIFICATIONS denied on Android 13 and newer, or Easy Voice's
-//  notifications switched off in the phone's Settings) gets none of this and the
-//  download runs, installs and reports on the screen exactly as it does with
-//  them: the voices screen's row is then the only place the progress is, which is
-//  where it was before this file existed. Nothing anywhere reads "no
-//  notification" as "no download".
-// ==========================================================================
+// Both requests are hidden; this is the one notification, cancelled on every ending. CODE_NOTES, VOICEDOWNLOAD SLICE TM.
+// This draws a download, it never decides one, and no notification never means no download. CODE_NOTES, VOICEDOWNLOAD SLICE TN.
 object VoiceDownloadNotice {
     const val CHANNEL = "voice_downloads"
     // One tag, the voice's key as the id: two voices download independently and nothing else replaces them. CODE_NOTES, VOICEDOWNLOAD SLICE TG.
@@ -62,9 +35,7 @@ object VoiceDownloadNotice {
                 .build())
     }
 
-    // `percent` null draws an indeterminate bar: the system downloader reports bytes
-    // only when it is asked (PiperVoices asks it once a second), and a number that is
-    // not there yet is drawn as unknown rather than as a confident 0%.
+    // A percent that is not there is drawn as unknown, never as a confident 0%. CODE_NOTES, VOICEDOWNLOAD SLICE TP.
     fun show(ctx: Context, key: String, label: String, percent: Int?, text: String) {
         // The permission check stays at the call site: lint reads the call it guards (2026-12-13). CODE_NOTES, VOICEDOWNLOAD SLICE TI.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -81,14 +52,7 @@ object VoiceDownloadNotice {
             .setSmallIcon(R.drawable.ic_download)
             .setContentTitle(label)
             .setContentText(text)
-            // THE PROGRESS IS THE PLATFORM'S OWN TEMPLATE ON ANDROID 16 AND ABOVE (whole-app platform audit,
-            // 2026-12-28). NotificationCompat.ProgressStyle is one call and no new dependency - androidx.core 1.20.0
-            // is already in the APK - and below 36 its apply() IS the line that used to be here,
-            // builder.setProgress(100, min(progress, 100), indeterminate): read in that library's
-            // NotificationCompat.java, where 100 is the default max when no segments are set. So on Android 7 to 15
-            // this notification does not change at all; on 16 and above the platform draws progress with its own
-            // template (its tint and its tracker) instead of the generic bar. The words, the tap, the tag, the
-            // channel and the ongoing flag are untouched, and a null percent is still "unknown", never a 0%.
+            // Android 16 and above draw the progress with the platform's own template; below 36 nothing changes (2026-12-28). CODE_NOTES, VOICEDOWNLOAD SLICE TQ.
             .setStyle(NotificationCompat.ProgressStyle()
                 .setProgress(percent ?: 0)
                 .setProgressIndeterminate(percent == null))
@@ -115,10 +79,7 @@ object VoiceDownloadNotice {
         }
     }
 
-    // Every one of them, and only ours: a notification outlives the process that posted
-    // it, so a process killed mid-download leaves one in the shade that nothing will
-    // ever cancel. The next process start cannot know which keys those were, so it
-    // clears the tag rather than the ids.
+    // cancelAll clears the tag, not the ids, because a killed process leaves notifications behind. CODE_NOTES, VOICEDOWNLOAD SLICE TR.
     fun cancelAll(ctx: Context) {
         val manager = NotificationManagerCompat.from(ctx)
         try {
