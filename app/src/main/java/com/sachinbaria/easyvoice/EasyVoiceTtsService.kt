@@ -3466,21 +3466,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (callback?.hasFinished() == false) callback.done()
             return
         }
-        // WHOSE WAS THE STOP THAT CAME BETWEEN UTTERANCES (owner, 2026-11-04). An onStop() after the last utterance ended is
-        // one of two things, and only this utterance's callback can tell them apart: the reader's interrupt of THIS
-        // utterance, in the window before our first line (AOSP has called its callback's stop(), which set STOPPED and
-        // told the reader onStop), or a late stop of the utterance BEFORE, which AOSP still held for a moment after our
-        // onSynthesizeText returned (its callback was finished, so stop() did nothing, and this one is fresh).
-        // THE COUNTER CANNOT ANSWER IT, AND IT USED TO PRETEND TO (2026-12-25): stopsSeen against stopsAtLastEnd is a
-        // bare count with no utterance identity, and even the generation onStop() records is this one's minus one either
-        // way - it says only "a stop landed in the gap", which is the ambiguity itself. Measured, run 51793930889:
-        // stops 2/1, the stop a client's shutdown left behind, charged to the utterance that came 14 ms later.
-        // AND start() CANNOT BE ASKED HERE, because it takes a rate and at this line no sound of this utterance exists:
-        // callbackRate is 0 until the first piece is written, and since 2026-12-23 no bare number is a rate. The guard
-        // that used to stand here read that unknown as "stopped", so every late stop of the utterance before dropped
-        // this one with no done(), no start() and no error - at a debug level, so the log said nothing either. The
-        // question is answered in speakChunk, where a track can be opened at a rate that is real (probeTrackRate), and
-        // the answer is start()'s own return there.
+        // WHOSE WAS THE STOP THAT CAME BETWEEN UTTERANCES (owner, 2026-11-04): only this utterance's callback tells
+        // the reader's interrupt from a late stop of the one before, and the counter cannot; start() cannot be asked
+        // here either, so speakChunk answers it at probeTrackRate. CODE_NOTES, WHOSE WAS THE STOP.
         if (stoppedBeforeStart) {
             EasyVoiceLogger.info(EasyVoiceLogger.TAG, "a stop landed between utterances (stops " + stopsWhenThisBegan +
                 ", last balanced at " + stopsAtLastEndWhenThisBegan + "): the callback decides at the first chunk, gen " + myGeneration)

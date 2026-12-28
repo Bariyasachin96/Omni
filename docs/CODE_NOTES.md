@@ -2115,6 +2115,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DA (2026-12-28): EasyVoiceTtsService.kt, the record over the stoppedBeforeStart log line. 1 comment block,
+15 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. NOTHING MOVED -
+CODE_NOTES already carries it under WHOSE WAS THE STOP THAT CAME BETWEEN UTTERANCES (owner, 2026-11-04): the two things
+an onStop() after the last utterance can be and that only this utterance's callback tells them apart, that the counter
+cannot answer it and used to pretend to (stopsSeen against stopsAtLastEnd is a bare count with no utterance identity, and
+the generation onStop records is this one's minus one either way), the measurement (run 51793930889, stops 2/1, the stop
+a client's shutdown left behind charged to the utterance 14 ms later), and why start() cannot be asked here (callbackRate
+is 0 until the first piece, and no bare number is a rate since 2026-12-23) with the question answered in speakChunk at
+probeTrackRate. The site keeps two lines pointing at the entry.
+
 SERVICE SLICE CZ (2026-12-28): EasyVoiceTtsService.kt, the record over speakRefused. 1 comment block, 15 comment lines
 out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a ready client
 that refuses to speak, and how the refusal is told from a refusal of the request.
