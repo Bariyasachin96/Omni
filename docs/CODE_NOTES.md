@@ -11640,3 +11640,12 @@ line touched: stripped of comments the file is identical to 45d7edd. One behavio
   百分之 first (5% is 百分之五).
 - 二 IS USED FOR TWO, never 两: this is the written form and it is what ICU's own Chinese rules produce, so 200 reads 二百 where
   fast speech might say 两百.
+
+IN-APP VOICES SLICE ZA (2026-12-29): InAppVoices.kt, the record over which voices the app speaks itself. 1 comment block, 6
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to f8a7440. One behaviour - the set of
+in-app engines is Piper's and nothing else.
+
+- THE VOICES EASY VOICE SPEAKS ITSELF ARE PIPER'S (PiperVoices, PiperEngine) - only Piper's (owner, 2026-12-03: "onley paper
+  voice hi acche kam kar de yah Sher per vagaira acche se kam nahin kar raha hai").
+- Beside them, each removed at the owner's word: Supertonic (2026-11-25 to 26), Ninada and Meta MMS (2026-11-26 to 2026-12-02),
+  and for one build on 2026-12-02 sherpa-onnx, which spoke them all.

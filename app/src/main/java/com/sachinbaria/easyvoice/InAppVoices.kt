@@ -3,12 +3,7 @@ package com.sachinbaria.easyvoice
 import android.content.Context
 
 // ==========================================================================
-//  THE VOICES EASY VOICE SPEAKS ITSELF: Piper's (PiperVoices, PiperEngine) --
-//  only Piper's (owner, 2026-12-03: "onley paper voice hi acche kam kar de yah
-//  Sher per vagaira acche se kam nahin kar raha hai").
-//  Beside them, each removed at the owner's word: Supertonic (2026-11-25 to 26),
-//  Ninada and Meta MMS (2026-11-26 to 2026-12-02), and for one build on
-//  2026-12-02 sherpa-onnx, which spoke them all.
+// THE VOICES EASY VOICE SPEAKS ITSELF ARE PIPER'S, and only Piper's (owner, 2026-12-03). The engines removed beside them are listed below. CODE_NOTES, IN-APP VOICES SLICE ZA.
 //
 //  An in-app engine is an engine NAME, not a package: a voice row of one is spoken in this
 //  process, and no TextToSpeech client may ever be built for one (AOSP's initTts
