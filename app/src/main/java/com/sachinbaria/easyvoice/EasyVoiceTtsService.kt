@@ -4653,12 +4653,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         super.onDestroy()
     }
 
-    // ==========================================================================
-    //  STATICS                     AutoTtsService's fields
-    //  pushLanguageSets is s0(): detect sets AND hints, and it may only be called
-    //  where the language list was just rebuilt. pushDetectSetsOnly is the
-    //  per-utterance one. INVARIANTS #1 and #2.
-    // ==========================================================================
+    // STATICS: AutoTtsService's fields. pushLanguageSets is s0() - detect sets AND hints - and may only be called where the language list was just rebuilt.
+    // pushDetectSetsOnly is the per-utterance one. INVARIANTS #1 and #2.
     companion object {
         // THREE CLIENTS THAT CANNOT ANSWER IS AN ENGINE THAT IS WEDGED (2026-12-24, TalkBack's MAX_TTS_FAILURES).
         private const val FAILED_BUILDS_MAX = 3
