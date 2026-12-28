@@ -96,11 +96,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                     val spokenRow = stringResource(R.string.name_and_detail, labels[index], status)
                     // Replaces the long press: a hidden gesture is a poor way to reach anything destructive. CODE_NOTES, CONFIGURATION SCREEN SLICE.
                     var menuOpen by remember { mutableStateOf(false) }
-                    // TWO SIBLINGS, NOT A ROW WITH A BUTTON INSIDE IT (owner, 2026-09-30: every reader, fast swipes read in full). The
-                    // language row and its three-dot button used to be parent and child, so the row had a semantics child and its name
-                    // reached a reader only through a fake child node. Side by side, the row can drop its own children (the two Texts)
-                    // with a clearing node at the TAIL of its chain - `clickable`, head-ward of it, still writes its own click on top -
-                    // and the IconButton stays its own focus stop beside it.
+                    // TWO SIBLINGS, NOT A ROW WITH A BUTTON INSIDE IT (owner, 2026-09-30): the row clears its own children, and the IconButton stays its own focus stop. CODE_NOTES, CONFIGURATION SCREEN SLICE.
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ListItem(
                             supportingContent = { Text(status) },
