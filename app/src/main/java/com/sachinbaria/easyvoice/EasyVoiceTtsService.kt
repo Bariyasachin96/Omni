@@ -3701,15 +3701,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         // detectWindowThenAggregate, in one crossing.
                         val rawDetected = detectWindowThenAggregate(spanChunk.text, latinFallback, nonLatinFallback)
                         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Cld2: " + rawDetected + " " + EasyVoiceLogger.shape(spanChunk.text) }
-                        // THE WHOLE CODE, NOT ITS FIRST TWO LETTERS (owner, 2026-10-16:
-                        // "sabhi mod mein"). AutoTTS cut every answer to two letters to
-                        // drop a subtag (zh-Hant, sr-ME, xx-Olck), and that also cut a
-                        // three-letter language into a different one: fil (Filipino) into
-                        // fi (Finnish), kok (Konkani) into ko (Korean), sat (Santali) into
-                        // sa (Sanskrit), new (Newari) into ne (Nepali). toIso3 below already
-                        // drops a subtag itself (normalizeTag cuts at '-' or '_'), so the
-                        // two-letter answers and the subtagged ones resolve exactly as
-                        // before. DELIBERATE DEPARTURE.
+                        // THE WHOLE CODE, NOT ITS FIRST TWO LETTERS (owner, 2026-10-16): two letters turned fil into fi, kok into ko,
+                        // sat into sa and new into ne. DELIBERATE DEPARTURE. CODE_NOTES, SERVICE SLICE DY.
                         rawDetected
                     } else spanChunk.lang
                     var resolved = IsoCodes.toIso3(detected) ?: autoModeF

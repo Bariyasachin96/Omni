@@ -2121,6 +2121,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DY (2026-12-28): EasyVoiceTtsService.kt, the record over the detected code. 1 comment block, 9 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the whole
+detected code is kept, not its first two letters.
+
+- THE WHOLE CODE, NOT ITS FIRST TWO LETTERS (owner, 2026-10-16: "sabhi mod mein"). AutoTTS cut every answer to two
+  letters to drop a subtag (zh-Hant, sr-ME, xx-Olck), and that also cut a three-letter language into a different one: fil
+  (Filipino) into fi (Finnish), kok (Konkani) into ko (Korean), sat (Santali) into sa (Sanskrit), new (Newari) into ne
+  (Nepali). toIso3 already drops a subtag itself (normalizeTag cuts at '-' or '_'), so the two-letter answers and the
+  subtagged ones resolve exactly as before. DELIBERATE DEPARTURE.
+
 SERVICE SLICE DX (2026-12-28): EasyVoiceTtsService.kt, the record over Fallbacks. 1 comment block, 10 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the reading
 settings are worked out when they change, not on every utterance.
