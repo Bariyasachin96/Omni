@@ -11593,3 +11593,14 @@ line touched: stripped of comments the file is identical to 45d7edd. One behavio
   phoneme_id_map ("zh", "ang", "3", ...), with a tone or a punctuation mark ending a group.
 - Piper's own frontend for them is phonemize_chinese.py: g2pW for the readings, unicode-rbnf for numbers. This file reproduces
   that behaviour without the Python, in the four steps its banner used to list.
+
+PINYIN SLICE YD (2026-12-29): Pinyin.kt, the record over why the numbers are spelled here. 1 comment block, 5 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to 45d7edd. One behaviour - numbers are spoken, and the
+words are made in this file.
+
+- NUMBERS ARE SPOKEN, not dropped: "3" -> 三, "5%" -> 百分之五.
+- The words are made here because android.icu.text.RuleBasedNumberFormat is @hide in AOSP: it is in no public SDK, so the app
+  cannot compile against it, and ICU4J is 14.5 MB for this one function. The first version did call it, and the build failed with
+  "Unresolved reference 'RuleBasedNumberFormat'" (App compiles 51272426208) while the host proof passed - kotlinc there compiled
+  against ICU4J, where the class IS public.
+- The table below is tested in app/src/test/.../PinyinNumbersTest.kt.

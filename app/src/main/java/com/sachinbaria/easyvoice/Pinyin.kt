@@ -15,11 +15,7 @@ import net.sourceforge.pinyin4j.format.HanyuPinyinVCharType
 // Piper's own frontend is phonemize_chinese.py: g2pW for the readings, unicode-rbnf for numbers. CODE_NOTES, PINYIN SLICE YC.
 //
 //  WHAT THIS FILE IS, in the order a text goes through it:
-//   1. NUMBERS ARE SPOKEN, not dropped ("3" -> 三, "5%" -> 百分之五). The words
-//      are made in this file: android.icu.text.RuleBasedNumberFormat is @hide in
-//      AOSP, so it is in no public SDK and the app cannot compile against it, and
-//      ICU4J is 14.5 MB for this one function. The table below is tested in
-//      app/src/test/.../PinyinNumbersTest.kt.
+// NUMBERS ARE SPOKEN, not dropped: the words are made here, because RuleBasedNumberFormat is @hide in AOSP and ICU4J is 14.5 MB. CODE_NOTES, PINYIN SLICE YD.
 //   2. POLYPHONES COME FROM A PHRASE DICTIONARY, not from each character's first
 //      reading: 银行 is yin2-hang2, not yin2-xing2. The asset
 //      piper/zh_phrases.tsv.gz is pypinyin's own phrase dictionary (MIT, 47,152
