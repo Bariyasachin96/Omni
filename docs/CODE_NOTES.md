@@ -10510,3 +10510,11 @@ is a heads-up one.
   shade for the next pull-down.
 - The sound is the device's own notification sound, so it is the one the user already knows; nothing here picks a sound of its
   own.
+
+ANNOUNCEMENTS SLICE QD (2026-12-28): Announcements.kt, the record over the second ensureChannel call. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - show()
+re-uses the definition instead of making a second one.
+
+- THE CHANNEL IS DEFINED ONCE, AND IT IS DEFINED EARLIER (2026-12-24): ensureChannel runs as the process starts, so the
+  channel is in system Settings before the first announcement rather than after it.
+- This call is the same definition, not a second one.

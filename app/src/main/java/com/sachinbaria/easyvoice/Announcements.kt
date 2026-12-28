@@ -153,10 +153,7 @@ object Announcements {
             return
         }
         val manager = NotificationManagerCompat.from(ctx)
-        // THE CHANNEL IS DEFINED ONCE, AND IT IS DEFINED EARLIER (2026-12-24):
-        // ensureChannel runs as the process starts, so the channel is in system
-        // Settings before the first announcement rather than after it. This call
-        // is the same definition, not a second one.
+        // show() re-uses the channel definition rather than making a second one. CODE_NOTES, ANNOUNCEMENTS SLICE QD.
         ensureChannel(ctx)
         val link = data["link"]?.trim()?.takeIf { it.startsWith("https://") }
         // THE TASK SURVIVES THE TAP (2026-12-24). CLEAR_TOP alone does not mean
