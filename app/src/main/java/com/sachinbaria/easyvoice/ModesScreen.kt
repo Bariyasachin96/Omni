@@ -33,12 +33,7 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 fun modeIntOf(mode: String): Int =
     when (mode) { "dual" -> 1; "auto" -> 2; "google" -> 3; "mix" -> 4; "multilingual" -> 5; else -> 0 }
-// "None" is never a row and a stored "none" resolves to "auto", which the caller writes back, so the stored and
-// the visible mode never disagree. "Google TTS" is NOT mapped (owner, 2026-08-27): LangStore.loadMode's default of
-// 3 puts a fresh install on a device with Google TTS into Google mode, and AutoTTS starts there too with its
-// Google radio gone from the layout. An earlier version mapped google to auto and wrote it back, which stopped
-// the app ever sitting in Google mode - a behaviour change that is not ours to make. The mode is hidden, not
-// converted.
+// "None" is never a row, and a stored "none" resolves to "auto" the caller writes back. "Google TTS" is NOT mapped (owner, 2026-08-27): the mode is hidden, not converted. CODE_NOTES, MODES SCREEN SLICE.
 private fun shownMode(stored: String): String =
     if (stored == "none") "auto" else stored
 // THE MODE'S SETTINGS ARE REACHED FROM THE FAB, NOT FROM A BUTTON IN THE ROW (owner, 2026-09-09): it sat on the
