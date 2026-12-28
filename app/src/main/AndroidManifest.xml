@@ -181,6 +181,14 @@
             <meta-data
                 android:name="com.sachinbaria.easyvoice.SettingsPreload"
                 android:value="androidx.startup" />
+            <!-- THE LIBRARY IS READ BEFORE ANYONE DETECTS ANYTHING (2026-12-28). The core's own warm
+                 madvise'd the library's segments at load; a plain read of the same file fills the same
+                 page-cache pages, and this is where it runs. LibWarmup starts its own daemon thread and
+                 returns at once, so the process start does not wait for it. The native warm is still in
+                 place until the cold-start numbers say which half is worth keeping. -->
+            <meta-data
+                android:name="com.sachinbaria.easyvoice.LibWarmup"
+                android:value="androidx.startup" />
         </provider>
         <!-- Firebase does NOT start with the process (Announcements.kt): its
              start-up provider would start FirebaseApp, and with it the eager
