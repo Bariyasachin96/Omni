@@ -3388,9 +3388,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (myGeneration != synthesisGeneration || isStopped || isFlushed) return false
             if (bypassed) return false
             val pair = currentPair ?: return false
-            // A chunk spoken with an app's own voice follows THAT voice's Backup
-            // TTS, and the engine taking over is set up for the app -- never the
-            // language's main setup (switchToAlternative rewrites that).
+            // A chunk spoken with an app's own voice follows THAT voice's Backup TTS, and the engine taking over is set up for the app - never the language's main setup, which switchToAlternative rewrites. CODE_NOTES, SERVICE SLICE ABB.
             val appVoice = appVoiceOf(pair.second)
             if (appVoice != null) {
                 if (!appVoice.backup || failedRawPkg.isEmpty() || appSetup == null) return false
