@@ -3696,6 +3696,16 @@ reaching a phone that already stores false.
 - The switch now records that the USER chose (NOTIFICATION_CHOSEN_KEY), so a stored false without that marker is the old
   default and the new default applies once; a phone whose owner turned it off carries the marker and keeps their choice.
 
+LANGSTORE SLICE OJ (2026-12-28): LangStore.kt, the record over where "dedicated engines" is read. 1 comment block, 5 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the dedicated
+engines switch is loaded with every other setting.
+
+- "Use dedicated engines" is loaded HERE, with every other setting, once per process (2026-12-16). It was read only by the
+  service's voice-list loader, and only when that list was still empty, so a process a screen started showed the switch OFF
+  on Voice setup and the first save wrote false over the stored true (putVoiceList writes it): a round-trip test lost it in
+  10 of 20 such restarts, 0 now.
+- AutoTTS reads it in its service only too, and carries the same hole.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

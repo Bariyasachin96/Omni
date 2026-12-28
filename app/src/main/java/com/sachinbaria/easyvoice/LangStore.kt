@@ -848,11 +848,7 @@ object LangStore {
         EasyVoiceTtsService.smartNumberFlag = (settings[booleanPreferencesKey("smart_number_reading")] ?: false)
         EasyVoiceTtsService.smartNumberGroupSize = (settings[intPreferencesKey("smart_number_reading_group_size")] ?: 1)
         EasyVoiceTtsService.perAppVoiceFlag = (settings[booleanPreferencesKey("per_app_voice")] ?: false)
-        // "Use dedicated engines" is loaded HERE, with every other setting, once per process (2026-12-16). It was read
-        // only by the service's voice-list loader, and only when that list was still empty, so a process a screen
-        // started showed the switch OFF on Voice setup and the first save wrote false over the stored true
-        // (putVoiceList writes it): a round-trip test lost it in 10 of 20 such restarts, 0 now. AutoTTS reads it in its
-        // service only too, and carries the same hole.
+        // Dedicated engines is loaded with every other setting, once per process (2026-12-16). CODE_NOTES, LANGSTORE SLICE OJ.
         EasyVoiceTtsService.dedicatedEnginesFlag = (settings[booleanPreferencesKey("dedicated_engines")] ?: false)
         // Loaded ONCE per process. Every change goes to the static and the file together, so reading the file again
         // (MainActivity and the service both call here) could only put an older copy over a newer one.
