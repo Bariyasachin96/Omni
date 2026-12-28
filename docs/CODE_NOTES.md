@@ -2121,6 +2121,15 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE FE (2026-12-28): EasyVoiceTtsService.kt, the record over done() for a playback client. 1 comment block, 5
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a
+playback client that never reported started is still a success, and done() alone answers it.
+
+- SPOKEN, AND THE CLIENT IS A PLAYBACK CLIENT: a wrapped engine never receives its own sound - our service calls Google
+  TTS's speak() as an ordinary client, Google plays through its own AudioTrack in its own process and hands its client
+  progress callbacks only - so hasStarted() false is the NORMAL shape here, not a failure. done() alone is success: the
+  person heard the sentence, and telling the client error() after that is the worst thing this method can do.
+
 SERVICE SLICE FD (2026-12-28): EasyVoiceTtsService.kt, the record over iso3Memo. 1 comment block, 5 comment lines out,
 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a chunk's ISO3 is
 worked out once and kept with the language it came from.

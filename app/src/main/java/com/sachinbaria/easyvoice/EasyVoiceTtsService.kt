@@ -284,11 +284,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 try { callback.done() } catch (_: Throwable) {}
                 outcome = "done-audio-carried (playback client)"
             } else if (spoken) {
-                // SPOKEN, AND THE CLIENT IS A PLAYBACK CLIENT: a wrapped engine never receives its own sound - our service calls
-                // Google TTS's speak() as an ordinary client, Google plays through its own AudioTrack in its own process and hands
-                // its client progress callbacks only - so hasStarted() false is the NORMAL shape here, not a failure. done() alone
-                // is success: the person heard the sentence, and telling the client error() after that is the worst thing this
-                // method can do.
+                // SPOKEN, AND THE CLIENT IS A PLAYBACK CLIENT: the engine plays on its own track and hands us progress only, so
+                // hasStarted() false is normal and done() alone is success. CODE_NOTES, SERVICE SLICE FE.
                 try { callback.done() } catch (_: Throwable) {}
                 outcome = "done-success-playback"
             } else {
