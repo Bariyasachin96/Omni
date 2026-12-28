@@ -2121,6 +2121,15 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE FK (2026-12-28): EasyVoiceTtsService.kt, the record over piperChoice. 1 comment block, 7 comment lines
+out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the in-app voice
+the last load chose is held instead of an engine index.
+
+- THE IN-APP VOICE THE LAST LOAD CHOSE (owner, 2026-11-25: inbuilt Piper voices; since 2026-12-03 Piper's alone), or null
+  when it chose an engine's client. Such a voice is no engine in the pool: loadVoice sets this instead of engineIndex
+  (which it sets to -1), and speakChunk speaks the chunk through PiperEngine - its key, and the speaker of a Piper voice
+  with several. Like engineIndex it is "the last load": the prefetch of the next chunk sets it.
+
 SERVICE SLICE FJ (2026-12-28): EasyVoiceTtsService.kt, the record over the notification's title. 1 comment block, 4
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the
 one word the app says outside a screen is a resource, and the icon half of the audit item is not.

@@ -871,13 +871,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // dead, or up and still loading its voices -- leaves it false. Read with
     // voiceLoadFailed, by failureIsLasting.
     @Volatile private var voiceLoadLasting = false
-    // THE IN-APP VOICE THE LAST LOAD CHOSE (owner, 2026-11-25: inbuilt Piper
-    // voices; since 2026-12-03 Piper's alone), or null when it chose
-    // an engine's client. Such a voice is no engine in the pool: loadVoice sets
-    // this instead of engineIndex (which it sets to -1), and speakChunk speaks
-    // the chunk through PiperEngine -- its key, and the speaker of a Piper voice
-    // with several. Like engineIndex it is "the last load": the prefetch of the
-    // next chunk sets it.
+    // THE IN-APP VOICE THE LAST LOAD CHOSE (owner, 2026-11-25), or null for an engine's client: loadVoice sets this
+    // instead of engineIndex, and speakChunk speaks it through PiperEngine. CODE_NOTES, SERVICE SLICE FK.
     @Volatile private var piperChoice: InAppVoices.Choice? = null
     // Whether the last load chose a voice Easy Voice speaks itself (not set when
     // an engine's client was chosen).
