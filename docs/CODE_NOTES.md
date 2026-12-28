@@ -3846,6 +3846,16 @@ letter is a letter beside a sign its own language does not use.
   Assamese's, and Assamese text has it; Devanagari's candra e after aa is Hindi's other spelling of the candra o, not
   Marathi's candra e.
 
+SHAREDSENTENCES SLICE OZ (2026-12-28): SharedSentences.kt, the record over the letters test. 1 comment block, 7 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which languages
+the text's letters rule out.
+
+- Which of `langs` write every letter (and CLDR mark) of the text, as bits (tts_engine_core.cpp:2874). A letter none of them
+  writes, or a character the table has nothing for, rules nothing out; an open language is never ruled out; 0 when two
+  letters rule each other out.
+- `lettersOnly`: a word's own letters and marks alone, not the punctuation around them. `fold`: the same letter on another
+  keyboard counts too.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

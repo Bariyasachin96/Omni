@@ -435,13 +435,7 @@ internal object SharedSentences {
         return info
     }
 
-    // Which of `langs` write every letter (and CLDR mark) of the text, as bits
-    // (tts_engine_core.cpp:2874). A letter none of them writes, or a character
-    // the table has nothing for, rules nothing out; an open language is never
-    // ruled out; 0 when two letters rule each other out.
-    //
-    // `lettersOnly`: a word's own letters and marks alone, not the punctuation
-    // around them. `fold`: the same letter on another keyboard counts too.
+    // Which languages write every letter of the text, as bits; lettersOnly and fold. CODE_NOTES, SHAREDSENTENCES SLICE OZ.
     private fun lettersAllow(
         s: Int,
         text: CharSequence,
