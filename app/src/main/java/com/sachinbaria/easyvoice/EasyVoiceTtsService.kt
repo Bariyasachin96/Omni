@@ -5163,23 +5163,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
         }
     }
-    // MEMORY IS SHORT WHILE THE SCREEN READER NEEDS US: a loaded Piper voice is
-    // tens of megabytes, given back here (the next chunk loads its voice again).
-    //
-    // THE LEVELS THAT SAID SO STOPPED ARRIVING (2026-12-23). TRIM_MEMORY_RUNNING_CRITICAL
-    // and TRIM_MEMORY_COMPLETE are deprecated in API 35, and from API 34 the
-    // platform stopped delivering them, so on Android 14+ the old branch could
-    // never be true: a loaded voice was never given back at all, in the process a
-    // screen reader depends on. What is still delivered is used instead --
-    // onLowMemory(), which the system still calls when it is genuinely short, and
-    // TRIM_MEMORY_RUNNING_MODERATE, the highest running level that still arrives.
-    // The two old levels are asked for only BELOW API 34, where they still arrive, and
-    // TRIM_MEMORY_RUNNING_MODERATE only from API 34 up, so an older phone behaves
-    // exactly as it did - it is not made to release its voice at a level it used to
-    // ignore. TRIM_MEMORY_UI_HIDDEN is
-    // deliberately not one of them: a screen of ours closing says nothing about
-    // memory, and giving the voice back there would put a model load in front of
-    // the next thing the user hears.
+    // MEMORY IS SHORT WHILE THE SCREEN READER NEEDS US: a loaded Piper voice is tens of megabytes, given back
+    // here. Which levels are still delivered on which Android version, and why UI_HIDDEN is not one of them:
+    // CODE_NOTES, SERVICE SLICE CT.
     override fun onLowMemory() {
         super.onLowMemory()
         EasyVoiceLogger.info(EasyVoiceLogger.TAG, "the system is low on memory: giving the loaded voice back")

@@ -2109,6 +2109,22 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CT (2026-12-28): EasyVoiceTtsService.kt, the record over onLowMemory. 1 comment block, 17 comment lines
+out, 3 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - when a loaded
+Piper voice is given back.
+
+- MEMORY IS SHORT WHILE THE SCREEN READER NEEDS US: a loaded Piper voice is tens of megabytes, given back here (the next
+  chunk loads its voice again).
+- THE LEVELS THAT SAID SO STOPPED ARRIVING (2026-12-23). TRIM_MEMORY_RUNNING_CRITICAL and TRIM_MEMORY_COMPLETE are
+  deprecated in API 35, and from API 34 the platform stopped delivering them, so on Android 14+ the old branch could never
+  be true: a loaded voice was never given back at all, in the process a screen reader depends on. What is still delivered
+  is used instead - onLowMemory(), which the system still calls when it is genuinely short, and
+  TRIM_MEMORY_RUNNING_MODERATE, the highest running level that still arrives. The two old levels are asked for only BELOW
+  API 34, where they still arrive, and TRIM_MEMORY_RUNNING_MODERATE only from API 34 up, so an older phone behaves exactly
+  as it did - it is not made to release its voice at a level it used to ignore. TRIM_MEMORY_UI_HIDDEN is deliberately not
+  one of them: a screen of ours closing says nothing about memory, and giving the voice back there would put a model load
+  in front of the next thing the user hears.
+
 SERVICE SLICE CS (2026-12-28): EasyVoiceTtsService.kt, the note above PiperEngine.holdAll. 1 comment block, 18 comment
 lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. NOTHING MOVED - the ELEVENTH
 SLICE entry (PiperEngine.kt) already carries every part of it: a voice the engine will speak with is held, not warmed up
