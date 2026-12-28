@@ -1421,7 +1421,7 @@ object PiperVoices {
                     okio.FileSystem.SYSTEM.atomicMove(config.toOkioPath(), configFile(ctx, voice.key).toOkioPath())
                 } catch (ex: IOException) { target.deleteRecursively(); continue }
                 val tmp = File(target, "voice.json.part")
-                tmp.writeText(entry.toString())
+                tmp.writeText(element.toString())
                 try { okio.FileSystem.SYSTEM.atomicMove(tmp.toOkioPath(), markerFile(ctx, voice.key).toOkioPath()) }
                 catch (ex: IOException) { target.deleteRecursively(); continue }
                 adopted++
