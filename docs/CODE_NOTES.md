@@ -2644,6 +2644,14 @@ which load the chunk at the head of the queue may use.
   is where it put it, as loadOrPrefetched uses a language's prefetch.
 - The mark is for the chunk at the head of the queue, so whatever was taken it is spent now.
 
+SERVICE SLICE IN (2026-12-28): EasyVoiceTtsService.kt, the record over the recall's log line. 1 comment block, 4 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why that
+line is written at INFO.
+
+- AT INFO, SO A FIELD REPORT CAN BE SETTLED FROM LOGCAT (owner, 2026-12-23: "engines stop binding after an update"). This
+  is the one event that answers whether the recall ran and why.
+- At debug it reached the log file only when logging was switched on, and never logcat at all. One line, nothing else.
+
 SERVICE SLICE IJ (2026-12-28): EasyVoiceTtsService.kt, the record over this utterance's identity. 1 comment block, 8
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 where the identity is taken, and where a stop from before it is answered.

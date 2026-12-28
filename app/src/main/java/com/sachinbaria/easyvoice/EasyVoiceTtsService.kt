@@ -4652,10 +4652,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 if (default != ctx.packageName) return
                 resolver.notifyChange(android.provider.Settings.Secure.getUriFor(
                     android.provider.Settings.Secure.TTS_DEFAULT_SYNTH), null, 0)
-                // AT INFO, SO A FIELD REPORT CAN BE SETTLED FROM LOGCAT (owner, 2026-12-23:
-                // "engines stop binding after an update"). This is the one event that answers
-                // whether the recall ran and why; at debug it reached the log file only when
-                // logging was switched on, and never logcat at all. One line, nothing else.
+                // At INFO so logcat answers whether the recall ran and why. CODE_NOTES, SERVICE SLICE IN.
                 EasyVoiceLogger.info(EasyVoiceLogger.TAG, "asked the screen reader to use the default engine again (" + why + ")")
             } catch (ex: Throwable) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "recallScreenReader: " + ex.toString())
