@@ -5177,12 +5177,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (sendDetectSets(detectOk, enabledSet, always = true)) {
                 synchronized(sentDetectLock) { pushedListVersion = version }
             }
-            // The SAME hints in the SAME order are not sent again (owner,
-            // 2026-10-01). setLanguageHints builds a new HintState, and a new
-            // HintState drops the native CLD2 answer cache's span table -- so
-            // every screen resume, which rebuilds an identical list, emptied the
-            // cache the next utterance would have hit. Order is compared, not
-            // just membership: it decides which 64 survive the native cap.
+            // THE SAME HINTS IN THE SAME ORDER ARE NOT SENT AGAIN (owner, 2026-10-01): a new HintState drops the native
+            // answer cache, and the order decides which 64 survive the cap. CODE_NOTES, SERVICE SLICE FB.
             val hints = enabledSet.toTypedArray()
             // The main setup's sets and hints, for applyAppLanguages to add an
             // app's languages to (per-app voice).

@@ -2121,6 +2121,15 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE FB (2026-12-28): EasyVoiceTtsService.kt, the record over the language hints. 1 comment block, 6 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the same
+hints in the same order are not sent again.
+
+- THE SAME HINTS IN THE SAME ORDER ARE NOT SENT AGAIN (owner, 2026-10-01). setLanguageHints builds a new HintState, and a
+  new HintState drops the native CLD2 answer cache's span table - so every screen resume, which rebuilds an identical
+  list, emptied the cache the next utterance would have hit. Order is compared, not just membership: it decides which 64
+  survive the native cap.
+
 SERVICE SLICE EZ (2026-12-28): EasyVoiceTtsService.kt, the record over walkList. 1 comment block, 8 comment lines out,
 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the startup walk
 indexes its own copy of the engine list, not the one the settings screens replace.
