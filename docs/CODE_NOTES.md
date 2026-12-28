@@ -2491,6 +2491,15 @@ what the detector's array holds, and what a throw from it leaves behind.
   its first code point is Latin/Common/Inherited, as the detector's script-0 rule does). Answering the folded text alone -
   the first version - gave the mix and multilingual loops no span at all, and that chunk was never spoken.
 
+SERVICE SLICE HU (2026-12-28): EasyVoiceTtsService.kt, the record over a death during the utterance. 1 comment block, 5
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+where a death that arrives mid-utterance is handled.
+
+- THE ENGINE'S PROCESS DIED WHILE THIS UTTERANCE HELD IT. It runs on the speak thread with every other step of this
+  utterance (they share currentPair, the queue and the chunk queued ahead, none of which is locked), so the answer is
+  always "handled here".
+- When no other engine can take the chunk, the wait is released here, as onEngineProcessGone did.
+
 SERVICE SLICE HO (2026-12-28): EasyVoiceTtsService.kt, the record over the span's resolved type. 1 comment block, 8
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 how a chunk's type decides which language it is read in.

@@ -3823,11 +3823,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // order where it comes first. CODE_NOTES, SERVICE SLICE DE.
             if (synchronized(chunkQueue) { chunkQueue.isNotEmpty() }) { prefetchNextLanguage(); queueNextAheadRef() }
         }
-        // The engine's process died while this utterance held it. Run on the speak
-        // thread with every other step of this utterance (they share currentPair,
-        // the queue and the chunk queued ahead, none of which is locked); the
-        // answer is therefore always "handled here", and when no other engine can
-        // take the chunk the wait is released here, as onEngineProcessGone did.
+        // On the speak thread with the rest of this utterance, so always handled here. CODE_NOTES, SERVICE SLICE HU.
         val retryOnDeath: (String) -> Boolean = { rawPkg ->
             speakHandler.post {
                 if (myGeneration != synthesisGeneration) return@post
