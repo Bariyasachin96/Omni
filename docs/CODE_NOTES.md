@@ -3040,6 +3040,17 @@ written on, and who checks it again.
 - THE NAME IS RE-CHECKED BY ITS CALLER against the recorded voices before it is ever set: a name from a previous process may
   be gone, and a gone name falls back to setLanguage.
 
+SERVICE SLICE MA (2026-12-28): EngineFinder.kt, the record over voiceByName and knownVoice. 1 comment block, 10 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - how a named
+voice is found.
+
+- A NAMED VOICE BY ITS NAME, FROM A MAP (owner, 2026-11-20: "jo bhi item mili hai sabhi fix kar do"). Every switch to a
+  named voice compared the name with every voice of the engine (Google's ~470), ignoring case, and built a new Voice.
+- Each engine's voices are kept once per scan result in a map ordered by String.CASE_INSENSITIVE_ORDER - Java's own
+  comparator, equal exactly where String.equalsIgnoreCase is (read in libcore: both compare char by char, equal, or equal
+  upper case, or equal lower case of the upper case) - the first voice of a name winning, as the walk's first match did.
+- Each Voice is built once: setVoice reads only its name and Locale, so one object serves every switch.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

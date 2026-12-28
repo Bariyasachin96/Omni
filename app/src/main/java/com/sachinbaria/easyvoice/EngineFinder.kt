@@ -560,16 +560,7 @@ object EngineFinder {
         }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "recorded " + pkg + "'s own default voice for " + locale + ": " + name }
     }
-    // A named voice by its name, from a map (owner, 2026-11-20: "jo bhi item mili
-    // hai sabhi fix kar do"): every switch to a named voice compared the name
-    // with every voice of the engine (Google's ~470), ignoring case, and built a
-    // new Voice. Each engine's voices are now kept once per scan result in a map
-    // ordered by String.CASE_INSENSITIVE_ORDER -- Java's own comparator, equal
-    // exactly where String.equalsIgnoreCase is (read in libcore: both compare
-    // char by char, equal, or equal upper case, or equal lower case of the upper
-    // case) -- the first voice of a name winning, as the walk's first match did;
-    // each Voice is built once -- setVoice reads only its name and Locale, so one
-    // object serves every switch.
+    // A named voice by its name, from a map built once per scan result. CODE_NOTES, SERVICE SLICE MA.
     @Volatile private var voiceByName: Pair<Map<String, List<ScanMemory.SavedVoice>>,
         java.util.concurrent.ConcurrentHashMap<String, Map<String, android.speech.tts.Voice>>>? = null
     @JvmStatic fun knownVoice(pkg: String, name: String): android.speech.tts.Voice? {
