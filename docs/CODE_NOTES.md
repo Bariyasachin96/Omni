@@ -3432,6 +3432,15 @@ client may be shut.
 - So the scan's temporary client is shut only when the app still holds a live client of its own for this engine; when it does
   not, the temporary one IS the last binding and it stays open.
 
+SERVICE SLICE NI (2026-12-28): EngineFinder.kt, the record over the silent-fallback branch. 1 comment block, 5 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a silent fallback is
+not retried.
+
+- A SILENT FALLBACK IS FINAL FOR THIS SCAN (owner via main, 2026-12-23). The 3-arg constructor falls back to the platform's
+  default engine when the engine asked for will not connect, and re-binding with the SAME constructor does exactly the same
+  thing - the retry cost two binds and up to 60 s to arrive back here.
+- A transient read failure is still retried; this is not that.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

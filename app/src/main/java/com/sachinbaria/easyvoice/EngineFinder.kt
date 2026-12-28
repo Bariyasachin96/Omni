@@ -1088,11 +1088,7 @@ object EngineFinder {
                 }
                 val actualEngine = boundEngineOrNull(client)
                 if (actualEngine != null && actualEngine != expectedPkg) {
-                    // A SILENT FALLBACK IS FINAL FOR THIS SCAN (owner via main, 2026-12-23). The 3-arg
-                    // constructor falls back to the platform's default engine when the engine asked for will
-                    // not connect, and re-binding with the SAME constructor does exactly the same thing --
-                    // the retry cost two binds and up to 60 s to arrive back here. A transient read failure
-                    // is still retried above; this is not that.
+                    // A silent fallback is final for this scan; the same constructor would do it again. CODE_NOTES, SERVICE SLICE NI.
                     takeOver()
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG,
                         "Scan of " + expectedPkg + " failed: the platform bound this client to " + actualEngine +
