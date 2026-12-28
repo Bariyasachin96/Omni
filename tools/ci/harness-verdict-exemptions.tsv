@@ -48,7 +48,6 @@
 approute	a	fun check(what: String, ok: Boolean) { if (!ok) { println("FAIL " + what); bad++ } }
 audiofocus	a	// A violation prints `FAIL <what> <detail>` and the run ends non-zero.
 coldstart	a	fun check(name: String, ok: Boolean) { if (!ok) { failures++; println("FAIL " + name) } }
-devanagari	b	// records: a field count, then type / kind / lang / text -- we want the text
 enginepool	a	println(if (failures == 0) "PASS" else "FAIL")
 enginetest	a	# EV_NEG=noscript|nosubtag must FAIL
 enginewait	a	println((if (ok) " ok " else " FAIL ") + what)
