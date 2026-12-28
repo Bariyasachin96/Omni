@@ -2210,6 +2210,16 @@ behaviour - where the boost sits relative to the guard.
 - WHAT IS STILL BEFORE THE GUARD, and why none of it can escape: mayAwaitEngine.set is a ThreadLocal write and
   synthesizingNow is a field write. Nothing else stands between the platform and the guard.
 
+SERVICE SLICE GD (2026-12-28): EasyVoiceTtsService.kt, the record over the trace section on the entry point. 1 comment
+block, 5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - why the traced section sits inside the guard.
+
+- INSIDE THE GUARD, because nothing that can throw stands between the platform and this guard: Trace.beginSection is a
+  framework call, and a Throwable there is a dead process and a screen reader with no voice.
+- The first version of this put the beginSection before the try and the app's own invariant checker caught it on the
+  push. THE BLOCK CITED INVARIANTS #27, WHICH IS AN ENGINE INIT OWNING ITS CLIENT - the rule it means is #29, nothing may
+  escape a framework entry point on the speaking path, and the kept line cites that.
+
 SERVICE SLICE FR (2026-12-28): EasyVoiceTtsService.kt, the record over the entry line. 1 comment block, 8 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what arrives is
 logged before anything can return, so a request that leaves no line can be placed.

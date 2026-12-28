@@ -3074,11 +3074,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // Inside the guard: the boost runs before the delegate either way. CODE_NOTES, SERVICE SLICE GC.
         try {
             boostSynthesisThread()
-            // INSIDE THE GUARD, because INVARIANTS #27 says nothing that can throw stands
-            // between the platform and this guard: Trace.beginSection is a framework call,
-            // and a Throwable here is a dead process and a screen reader with no voice. The
-            // first version of this put the beginSection before the try and the app's own
-            // invariant checker caught it on the push.
+            // Inside the guard: beginSection is a framework call (INVARIANTS #29). CODE_NOTES, SERVICE SLICE GD.
             traced("EV.synthesize") { onSynthesizeTextImpl(request, callback) }
         } catch (ex: Throwable) {
             EasyVoiceLogger.errorWithStack(EasyVoiceLogger.TAG, "onSynthesizeText failed: " + ex.toString(), ex)
