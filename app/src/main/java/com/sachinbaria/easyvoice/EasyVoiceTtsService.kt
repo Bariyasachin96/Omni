@@ -3649,19 +3649,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // THE LIST IS RELOADED AT THE POINT OF USE (AutoTtsService.P() parity): loaded once in onCreate and never looked
     // again, a service that started before the scan wrote anything kept an empty list for life. The guard is read
     // under the list monitor and the reload runs outside it, or the two lock orders deadlock. CODE_NOTES, SLICE BN.
-    // anything has scanned, an empty language list, no engine, and a -4 for a list that does not exist yet. The scan's
-    // own result is the event - resultApplied() rebuilds and saves the lists, then moves scanState.applied - so this
-    // waits on exactly that, and on nothing else.
-    //
-    // WHY THIS THREAD: onSynthesizeText runs on AOSP's synthesis thread, which exists to do this utterance's work. The
-    // wait is NOT in loadLanguage, where it would sit inside synchronized(this) on a binder call from the CLIENT's
-    // thread - it would hold the service monitor and block the client, which is the one thing this must not do.
-    // WHAT IT COSTS: the synthesis thread, for up to RESTORE_INIT_BOUND_MS - the same 30 s every engine start gets,
-    // rather than a new number. The client's speak() has already returned SUCCESS, so no client blocks; other
-    // utterances of this service queue behind ours, once, on a cold start.
-    // AND IT FALLS THROUGH, never fails: the utterance then ends through the no-engine exits with a code (-4), so the
-    // client is told something it can act on. A scan whose result is held (applyOrHold, when a screen of ours is up and
-    // the main screen is not) makes this run to the bound, and the log line says which of the two happened.
+    // THE FIRST UTTERANCE WAITS FOR THE FIRST SCAN, BOUNDED (owner's outcome, 2026-12-26): the scan's own result is
+    // the event, it waits on the synthesis thread so no client blocks, the bound is RESTORE_INIT_BOUND_MS, and it
+    // falls through with a -4 rather than hanging. Why each of those: CODE_NOTES, SERVICE SLICE BO. (This pointer
+    // also stands where slice BN's range clipped this paragraph's first two lines; both are in the BO entry.)
     private fun awaitFirstScan() {
         if (!synchronized(LangStore.languages) { LangStore.languages.isEmpty() }) return
         if (!EngineFinder.scanOwed()) return

@@ -2106,6 +2106,30 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BO (2026-12-28): EasyVoiceTtsService.kt, the first utterance waits for the first scan. 1 comment block,
+13 comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+why awaitFirstScan holds the synthesis thread, for how long, and what it does when the scan does not come.
+
+- THE FIRST UTTERANCE WAITS FOR THE FIRST SCAN, BOUNDED (owner's outcome, 2026-12-26: "an engine installed before its
+  screen is opened still speaks"). t0 measured the other order: a fresh install, a client that speaks before anything has
+  scanned, an empty language list, no engine, and a -4 for a list that does not exist yet. The scan's own result is the
+  event - resultApplied() rebuilds and saves the lists, then moves scanState.applied - so this waits on exactly that, and
+  on nothing else.
+- WHY THIS THREAD: onSynthesizeText runs on AOSP's synthesis thread, which exists to do this utterance's work. The wait is
+  NOT in loadLanguage, where it would sit inside synchronized(this) on a binder call from the CLIENT's thread - it would
+  hold the service monitor and block the client, which is the one thing this must not do.
+- WHAT IT COSTS: the synthesis thread, for up to RESTORE_INIT_BOUND_MS - the same 30 s every engine start gets, rather
+  than a new number. The client's speak() has already returned SUCCESS, so no client blocks; other utterances of this
+  service queue behind ours, once, on a cold start.
+- AND IT FALLS THROUGH, never fails: the utterance then ends through the no-engine exits with a code (-4), so the client
+  is told something it can act on. A scan whose result is held (applyOrHold, when a screen of ours is up and the main
+  screen is not) makes this run to the bound, and the log line says which of the two happened.
+- THIS ENTRY ALSO REPAIRS SLICE BN'S RANGE. BN replaced 24 lines of the reload banner and the paragraph here began two
+  lines before its end, so BN took this paragraph's first two lines with it: "THE FIRST UTTERANCE WAITS FOR THE FIRST
+  SCAN, BOUNDED" and "t0 measured the other order". Both are restored in full above, which is why this entry opens with
+  them; the site keeps the pointer instead. No other line was lost - BN's diff was 24 comment lines out and 3 in, and the
+  file's comment count moved by exactly 21.
+
 SERVICE SLICE BN (2026-12-28): EasyVoiceTtsService.kt, the language list reloaded at the point of use. 1 comment block,
 24 comment lines out, 3 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 why reloadLanguagesIfMissing exists and why the reload runs outside the list monitor.
