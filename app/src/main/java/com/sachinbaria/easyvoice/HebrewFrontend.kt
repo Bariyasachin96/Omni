@@ -110,9 +110,7 @@ object HebrewFrontend {
     // ----- the whole frontend, for one chunk (2026-12-26) --------------------
 
     // One chunk in, the voice's phonemes out, in Piper's own order. CODE_NOTES, HEBREWFRONTEND SLICE PP.
-    //
     // Numbers are spelled before the model sees them, because Piper drops a digit. CODE_NOTES, HEBREWFRONTEND SLICE PQ.
-    //
     // A Latin word is not transliterated: the caller's own eSpeak says it. CODE_NOTES, HEBREWFRONTEND SLICE PR.
     // The text is cut at a script change; only a run holding its own letter leaves the Hebrew side. CODE_NOTES, HEBREWFRONTEND SLICE PS.
     class Run(val hebrew: Boolean, val text: String)
