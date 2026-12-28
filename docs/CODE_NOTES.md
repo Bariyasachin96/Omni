@@ -11628,3 +11628,15 @@ steps above were proved end to end on a host.
 
 - MEASURED (host, 2026-12-23): "你好，今天天气很好。", "我有3个苹果。" and "银行在哪里？" all transcribe back word for word through
   zh_CN-chaowen-medium. The polyphone case (银行) and the number case (3) are both in that set, which is why the set is those three.
+
+PINYIN SLICE YH (2026-12-29): Pinyin.kt, the record over the numerals table. 1 comment block, 15 comment lines out, 2 in, no code
+line touched: stripped of comments the file is identical to 45d7edd. One behaviour - how a number becomes Chinese words.
+
+- CHINESE NUMERALS ARE SPELLED HERE (2026-12-23) for the reason PINYIN SLICE YD gives: RuleBasedNumberFormat is @hide in AOSP,
+  ICU4J is 14.5 MB, and no small library does number-to-Chinese-words (io.github.yuku123:z-util-ch only maps digits one by one).
+- THE RULES IT FOLLOWS, all of them in PinyinNumbersTest: 10 is 十 and not 一十, and a leading 一十 loses its 一 (100000 is 十万);
+  a run of zeros inside a group is one 零 (105 is 一百零五); a group that starts below a thousand takes a 零 before it (10005 is
+  一万零五, 100010000 is 一亿零一万); a decimal point is 点 and its digits are read one by one (3.5 is 三点五); a percentage is
+  百分之 first (5% is 百分之五).
+- 二 IS USED FOR TWO, never 两: this is the written form and it is what ICU's own Chinese rules produce, so 200 reads 二百 where
+  fast speech might say 两百.

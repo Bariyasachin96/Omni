@@ -48,21 +48,8 @@ object Pinyin {
 
     // ----- numbers ---------------------------------------------------------
 
-    // CHINESE NUMERALS ARE SPELLED HERE (2026-12-23). The first version called
-    // android.icu.text.RuleBasedNumberFormat, which is @hide in AOSP: not in the public
-    // SDK at any API level, so the app could not compile ("Unresolved reference
-    // 'RuleBasedNumberFormat'", App compiles 51272426208) while the host proof passed,
-    // because kotlinc there compiled against ICU4J where the class IS public. ICU4J is
-    // 14.5 MB and no small library does number-to-Chinese-words (io.github.yuku123:
-    // z-util-ch only maps digits one by one), so the table is here and it is tested.
-    //
-    // THE RULES IT FOLLOWS, all of them in PinyinNumbersTest: 10 is 十 and not 一十, and
-    // a leading 一十 loses its 一 (100000 is 十万); a run of zeros inside a group is one
-    // 零 (105 is 一百零五); a group that starts below a thousand takes a 零 before it
-    // (10005 is 一万零五, 100010000 is 一亿零一万); a decimal point is 点 and its digits
-    // are read one by one (3.5 is 三点五); a percentage is 百分之 first (5% is 百分之五).
-    // 二 IS USED FOR TWO, never 两: this is the written form and it is what ICU's own
-    // Chinese rules produce, so 200 reads 二百 where fast speech might say 两百.
+    // CHINESE NUMERALS ARE SPELLED HERE (2026-12-23): RuleBasedNumberFormat is @hide in AOSP, ICU4J is 14.5 MB, and no small library does number-to-Chinese-words. THE RULES ARE IN PinyinNumbersTest. CODE_NOTES, PINYIN SLICE YH.
+    // 二 IS USED FOR TWO, never 两: this is the written form and what ICU's own Chinese rules produce, so 200 reads 二百.
     private const val DIGITS = "零一二三四五六七八九"
     private val UNITS4 = arrayOf("", "十", "百", "千")
     private val GROUPS4 = arrayOf("", "万", "亿", "万亿")
