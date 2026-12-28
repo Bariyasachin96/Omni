@@ -4024,16 +4024,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // Puts the queued chunk back where it was, as if it had never been queued:
         // at the head of chunkQueue, with the counter and the prefetch it used.
         fun cancelAhead(stopEngine: Boolean) {
-            // Taken out of `ahead` and put back at the head of the queue, with
-            // the counter it used, in one step, so onDone's ending never finds
-            // the chunk in neither place -- and only while this utterance is
-            // still the current one. The queue and the counter are shared: once
-            // the next utterance has begun they are its own, and a hand-over
-            // whose commit failed after an interrupt put this utterance's chunk
-            // in front of the next one's (the next element read with a piece of
-            // the last). The next utterance takes its generation before it
-            // clears and fills the queue under this same monitor, so a chunk
-            // put back here is either cleared by it or not put back at all.
+            // Taken out of `ahead` and put back at the head of the queue in one step, and only while this utterance is
+            // the current one. CODE_NOTES, the cancelAhead bullet in the chunk-queue entry.
             val queued = synchronized(chunkQueue) {
                 ahead.getAndSet(null)?.also {
                     if (myGeneration == synthesisGeneration) { chunkQueue.add(0, it.pair); chunkCounter = it.savedCounter }
