@@ -11961,3 +11961,11 @@ line was a comment. One behaviour - when its failure is acted on.
 
 - THIS CHUNK IS THE ONE QUEUED AHEAD AND IT FAILED BEFORE ITS TURN: it is acted on when the chunk in front of it is done, which
   is when it would have been spoken and failed before. Acting on it early would take the sound away from the chunk in front.
+
+SERVICE SLICE ABF (2026-12-29): EasyVoiceTtsService.kt, the record over the single place that pops chunkQueue. 1 comment
+block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - who may take the next chunk.
+
+- THE ONE PLACE THAT POPS chunkQueue AND SPEAKS, reached from two threads: the synthesis thread for the first chunk, and the
+  speak thread for every chunk after it and for the end. Once this utterance has ended the queue belongs to the NEXT one, so a
+  late caller must not pop it.

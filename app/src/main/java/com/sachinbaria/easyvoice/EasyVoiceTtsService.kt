@@ -3865,9 +3865,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         queueNextAheadRef = { queueNextAhead() }
         fun speakChunk(first: Boolean) {
-            // The one place that pops chunkQueue and speaks, and it is reached from two threads: the synthesis thread for the
-            // first chunk, and the speak thread for every chunk after it (and for the end). Once this utterance has ended the
-            // queue belongs to the next one, so a late caller must not pop it.
+    // The one place that pops chunkQueue and speaks, and it is reached from two threads: the synthesis thread for the first chunk, and the speak thread for every chunk after it. Once this utterance has ended the queue belongs to the next one, so a late caller must not pop it. CODE_NOTES, SERVICE SLICE ABF.
             if (myGeneration != synthesisGeneration) return
             if (isStopped || isFlushed) { answerDropped("stopped before a chunk could be taken"); return }
             // The stop between utterances is answered here, once, before any engine has the text. CODE_NOTES, SERVICE SLICE D.
