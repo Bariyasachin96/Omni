@@ -21,7 +21,6 @@ class AudioFocus(
 ) {
     // What a sound does when the audio moves. All four arrive on the main thread.
     interface Listener {
-        // Another app asked to be heard over us, and allows ducking.
         fun onDuck()
         // The sound may be at full volume again (and resume, if it stopped).
         fun onUnduck()
