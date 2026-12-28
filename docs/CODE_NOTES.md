@@ -11861,3 +11861,10 @@ every removed line was a comment. One behaviour - the cache the reading path che
 
 - What fallbacksFor worked out last, and what the core's segmenter was last told (tellCoreReading); both are used on the
   synthesis thread only. A new service instance starts without them and tells the core once.
+
+SERVICE SLICE AAQ (2026-12-29): EasyVoiceTtsService.kt, the record over CoreReadingKey. 1 comment block, 3 comment lines out,
+1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour - the
+comparison that decides whether the core has to be told anything.
+
+- Everything the core's segmenter reads, as the service has it, kept RAW so the comparison costs no conversion; equal to the
+  last key means the core holds exactly these settings already.

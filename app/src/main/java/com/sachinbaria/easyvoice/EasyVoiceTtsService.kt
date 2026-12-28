@@ -2712,9 +2712,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val nonLatin = when (readingMode) { "mix", "multilingual" -> normalizeLangCode(mixNonLatin); "dual" -> dual; else -> auto }
         return Fallbacks(readingMode, mixLatin, mixNonLatin, dual, auto, latin, nonLatin, iso3OfCode(auto)).also { readingFallbacks = it }
     }
-    // Everything the core's segmenter reads, as the service has it: raw, so
-    // the comparison costs no conversion. Equal to the last key = the core
-    // holds exactly these settings already.
+    // Everything the core's segmenter reads, kept raw so the comparison costs no conversion; equal to the last key means the core holds these settings already. CODE_NOTES, SERVICE SLICE AAQ.
     private data class CoreReadingKey(
         val latin: String, val nonLatin: String, val mode: String,
         val numberSpecific: String, val puncSpecific: String, val emojiSpecific: String, val neutralDefault: String,
