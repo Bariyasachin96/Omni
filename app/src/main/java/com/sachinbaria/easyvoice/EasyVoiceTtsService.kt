@@ -288,13 +288,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     @Volatile private var callbackRate = 0
     @Volatile private var callbackDirect = false
     @Volatile private var callbackCarriesAudio = false
-    // TWO NOTIONS OF "THE UTTERANCE ENDED" LIVE IN THIS PAIR OF FUNCTIONS, ON PURPOSE (2026-12-27). This one decides WHO
-    // ANSWERS the client, by callback identity; stopsAtLastEnd decides what the NEXT utterance believes about a stop,
-    // by a counter gated on hasFinished(). They must not be unified: that is precisely the change that made port wiring
-    // #117 red twice in one night. WHICH UTTERANCE THE ENGINE ITSELF ENDED is held as that utterance's own callback
-    // (2026-12-27, t0's race): the tail answers -3 when nothing spoke, so without this mark it can answer a sentence
-    // that played (run#72: 2 of 5 clients told -3 after 60,960 frames were delivered). THE IDENTITY IS THE CALLBACK
-    // INSTANCE AND THE COMPARISON IS `!==` - nothing here may become equals() or a hash.
+    // Two notions of the end, on purpose; the engine's own mark is its callback: CODE_NOTES, SERVICE SLICE B.
     @Volatile private var endedByEngine: SynthesisCallback? = null
     // THE RATE THE LATE-STOP PROBE OPENS THE TRACK AT IS THE DEVICE'S OWN OUTPUT RATE (2026-12-25): the track carries
     // none of our sound, and requestRate is a percentage. CODE_NOTES, SERVICE SLICE FF.
