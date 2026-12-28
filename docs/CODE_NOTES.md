@@ -12308,3 +12308,11 @@ the ladder, the measurements behind it, and the default before a speed is known.
   is the smallest of the ladder whose piece, played through on paper at this voice's measured speed, has no more gaps and no more
   silence than libpiper's 32 would have. Until a speed is measured - a voice's first request, and every voice too slow for a
   smaller chunk to be free - it is libpiper's 32.
+
+PIPERENGINE SLICE ACR (2026-12-29): PiperEngine.kt, the record over the one number the load logs. 1 comment block, 4 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - what the log line reports, and what it deliberately does not.
+
+- THE TWO HALVES OPENED TOGETHER, AND WHAT IT COST (owner, 2026-12-23): ONE number, measured here - the two sessions are opened on
+  two threads and the line says how long the pair took. PER-HALF TIMES ARE NOT REPORTED because nothing times them: a number
+  nobody measured is worse than no number.

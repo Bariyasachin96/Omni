@@ -356,10 +356,7 @@ object PiperEngine {
                 try { dec[0]?.close() } catch (_: Throwable) {}
                 throw problem
             }
-            // THE TWO HALVES OPENED TOGETHER, AND WHAT IT COST (owner, 2026-12-23). One number,
-            // measured here: the two sessions are opened on two threads, and the line says how
-            // long the pair took. Per-half times are not reported because nothing times them -
-            // a number nobody measured is worse than no number.
+            // THE TWO HALVES OPENED TOGETHER, AND WHAT IT COST: one number, measured here - how long the pair took - and per-half times are NOT reported, because nothing times them and a number nobody measured is worse than no number. CODE_NOTES, PIPERENGINE SLICE ACR.
             EasyVoiceLogger.info(EasyVoiceLogger.TAG,
                 "piper load " + key + ": both halves opened in " +
                     ((System.nanoTime() - halvesStartNs) / 1_000_000L) + " ms")
