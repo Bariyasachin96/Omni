@@ -4228,11 +4228,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // AutoTTS's bypass branch runs f0 only when the prefix carried an engine or a locale, and an empty one of
             // each keeps what is there. CODE_NOTES, SERVICE SLICE DU.
             val chunkAppVoice = appVoiceOf(chunk)
-            // Its app voice already loaded while the chunk before was heard
-            // (prefetchAppVoice) -- that load is this one, and engineIndex is where
-            // it put it, as loadOrPrefetched uses a language's prefetch. The mark
-            // is for the chunk at the head of the queue, so whatever was taken it
-            // is spent now.
+            // The prefetch's own load, already in engineIndex; spent by the head chunk. CODE_NOTES, SERVICE SLICE IM.
             val appLoadedAhead = chunkAppVoice != null && prefetchedApp === chunk && prefetchedReady
             prefetchedApp = null
             if ((bypassed || chunkAppVoice != null) && (chunk.forcedEngine != null || chunk.forcedLocale != null) && !appLoadedAhead) {

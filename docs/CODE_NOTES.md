@@ -2636,6 +2636,14 @@ whose backup switch decides whether a failed chunk is retried elsewhere.
   an app with Backup TTS on (and the main one off) ended at the engine's error instead of being retried elsewhere -
   retryChunkElsewhere, which this gate guards, reads the app's switch. Read live, as backupFor is.
 
+SERVICE SLICE IM (2026-12-28): EasyVoiceTtsService.kt, the record over the app voice loaded ahead. 1 comment block, 5
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+which load the chunk at the head of the queue may use.
+
+- ITS APP VOICE ALREADY LOADED while the chunk before was heard (prefetchAppVoice) - that load is this one, and engineIndex
+  is where it put it, as loadOrPrefetched uses a language's prefetch.
+- The mark is for the chunk at the head of the queue, so whatever was taken it is spent now.
+
 SERVICE SLICE IJ (2026-12-28): EasyVoiceTtsService.kt, the record over this utterance's identity. 1 comment block, 8
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 where the identity is taken, and where a stop from before it is answered.
