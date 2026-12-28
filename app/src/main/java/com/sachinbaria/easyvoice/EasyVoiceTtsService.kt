@@ -3410,9 +3410,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         queued.second.forcedEngine = target.first; queued.second.forcedLocale = loc; queued.second.forcedVariant = "*Default"
                     }
                 }
-                // Both prefetches are "the last load", and neither is one now:
-                // this retry loads elsewhere, and the chunks behind it with this
-                // voice now name the engine that took over.
+    // Both prefetches are "the last load", and neither is one now: this retry loads elsewhere, and the chunks behind it with this voice now name the engine that took over. CODE_NOTES, SERVICE SLICE HZ.
                 prefetchedLang = ""
                 prefetchedApp = null
                 retryCount++
