@@ -2120,6 +2120,20 @@ failureIsLasting decides, and why an in-app chunk is not evidence.
   that answer says "stay for now" is the package manager asked (engineGoneForGood, one binder call) - the one answer
   that can turn a stay into gone for good. The || short-circuits, so an engine the kind already condemns is never asked.
 
+SERVICE SLICE AV (2026-12-28): EasyVoiceTtsService.kt, the stand-in kept across utterances. 1 comment block, 6 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
+appStandInCache holds and when it is dropped.
+
+- THE ENGINE STANDING IN FOR AN APP'S LANGUAGE WHILE ITS OWN IS AWAY IS KEPT FROM ONE UTTERANCE TO THE NEXT, keyed
+  "appPkg|iso3" -> (engine, locale). The search that finds it also loads the language on it - loadVoice is what proves an
+  engine can speak it now - so kept, the search and that load run once per outage, instead of on every utterance for
+  every language of the app: the cost the old rewrite paid every time.
+- Dropped when the app's own engine is usable again, or when the stand-in itself cannot be used.
+- The rest of the invert-TTS record is in the INVERT TTS bullet of the per-utterance entry: the app's voice keeps naming
+  its own engine, so it is back the moment that engine is; the key is built only where a stand-in can be involved
+  (owner, 2026-11-20); and the app's voice is MOVED to the stand-in only when its engine is gone for good
+  (failureIsLasting), not while the startup walk has simply not reached it.
+
 SERVICE SLICE AT (2026-12-28): EasyVoiceTtsService.kt, the alternative engine and its scan. 1 comment block, 24 comment
 lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
 happens to a language whose engine stops working: the scan, its order, and when the setting moves.

@@ -3065,12 +3065,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         return byKind || engineGoneForGood(rawPkg)
     }
-    // The engine standing in for an app's language while its own is away, kept
-    // from one utterance to the next ("appPkg|iso3" -> (engine, locale)), so the
-    // search (and the load it proves the engine with) runs once per outage and
-    // not on every utterance for every language of the app -- what the old
-    // rewrite cost once. Dropped when the app's own engine is usable again, or
-    // when the stand-in itself cannot be used.
+    // The stand-in kept across utterances, so the search and its load run once per outage (CODE_NOTES: SLICE AV).
     private val appStandInCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
     private fun mayMoveSetting(lang: String, rawPkg: String, kind: Int): Boolean =
         !walkPending(rawPkg) && rawPkg.isNotEmpty() && isSameEnginePkg(LangStore.engineFor(lang, modeInt), rawPkg) &&
