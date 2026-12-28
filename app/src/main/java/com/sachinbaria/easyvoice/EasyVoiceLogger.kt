@@ -42,12 +42,7 @@ object EasyVoiceLogger {
             Log.e("TtsLogger", "Failed to open the log directory", ex)
         }
     }
-    // EVERY LINE USED TO ASK THE FILESYSTEM TWICE (owner, 2026-10-01: "extra process"): rotate() ran before each line and
-    // called exists() + length(), although the size is already counted here - and the count was in CHARACTERS, so for
-    // Hindi or Gujarati it was too small and only the stat could see the cap. It counts BYTES now, exactly as UTF-8
-    // writes them, so rotate() is asked only when the writer opens or the count says the cap is reached. The line is
-    // joined with + instead of String.format, which built a Formatter per line. The file is byte-identical
-    // (tools/verify/logger, old against new, rotation and clear() included).
+    // EVERY LINE USED TO ASK THE FILESYSTEM TWICE (owner, 2026-10-01): the count is BYTES now, exactly as UTF-8 writes them, so rotate() is asked only when the writer opens or the cap is reached. The file is byte-identical. CODE_NOTES, LOGGER SLICE.
     @PublishedApi @Synchronized internal fun writeLine(level: String, tag: String, msg: String) {
         // INFO REACHES LOGCAT TOO (2026-12-23): the recall that runs on the update path is what a field report of "engines
         // stop binding after an update" turns on, and it used to be written at debug, which this logger never sends to
