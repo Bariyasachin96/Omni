@@ -5936,28 +5936,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile @JvmField var perAppVoiceFlag = false
         @Volatile @JvmField var perAppSetups: Map<String, LangStore.AppSetup> = emptyMap()
 
-        // The foreground app the user is reading, for the per-app voice feature.
-        // THERE IS NO TIMER HERE ANY MORE (J-24, 2026-12-23; owner: "timing only
-        // adds delay, I want no delay and the work correct"). It used to keep the
-        // answer for 800 ms, then read a ten-minute window that moved forward, with
-        // five seconds of slack for events the store received late -- three
-        // timers, and every one of them could answer with the previous app: a
-        // switch that happened inside any of those windows was invisible. The read
-        // is now the whole history the store holds, every time, and the last
-        // resume in it is the answer. Nothing is cached, so nothing can be stale,
-        // and a late-stored event is inside the next read by construction rather
-        // than by a slack constant.
-        //
-        // WHAT IT COSTS, said plainly: below Android 15 the full query sends every
-        // event of every app in the store's history (Android 15 filters it to
-        // resumes in the system, UsageEventsQuery), so on those phones this is one
-        // expensive read per utterance where there used to be a cached answer.
-        // That is the trade the owner chose, and it is the only correct route
-        // available: see docs/jugaad.md J-24 for why no event callback exists for
-        // a non-system app (ActivityManager's uid-importance listener is
-        // @SystemApi; an AccessibilityService is a different kind of app; the
-        // maintained libraries wrap this same query).
-        // What kind of failure handed a chunk over (failureIsLasting).
+        // The foreground app the user is reading, for the per-app voice feature. There is no timer here any more
+        // (J-24, 2026-12-23): the whole history the store holds is read every time and the last resume is the answer,
+        // so nothing is cached and nothing can be stale. What that costs on each Android version, and why no event
+        // callback exists for a non-system app: CODE_NOTES, SERVICE SLICE CI.
         private const val FAIL_AWAY = 0
         private const val FAIL_LOAD = 1
         private const val FAIL_SPEAK = 2
