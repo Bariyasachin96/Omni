@@ -102,10 +102,27 @@ fun main(args: Array<String>) {
     // is only one link in the walk: the chunks it is asked about are built by
     // buildMixChunks, and a difference in THAT list would be reported here as a
     // difference in the sentence walk. EV_CHUNKS=<file> feeds the window the
-    // core's own chunks (tools/verify/portreplay/native-chunks.sh writes them),
-    // so the sentence walk can be judged on its own.
+    // core's own chunks, so the sentence walk can be judged on its own.
+    //
+    // ITS PRODUCER IS GONE (2026-12-28). native-chunks.sh and chunkdump.cpp built the core and wrote
+    // that file; both are deleted with tts_engine_core.cpp, so nothing in the tree can make an EV_CHUNKS
+    // file any more. The arm is NOT quietly skipped: when the variable is unset this says so on stderr,
+    // with what it used to compare and how it could be brought back. Restoring it means taking a commit
+    // from before the deletion, running native-chunks.sh there and committing the file - the same way the
+    // autottslog corpus was recorded while its core still existed. Building the list from the port
+    // instead would compare the port with itself, which measures nothing.
+    //
+    // HOW THIS WAS FOUND, because the method is the point: by diffing the whole tree before and after the
+    // deletion, not by reading a list of what had been removed. A diff shows what a deleted block PROVIDED
+    // whether or not anyone thought to look for it; two things on this night were found by a diff and missed
+    // by a reading, and the next person deleting a block should start with the diff.
     val chunkFile = System.getenv("EV_CHUNKS") ?: ""
     val nativeChunks = HashMap<Long, MutableList<Pair<Int, String>>>()
+    if (chunkFile.isEmpty()) {
+        System.err.println("PortCheck: the sentence-walk arm is NOT running - EV_CHUNKS is unset, and the script that"
+            + " produced that file (tools/verify/portreplay/native-chunks.sh) was deleted with the C++ core on"
+            + " 2026-12-28. The window below judges the port's own chunker, which is what run.sh runs.")
+    }
     if (chunkFile.isNotEmpty()) {
         val cf = File(chunkFile)
         if (!cf.isFile) { System.err.println("PortCheck: cannot read EV_CHUNKS=$chunkFile"); exitProcess(2) }

@@ -9,21 +9,28 @@ that asks the port.
 | --- | --- |
 | `run.sh` | compiles the port's `UnicodeData`, `Spans`, `MixChunker`, `Segmenter`, `FancyFold` out of `app/src` with `kotlinc`, runs `PortCheck` over the corpus |
 | `PortCheck.kt` | the window: for each case, build the chunks, scan their runs, ask `Spans.sentenceEndBetween` over every pair of named chunks, and compare the recorded line |
-| `native-chunks.sh`, `chunkdump.cpp` | the **core's** chunk list for every case, built from the app's own `buildMixChunks`, so the sentence walk can be judged without the port's chunker in the way |
+| ~~`native-chunks.sh`, `chunkdump.cpp`~~ | **DELETED with the C++ core (2026-12-28).** They produced the core's own chunk list for every case, so the sentence walk could be judged without the port's chunker in the way. There is no replacement; `EV_CHUNKS` below is the input they used to fill, and it now has no producer. |
 | `gate.sh` | breaks a copy of `Spans.kt` three ways; each must make the window fail by name |
 
 ## Running it
 
 ```sh
 tools/verify/portreplay/run.sh                                  # the port's own chunker
-tools/verify/portreplay/native-chunks.sh                        # the core's chunk lists
-EV_CHUNKS=/tmp/.../chunks.tsv tools/verify/portreplay/run.sh    # the sentence walk alone
+EV_CHUNKS=/tmp/.../chunks.tsv tools/verify/portreplay/run.sh    # the sentence walk alone (see below)
 tools/verify/portreplay/gate.sh                                 # the three mutations
 ```
 
-Needs `kotlinc` (`tools/bootstrap.sh --harness-tools`), a JDK 17 or newer, and
-for `native-chunks.sh` g++, python3 and the CLD2 sources the core includes. No
+Needs `kotlinc` (`tools/bootstrap.sh --harness-tools`) and a JDK 17 or newer. No
 CLD2 library is linked and no detector is in the process.
+
+`EV_CHUNKS` NO LONGER HAS A PRODUCER (2026-12-28). `native-chunks.sh` was what wrote
+that file, and it went with `tts_engine_core.cpp`. Without it `PortCheck` says so on
+stderr and judges the port's own chunker, which is the arm `run.sh` runs; the
+sentence walk is not judged separately any more. It can be restored only by taking a
+commit from before the deletion, running `native-chunks.sh` there and committing the
+file it writes - the way the autottslog corpus was recorded before its core went.
+Producing it from the port instead would compare the port with itself and measure
+nothing.
 
 ## What green means
 
@@ -78,9 +85,11 @@ window is green on all 1,776 cases **with the port's own chunker** (654 yes, 662
 no), and `tools/verify/segmenter/run_kotlin.sh` is still identical to AutoTTS
 over its 202,176 cases apart from the known pound sign.
 
-`native-chunks.sh` and `EV_CHUNKS` stay: they are how the sentence walk is
-judged without the chunker in the way, and how the next disagreement will be
-attributed in one run instead of an afternoon.
+`EV_CHUNKS` stays as an input and its producer does not (2026-12-28). While
+`native-chunks.sh` existed, it was how the sentence walk was judged without the
+chunker in the way, and how the next disagreement was attributed in one run instead
+of an afternoon. That arm is not running any more, and the loss is stated where it
+happens: `PortCheck` prints why on stderr when `EV_CHUNKS` is unset.
 
 ## The gate
 
