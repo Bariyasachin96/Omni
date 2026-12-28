@@ -3961,6 +3961,20 @@ the first separator is looked up.
   case is left alone too, which is the core's one difference that no caller can reach, because every caller lowercases first
   and the harness pins the uppercase answers as they are.
 
+ISOCODES SLICE PK (2026-12-28): IsoCodes.kt, the record over the owner's map before ICU. 1 comment block, 9 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which table answers a
+code first.
+
+- THE OWNER'S MAP FIRST, then ICU: "no" must answer "nob", not ICU's "nor". The core was handed this map through setIsoMap
+  (iso2Pairs), so the core's toIso3 answered "nob" and this seam did not - the owner's Norwegian fix (2026-11-06) was
+  bypassed exactly where the windowed detector asks. The map is the app's own decision about three codes CLD2 spells
+  differently; ICU is the fallback for a two-letter code the map does not carry, which is what this function did for every
+  code before.
+- ONLY FOR THE SPELLING THE APP AND CLD2 USE. toIso3 lowercases the code it is given (normalizeTag), and this function must
+  keep answering an uppercase code exactly what it answered before - no caller can reach the difference, since every caller
+  lowercases first, and the harness pins those answers as they are. So the map is consulted for a code that is already lower
+  case, and ICU for anything else.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
