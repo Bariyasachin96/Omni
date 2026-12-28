@@ -286,8 +286,7 @@ fun MainScreen(
                         )
                     }
                 },
-                // The Configuration row's own shape, copied so the two menus behave alike (INVARIANTS #7).
-                // No `listItem`: nothing here publishes a CollectionInfo.
+                // The Configuration row's own shape, so the two menus behave alike (INVARIANTS #7), and no `listItem` because nothing here publishes a CollectionInfo. CODE_NOTES, MAIN SCREEN SLICE.
                 actions = {
                     if (!scanning) {
                     var menuOpen by remember { mutableStateOf(false) }
