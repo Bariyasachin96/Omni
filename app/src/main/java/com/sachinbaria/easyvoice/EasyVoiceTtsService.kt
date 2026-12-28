@@ -1425,11 +1425,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // A NEW LOAD, A NEW ANSWER (see voicesOf). Its one caller clears it too; this
             // clears it again so the function is right on its own, whatever calls it next.
             wrapper.loadVoicesRead = false; wrapper.loadVoices = null
-            // g0 runs the comparison unconditionally: the wrapper's locale can
-            // be null, and n.e(null) is "zxx" while n.d(null) is "". Skipping
-            // the whole test on null is not the same thing -- a request whose
-            // own iso3 also resolves to "zxx" would match and AutoTTS would do
-            // nothing, where a null check falls through to setLanguage.
+            // Runs even on a null locale: n.e(null) is "zxx", n.d(null) is "". CODE_NOTES, SERVICE SLICE FZ.
             val wrapperLocale = wrapper.locale
             val reqCountry = nullableIso3Country(locale)
             if (nullableIso3(wrapperLocale) == nullableIso3(locale) &&

@@ -2169,6 +2169,14 @@ the one marshal a language's recorded default voice costs.
 - getVoice() reads the client's params and then the engine's list, so it is asked only when no name is recorded yet
   (recordedDefault null) - never on the speaking path, and never again for this language once the name is held.
 
+SERVICE SLICE FZ (2026-12-28): EasyVoiceTtsService.kt, the record over the wrapper-locale test. 1 comment block, 5
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+why the locale comparison runs even when the wrapper's locale is null.
+
+- g0 RUNS THE COMPARISON UNCONDITIONALLY: the wrapper's locale can be null, and n.e(null) is "zxx" while n.d(null) is
+  "". Skipping the whole test on null is not the same thing - a request whose own iso3 also resolves to "zxx" would match
+  and AutoTTS would do nothing, where a null check falls through to setLanguage.
+
 SERVICE SLICE FR (2026-12-28): EasyVoiceTtsService.kt, the record over the entry line. 1 comment block, 8 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what arrives is
 logged before anything can return, so a request that leaves no line can be placed.
