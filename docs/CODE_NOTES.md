@@ -12381,3 +12381,14 @@ was a comment. One behaviour - the rename that makes a write safe, and the delet
 - THE FILES A FAILED LANGUAGE MAY TAKE WITH IT: its own sources and their .part files, and nothing else. One definition used by
   both halves' failure paths, because the scope of a clean-up is the same question in both, and two answers to it is how the
   directory-wide delete happened in the first place.
+
+PIPERENGINE SLICE ACY (2026-12-29): PiperEngine.kt, the record over what a fetch failure carries. 1 comment block, 8 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - the failure carries its status and URL rather than a string that dies at the throw.
+
+- THE STATUS AND THE URL ARE THE REASON, NOT A STRING THAT DIES HERE (2026-12-26). This used to throw a bare IOException and
+  fetchLanguage's catch-all turned it into FETCH with no detail, so two failures in two days arrived as "could not be set up
+  (FETCH)" with the one fact that would have told them apart thrown away at this line: run 51882761761's eSpeak fetch from
+  raw.githubusercontent.com while the phone's network was up and huggingface.co had just served the voice body.
+- SetupReason carries the detail to the record and to the test's own message ("FETCH:HTTP 429 for <url>"), the way COMPILE already
+  carries its status ("COMPILE:8").

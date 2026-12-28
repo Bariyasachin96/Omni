@@ -982,14 +982,7 @@ object PiperEngine {
         }
         try {
             val status = conn.responseCode
-            // THE STATUS AND THE URL ARE THE REASON, NOT A STRING THAT DIES HERE (2026-12-26). This used
-            // to throw a bare IOException and fetchLanguage's catch-all turned it into FETCH with no
-            // detail, so two failures in two days arrived as "could not be set up (FETCH)" with the one
-            // fact that would have told them apart thrown away at this line: run 51882761761's eSpeak
-            // fetch from raw.githubusercontent.com while the phone's network was up and huggingface.co
-            // had just served the voice body. SetupReason carries the detail to the record and to the
-            // test's own message ("FETCH:HTTP 429 for <url>"), the way COMPILE already carries its
-            // status ("COMPILE:8").
+            // THE STATUS AND THE URL ARE THE REASON, NOT A STRING THAT DIES HERE: this used to throw a bare IOException that fetchLanguage's catch-all turned into FETCH with no detail - run 51882761761's eSpeak fetch from raw.githubusercontent.com failed while the phone's network was up and huggingface.co had just served the voice body. SetupReason carries the detail to the record. CODE_NOTES, PIPERENGINE SLICE ACY.
             if (status != HttpURLConnection.HTTP_OK) {
                 throw SetupReason(SetupFailure.FETCH, null, "HTTP " + status + " for " + url)
             }
