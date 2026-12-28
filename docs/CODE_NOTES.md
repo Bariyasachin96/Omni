@@ -3755,6 +3755,17 @@ collected and committed once.
   once leaves the same file. THE STORED COPY IS READ ONLY FOR THAT QUESTION, AND ONLY WHEN NO VOICE WAS PICKED (owner,
   2026-11-20).
 
+LANGSTORE SLICE OP (2026-12-28): LangStore.kt, the record over when a language's own key is written. 1 comment block, 6
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the
+language's voice key is written on a choice, not on every persist.
+
+- THE LANGUAGE'S OWN KEY IS WRITTEN ONLY ON A CHOICE (2026-09-23). This ran on every persist - every onPause, every
+  Previous/Next - so merely opening Voice setup wrote whatever row happened to be first over the configuration: in Google
+  mode the rows are Google's alone, so a language set up on any other engine was rewritten to Google, and with Google unread
+  the other way round.
+- Now it is written when the user picked a voice here, or when nothing was stored yet (the first-use default AutoTTS relies
+  on). The order weight is still written every time; it only sorts the list.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

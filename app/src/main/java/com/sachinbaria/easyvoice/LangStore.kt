@@ -1133,12 +1133,7 @@ object LangStore {
         while (index < rows.size) {
             val row = rows[index]
             val key = voiceRowKey(row)
-            // THE LANGUAGE'S OWN KEY IS WRITTEN ONLY ON A CHOICE (2026-09-23). This ran on every persist - every
-            // onPause, every Previous/Next - so merely opening Voice setup wrote whatever row happened to be first over
-            // the configuration: in Google mode the rows are Google's alone, so a language set up on any other engine
-            // was rewritten to Google, and with Google unread the other way round. Now it is written when the user
-            // picked a voice here, or when nothing was stored yet (the first-use default AutoTTS relies on). The order
-            // weight is still written every time; it only sorts the list.
+            // The language's own key is written on a choice, not on every persist. CODE_NOTES, LANGSTORE SLICE OP.
             val ownKey = if (row == null) currentVoiceIso else EngineFinder.iso3Of(row.locale)
             val writeOwn = index == 0 && (currentVoiceChosen || (prefs(ctx)[stringPreferencesKey(ownKey)] ?: "").isEmpty())
             editor[stringPreferencesKey(key)] = index.toString()
