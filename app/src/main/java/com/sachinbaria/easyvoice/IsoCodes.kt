@@ -73,15 +73,7 @@ object IsoCodes {
         return null
     }
     fun iso2Pairs(): List<Pair<String, String>> = toIso3Map.entries.map { it.key to it.value }
-    // THE CHINESE FOLD, IN ONE PLACE (2026-12-25). Mandarin, Literary Chinese, Gan and Hakka are
-    // named "zho" to an engine that offers Chinese; the other Chinese variants (wuu, hsn, cjy, nan,
-    // mnp) are NOT folded and never were. Four sites outside this file -- EngineFinder.iso3Of,
-    // EasyVoiceTtsService.localeIso3 and its stored-tag path, and LangStore.loadModeLangs --
-    // carried their own copy of exactly this test, character for character. They now call this.
-    // It takes and returns any string unchanged unless it is one of the four: the call sites pass
-    // the three-letter code an engine reported, and the fold answers the same for every input the
-    // old copies saw, two-letter codes and the empty string included (tools/verify/toiso3's fold
-    // table, which is a gate).
+    // The Chinese fold lives here; four copies elsewhere now call it. CODE_NOTES, ISOCODES SLICE PG.
     fun foldChinese(iso3: String): String = when (iso3) { "cmn", "lzh", "gan", "hak" -> "zho"; else -> iso3 }
 }
 

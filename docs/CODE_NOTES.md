@@ -3913,6 +3913,17 @@ code line touched: stripped of comments the file is identical to the tip. One be
   substringBefore written out by hand.
 - "en-US" and "en_US" both answer "en", and a tag that starts with a separator still answers "" exactly as the loop did.
 
+ISOCODES SLICE PG (2026-12-28): IsoCodes.kt, the record over foldChinese. 1 comment block, 9 comment lines out, 1 in, no code
+line touched: stripped of comments the file is identical to the tip. One behaviour - the Chinese fold lives in one place.
+
+- THE CHINESE FOLD, IN ONE PLACE (2026-12-25). Mandarin, Literary Chinese, Gan and Hakka are named "zho" to an engine that
+  offers Chinese; the other Chinese variants (wuu, hsn, cjy, nan, mnp) are NOT folded and never were. Four sites outside this
+  file - EngineFinder.iso3Of, EasyVoiceTtsService.localeIso3 and its stored-tag path, and LangStore.loadModeLangs - carried
+  their own copy of exactly this test, character for character. They now call this.
+- It takes and returns any string unchanged unless it is one of the four: the call sites pass the three-letter code an engine
+  reported, and the fold answers the same for every input the old copies saw, two-letter codes and the empty string included
+  (tools/verify/toiso3's fold table, which is a gate).
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
