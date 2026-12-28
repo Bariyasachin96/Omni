@@ -3897,6 +3897,15 @@ code goes to the voice's iso3.
   5 then governed detection, and the owner retired rule 5 on 2026-11-03 ("ab apna design hai"). The fourth pre-1989 pair (jw)
   is ours to add now, together with the two code-vocabulary fixes it belongs with.
 
+ISOCODES SLICE PE (2026-12-28): IsoCodes.kt, the record over the script languages. 1 comment block, 5 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a language known by its own
+three-letter code.
+
+- The language of every script in use today (CLDR's, UnicodeTables): one of three letters with no ISO 639-1 code (sat, mni,
+  lif ...) is known by itself, as codesWithoutIso2 are, so a span the detector names after its script reaches that language's
+  voice (owner, 2026-10-16).
+- Nothing the tables above already know is touched.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

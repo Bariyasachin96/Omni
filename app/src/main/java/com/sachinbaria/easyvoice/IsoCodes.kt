@@ -42,11 +42,7 @@ object IsoCodes {
             toIso2Map[code] = code
             toIso3Map[code] = code
         }
-        // The language of every script in use today (CLDR's, UnicodeTables): one of
-        // three letters with no ISO 639-1 code (sat, mni, lif ...) is known by
-        // itself, as codesWithoutIso2 are, so a span the detector names after its
-        // script reaches that language's voice (owner, 2026-10-16). Nothing the
-        // tables above already know is touched.
+        // A script's language is known by its own three-letter code. CODE_NOTES, ISOCODES SLICE PE.
         for (code in UnicodeTables.SCRIPT_LANGUAGES) {
             if (code.length != 3 || toIso3Map.containsKey(code) || toIso2Map.containsKey(code)) continue
             toIso2Map[code] = code
