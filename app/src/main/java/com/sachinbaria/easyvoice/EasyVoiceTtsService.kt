@@ -120,9 +120,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         if (waitedSince != 0L) EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + " waited " + (android.os.SystemClock.uptimeMillis() - waitedSince) + " ms")
     }
-    // Not the Test button's engine any more: AOSP stops only the caller's own
-    // item on a flush, so the reader's speech would queue behind it up to the
-    // 30 s init watchdog. Voice setup waits on engineEvents instead.
+    // Not the Test button's engine any more: AOSP stops only the caller's own item on a flush, so the reader's speech would queue behind it up to the 30 s init watchdog; voice setup waits on engineEvents. CODE_NOTES, "A chunk waits for its engine to finish starting".
     private fun awaitAppEngineStarting(rawPkg: String, note: String = " (app voice)") {
         if (rawPkg.isEmpty() || android.os.Looper.getMainLooper().isCurrentThread) return
         awaitEngineSettled(rawPkg, note)
