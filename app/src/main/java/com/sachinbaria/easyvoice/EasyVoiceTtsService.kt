@@ -2691,13 +2691,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // without a parse. Same answer for every string.
     private fun fieldInt(s: String): Int? =
         if (s.length == 1 && s[0] in '0'..'9') s[0] - '0' else s.toIntOrNull()
-    // The runs of a fold-and-detect answer: flat[first] is the folded text,
-    // lang / latin / text triples follow up to `end`. One reader for both
-    // carriers -- nativeFoldAndDetect's array and a processDirect record -- so
-    // the two cannot read the same answer two ways.
-    // `sameAs` (processDirect records only, owner 2026-10-01): the core sends
-    // the fold, and a span covering the whole fold, as "" there, because both
-    // are the record's own text; a real fold or span text is never empty.
+    // One reader for both carriers; sameAs marks the fold and the whole-fold span. CODE_NOTES, SERVICE SLICE HL.
     private inline fun forEachRun(flat: Array<String>, first: Int, end: Int, quick: Boolean, sameAs: String?,
                                   block: (lang: String, latin: Boolean, text: String) -> Unit) {
         val folded = if (sameAs != null && flat[first].isEmpty()) sameAs else flat[first]

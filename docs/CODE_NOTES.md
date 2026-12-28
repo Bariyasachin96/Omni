@@ -2444,6 +2444,16 @@ processDirect answer is walked, and why it is walked in place.
 - READ IN PLACE (owner, 2026-10-07, item 5): the block gets the record's first field and its field count, so no list,
   view or run object is made per record or per span - the answer is walked by index, once.
 
+SERVICE SLICE HL (2026-12-28): EasyVoiceTtsService.kt, the record over forEachRun. 1 comment block, 7 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - one reader for
+the two shapes a fold-and-detect answer arrives in.
+
+- THE RUNS OF A FOLD-AND-DETECT ANSWER: flat[first] is the folded text, lang / latin / text triples follow up to end.
+  One reader for both carriers - nativeFoldAndDetect's array and a processDirect record - so the two cannot read the same
+  answer two ways.
+- sameAs (processDirect records only, owner 2026-10-01): the core sends the fold, and a span covering the whole fold, as
+  "" there, because both are the record's own text; a real fold or span text is never empty.
+
 SERVICE SLICE HE (2026-12-28): EasyVoiceTtsService.kt, the record over enabledIso2. 1 comment block, 7 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the enabled
 set is one HashSet for the life of the process.
