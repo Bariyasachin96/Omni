@@ -2751,26 +2751,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // onStop logs, then calls q0(TRUE), which logs and only then clears R.
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onStop calling!!!" }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "stopAllTts " + true }
-        // THE RELEASE, AND WHAT IT NEEDS TO KNOW, IN ONE MONITOR ENTRY (owner,
-        // 2026-11-04: "stop wala sahi tarike se nahin hai ... jaldi-jaldi swipe").
-        //
-        // AOSP runs stopForApp -> current.stop() -> stopImpl() -> this override
-        // SYNCHRONOUSLY on the reader's binder thread, before the next item's
-        // runnable is posted. Three things happen under syncLock, together:
-        //  * stopsSeen counts it, so an interrupt that lands before an
-        //    utterance's first line is still seen by that utterance;
-        //  * the flags end the utterance and wake the parked synthesis thread;
-        //  * speakingPkg and the generation are read. They used to be read
-        //    BEFORE the release, outside the monitor, so a chunk committed in
-        //    between (speakChunk sets speakingPkg under this same monitor now)
-        //    could be spoken with nothing left to stop it. Read here, after a
-        //    commit or before it: a commit before means its engine is stopped
-        //    below; a commit after finds the flags set and does not speak.
-        //
-        // The queue is cleared FIRST: once the thread is woken the next
-        // utterance may fill it, and a clear after that would drop its chunks.
-        // Each step on its own try (2026-09-11): the release must run whatever
-        // throws before it, or the reader's one synthesis thread stays parked.
+        // THE RELEASE, AND WHAT IT NEEDS TO KNOW, IN ONE MONITOR ENTRY (owner, 2026-11-04): the three things
+        // done together under syncLock, why the speakingPkg/generation read moved inside it, the queue cleared
+        // first, and each step on its own try. The AOSP order and the reasons: CODE_NOTES, SERVICE SLICE CN.
         var speakingNow: String? = null
         var stoppingGeneration = -1
         var piperAhead = false

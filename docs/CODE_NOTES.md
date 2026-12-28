@@ -2109,6 +2109,22 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CN (2026-12-28): EasyVoiceTtsService.kt, the record over the stop/release monitor entry. 1 comment block, 20
+comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
+the release does to a stop that arrives on the reader's binder thread.
+
+- THE RELEASE, AND WHAT IT NEEDS TO KNOW, IN ONE MONITOR ENTRY (owner, 2026-11-04: "stop wala sahi tarike se nahin hai ...
+  jaldi-jaldi swipe"). AOSP runs stopForApp -> current.stop() -> stopImpl() -> this override SYNCHRONOUSLY on the reader's
+  binder thread, before the next item's runnable is posted. Three things happen under syncLock, together: stopsSeen counts
+  it, so an interrupt that lands before an utterance's first line is still seen by that utterance; the flags end the
+  utterance and wake the parked synthesis thread; and speakingPkg and the generation are read. They used to be read BEFORE
+  the release, outside the monitor, so a chunk committed in between (speakChunk sets speakingPkg under this same monitor
+  now) could be spoken with nothing left to stop it. Read here, after a commit or before it: a commit before means its
+  engine is stopped below; a commit after finds the flags set and does not speak.
+- The queue is cleared FIRST: once the thread is woken the next utterance may fill it, and a clear after that would drop
+  its chunks. Each step on its own try (2026-09-11): the release must run whatever throws before it, or the reader's one
+  synthesis thread stays parked.
+
 SERVICE SLICE CM (2026-12-28): EasyVoiceTtsService.kt, the record above the pool following the scan. 1 comment block, 20
 comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
 happens to the pool when the scan's result is applied.
