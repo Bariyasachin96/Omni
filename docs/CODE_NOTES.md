@@ -11494,3 +11494,71 @@ nothing-to-list is its own state.
 
 - An empty result was silent: a blind user who mistypes heard nothing and could not tell the filter from a frozen screen.
 - Nothing to list at all is its own state (2026-12-16), where it read "No languages match your search." with nothing typed.
+
+SCANMEMORY SLICE UN (2026-12-28): ScanMemory.kt, the record over why the scan is saved. 1 comment block, 5 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to b6408b9. One behaviour - the last scan is saved so a new
+process starts with it in memory.
+
+- THE LAST SCAN, SAVED SO A NEW PROCESS STARTS WITH IT IN MEMORY (owner, 2026-11-19: "Ram mein le jaane layak ... application ko
+  aur fast").
+- After the system cleared the app from memory, the first open showed the scanning page until the one scan had read every engine
+  again, and the first switch to a named voice on each engine fetched that engine's whole voice list across a binder (Google's is
+  hundreds of voices).
+- Both answers were already known - the last scan had them - but they lived only in the memory that was cleared: voice_N keeps an
+  engine and a locale, not the voice names under it.
+
+SCANMEMORY SLICE UO (2026-12-28): ScanMemory.kt, the record over what the file holds. 1 comment block, 7 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to b6408b9. One behaviour - the scan's result is saved whole, and how a
+locale is rebuilt.
+
+- So the scan's result is saved whole: the engines in their order, the voice rows the screens list (each with the names of its
+  voices), and every voice each engine listed with what TextToSpeech.setVoice uses of it - read in AOSP: it sends the voice's NAME
+  and puts the ISO3 parts of its LOCALE in the client's params; quality, latency and the network flag are kept as the engine gave
+  them.
+- JSON through kotlinx-serialization (2026-12-25; it was org.json, which Android carries, until the format stopped being hand-written
+  and started being the classes).
+- A locale is kept as its four parts and rebuilt with Locale.Builder when they are well formed (a script survives), else with the
+  constructor - engines name locales like "hin"/"IND", which Builder refuses.
+
+SCANMEMORY SLICE UP (2026-12-28): ScanMemory.kt, the banner's closing lines. 1 comment block, 2 comment lines out, 1 in, no code
+line touched: stripped of comments the file is identical to b6408b9. The lines were "Pure on purpose: tools/verify/scanmemory/run.sh
+round-trips it on the JVM." and the ruled footer; the purity rule is kept in the line below because it is what the harness depends on.
+
+SCANMEMORY SLICE UQ (2026-12-28): ScanMemory.kt, the record over the library and the format break. 1 comment block, 11 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to b6408b9. One behaviour - the saved scan is the
+library's now, and the format change is the accepted cost.
+
+- THE SAVED SCAN IS THE LIBRARY'S NOW (2026-12-25). It was ~90 lines of org.json: a positional array per row, written and read back
+  by hand, with a "v" the reader checked. kotlinx-serialization writes the same data with the field names in the JSON and reads it
+  back into these classes; the only thing still ours is a Locale, which the library has no serializer for and which was already kept
+  as its four parts.
+- THE FORMAT CHANGES WITH THIS, AND THAT IS THE ACCEPTED COST: an older file does not decode (this build answers null, exactly as it
+  did for anything it did not write), so every installed phone rescans once on the first start after the update - a slower first
+  open, and the engine's default voice until the scan lands. A downgrade does the same in the other direction. The scan is a cache;
+  nothing the user chose lives in it.
+
+SCANMEMORY SLICE UR (2026-12-28): ScanMemory.kt, the record over `defaults`. 1 comment block, 4 comment lines out, 1 in, no code line
+touched: stripped of comments the file is identical to b6408b9. One behaviour - why the engine's own default voice names are saved
+beside the voices.
+
+- defaults: the engine's OWN default voice name for one language, as setLanguage answered it, keyed by
+  EngineFinder.defaultVoiceKey(pkg, locale).
+- Saved beside the voices because it is the same kind of thing - what an engine told us - and because a new process must not have to
+  ask again for a name it already has (EasyVoiceTtsService, 2026-12-23).
+
+SCANMEMORY SLICE US (2026-12-28): ScanMemory.kt, the record over `unread` and `bounds`. 1 comment block, 6 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to b6408b9. One behaviour - two facts the memory did not hold.
+
+- unread: the engines this scan LISTED but could not read. Not inferable from voices, because an unread engine keeps the voices it
+  had, so "has voices" and "was read this time" are different facts and the memory only held the first.
+- bounds: the engine the platform actually bound us to when it refused the one we asked for, per engine, with the reason - the
+  identity the log used to be the only record of (owner, 2026-12-24, logging removed).
+
+SCANMEMORY SLICE UT (2026-12-28): ScanMemory.kt, the record over the version field. 1 comment block, 5 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to b6408b9. One behaviour - "v" is checked, not ignored.
+
+- "v" IS CHECKED, NOT IGNORED (2026-12-25): the harness's own assertion is that a text this build did not write decodes to null and
+  never throws.
+- Without the version a mutated or foreign file that still parses structurally would come back as a scan - an empty or wrong one -
+  and be applied as if a scan had run. It is the one field the old format had and it stays, with encodeDefaults so it is always
+  written.
