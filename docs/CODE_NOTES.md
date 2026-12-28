@@ -12051,3 +12051,11 @@ comment. One behaviour - the one place every successful load passes through.
 - G2 AND G3, IN THE ONE PLACE EVERY SUCCESSFUL LOAD PASSES (2026-12-23): 463f5f3e asked this inside the REFUSAL branch only, so
   a client that answers SUCCESS and lists nothing - the owner's shape, which 1181 did not fix - was never tested. The question is
   asked here, once, for every way a language loads.
+
+SERVICE SLICE ABT (2026-12-29): EasyVoiceTtsService.kt, the record over an engine installed before its screen was ever
+opened. 1 comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every
+removed line was a comment. One behaviour - which list the plan is built from when nothing has scanned yet.
+
+- AN ENGINE INSTALLED BEFORE ITS SCREEN WAS OPENED STILL SPEAKS (owner's outcome, 2026-12-26, t0): on a fresh install nothing has
+  scanned, so the list above loaded nothing and the plan below would find no language and end this utterance with no engine. The
+  stored list wins when it exists, which is why this comes after it.

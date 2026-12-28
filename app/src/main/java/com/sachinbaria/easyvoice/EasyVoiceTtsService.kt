@@ -2851,9 +2851,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             ", callback " + (callback?.javaClass?.simpleName ?: "none"))
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "\n-------------------------------\nonSynthesizeText" }
         traced("EV.langload") { reloadLanguagesIfMissing() }
-        // AN ENGINE INSTALLED BEFORE ITS SCREEN WAS OPENED STILL SPEAKS (owner's outcome, 2026-12-26, t0): on a fresh
-        // install nothing has scanned yet, so the list above loaded nothing and the plan below would find no language
-        // and end this utterance with no engine. The stored list wins when it exists, which is why this comes after it.
+    // AN ENGINE INSTALLED BEFORE ITS SCREEN WAS OPENED STILL SPEAKS: on a fresh install nothing has scanned, so the stored list wins when it exists - which is why this comes after it. CODE_NOTES, SERVICE SLICE ABT.
         awaitFirstScan()
         // The start onCreate asked for, once more if it has not arrived (a volatile read once it has): a screen reader
         // speaking through us means our uid is active, which is when Android allows it.
