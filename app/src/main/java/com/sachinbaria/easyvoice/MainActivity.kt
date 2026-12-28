@@ -337,8 +337,7 @@ fun MainScreen(
         },
         bottomBar = {
             if (!scanning) {
-                // All on screen and fixed: explore by touch finds a tab only where it is drawn.
-                // PrimaryTabRow, not TabRow: TabRow is deprecated since material3 1.4.0.
+                // All on screen and fixed: explore by touch finds a tab only where it is drawn. PrimaryTabRow, not TabRow, which is deprecated since material3 1.4.0.
                 PrimaryTabRow(selectedTabIndex = currentPage) {
                     for (index in pageTitles.indices) {
                         MainTab(
