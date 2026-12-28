@@ -2907,13 +2907,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // instance starts without them and tells the core once.
     @Volatile private var readingFallbacks: Fallbacks? = null
     @Volatile private var coreReading: CoreReadingKey? = null
-    // THE LANGUAGE A DUAL-MODE CHUNK LOADS, BY ITS TYPE CODE (J-29, 2026-12-23).
-    // This mapping was written out at three places in the speaking path -- the
-    // prefetch, the queue-ahead and onDone's own advance -- with the comment "the
-    // same three branches" beside two of them. Three copies of one rule is how the
-    // rule drifts, and a drift here loads the wrong language before the chunk that
-    // needs it. One function; the callers keep their own comments about WHEN the
-    // load runs, which is what actually differs between them.
+    // The one mapping of type code to language: CODE_NOTES, SERVICE SLICE HG (J-29).
     private fun dualLoadLang(typeCode: Int): String = when (typeCode) {
         1 -> "eng"
         2 -> dualLang

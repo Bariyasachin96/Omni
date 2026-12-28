@@ -2398,6 +2398,16 @@ behaviour - why three native functions are no longer declared to the app.
 - The C++ bodies are still compiled, because eight harnesses in tools/verify link those three symbols by name - deleting
   them is its own change, with the retirement of those harnesses in it. Nothing below this line calls them.
 
+SERVICE SLICE HG (2026-12-28): EasyVoiceTtsService.kt, the record over dualLoadLang. 1 comment block, 7 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - one mapping from a
+chunk's type code to the language a dual-mode chunk loads.
+
+- THE LANGUAGE A DUAL-MODE CHUNK LOADS, BY ITS TYPE CODE (J-29, 2026-12-23). The mapping was written out at three places
+  in the speaking path - the prefetch, the queue-ahead and onDone's own advance - with "the same three branches" beside
+  two of them.
+- Three copies of one rule is how the rule drifts, and a drift here loads the wrong language before the chunk that needs
+  it. One function; the callers keep their own comments about WHEN the load runs, which is what actually differs.
+
 SERVICE SLICE HE (2026-12-28): EasyVoiceTtsService.kt, the record over enabledIso2. 1 comment block, 7 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the enabled
 set is one HashSet for the life of the process.
