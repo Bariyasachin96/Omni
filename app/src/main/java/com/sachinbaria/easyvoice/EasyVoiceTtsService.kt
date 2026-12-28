@@ -4984,14 +4984,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         const val HINT_TARGET_NANOS = 1_000_000L
         // True while onSynthesizeText runs (there is one synthesis thread).
         @Volatile @JvmStatic var synthesizingNow = false
-        // THE SCAN READS A LIVE ENGINE THROUGH THE CLIENT WE ALREADY HOLD
-        // (owner, 2026-10-01). EngineFinder built a NEW TextToSpeech per engine
-        // for every scan -- the background scan right after a cold start
-        // included, so every engine was bound twice exactly while the first
-        // utterances waited. A client that is ready (state 2), not mid-restore
-        // and still bound to its own engine answers getVoices the same way; the
-        // scan reads it off the main thread and never shuts it down. Anything
-        // less than that and the scan builds its own client, as before.
+        // THE SCAN READS A LIVE ENGINE THROUGH THE CLIENT WE ALREADY HOLD (owner, 2026-10-01): a ready client still
+        // bound to its own engine answers getVoices. CODE_NOTES, SERVICE SLICE EU.
         @JvmStatic fun liveClientFor(rawPkg: String): TextToSpeech? {
             val svc = running?.get() ?: return null
             return try { svc.liveClient(rawPkg) } catch (_: Throwable) { null }

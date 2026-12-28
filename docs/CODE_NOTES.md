@@ -2121,6 +2121,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EU (2026-12-28): EasyVoiceTtsService.kt, the record over liveClientFor. 1 comment block, 8 comment lines
+out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the scan reads a
+live engine through the client we already hold instead of binding a second one.
+
+- THE SCAN READS A LIVE ENGINE THROUGH THE CLIENT WE ALREADY HOLD (owner, 2026-10-01). EngineFinder built a NEW
+  TextToSpeech per engine for every scan - the background scan right after a cold start included, so every engine was
+  bound twice exactly while the first utterances waited. A client that is ready (state 2), not mid-restore and still bound
+  to its own engine answers getVoices the same way; the scan reads it off the main thread and never shuts it down.
+  Anything less than that and the scan builds its own client, as before.
+
 SERVICE SLICE ET (2026-12-28): EasyVoiceTtsService.kt, the record over onTrimMemory's suppression. 1 comment block, 8
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the
 annotation goes on the function, not on the first read.
