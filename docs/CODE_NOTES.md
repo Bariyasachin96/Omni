@@ -11202,3 +11202,69 @@ audio output, media and the reader's voice share it, and no app chooses another 
   while the screen reader talks; Android 16 numbers them by their fixed ids, media 0 and accessibility 7, so the screen reader
   follows media to Bluetooth while media plays.
 - No app chooses another app's output, so no request changes that.
+
+PHONESPEAKER SLICE TC (2026-12-28): PhoneSpeakerRoute.kt, the record over the API-O floor. 1 comment block, 5 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to 0147e98. One behaviour - the annotation is the whole
+guard, and no runtime check is added.
+
+- THE FLOOR HERE IS O AND THE ANNOTATION IS THE WHOLE GUARD (2026-12-25). The two members this calls arrived in O, and its only
+  caller is recheck(), which is itself @RequiresApi(TIRAMISU) and is reached only from Watch33 - constructed in sync33, which
+  sync() does not enter below TIRAMISU.
+- So no 24 or 25 device can reach this line, and a runtime SDK_INT check here would be a guard that can never be reached: it
+  would look like protection and protect nothing.
+
+PHONESPEAKER SLICE TD (2026-12-28): PhoneSpeakerRoute.kt, the record over the listeners' lifetime. 1 comment block, 3 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to 0147e98. One behaviour - the listeners run
+only while the switch is on.
+
+- THE LISTENERS AND THEIR THREAD (Android 13+; the API-31 listener types live only here, so this object still loads on older
+  Androids). Started when the switch is on, stopped when it is turned off.
+
+PHONESPEAKER SLICE TE (2026-12-28): PhoneSpeakerRoute.kt, the record over the executor after quitSafely(). 1 comment block, 5
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to 0147e98. One behaviour - the
+rejection after quitSafely() is caught by Binder and never reaches the system.
+
+- androidx's own Executor over a Handler. After quitSafely() it throws RejectedExecutionException for a callback already in
+  flight; both AOSP dispatchers are oneway (ICommunicationDeviceDispatcher, IAudioModeDispatcher, read at android16-release), so
+  Binder catches and logs it on our side and nothing reaches the system.
+
+PHONESPEAKER SLICE TF (2026-12-28): PhoneSpeakerRoute.kt, the record over the lock and the late session end. 1 comment block, 3
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to 0147e98. One behaviour - the next
+event is awaited under the lock, and a session that ended in between is still seen.
+
+- From recheck, under the lock: the next playback or recording change is the next event.
+- Waiting for a session's END, it looks once more after registering, so a session that ended in between is not missed.
+
+VOICEDOWNLOAD SLICE TG (2026-12-28): VoiceDownloadNotice.kt, the record over the notification's tag. 1 comment block, 4 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to 0147e98. One behaviour - two voices download
+independently and nothing else can replace their notifications.
+
+- One tag for all of them and the voice's key as the id: two voices download independently, and nothing else in the app (an
+  announcement, the service's persistent notification) can replace one of them, because notifications are keyed by tag AND id.
+
+VOICEDOWNLOAD SLICE TH (2026-12-28): VoiceDownloadNotice.kt, the record over the channel. 1 comment block, 8 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to 0147e98. One behaviour - the download channel is LOW and
+is created once per process.
+
+- LOW, and that is the whole point of the channel: this is progress, not news. It waits in the shade, it is never a heads-up over
+  what the person is doing, and it makes no sound - a download that rang at every update would be worse than no notification at
+  all. Because it is its own channel, the user can silence it, or block it, without touching the announcements' channel, and the
+  other way round.
+- Once per process: this is called from every update (once a second while bytes arrive), and the channel does not change between
+  them.
+
+VOICEDOWNLOAD SLICE TI (2026-12-28): VoiceDownloadNotice.kt, the record over the notification permission. 1 comment block, 5
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to 0147e98. One behaviour - the
+permission check is written at the call site, not in a helper.
+
+- From Android 13 a notification needs POST_NOTIFICATIONS (asked once when the main screen first opens); below 13 there is no
+  permission, and a user who blocked Easy Voice's notifications gets none either way.
+- Written here rather than in a helper for the same reason Announcements.show writes it here: lint's permission check reads the
+  call it guards, and warningsAsErrors makes an unseen one a red build.
+
+VOICEDOWNLOAD SLICE TJ (2026-12-28): VoiceDownloadNotice.kt, the record over the tap. 1 comment block, 4 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to 0147e98. One behaviour - the tap opens Easy Voice.
+
+- THE TAP OPENS EASY VOICE (the owner's complaint was that it opened Downloads).
+- The same flags as an announcement's tap, for the same reason: CLEAR_TOP alone destroys the stack above MainActivity, and
+  SINGLE_TOP is what makes it reuse the running screen instead.

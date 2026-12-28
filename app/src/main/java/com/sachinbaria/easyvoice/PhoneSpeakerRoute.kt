@@ -127,11 +127,7 @@ object PhoneSpeakerRoute {
     }
 
     // On one output media and the reader share a device by strategy order, and no request changes that. CODE_NOTES, PHONESPEAKER SLICE TB.
-    // THE FLOOR HERE IS O AND THE ANNOTATION IS THE WHOLE GUARD (2026-12-25). The two members this
-    // calls arrived in O, and its only caller is recheck(), which is itself @RequiresApi(TIRAMISU) and
-    // is reached only from Watch33 - constructed in sync33, which sync() does not enter below
-    // TIRAMISU (line 107). So no 24 or 25 device can reach this line, and a runtime SDK_INT check here
-    // would be a guard that can never be reached: it would look like protection and protect nothing.
+    // The API-O floor is held by the annotation alone; a runtime check here could never be reached (2026-12-25). CODE_NOTES, PHONESPEAKER SLICE TC.
     @RequiresApi(Build.VERSION_CODES.O)
     private fun mediaPlaying(am: AudioManager): Boolean = am.activePlaybackConfigurations.any {
         val usage = it.audioAttributes.usage
@@ -150,18 +146,12 @@ object PhoneSpeakerRoute {
     private fun voiceRecording(config: AudioRecordingConfiguration): Boolean =
         config.clientAudioSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION
 
-    // THE LISTENERS AND THEIR THREAD (Android 13+; the API-31 listener types live
-    // only here, so this object still loads on older Androids). Started when the
-    // switch is on, stopped when it is turned off.
+    // The listeners run only while the switch is on; their types live here so older Androids still load the object. CODE_NOTES, PHONESPEAKER SLICE TD.
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private class Watch33(val am: AudioManager) {
         private val thread = HandlerThread("EasyVoiceRoute").also { it.start() }
         private val handler = Handler(thread.looper)
-        // androidx's own Executor over a Handler. After quitSafely() it throws
-        // RejectedExecutionException for a callback already in flight; both AOSP
-        // dispatchers are oneway (ICommunicationDeviceDispatcher,
-        // IAudioModeDispatcher, read at android16-release), so Binder catches and
-        // logs it on our side and nothing reaches the system.
+        // A rejection after quitSafely() is caught by Binder and never reaches the system. CODE_NOTES, PHONESPEAKER SLICE TE.
         private val executor = androidx.core.os.ExecutorCompat.create(handler)
         private val comm = AudioManager.OnCommunicationDeviceChangedListener { device -> again(device?.type ?: NONE, "the communication device changed", immediate = false) }
         private val mode = AudioManager.OnModeChangedListener { now -> if (now == AudioManager.MODE_NORMAL) again(null, "the call or voice chat ended", immediate = true) }
@@ -186,9 +176,7 @@ object PhoneSpeakerRoute {
             handler.post { endWait() }
             thread.quitSafely()
         }
-        // From recheck, under the lock: the next playback or recording change is
-        // the next event. Waiting for a session's END, it looks once more after
-        // registering, so a session that ended in between is not missed.
+        // The next playback or recording change is the next event; a session that ended in between is still seen. CODE_NOTES, PHONESPEAKER SLICE TF.
         fun waitForPlayback(sessionEnd: Boolean) {
             handler.post {
                 if (!waiting) {

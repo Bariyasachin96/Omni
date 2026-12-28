@@ -45,20 +45,10 @@ import androidx.core.content.ContextCompat
 // ==========================================================================
 object VoiceDownloadNotice {
     const val CHANNEL = "voice_downloads"
-    // One tag for all of them and the voice's key as the id: two voices download
-    // independently, and nothing else in the app (an announcement, the service's
-    // persistent notification) can replace one of them, because notifications are
-    // keyed by tag AND id.
+    // One tag, the voice's key as the id: two voices download independently and nothing else replaces them. CODE_NOTES, VOICEDOWNLOAD SLICE TG.
     private const val TAG = "voice-download"
 
-    // LOW, and that is the whole point of the channel: this is progress, not news.
-    // It waits in the shade, it is never a heads-up over what the person is doing,
-    // and it makes no sound -- a download that rang at every update would be worse
-    // than no notification at all. Because it is its own channel, the user can
-    // silence it, or block it, without touching the announcements' channel, and the
-    // other way round.
-    // Once per process: this is called from every update (once a second while bytes
-    // arrive), and the channel does not change between them.
+    // The channel is LOW because this is progress, not news, and it is made once per process. CODE_NOTES, VOICEDOWNLOAD SLICE TH.
     @Volatile private var channelMade = false
 
     fun ensureChannel(ctx: Context) {
@@ -76,21 +66,14 @@ object VoiceDownloadNotice {
     // only when it is asked (PiperVoices asks it once a second), and a number that is
     // not there yet is drawn as unknown rather than as a confident 0%.
     fun show(ctx: Context, key: String, label: String, percent: Int?, text: String) {
-        // From Android 13 a notification needs POST_NOTIFICATIONS (asked once when the main
-        // screen first opens); below 13 there is no permission, and a user who blocked Easy
-        // Voice's notifications gets none either way. Written here rather than in a helper
-        // for the same reason Announcements.show writes it here: lint's permission check
-        // reads the call it guards, and warningsAsErrors makes an unseen one a red build.
+        // The permission check stays at the call site: lint reads the call it guards (2026-12-13). CODE_NOTES, VOICEDOWNLOAD SLICE TI.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             return
         }
         ensureChannel(ctx)
         val id = key.hashCode()
-        // THE TAP OPENS EASY VOICE (the owner's complaint was that it opened Downloads).
-        // The same flags as an announcement's tap, for the same reason: CLEAR_TOP alone
-        // destroys the stack above MainActivity, and SINGLE_TOP is what makes it reuse
-        // the running screen instead.
+        // The tap opens Easy Voice, with an announcement's own flags so the running screen is reused. CODE_NOTES, VOICEDOWNLOAD SLICE TJ.
         val open = Intent(ctx, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
         val tap = PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
