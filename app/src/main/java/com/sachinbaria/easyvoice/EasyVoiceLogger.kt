@@ -134,10 +134,7 @@ object EasyVoiceLogger {
     fun error(tag: String, msg: String) = writeLine("E", tag, msg)
     fun errorWithStack(tag: String, msg: String, throwable: Throwable) = writeLine("E", tag, msg + "\n" + Log.getStackTraceString(throwable))
     private const val SHARE_FILE = "easy_voice_share.log"
-    // COPY TAKES THE NEWEST PART, AND SAYS SO (owner, 2026-12-25: "share it, or copy it, or clear it"). Share sends a
-    // file; Copy puts the same words on the clipboard so he can paste them into a message. The joined log can reach
-    // about 8 MB, and a clip that size is slow to paste and can fail outright, so Copy takes the last 512 KB - the
-    // newest lines, which is what a report needs - and its first line says that is what it is. Share sends everything.
+    // COPY TAKES THE NEWEST PART, AND SAYS SO (owner, 2026-12-25): the joined log can reach 8 MB, so Copy takes the last 512 KB - the newest lines - and says so in its first line. Share sends everything. CODE_NOTES, LOGGER SLICE.
     private const val COPY_CHARS = 512 * 1024
     // The files a share or a copy sends, OLDEST FIRST - the rotated ones, then the current one - under the writer's own
     // monitor so no rotation moves a file in the middle of the read. Null when there is nothing to send.
