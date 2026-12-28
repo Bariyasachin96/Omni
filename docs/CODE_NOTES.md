@@ -2106,6 +2106,22 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BU (2026-12-28): EasyVoiceTtsService.kt, the engine says yes and the client says no. 1 comment block, 12
+comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
+isLanguageAvailable answering while setLanguage refuses means, and why that case is tested first.
+
+- THE ENGINE SAYS YES AND THE CLIENT SAYS NO (2026-12-23, the owner's log on 1185): the engine answers isLanguageAvailable
+  = 0 - available - while this same call returns -2. WHAT THE TWO ANSWERS MEAN IS READ OFF AOSP, NOT GUESSED
+  (TextToSpeech.java 1579-1630): setLanguage asks the engine FOUR questions - isLanguageAvailable, getDefaultVoiceNameFor,
+  loadVoice(name), then getVoice(name) against a freshly read getVoices() - and returns -2 at three of them after the first
+  has already said yes. Which one disagreed is recorded nowhere.
+- THE "zxx" THE LOG PRINTED is not a locale any list holds: it is this file's own placeholder for "no voice was read",
+  because getVoice() answers null when no voice name was ever written into the client's params and setLanguage writes that
+  name only after all four pass (the placeholder is written up in SERVICE SLICE Q).
+- SO THE HONEST READING IS "the platform's own answers contradicted each other and this client ended up with no voice at
+  all" - a client to replace, not an engine to blame. It is tested BEFORE the empty-list case because his list is NOT
+  empty.
+
 SERVICE SLICE BT (2026-12-28): EasyVoiceTtsService.kt, a client that lists no voices. 1 comment block, 19 comment lines
 out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what an empty
 voice list buys, and the log that showed why.

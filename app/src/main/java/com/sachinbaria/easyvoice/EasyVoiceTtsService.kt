@@ -1316,18 +1316,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // until our process dies. So an empty list buys ONE restore through the same one-restore path every
                 // other refusal uses, never the ten-restore loop; his log showing it is in the entry.
                 // CODE_NOTES, SERVICE SLICE BT.
-                // THE ENGINE SAYS YES AND THE CLIENT SAYS NO (2026-12-23, the owner's log on 1185): the engine
-                // answers isLanguageAvailable = 0 - available - while this same call returns -2. WHAT THE TWO
-                // ANSWERS MEAN IS READ OFF AOSP, NOT GUESSED (TextToSpeech.java 1579-1630): setLanguage asks the
-                // engine FOUR questions - isLanguageAvailable, getDefaultVoiceNameFor, loadVoice(name), then
-                // getVoice(name) against a freshly read getVoices() - and returns -2 at three of them after the
-                // first has already said yes. Which one disagreed is recorded nowhere. And the "zxx" the log
-                // printed is not a locale any list holds: it is this file's own placeholder for "no voice was
-                // read" (see curLocale's declaration), because getVoice() answers null when no voice name was
-                // ever written into the client's params and setLanguage writes that name only after all four
-                // pass. So the honest reading is "the platform's own answers contradicted each other and this
-                // client ended up with no voice at all" - a client to replace, not an engine to blame. It comes
-                // BEFORE the empty-list test because his list is NOT empty.
+                // THE ENGINE SAYS YES AND THE CLIENT SAYS NO (2026-12-23, the owner's log on 1185):
+                // isLanguageAvailable = 0 while setLanguage returns -2. AOSP's setLanguage asks four questions and
+                // answers -2 at three of them after the first has said yes, and which one disagreed is recorded
+                // nowhere, so the client ended up with no voice and is replaced rather than the engine blamed.
+                // The "zxx" in the log is our own placeholder. CODE_NOTES, SERVICE SLICE BU.
                 if (result == TextToSpeech.LANG_NOT_SUPPORTED && available != null && available >= TextToSpeech.LANG_AVAILABLE) {
                     val askWhy = "refresh[ask-refused] setLanguage(" + locale + ") = -2 while isLanguageAvailable = " + available +
                         " (the engine says available, the client refuses: its list is stale)"
