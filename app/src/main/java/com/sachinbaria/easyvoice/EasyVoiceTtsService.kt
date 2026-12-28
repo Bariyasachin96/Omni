@@ -220,41 +220,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // second call, and playImpl() is the only caller of onSynthesizeText. So the
     // read-modify-write needs no lock; @Volatile is for the readers.
     @Volatile private var synthesisGeneration = 0
-    // ---- WHO IS SPEAKING, so engine death can unblock the wait ---------------
-    // onSynthesizeText ends by parking the SCREEN READER'S synthesis thread on
-    // syncLock until the utterance listener sets isStopped or isFlushed. If the
-    // target engine accepts a speak() and then never calls back, that thread
-    // parks forever -- the screen reader has one synthesis thread, so from that
-    // moment the whole device stops speaking. AutoTtsService:2165 has the same
-    // bare o.wait() and the same defect.
-    //
-    // THERE IS NO TIMEOUT HERE, AND THERE MUST NEVER BE ONE. A clock cannot tell
-    // "this engine is dead" from "this paragraph is long", so any number picked
-    // is a guess that either cuts off real speech or leaves the hang in place.
-    // Android already reports the real event.
-    //
-    // WHY AN EVENT IS ENOUGH -- read from AOSP, not assumed:
-    //   * TextToSpeechService dispatches onDone, onError or onStop for every
-    //     speech item it processes, and dispatchOnError(ERROR_SERVICE) even for
-    //     items it refuses. So a live engine ALWAYS calls back.
-    //   * The one path with no callback is the engine's process going away.
-    //     TextToSpeech's own Connection.onServiceDisconnected just sets
-    //     mService = null and tells the app nothing (dispatchOnInit(ERROR) fires
-    //     only if a connect was still in flight), which is exactly why this hung.
-    //   * WE USED TO HOLD OUR OWN BINDING to every engine, and this comment used to say so -- bindEngineKeepAlive
-    //     was
-    //     called for each one as the pool is built, and Android called onServiceDisconnected / onBindingDied on it
-    //     the moment that process died. IT IS DELETED (2026-12-24): the research on the documented path says the
-    //     client's own answers are the signal - speak returning ERROR, the listener's onError, getLanguage()
-    //     null - and that our binding was what kept a wedged engine alive. What this comment described as a free
-    //     signal was in fact the mechanism that made the death never happen.
-    //
-    // speakingPkg names the engine currently holding the utterance, so the
-    // connection callback can tell "the engine I am waiting on died" from "some
-    // other engine in the pool died". Cleared when the utterance ends.
-    // WHO IS SPEAKING, MIRRORED FOR THE SCAN (2026-12-24). The scan must not read an engine while another one holds
-    // the utterance, and speakingPkg is an instance field. One property, so every existing assignment keeps working
-    // and there is exactly one place that can forget to mirror it.
+    // ---- WHO IS SPEAKING, so engine death can unblock the wait. onSynthesizeText parks the screen reader's one
+    // synthesis thread on syncLock, and a live engine always calls back, so the only silent path is its process going
+    // away - which is why there is NO TIMEOUT here and must never be one. speakingPkg names the engine holding the
+    // utterance; speakingPkgField mirrors it for the scan. CODE_NOTES, SERVICE SLICE BP.
     @Volatile private var speakingPkgField: String? = null
     private var speakingPkg: String?
         get() = speakingPkgField

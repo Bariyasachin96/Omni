@@ -2106,6 +2106,33 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BP (2026-12-28): EasyVoiceTtsService.kt, who is speaking. 1 comment block, 35 comment lines out, 4 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - the engine named as speaking, the
+wait its death has to unblock, and why that wait has no clock.
+
+- onSynthesizeText ends by parking the SCREEN READER'S synthesis thread on syncLock until the utterance listener sets
+  isStopped or isFlushed. If the target engine accepts a speak() and then never calls back, that thread parks forever -
+  the screen reader has one synthesis thread, so from that moment the whole device stops speaking. AutoTtsService:2165 has
+  the same bare o.wait() and the same defect.
+- THERE IS NO TIMEOUT HERE, AND THERE MUST NEVER BE ONE. A clock cannot tell "this engine is dead" from "this paragraph is
+  long", so any number picked is a guess that either cuts off real speech or leaves the hang in place. Android already
+  reports the real event.
+- WHY AN EVENT IS ENOUGH, read from AOSP rather than assumed: TextToSpeechService dispatches onDone, onError or onStop for
+  every speech item it processes, and dispatchOnError(ERROR_SERVICE) even for items it refuses, so a live engine ALWAYS
+  calls back; the one path with no callback is the engine's process going away, where TextToSpeech's own
+  Connection.onServiceDisconnected just sets mService = null and tells the app nothing (dispatchOnInit(ERROR) fires only
+  if a connect was still in flight), which is exactly why this hung.
+- WE USED TO HOLD OUR OWN BINDING to every engine, and the old comment said so - bindEngineKeepAlive was called for each
+  one as the pool is built, and Android called onServiceDisconnected / onBindingDied on it the moment that process died.
+  IT IS DELETED (2026-12-24): the research on the documented path says the client's own answers are the signal - speak
+  returning ERROR, the listener's onError, getLanguage() null - and that our binding was what kept a wedged engine alive.
+  What the comment described as a free signal was the mechanism that made the death never happen.
+- speakingPkg names the engine currently holding the utterance, so the connection callback can tell "the engine I am
+  waiting on died" from "some other engine in the pool died", and it is cleared when the utterance ends.
+- WHO IS SPEAKING, MIRRORED FOR THE SCAN (2026-12-24): the scan must not read an engine while another one holds the
+  utterance, and speakingPkg is an instance field, so it is one property over speakingPkgField - every existing assignment
+  keeps working and there is exactly one place that can forget to mirror it.
+
 SERVICE SLICE BO (2026-12-28): EasyVoiceTtsService.kt, the first utterance waits for the first scan. 1 comment block,
 13 comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 why awaitFirstScan holds the synthesis thread, for how long, and what it does when the scan does not come.
