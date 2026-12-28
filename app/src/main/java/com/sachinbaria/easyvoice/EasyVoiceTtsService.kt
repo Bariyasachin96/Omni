@@ -1192,31 +1192,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (voices.isNotEmpty()) { wrapper.voicesSeen = true; return false }
         return true
     }
-    // THE EPISODE'S RESTORE, BOUGHT BY EVIDENCE (G2/G3, 2026-12-23). One place, because there are TWO shapes
-    // that identify a stale client and they must spend the same budget and say the same thing:
-    //   * a SUCCESSFUL load on a client that lists no voices, and
-    //   * a REFUSAL while the engine itself says the language IS available - the owner's shape on 1185:
-    //     isLanguageAvailable(hin) = 0 and setLanguage(hi_IN) = -2, nine times in 22 seconds, because the
-    //     client's cached list holds an hi_IN voice whose locale is zxx, so the platform cannot find the name.
-    // The second was the missing one: clientListsNoVoices was only asked on the success path, so his case never
-    // reached it - the same mistake as 463f5f3e, in the other branch.
-    // ONE RESTORE PATH, AND NO BUDGET (owner, 2026-12-23: "why are you making double clients? There should be
-    // only ONE client. And whatever happens -- update, or restore, or closed, or anything at all -- the client
-    // should restore again, meaning refresh again. That is how it should work."). This function used to decide
-    // whether the episode could still afford a restore: the first was bought, the second was "the SECOND and
-    // last", and after that it returned in silence until an event handed the budget back. The one event that
-    // matters is the one a wedged-but-alive engine never produces - Google's client goes stale while its process
-    // stays up - so the state it created was permanent: a stale client, no line saying why nothing was done, and
-    // nothing but killing the process to clear it (Clear all from Recents fixed the owner's phone; an app update
-    // broke it again). Now every refusal that names a stale client asks for the one restore path, and the only
-    // guard left is the coalescing inside it (restoring, restoreWanted), which stops two refreshes at the same
-    // instant rather than counting them.
-    // THE THREE TRIGGERS ARE NAMED IN THE LOG (owner via main, 2026-12-23), because his next log has to say WHICH one
-    // his phone is on instead of us inferring it from a build that works: refresh[ask-refused] - the engine refused the
-    // language it says is available; refresh[spoke-nothing] - the sentence did not speak on a client that answers every
-    // call; refresh[stale-client] - the language loaded and the client lists no voices at all. Each site logs its own
-    // tag and calls clientIsDead directly (2026-12-24): the wrapper that used to sit here was the budget's last
-    // remains, and a wrapper whose body is "log, then call" is a name to keep in step with the thing it wraps.
+    // THE EPISODE'S RESTORE, BOUGHT BY EVIDENCE (G2/G3, 2026-12-23): two shapes identify a stale client - a
+    // successful load on a client listing no voices, and a refusal while the engine says the language is
+    // available - and both ask for ONE restore path with no budget, whose only guard is the coalescing inside
+    // it. The three log tags name which trigger fired: CODE_NOTES, SERVICE SLICE BY.
     private fun languageLoaded(wrapper: EngineWrapper, locale: java.util.Locale, appLoaded: Boolean) {
         wrapper.localeSet = true
         wrapper.loadSucceeded(locale)

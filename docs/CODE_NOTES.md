@@ -2106,6 +2106,34 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BY (2026-12-28): EasyVoiceTtsService.kt, the episode's restore. 1 comment block, 25 comment lines out, 4 in,
+no code line touched: stripped of comments the file is identical to the tip. One behaviour - what languageLoaded is for:
+two shapes of a stale client, one restore path with no budget, and the log tags that name the trigger.
+
+- THE EPISODE'S RESTORE, BOUGHT BY EVIDENCE (G2/G3, 2026-12-23). One place, because there are TWO shapes that identify a
+  stale client and they must spend the same budget and say the same thing: a SUCCESSFUL load on a client that lists no
+  voices, and a REFUSAL while the engine itself says the language IS available - the owner's shape on 1185:
+  isLanguageAvailable(hin) = 0 and setLanguage(hi_IN) = -2, nine times in 22 seconds, because the client's cached list
+  holds an hi_IN voice whose locale is zxx, so the platform cannot find the name. The second was the missing one:
+  clientListsNoVoices was only asked on the success path, so his case never reached it - the same mistake as 463f5f3e, in
+  the other branch.
+- ONE RESTORE PATH, AND NO BUDGET (owner, 2026-12-23: "why are you making double clients? There should be only ONE client.
+  And whatever happens -- update, or restore, or closed, or anything at all -- the client should restore again, meaning
+  refresh again. That is how it should work."). This function used to decide whether the episode could still afford a
+  restore: the first was bought, the second was "the SECOND and last", and after that it returned in silence until an event
+  handed the budget back. The one event that matters is the one a wedged-but-alive engine never produces - Google's client
+  goes stale while its process stays up - so the state it created was permanent: a stale client, no line saying why nothing
+  was done, and nothing but killing the process to clear it (Clear all from Recents fixed the owner's phone; an app update
+  broke it again). Now every refusal that names a stale client asks for the one restore path, and the only guard left is
+  the coalescing inside it (restoring, restoreWanted), which stops two refreshes at the same instant rather than counting
+  them.
+- THE THREE TRIGGERS ARE NAMED IN THE LOG (owner via main, 2026-12-23), because his next log has to say WHICH one his phone
+  is on instead of us inferring it from a build that works: refresh[ask-refused] (the engine refused the language it says
+  is available), refresh[spoke-nothing] (the sentence did not speak on a client that answers every call), and
+  refresh[stale-client] (the language loaded and the client lists no voices at all). Each site logs its own tag and calls
+  clientIsDead directly (2026-12-24): the wrapper that used to sit here was the budget's last remains, and a wrapper whose
+  body is "log, then call" is a name to keep in step with the thing it wraps.
+
 SERVICE SLICE BX (2026-12-28): EasyVoiceTtsService.kt, Easy Voice chosen makes every engine ready. 1 comment block, 28
 comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
 TTS_DEFAULT_SYNTH turning into this package means, and what happens on it.
