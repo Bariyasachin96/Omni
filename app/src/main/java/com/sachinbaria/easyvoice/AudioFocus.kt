@@ -118,9 +118,7 @@ class AudioFocus(
     private val app: Context = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val change = AudioManager.OnAudioFocusChangeListener { c -> onFocusChange(c) }
-    // The API 26+ request lives in its own class, so that no AudioFocusRequest type is touched on Android 7: it is
-    // API 26, and the crash of 2026-09-10 was exactly this class, built bare in the service's onCreate. The request
-    // is a DESCRIPTION, not a grant: it is made once and asked for again as it is.
+    // API 26 in its own class, so no AudioFocusRequest type is touched on Android 7 (the 2026-09-10 crash). CODE_NOTES, "the focus this app takes".
     private var modern: Modern? = null
     private var asked = false
     @Volatile private var held = false
