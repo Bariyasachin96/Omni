@@ -2969,6 +2969,20 @@ the built-in engine again lives.
   asked when it is not known yet, or when the caller says the reason it may have changed (a package was installed,
   replaced or removed).
 
+SERVICE SLICE LQ (2026-12-28): EngineFinder.kt, the record over the process-start query. 1 comment block, 14 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what the answer means
+when the package manager cannot be asked, and why this is not the scan's query.
+
+- NULL MEANS THE PACKAGE MANAGER COULD NOT BE ASKED AT ALL. The answer stays what it was and the next attach asks again,
+  which is how a first failure heals without the user opening a screen: the service's own onCreate calls attach(), and
+  attach() asks again while this is false.
+- WITHOUT LABELS, AND THAT IS WHY THIS IS NOT THE SCAN'S QUERY (2026-12-24, asked and answered). The scan asks the same
+  question with labels (getEngines -> installedEngines), so a process start asks the package manager twice. The two cannot
+  share one answer: a label is another app's resource, loaded on the thread that asks, and this runs on the main thread at
+  process start (attach, from a screen's onCreate or the service's). Taking the labelled answer here would move every
+  engine's label load onto that thread; taking this one there would lose the names the language list shows. Two queries, one
+  on the main thread and cheap, one on the scan's thread with the labels it needs.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

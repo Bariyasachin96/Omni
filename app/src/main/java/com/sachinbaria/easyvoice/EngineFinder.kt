@@ -467,20 +467,7 @@ object EngineFinder {
         if (builtInKnown && !force) return
         val ctx = appContext ?: return
         try {
-            // null = the package manager could not be asked at all: the answer
-            // stays what it was, and the next attach asks again -- which is how a
-            // first failure heals without the user opening a screen: the service's
-            // own onCreate calls attach(), and attach() asks again while this is
-            // false.
-            // WITHOUT LABELS, AND THAT IS WHY THIS IS NOT THE SCAN'S QUERY (2026-12-24, asked and
-            // answered). The scan asks the same question with labels (getEngines ->
-            // installedEngines), so a process start asks the package manager twice. The two
-            // cannot share one answer: a label is another app's resource, loaded on the thread
-            // that asks, and this runs on the main thread at process start (attach, from a
-            // screen's onCreate or the service's). Taking the labelled answer here would move
-            // every engine's label load onto that thread; taking this one there would lose the
-            // names the language list shows. Two queries, one on the main thread and cheap,
-            // one on the scan's thread with the labels it needs.
+            // Without labels here on purpose: the scan's labelled query is a second question, on its own thread; null = the query failed, so the next attach asks again. CODE_NOTES, SERVICE SLICE LQ.
             val engines = queryEngines(ctx, null, withLabels = false) ?: return
             builtInEngine = pickBuiltIn(engines)
             builtInKnown = true
