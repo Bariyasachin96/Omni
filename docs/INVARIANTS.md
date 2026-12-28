@@ -661,8 +661,8 @@ two that pass the literal `"TTS"`.
 
 **Why.** AutoTTS logs under exactly two tags, counted across the whole 5.7.7.26
 decompile: `"AutoTTS"` at 133 call sites, and `"TTS"` at six — the three
-audio-focus lines (`AutoTtsService:211,214,217`), the focus request
-(`:1495`), and the two notification-permission lines (`c3/k.java:160,163`).
+audio-focus lines (three audio-focus sites in `AutoTtsService`), the focus request, and the two notification-permission lines in
+`c3/k.java`.
 Ours mirrored all six message-for-message until 2026-10-15, when the audio
 focus request went (the screen reader takes focus for its own speech); the two
 notification-permission lines remain. `EasyVoiceLogger.TAG` is `"EasyVoice"`,
@@ -2198,7 +2198,7 @@ and are why the tab is `MainTab`, not material3's `Tab`:
 - material3's `Tab` pads its text slot 16dp on each side (`Tab.kt` `HorizontalTextPadding`), which leaves 40-50dp of a
   phone's fifth; and `TextAutoSize` runs only inside a `Text` (its `TextAutoSizeLayoutScope` is a sealed interface),
   while a `Text` inside material3's `Tab` is a semantics CHILD: the delegate (ui 1.13.1,
-  `AndroidComposeViewAccessibilityDelegateCompat`:657) then gives the Tab role to a fake child node, which TalkBack
+  `AndroidComposeViewAccessibilityDelegateCompat`) then gives the Tab role to a fake child node, which TalkBack
   walks and other screen readers do not (#7). So `MainTab` is material3's Tab as material3 builds it -- a `Column`
   that is `selectable(role = Role.Tab)` with a bounded `ripple()`, the icon above the label -- with the NAME added
   LAST as a clearing node, the pattern every list row here uses: `LayoutNode.calculateSemanticsConfiguration` walks
@@ -3080,7 +3080,7 @@ is set up on Piper's thread; #43 checks the core is the same stored zip in xz.
 Four times on 2026-12-23 a label described something other than what it measured, and each one cost hours of
 investigation before anyone noticed: evidence files named for a scenario they did not come from; the stub engine's own
 line saying "connection lost" when it had never been asked; #50's check counting a comment that contained
-`ahead.set()` as a third publish; and `curLocale`, initialised at `EasyVoiceTtsService.kt:1840` as `localeOf("zxx")`,
+`ahead.set()` as a third publish; and `curLocale`, initialised as `localeOf("zxx")` in the service,
 printed as `hi_IN vs zxx` -- our own placeholder reading like a locale the engine had reported. That last one sent
 three readers after a zxx voice in a voice list where no such voice can exist, while the real meaning was "this client
 has no voice name recorded", which AOSP says is what a `setLanguage` that returned early leaves behind.
@@ -3218,7 +3218,7 @@ release. The tail of `onSynthesizeText` still answers -3 for an utterance that n
 clients are untouched: `PlaybackSynthesisCallback.done()` only enqueues.
 
 **What it looked like when it was broken.** piper #82's t4c (`t4c_aFileClientIsServedByAnInAppVoice`,
-`PiperSpeakTest.kt:468`): one API-36 job, one failure, "the client got onDone but no audio was written: absent", and
+`PiperSpeakTest`): one API-36 job, one failure, "the client got onDone but no audio was written: absent", and
 intermittent -- the outcome depended on whether the listener thread reached `position(0)` before the SpeechItem's
 thread reached `close()`. It passed on trees whose ordering code was byte-identical, which is why it read as a
 framework or emulator fault for a week.

@@ -258,13 +258,13 @@ ships now. Reading the documentation is not measuring the library.
 ### The settings read at cold start is bounded by the preload (2026-12-27, kept as it is)
 
 The audit entry said `LangStore.prefs()` is a blocking DataStore read on cold start - it is `runBlocking {
-settingsStore.data.first() }` on the main thread, called from the service's `onCreate` at :700 - and that it should
+settingsStore.data.first() }` on the main thread, called from the service's `onCreate` - and that it should
 be moved off the main thread. It should not, and the reason is that the move has already been made.
 
 **What the tree already does.** `LangStore.SettingsPreload` is an `androidx.startup` Initializer, registered in
-AndroidManifest at :182, so it runs at process start before the service or any screen. Its `create` starts the settings
-read on a background scope and keeps the Deferred (`LangStore.preload`, :128-141), and `PiperVoices.reconcile` launches
-its own work on a scope (`PiperVoices:802`). So the read is in flight before anything asks for it, and `.first()` in
+AndroidManifest, so it runs at process start before the service or any screen. Its `create` starts the settings
+read on a background scope and keeps the Deferred (`LangStore.preload`), and `PiperVoices.reconcile` launches
+its own work on a scope (`PiperVoices`). So the read is in flight before anything asks for it, and `.first()` in
 `prefs()` is answered from DataStore's in-memory value rather than from the disk. What is left is a bounded wait on a
 read already started, whose worst case is the service starting before that read finishes - the guide's own pattern for
 a synchronous read, which is what the comment above `prefs()` says.
@@ -281,7 +281,7 @@ and this entry is the reason it stays.
 
 ### SilentText stays (2026-12-27, decided)
 
-Two inventories disagreed about `SilentText` (`ComposeTheme.kt:297`): the UI one said keep it, the dependency audit said
+Two inventories disagreed about `SilentText` (`ComposeTheme.kt`): the UI one said keep it, the dependency audit said
 it was a free swap for Compose's `Text` with `clearAndSetSemantics`. It stays, and the reason is the mechanism rather
 than a preference.
 
@@ -654,7 +654,7 @@ means ready.
   report SUCCESS. So for any engine with an underscore in its package, every
   restore produced a client pointed back at us. Hence `rawPkg`.
 - **Do not copy AutoTTS's flag.** AutoTTS's `k0.h` is the same `audioAttrSet`,
-  but it is only ever set to true (`AutoTtsService` noexc:2052, :2130, :2438) and
+  but it is only ever set to true (`AutoTtsService` noexc, three sites) and
   never cleared, which is wrong for a field that describes a client object
   AutoTTS itself replaces on restore.
 - **Why `refusedWhy` is kept at all (owner's log, 2026-11-25).** The refusal
@@ -921,7 +921,7 @@ here has a reader ... a class with no reader does not ship"; that was true when 
 now, and the file says so.
 
 **The one site a wiring would touch, and why it is a decision.** `PiperText.isDevanagari` asks
-`Character.UnicodeBlock.DEVANAGARI` (PiperText.kt:75). The table's `Characters.owns(cp, "Devanagari")` answers a
+`Character.UnicodeBlock.DEVANAGARI` (PiperText.kt). The table's `Characters.owns(cp, "Devanagari")` answers a
 different question, and the two disagree on **49 code points**:
 
 - **6 inside the block that the table does not call Devanagari's own**: U+0951-U+0954, the Vedic stress signs
@@ -956,11 +956,11 @@ is ready" must be true exactly when the native state it describes is set, and bo
 
 | Native state | Set by | Re-established |
 |---|---|---|
-| `g_reading`, `g_readingMutex` (tts_engine_core.cpp:1605-1606) | `setReadingSettings` | every service start, and before every utterance's settings change |
-| `g_iso2to3`, `g_iso2to3Mutex` (1741-1743) | `setIsoMap` | every service start, and retried once per utterance |
-| `g_hintState` (2254) | `setLanguageHints` / `setDetectSets` | every service start |
+| `g_reading`, `g_readingMutex` (tts_engine_core.cpp) | `setReadingSettings` | every service start, and before every utterance's settings change |
+| `g_iso2to3`, `g_iso2to3Mutex` | `setIsoMap` | every service start, and retried once per utterance |
+| `g_hintState` | `setLanguageHints` / `setDetectSets` | every service start |
 | `g_data_dir`, `g_lock` (piper_bridge.c:54-55) | `espeakInit` | the first Piper utterance of the process, through `PiperEngine.ensureEspeak` |
-| `g_compile_status`, `g_compile_detail` (106-107) | `espeakCompile` | each compile; read by `espeakCompileStatus` / `espeakCompileMessage` |
+| `g_compile_status`, `g_compile_detail` | `espeakCompile` | each compile; read by `espeakCompileStatus` / `espeakCompileMessage` |
 
 **Why `espeakInit` on every service start is load-bearing, not defensive.** `PiperEngine.espeakReady` is a
 process-lifetime flag: while the process lives, `ensureEspeak` returns early and does NOT call `espeakInit`
@@ -980,7 +980,7 @@ the property to keep.
 
 **The bug this invariant exists for, because it already happened once.** `initIsoMaps` used to keep a Kotlin
 map as its own "done" marker and push it to the core in a `try` whose failure was swallowed
-(EasyVoiceTtsService.kt:3860-3900 records it in full). One transient `OutOfMemoryError` or
+(the SERVICE SLICE BW entry records it in full). One transient `OutOfMemoryError` or
 `UnsatisfiedLinkError` left the flag set and the native ISO map EMPTY FOR THE LIFE OF THE PROCESS: every
 `toIso3` answered the code unchanged, no detected language resolved to an engine's language, and the app read
 everything in the fallback voice until it was force-stopped. The flag now means "the push succeeded", and the
@@ -1024,7 +1024,7 @@ site, and only the mechanism did.
   `SnackbarDuration.toMillis(hasAction, accessibilityManager)` -> `accessibilityManager.calculateRecommendedTimeoutMillis(...)`
   (`SnackbarHost.kt`, the call at the end of `toMillis`), and compose-ui 1.13.1's `AndroidAccessibilityManager`
   answers it with `AccessibilityManager.getRecommendedTimeoutMillis` on API 29+ and the original timeout below 29
-  (`AndroidAccessibilityManager.android.kt:36-70`). So the version gate is the library's, and the app has no
+  (`AndroidAccessibilityManager.android.kt`). So the version gate is the library's, and the app has no
   `Build.VERSION` check and asks the phone nothing. The same host sets `liveRegion = LiveRegionMode.Polite` and
   `paneTitle` on the visible snackbar (`SnackbarHost.kt`, `FadeInFadeOutWithScale`), which are the two documented
   replacements for an announcement (INVARIANTS #5) - so TalkBack reads the message as it arrives, as it read the
@@ -1132,7 +1132,7 @@ that fix). The standard class is not the same answer here.
 
 ### The app
 
-**`EngineFinder.engineCalls` is unlimited on purpose (`EngineFinder.kt:325-330`).**
+**`EngineFinder.engineCalls` is unlimited on purpose (`EngineFinder.kt`).**
 `Dispatchers.IO.limitedParallelism(Int.MAX_VALUE)` is not counted against IO's 64 threads, which DataStore also
 needs: a wedged engine holds its own thread, not one the settings read is waiting for. The library's own rule
 ("Elasticity for limited parallelism") is what makes that true, read in kotlinx-coroutines 1.11.0's `Dispatcher.kt`.
@@ -1143,29 +1143,29 @@ defect Navigation exists to prevent is row identity, and that is a key on the li
 back behaviour is deliberate.
 
 **Nothing in the UI is hand-rolled (`EvActivity.kt`, `ComposeTheme.kt`).** The two things that look like gaps are
-decisions with their reasons on the line: dynamic colour is deliberately NOT used (`ComposeTheme.kt:139` - it would
+decisions with their reasons on the line: dynamic colour is deliberately NOT used (`ComposeTheme.kt` - it would
 derive the palette from the wallpaper, which is the opposite of a stated pitch-black theme), and
-`currentWindowAdaptiveInfoV2` is called because the non-V2 call is deprecated (`ComposeTheme.kt:312`).
+`currentWindowAdaptiveInfoV2` is called because the non-V2 call is deprecated (`ComposeTheme.kt`).
 
 **The dropdown's chosen row stays hand-written, and material3 1.5.0's `SelectableDropdownMenuItem` was rejected on
-measured grounds (`VoiceScreen.kt:172-207`).** The component carries exactly the two things that row declares by hand,
+measured grounds (`VoiceScreen.kt`).** The component carries exactly the two things that row declares by hand,
 a role and a selected state, and it was tried because the rule is to use the platform wherever it is genuinely
 better. It is not better here: its `selected` parameter is a plain Boolean, so an UNSELECTED item still publishes
 `selected = false`, and TalkBack then speaks a negative state on all 136 languages the chosen one is not - the
 2026-09-29 complaint returning. The four hops, read in the artifacts the app compiles against, not from memory:
-material3 1.5.0 `Menu.kt:1990-2064` hands `selected` to `Surface(selected = ...)`; `Surface.kt:387` applies
-`Modifier.selectable(selected = ...)`; foundation 1.13.1 `selection/Selectable.kt:331-333` sets
+material3 1.5.0 `Menu.kt` hands `selected` to `Surface(selected = ...)`; `Surface.kt` applies
+`Modifier.selectable(selected = ...)`; foundation 1.13.1 `selection/Selectable.kt` sets
 `selected = this@SelectableNode.selected` with no test on the value; compose ui 1.13.1
-`AndroidComposeViewAccessibilityDelegateCompat.android.kt:758-767` writes a non-Tab `Selected` into `info.isChecked`,
-and `getInfoIsCheckable` at `:3849-3853` makes any node carrying it checkable. What the row does instead is the only
+`AndroidComposeViewAccessibilityDelegateCompat.android.kt` writes a non-Tab `Selected` into `info.isChecked`,
+and `getInfoIsCheckable` makes any node carrying it checkable. What the row does instead is the only
 shape that says nothing about the other rows: `selected = true` on the chosen item alone, and no `Selected` property
 at all on the others. The swap becomes right the day the library can express "no state" rather than a plain Boolean.
 **The rule this work is about is "use the platform where it is genuinely better", and this is a case where the
 platform's component is worse than what we wrote. Recording that is not a fallback or a compromise, it is the rule
 working.**
 
-**The voice marker is the catalogue entry's own JSON, and org.json stays with it (`PiperVoices.kt:1237`,
-`PiperEngine.kt:117`).** `voice.json` is written as `voice.entry.toString()` - the catalogue entry verbatim - and
+**The voice marker is the catalogue entry's own JSON, and org.json stays with it (`PiperVoices.kt`,
+`PiperEngine.kt`).** `voice.json` is written as `voice.entry.toString()` - the catalogue entry verbatim - and
 read back by the same parser. A typed kotlinx-serialization model drops every field it does not name, so the file
 the app writes at install time changes bytes; a downgrade then reads a marker with no `base` and no `preview` and
 falls back to `LEGACY_SOURCE`, so that voice reinstalls from the wrong place. That is a user losing a voice so that
@@ -1183,21 +1183,21 @@ reads the store. The `language_N` keys stay because they are AutoTTS's own forma
 requirement rather than a preference. The owner's decision (2026-12-16: *"DataStore hi rehne do"*) rests on that
 measurement.
 
-**TWO DEFAULTS FOR A MISSING `_disabled` FLAG DISAGREE, AND THEY MEET ON EVERY FRESH INSTALL (`LangStore.kt:925`,
-`LangStore.kt:346`).** For a language with NO stored `<iso3>_disabled` key, `rebuildFromScan` defaults it to CLEARED
+**TWO DEFAULTS FOR A MISSING `_disabled` FLAG DISAGREE, AND THEY MEET ON EVERY FRESH INSTALL (`LangStore.kt`,
+`LangStore.kt`).** For a language with NO stored `<iso3>_disabled` key, `rebuildFromScan` defaults it to CLEARED
 (`entry.disabled = storedDisabled ?: true`, the owner's 2026-11-04 request: the Languages screen used to open with
 all ~137 boxes ticked) and `loadLanguages` defaults it to ENABLED (`?: false`). They answer oppositely.
 
 AND THEY DO MEET, on real data, on every fresh install - an earlier version of this note said they could not, and
 that was wrong: the scan saves `language_0..` for every scanned language with NO `_disabled` key at all
-(LangStore.kt:946-960 describes the same shape), so the next process that calls `loadLanguages` reads every one of
+(the same shape as `checkedStatesFor`), so the next process that calls `loadLanguages` reads every one of
 them back as TICKED. The window:
-  - `loadAllSettings` (EasyVoiceTtsService.kt:4242) or `LangStore.ensureLoaded` (LangStore.kt:1183) loads the stored
+  - `loadAllSettings` or `LangStore.ensureLoaded` loads the stored
     list: EVERYTHING TICKED, which is the state the owner asked to be rid of;
   - the first `rebuildFromScan` in that process clears all of them except what the reading mode requires, and writes
     the flags, so the state is never stored.
 Between those two calls the list is everything-ticked. A screen does not draw it - `LanguagesActivity` calls
-`ensureList` in `onCreate` before it renders (`LanguagesActivity.kt:248`), and the same is true of the other two
+`ensureList` in `onCreate` before it renders (`LanguagesActivity.kt`), and the same is true of the other two
 screens - but anything that READS the list in that gap sees it, and the service can answer a client there.
 
 The seeding work of 2026-12-26 lives in the same flags and in the same direction: the seed writes
@@ -1218,9 +1218,9 @@ that is what this entry is here to stop.
 
 **The swaps that already happened must not be undone.** `Collator`, `CollationElementIterator`,
 `LocaleDisplayNames`, `LruCache`, okio's hex over `DigestInputStream`, `Formatter.formatFileSize` and
-`TextAutoSize` were each hand-written once and are now the platform's or the library's (`LangStore.kt:667`,
-`NameSearch.kt`, `LangStore.kt:722-759`, `IsoCodes.kt:134`, `PiperVoices.kt:1557`, `DownloadVoicesActivity.kt`,
-`MainActivity.kt:899`). The accents case is why the direction is one-way: `lowercase().contains()` missed
+`TextAutoSize` were each hand-written once and are now the platform's or the library's (`LangStore.kt`,
+`NameSearch.kt`, `LangStore.kt`, `IsoCodes.kt`, `PiperVoices.kt`, `DownloadVoicesActivity.kt`,
+`MainActivity.kt`). The accents case is why the direction is one-way: `lowercase().contains()` missed
 "francais" for "Français", and `Collator` does not.
 
 ### Open: the fresh-install language is enabled by the rebuild and off 36 s later (2026-12-26)
@@ -1272,7 +1272,7 @@ two: a changed engine package means the entry was replaced; an unchanged package
 setter is the culprit.
 
 RULED OUT 2026-12-26 (was written as resolved, and the run disproved it): THE SNAPSHOT WAS NOT THE CAUSE. `EasyVoiceTtsService.onCreate` reads the settings once (line 620-633) and passed that snapshot to
-`loadAllSettings`, whose language load (`EasyVoiceTtsService.kt:4243`) then rebuilt entries from it. The rebuild's
+`loadAllSettings`, whose language load (`EasyVoiceTtsService.loadAllSettings`) then rebuilt entries from it. The rebuild's
 `_disabled` flags are written through DataStore AFTER that snapshot, so on a phone carrying an earlier run's data the
 snapshot said `eng_disabled = true` and the loader believed it - while the rebuild, one function earlier, had
 correctly enabled eng. The rebuild was never wrong; the reader was reading a photograph. Both reload paths now take a
@@ -1288,17 +1288,17 @@ paths now agree), but it is not the fix, and this note is not to be read as one.
 
 ALSO RULED OUT: no OFF path has a caller that can run without a screen. `entry.disabled = true` exists only in
 LanguagesActivity (338, 428) and MainActivity (210, 225); the only non-screen caller of `setLanguageOn` is
-`checkedStatesFor` (LangStore.kt:948-950), and that sets enabled, not cleared.
+`checkedStatesFor`, and that sets enabled, not cleared.
 
 FOUR FACTS THIS ESTABLISHED, SO THEY ARE NOT RE-DERIVED:
-- the rebuild collects its flags AFTER the rule that enables (LangStore.kt:860 default, 866-867 the rule, 868 the
+- the rebuild collects its flags AFTER the rule that enables (in `rebuildFromScan`: the default, then the rule, then the
   flags), so one pass produces one state;
-- `loadLanguages` builds FRESH entries (`parseLanguages`, LangStore.kt:308-347) and `replaceAll` refills the SAME
-  ArrayList (LangStore.kt:382-385) - which is why the list identity holds while the version moves and the entries do
+- `loadLanguages` builds FRESH entries (`parseLanguages` in LangStore.kt) and `replaceAll` refills the SAME
+  ArrayList in `replaceAll` - which is why the list identity holds while the version moves and the entries do
   not;
-- `LangStore.kt:341` (`disabled = <iso>_disabled ?: false`) can only yield `disabled = true` from an explicit TRUE
+- `LangStore.loadLanguages` (`disabled = <iso>_disabled ?: false`) can only yield `disabled = true` from an explicit TRUE
   on disk - a missing flag reads as ENABLED, not cleared;
-- `sameDerivedContent` (LangStore.kt:400-406) DOES compare `disabled`, along with iso3, enginePkg and enginePkgs -
+- `sameDerivedContent` (LangStore.kt) DOES compare `disabled`, along with iso3, enginePkg and enginePkgs -
   so the version counter cannot miss a flag change, and the version numbers in the logs can be trusted to mean what
   they say;
 - the "never configured" mark is read at the rebuild from the store (`val settings = prefs(ctx)` inside
@@ -1515,7 +1515,7 @@ whole even where they are long.
   LoadVoiceItem is queued; and a negative result is what loadVoice's own failure branch turns into restoreEngine(),
   which rebuilds the client from rawPkg. setVoice fails the same way through onIsValidVoiceName.
 - THE onStop WAIT (`SynthListener.onStop`, the LOG ONLY block): this is AutoTTS's shape (its listener's onStop is a
-  bare log, decompiled_java_noexc/.../AutoTtsService.java:2770). It DID release the wait for one commit on
+  bare log, decompiled_java_noexc/.../AutoTtsService.java). It DID release the wait for one commit on
   2026-09-03 and was REVERTED the same day, because it broke explore-by-touch on the owner's device: "thoda sa bhi
   agar next element per jata hun ... to jo pehla text hai vah bilkul stop ho jata hai ... button read hi nahin
   karta". WHY IT BROKE: a screen reader interrupts by stopping us and immediately sending the next utterance, and
@@ -1558,7 +1558,7 @@ touched. Restore and keep-alive blocks still untouched.
   with no contentIntent the only route back to "active" is opening the app from the launcher, which is the one
   thing its users never do. The BAL change the old CLAUDE.md note ("BAL restrictions extended to IntentSender")
   said the app was clear of does not touch this one: a notification's contentIntent is the case BAL allows,
-  because the user tapped it. FLAG_IMMUTABLE, as Announcements.kt:191 does; CATEGORY_SERVICE and setShowWhen(false)
+  because the user tapped it. FLAG_IMMUTABLE, as Announcements.kt does; CATEGORY_SERVICE and setShowWhen(false)
   because a permanent service notification is not an event; the Intent fully qualified, as this file names it
   everywhere else. NO setForegroundServiceBehavior HERE, AND THAT IS A DECISION: Android 12+ defers a foreground
   service's notification for 10 s by default and the flag exists to opt out, but a mediaPlayback service is already
@@ -1613,7 +1613,7 @@ touched. Restore and keep-alive blocks still untouched.
 - THE ACCESSIBILITY STREAM (`buildParams`): "Force to use audio accessibility stream" DID NOT WORK whenever the
   screen reader supplied its own audio attributes, and that is most of the time. Traced through AOSP rather than
   guessed: TextToSpeech.setAudioAttributes() stores the attributes in the client's own mParams
-  (TextToSpeech.java:1522), and speak() then merges them with the bundle we hand it -
+  (`TextToSpeech.setAudioAttributes()` in AOSP), and speak() then merges them with the bundle we hand it -
   `Bundle bundle = new Bundle(mParams); bundle.putAll(params);` - so mParams is the BASE and our bundle OVERWRITES
   it. The bundle we forward is a copy of the caller's request params, so TalkBack's own
   KEY_PARAM_AUDIO_ATTRIBUTES landed on top of the accessibility attributes this switch had just set, and the
@@ -1662,7 +1662,7 @@ Restore, keep-alive and the package-update recall are still untouched.
   speak() issued, no callback coming, and speakingPkg null so onEngineProcessGone could not match either: the
   thread parked for ever, and since a screen reader has ONE synthesis thread the whole device went silent until our
   process was killed. AutoTTS does not hang here, and not because it releases anything: its two guards
-  (noexc:2074 and :2176) are inline in onSynthesizeText and `return` from the METHOD, so the wait is never entered;
+  (noexc, two sites) are inline in onSynthesizeText and `return` from the METHOD, so the wait is never entered;
   ours is a shared local fun used for the first chunk AND for the next-chunk step, where `return` only leaves
   speakChunk. The hang is our refactor's, not AutoTTS's, which is why fixing it is not a parity break.
 - USAGE ACCESS (`usageAccessKnown`, `usageAccessWatched`): decided the way the system itself decides it
@@ -1844,7 +1844,7 @@ EXISTS. They explained the reflective read of TextToSpeech.mCurrentEngine, the o
 DiscouragedPrivateApi suppression, all under a last paragraph that says the reflection was removed on 2026-12-24. A
 reader would have gone looking for a reflection that is not there. What the block said, kept here in full:
 - THE 3-ARG TextToSpeech CONSTRUCTOR SILENTLY FALLS BACK TO ANOTHER ENGINE, AND ON THIS APP'S OWN PHONE THAT OTHER
-  ENGINE IS US. Read out of AOSP rather than recalled: TextToSpeech.java:761 is
+  ENGINE IS US. Read out of AOSP rather than recalled: `TextToSpeech.initTts()` is
   `public TextToSpeech(Context context, OnInitListener listener, String engine) { this(context, listener, engine,
   null, true);   // useFallback = TRUE }`, and initTts() then reads, verbatim: step 1 tries the requested engine,
   and if it "is not installed" OR connectToEngine fails, `mUseFallback` being true means it FALLS THROUGH; step 2 is
@@ -2386,7 +2386,7 @@ One behaviour - what happens when the force switch is turned back OFF.
 
 - TURNING THE SWITCH BACK OFF HAS TO UNDO IT, which is the other half of the same AOSP fact and is NOT free.
   DELIBERATE DEPARTURE (owner request, 2026-09-03). setAudioAttributes writes into the client's mParams and there is no
-  way to take it back out: TextToSpeech.java:1522 answers ERROR for a null argument and leaves mParams untouched, and
+  way to take it back out: `TextToSpeech.setAudioAttributes()` in AOSP answers ERROR for a null argument and leaves mParams untouched, and
   mParams lives as long as the TextToSpeech object. So an engine that was ever spoken to with the force switch on keeps
   USAGE_ASSISTANCE_ACCESSIBILITY in its mParams for the life of the process, and getParams() hands it downstream whenever
   the merged bundle carries no attributes of its own - either because the strip switch just removed the caller's, or
@@ -2548,7 +2548,7 @@ SERVICE SLICE BV (2026-12-28): EasyVoiceTtsService.kt, the stop pool. 1 comment 
 line touched: stripped of comments the file is identical to the tip. One behaviour - the shape of stopExec and the three
 departures from AutoTTS's pool.
 
-- AutoTTS's c3.k0.java:78 is ThreadPoolExecutor(0, 5, 60s, LinkedBlockingQueue, h0) with daemon "TtsStop" threads, and
+- AutoTTS's c3.k0.java is ThreadPoolExecutor(0, 5, 60s, LinkedBlockingQueue, h0) with daemon "TtsStop" threads, and
   k0.m() is just i.execute(new i0(this)). Queuing is right: onStop() must return promptly, so the binder call into the
   other engine cannot happen on the caller's thread.
 - DELIBERATE DEPARTURE (owner request, 2026-09-02): the core size is 1, not 0, and the thread is prestarted. With a core
@@ -3174,7 +3174,7 @@ touched.
   Material3's Scaffold SUBTRACTS what an ancestor consumed (Scaffold.kt:
   `safeInsets.insets = contentWindowInsets.exclude(consumedWindowInsets)`), so MainActivity's Scaffold hands out an
   innerPadding of zero here instead of padding a second time. Nothing had to be told about anything.
-- safeDrawing, not systemBars: it is systemBars.union(ime).union(displayCutout) (WindowInsets.android.kt:362), so it
+- safeDrawing, not systemBars: it is systemBars.union(ime).union(displayCutout) (WindowInsets.android.kt), so it
   also clears the punch-hole or notch - which is what makes one device's usable top edge lower than another's, and
   why this looked like a Xiaomi-only bug - and moves content off the keyboard.
 - The window itself is declared edge to edge in EvActivity, with androidx's own enableEdgeToEdge(), so there is ONE
@@ -3189,7 +3189,7 @@ to the tip. One behaviour - the second of the two lines logged when a language i
 - WHICH ENTRIES DISAGREE WITH THE STORE (2026-12-26). The line above says what the asked language's entry holds; this says
   whether the LIST is the list the store describes. Two candidates remain: the entry the client is asked about is not the
   entry that made the count, or `disabled` moved on an attached entry without the setter. A mismatch names the second; a
-  list whose entries all agree names the first. A missing flag reads as ENABLED here, exactly as LangStore.kt:341 reads
+  list whose entries all agree names the first. A missing flag reads as ENABLED here, exactly as `LangStore.loadLanguages` reads
   it, so this compares the same two values the loader does.
 
 TWENTY-FIRST SLICE (2026-12-26): the haptics block in `ComposeTheme.kt`, 31 comment lines out, 11 in, no code line
@@ -3258,7 +3258,7 @@ counterpart here.
   unreachable and must not be ported. The correspondence between AutoTTS's code and ours is docs/AUTOTTS_MAP.md.
 - NOT SUPPORTED IS A CLAIM ABOUT A LIST, SO IT NEEDS ONE (2026-12-26). AOSP asks isLanguageAvailable FIRST and asks
   loadLanguage only when the answer is >= LANG_AVAILABLE (TextToSpeech.java, setLanguage), so a -2 here stops the client
-  before loadLanguage's own empty-list answer (":3127, answer AVAILABLE and let speak fail with a reason") is ever reached
+  before loadLanguage's own empty-list answer (answer AVAILABLE and let speak fail with a reason) is ever reached
   - and the client's speak() then returns its own -1 without our speak path running at all. That is t0: an engine
   installed before its screen was opened said "not supported" about a language it had never looked at. While no list
   exists in this process AND a scan is owed, the honest answer is the one loadLanguage already gives, so the client's
@@ -3506,7 +3506,7 @@ touched.
   same snap-back. - and +: I1/J1 pitch, K1/L1 speed, M1/N1 volume all move by FIVE, floor 10, cap getMax(), then Toast
   "<n> of <max>". one swipe: AOSP decides this, not us - AbsSeekBar's performAccessibilityActionInternal answers
   SCROLL_FORWARD and SCROLL_BACKWARD with `int range = getMax() - getMin(); int increment = Math.max(1,
-  Math.round((float) range / 20));` (AbsSeekBar.java:1125-1126), and setMax() seeds mKeyProgressIncrement the same way
+  Math.round((float) range / 20));` (AOSP's `AbsSeekBar`), and setMax() seeds mKeyProgressIncrement the same way
   so a D-pad matches; with a range of 0..500 that is a whole 25, 5 on Volume, 10 on Pitch. the write: straight into the
   live LangStore entry, no persist here - AutoTTS's onStartTrackingTouch and onStopTrackingTouch are both empty and the
   value reaches disk with n.y() later.
@@ -4562,7 +4562,7 @@ what loadVoiceImpl does when the variant is *Default, and why it asks instead of
 
 FORTY-SEVENTH SLICE (2026-12-26): the header of `SharedSentences.kt`, 35 comment lines out, 20 in, no code line
 touched.
-- NAMING A SCRIPT TWO OR MORE LANGUAGES SHARE (tts_engine_core.cpp:3138). nameRunAlone names a run of a script one
+- NAMING A SCRIPT TWO OR MORE LANGUAGES SHARE (tts_engine_core.cpp). nameRunAlone names a run of a script one
   enabled language writes. When two or more write the same script - English and French, Hindi and Marathi, Arabic and
   Urdu - a run is not the unit: a sentence is. This walks every run of the script over every text of the utterance,
   cuts the words into sentences, and names each sentence once, so an English word inside an Urdu sentence does not
@@ -5459,10 +5459,10 @@ client's utterance open, and the silence it no longer feeds.
   mujhe delay nahi chahiye aur kaam sahi chahiye"). It used to feed 32 bytes of silence every 100 ms to keep the
   client's utterance open, and it is gone: nothing in the framework needs it. Read at android-14.0.0_r1 and at main
   (frameworks/base, core/java/android/speech/tts), PlaybackSynthesisCallback.audioAvailable answers non-SUCCESS only
-  when the queue item is gone (mItem == null, :179) or the utterance was stopped (mStatusCode != SUCCESS, :183) -
+  when the queue item is gone (`mItem == null`) or the utterance was stopped (`mStatusCode != SUCCESS`) -
   there is no "you have not fed me recently" condition and no timer - and SynthesisPlaybackQueueItem's playback thread
-  waits on mReadReady while its list is empty and !mStopped && !mDone (:293) with no timeout. mDone is set by done()
-  alone (:193), so an utterance ends when the service says so or the client stops it: an event, never a silence.
+  waits on mReadReady while its list is empty and `!mStopped && !mDone` with no timeout. mDone is set by done()
+  alone, so an utterance ends when the service says so or the client stops it: an event, never a silence.
 - SO THE KEEP-ALIVE HOLDS THE UTTERANCE THE WAY THE PATH BESIDE IT ALREADY DOES - woken by the utterance listener, by
   onStop and by onEngineProcessGone - and nothing is polled, paced or delayed: one fewer thread waking ten times a
   second for the length of every utterance, no queue of silence in front of the first word, and the buffer and the
@@ -7433,27 +7433,27 @@ see it - only an `AudioHardening` line in logcat says so, `level: full` for a fo
 app and no foreground service is up.
 
 **What is already in the tree:**
-- the default. `EasyVoiceTtsService.notificationDefaultOn()` answers it in one place (EasyVoiceTtsService.kt:7224) and
-  the field's own initial value is it (:7225); `LangStore` reads the stored setting with it. It is `SDK_INT >= 37`:
+- the default. `EasyVoiceTtsService.notificationDefaultOn()` answers it in one place (EasyVoiceTtsService.kt) and
+  the field's own initial value is it; `LangStore` reads the stored setting with it. It is `SDK_INT >= 37`:
   ON from Android 17, unchanged below it.
 - the migration. A phone that has ever left a screen holds an explicit `false` written by the OLD default, which
-  `?: notificationDefaultOn()` can never reach. `LangStore.kt:912-922` treats a stored false with no
-  `NOTIFICATION_CHOSEN_KEY` (:169-173) as the old default and applies the new one once; a real choice keeps the marker
+  `?: notificationDefaultOn()` can never reach. `LangStore` treats a stored false with no
+  `NOTIFICATION_CHOSEN_KEY` as the old default and applies the new one once; a real choice keeps the marker
   and is kept.
 - how the start becomes legal, which is all "visible moments" ever meant. Every app screen extends `EvActivity`
-  (`MainActivity:84` and eight others), whose `onResume` calls `EasyVoiceTtsService.screenInFront` (EvActivity.kt:31);
+  (`MainActivity` and eight others), whose `onResume` calls `EasyVoiceTtsService.screenInFront` (EvActivity.kt);
   that starts the service at the visible moment and raises the foreground service on the instance already there
-  (EasyVoiceTtsService.kt:6924-6936), clearing a latched refusal first (:6932-6933). A screen's start is the documented
-  exemption (`REASON_PROC_STATE_TOP`, :6777) and `onStartCommand` raises it for that start (:805-813). The switch
-  itself raises it too, from the settings screen, through `applyForegroundSetting` (:6708-6717).
-  `EngineFinder.mainScreen` (:580) makes the same start from the main screen when the switch is OFF.
-- the words he reads. `strings.xml:115` says the notification keeps the built-in voices audible on Android 17, because
+  (in `screenInFront`), clearing a latched refusal first. A screen's start is the documented
+  exemption (`REASON_PROC_STATE_TOP`) and `onStartCommand` raises it for that start. The switch
+  itself raises it too, from the settings screen, through `applyForegroundSetting`.
+  `EngineFinder.mainScreen` makes the same start from the main screen when the switch is OFF.
+- the words he reads. `strings.xml` says the notification keeps the built-in voices audible on Android 17, because
   the system silences them without a foreground service.
 
 **AND IT STAYS ON, WHICH IS CHECKABLE RATHER THAN A CLAIM.** Once raised, nothing takes it down when the app leaves the
 screen. `stopForegroundNow()` has four callers and not one is a lifecycle callback: `onStartCommand` when the switch is
-OFF (:813), the per-utterance branch when the switch is OFF (:4579), `onDestroy` (:6610), and `applyForegroundSetting`
-when the switch is turned OFF (:6711-6713). There is no `onPause`, no `onStop` and no `onTaskRemoved` path that touches
+OFF, the per-utterance branch when the switch is OFF, `onDestroy`, and `applyForegroundSetting`
+when the switch is turned OFF. There is no `onPause`, no `onStop` and no `onTaskRemoved` path that touches
 it; the service declares no `stopWithTask`, so swiping the task from Recents does not stop it; and `onStartCommand`
 returns `START_STICKY`. Raised once at a legal moment, it stays up through leaving the app, the screen going off,
 TalkBack reading other apps, and the task being swiped away - until the switch is turned off, the service is destroyed,
@@ -7471,13 +7471,13 @@ turned off for Easy Voice, this switch still keeps that protection, and the noti
 back is caught rather than merged.
 
 **DECIDED, NOT OVERLOOKED: an owner who turns the switch OFF keeps silence, and the app does not override him.** With
-the switch off, `screenInFront` returns at :6925 and `onStartCommand`'s foreground branch is skipped at :807, so no
+the switch off, `screenInFront` returns early and `onStartCommand`'s foreground branch is skipped, so no
 foreground service runs and the inbuilt voices are silenced in the background on 17. A default may protect everyone who
 has not chosen otherwise; it may not put a persistent notification back on the phone of the person who switched it off.
 The cost of the choice is in front of him at the switch, in the description. DO NOT change this without the owner
-saying so, and here is the change if he ever does: at :6925 `if (!showNotificationFlag && !notificationDefaultOn())
-return`; the same `|| notificationDefaultOn()` in `onStartCommand` (:807) and `onCreate` (:727); and the drawn value in
-`AdvancedScreen.kt:486` (479 when this entry was first drafted; 0035's Advanced-screen audit added seven
+saying so, and here is the change if he ever does: in `screenInFront` `if (!showNotificationFlag && !notificationDefaultOn())
+return`; the same `|| notificationDefaultOn()` in `onStartCommand` and `onCreate`; and the drawn value in
+`AdvancedScreen.kt` (the line has moved since this entry was first drafted: 0035's Advanced-screen audit added seven
 lines above it) made `(showNotification || notificationDefaultOn()) && !foregroundRefused`. That would make the
 switch unable to turn it off at all, which is why it needs a string saying so.
 
@@ -7506,20 +7506,20 @@ him asking.
   related to foreground services in the Task Manager but don't see them in the notification drawer". The service keeps
   running and keeps the audio privilege.
 - Never requesting POST_NOTIFICATIONS would put every modern phone in that state permanently - and it would cost him his
-  own announcements, because `Announcements.kt:159` checks the permission before posting, plus the voice-download
+  own announcements, because `Announcements.kt` checks the permission before posting, plus the voice-download
   progress. That trade was offered to him in those terms and he did not take it.
 - No documented route to the audio privilege without an FGS on 17. The page's two waivers are the exact-alarm one
   (USAGE_ALARM streams, not accessibility speech) and "System started FGS ... started by system-server delegation ...
   or by system bindings representing an elevated foreground state to perform dedicated functionality (such as for a
   VoiceInteractionService)". A TTS engine bound by the system's TTS manager is not named there, and for targetSdk 35+ an
-  `[in-bind-service]` start is not an allowed FGS start at all (:6770-6800). We cannot trigger that classification.
+  `[in-bind-service]` start is not an allowed FGS start at all . We cannot trigger that classification.
 
 **What is still NOT fixed, in the words he will test: THE FIRST UTTERANCE AFTER A REBOOT IS SILENT UNTIL A SCREEN OF THE
 APP IS SHOWN ONCE.** With the switch ON, the phone just rebooted, and no Easy Voice screen shown, a TalkBack utterance
 is silenced - and after a kill the same, because a process Android restarts is in the background too. On Android 12+ an
 app cannot start a foreground service from the background at all (it throws
 `ForegroundServiceStartNotAllowedException`), and from Android 15, for an app targeting 35+ (ours is 37), the exemption
-that used to cover us is gone (:6770-6800, install-freeze case at :6784-6790). The start is refused outright, not
+that used to cover us is gone (the FGS allow-start reasons in AOSP's `ActiveServices`, and the install-freeze case). The start is refused outright, not
 delayed. And a BOOT_COMPLETED receiver does not help, which is the obvious fix somebody will propose next: from Android
 15 a boot-completed broadcast may not start a `mediaPlayback` foreground service either. Nobody should read this note as
 Android 17 having been solved - only as the legal cases having been taken.
@@ -7540,50 +7540,50 @@ SERVICE SLICE A (2026-12-28): EasyVoiceTtsService.kt, the foreground service and
 removed line was a comment. One behaviour, as the owner's rule for this file asks, and the decisions it was holding are
 below. Where the reasoning already had a home it stays there and the line carries a pointer: the four
 `stopForegroundNow()` callers, `START_STICKY`, IMPORTANCE_LOW with no badge and no sound, and the denial path are all in
-"Android 17, the foreground service, and the notification" above; the four callers are enumerated there by line.
+"Android 17, the foreground service, and the notification" above; the four callers are enumerated there.
 
-- AUDIT ITEM 9, THE CHANNEL'S NAME (:327). The foreground channel carried a name and nothing else, where the downloads
+- AUDIT ITEM 9, THE CHANNEL'S NAME. The foreground channel carried a name and nothing else, where the downloads
   channel next door has carried a description since it was written - so the one channel every user sees said only
   "Easy Voice" in the system's own notification settings and left the person guessing what it was for. AUDIT ITEM 8,
-  THE ONE WORD OUTSIDE A SCREEN (:652): the notification's title was a literal, the only string in the app that no
+  THE ONE WORD OUTSIDE A SCREEN: the notification's title was a literal, the only string in the app that no
   resource held, so nothing could reach it; it is strings.xml now, the same words. The icon half of that item is NOT in
   that patch - a monochrome drawable and how it reads in the shade are a device check, not a string.
-- NO BADGE, AND NOT YET A DESCRIPTION (:320). A badge is the platform's "something new here" mark and a service that is
+- NO BADGE, AND NOT YET A DESCRIPTION. A badge is the platform's "something new here" mark and a service that is
   running is not news: it would put a dot on the launcher for as long as Easy Voice is in the foreground. The
   description is the half of the channel that needs a sentence nobody has written, and it is not written in code
   because the strings are the owner's (2026-12-27: "kuchh bhi strings ko kuchh bhi chhedna nahi hai"). It stays in the
   audit ledger rather than being dropped or done quietly.
-- THE FLAG, NEVER `activeNotifications()` (:666 and :4572). That binder call ran on EVERY utterance while the switch was
+- THE FLAG, NEVER `activeNotifications()`. That binder call ran on EVERY utterance while the switch was
   on and the start had been refused, which is the owner's "bulane mein der" (2026-09-30). `foregroundStarted` is exact
   because only this service ever sets it and a new instance starts without it, and a refused start is not retried from
   an utterance at all: from the background Android 12+ refuses it every time. The stop is
   `ServiceCompat.stopForeground` with STOP_FOREGROUND_REMOVE, the value 1 this once passed by hand.
-- THE THREE KINDS OF START (:801), which is behaviour rather than narration. Three arrive at `onStartCommand`: a
+- THE THREE KINDS OF START, which is behaviour rather than narration. Three arrive at `onStartCommand`: a
   screen's, ours (ACTION_KEEP_STARTED), and Android's restart after a kill (intent == null). ONLY a screen's clears an
   earlier foreground refusal. And switching the notification off drops the FOREGROUND only, never the start: the start
   is what Android restarts us on. `applyForegroundSetting` follows the same rule from the other side - ON sends a start
   while the screen shows so the foreground begins now rather than at the next utterance in the background, OFF tells
   only a running service, so switching it off never creates one just to stop it again. OFF ended the STARTED state too
   from 2026-11-06 to 2026-11-11 (stopSelf) and no longer does.
-- onCreate'S STEPS ARE GUARDED SEPARATELY ON PURPOSE (:716), because a device where one fails must still run the others
+- onCreate'S STEPS ARE GUARDED SEPARATELY ON PURPOSE, because a device where one fails must still run the others
   and a throw anywhere there leaves the phone with no voice. NO AUDIO FOCUS IS REQUESTED AT START any more: the reader
   takes it for its own speech, and taking it at service start stopped the music. The foreground raise comes AFTER
-  loadAllSettings (:723), because showNotificationFlag is a static that loadAllSettings fills and in a fresh process it
+  loadAllSettings, because showNotificationFlag is a static that loadAllSettings fills and in a fresh process it
   was still false at that point, and it is asked again in every process because Android drops the request with the
   process that made it. The catch keeps the message and never `message!!`: many exceptions carry a null message, and
   this is the reporting path.
-- THE DETECTOR'S LIBRARY LOADS AT START (:732), not on first use: dlopen and the table warm used to land on the first
+- THE DETECTOR'S LIBRARY LOADS AT START, not on first use: dlopen and the table warm used to land on the first
   utterance while the core loaded at start, and the answer is logged because it is the one line that says, in a real
-  build's log, whether the phone's CLD2 is there at all. THE THREE CHECKS GO IN THE LOG (:741), not only behind the
+  build's log, whether the phone's CLD2 is there at all. THE THREE CHECKS GO IN THE LOG, not only behind the
   dialog: they are the only thing that measures the DEVICE's CLD2 against recorded numbers, so one line puts that
   measurement in the log of the build he runs, before he opens anything, and a check that could not run says so.
-- onDestroy: EACH STEP ON ITS OWN (:6603), for the same reason onCreate's are - shutting the clients down and releasing
+- onDestroy: EACH STEP ON ITS OWN, for the same reason onCreate's are - shutting the clients down and releasing
   the bindings is what stops this process leaking a connection into every TTS engine on the phone, and until 2026-09-11
   a throw from stopForeground skipped the pool walk that follows. Every client the pool still holds is shut down, not
   only the ready ones (a wrapper at -1 can still hold the client that failed), a client still connecting is in no
   wrapper yet and its init callback is dropped with the main handler's messages, and the parked background scan step
   goes on now rather than waiting for an utterance end.
-- HOW A FOREGROUND START BECOMES LEGAL (:6759, the 50-line AOSP block, now a pointer plus the facts that are not in the
+- HOW A FOREGROUND START BECOMES LEGAL (the 50-line AOSP block, now a pointer plus the facts that are not in the
   entry): the service is started again whenever one of the app's screens shows, from EvActivity.onResume; from Android
   15 for targetSdk 35+ `startForeground()` from the background is allowed only by the reasons
   `getFgsAllowStart_new()` combines - [no-binding] and [by-bindings], NOT [in-bind-service] - and TalkBack's
@@ -7594,11 +7594,11 @@ below. Where the reasoning already had a home it stays there and the line carrie
   START_STICKY restarts. THE PLATFORM LIMIT ITSELF - Android 12+ refusing a foreground start from the background, and
   the in-bind-service exemption gone from 15 for targetSdk 35+, so the first utterance after a reboot is silent until a
   screen has been shown once - lives in the Android 17 entry above, where the platform facts belong, not in this file.
-- THE START AT THE VISIBLE MOMENT (:6867, owner 2026-12-23 via main: "for foreground services there are already APIs
+- THE START AT THE VISIBLE MOMENT (owner 2026-12-23 via main: "for foreground services there are already APIs
   ... use them") is the same start made at a moment the platform counts, and it is ADDITIVE: nothing is removed,
   because the started state is what makes the system restart us after a kill. Whether it can be the only start is a
   measurement (open the app, leave it, kill it, see whether the service comes back), not an opinion.
-- THE ONE PLACE A SCREEN'S RESUME IS HANDLED (:6913). A cold open made three onStartCommands for one moment -
+- THE ONE PLACE A SCREEN'S RESUME IS HANDLED. A cold open made three onStartCommands for one moment -
   MainActivity's recallWhenBound, EngineFinder.mainScreen's visible-moment start, and restoreForegroundFromScreen - and
   every later return made two. Now one function: with the switch ON, one visible-moment start per resume and the
   foreground put up on the instance already there instead of a second start; with it OFF, no start from here, because
