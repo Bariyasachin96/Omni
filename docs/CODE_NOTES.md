@@ -3606,6 +3606,14 @@ happen is said out loud, once.
 - Said once, so a screen toggling before the list is built cannot fill the log with it. The notice lives INSIDE the guard,
   and the guard stays the function's second line and still returns: invariants #52 pins that shape, not the wording.
 
+LANGSTORE SLICE OA (2026-12-28): LangStore.kt, the record over clearConfiguration. 1 comment block, 4 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what undoing a language's
+setup does.
+
+- Everything "set up" means for one language, undone: the chosen voice, the variant and the three sliders, in memory AND in
+  prefs.
+- The stored keys have to be removed rather than blanked, because rebuildFromScan reads them straight back in.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

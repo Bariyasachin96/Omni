@@ -418,10 +418,7 @@ object LangStore {
         }
         editor[stringPreferencesKey("language_${list.size}")] = ""
     }
-    // Everything "set up" means for one language, undone: the chosen voice, the variant and the three sliders, in
-    // memory AND in prefs. The stored keys have to be removed rather than blanked, because rebuildFromScan reads them
-    // straight back in.
-    // `later`: see persistLanguages.
+    // Everything "set up" means for one language, undone; the keys are removed, not blanked. CODE_NOTES, LANGSTORE SLICE OA.
     @JvmStatic
     fun clearConfiguration(ctx: Context, entry: LangEntry, later: Boolean = false) {
         entry.enginePkg = ""
