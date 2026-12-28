@@ -59,11 +59,7 @@ class LangEntry(
     @JvmField var localeTag: String,
     @JvmField var variant: String
 ) {
-    // The three fields the detector's language sets are built from. Writing any of them moves listVersion, so the
-    // per-utterance push can tell "nothing changed" without walking the list (owner, 2026-10-01) - a setter rather
-    // than a bump at each call site, because the list is edited from the UI, the scan and the loaders.
-    // Only while the entry IS in LangStore.languages: a rebuild fills a fresh list before replaceAll swaps it in, and
-    // those writes bumped the version on every screen resume although replaceAll found the content identical.
+    // Writing any of these three fields moves listVersion, so a per-utterance push need not walk the list. CODE_NOTES, LANGSTORE SLICE NQ.
     @Volatile @JvmField var attached = false
     var iso3: String = iso3
         set(value) { field = value; if (attached) LangStore.listVersion.incrementAndGet() }

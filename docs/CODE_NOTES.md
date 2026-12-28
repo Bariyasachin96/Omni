@@ -3502,6 +3502,16 @@ engine list comes from the package manager once.
   package manager the same TTS-service question getEngines(ctx) above already asked.
 - It cost a bind of Easy Voice on every open, and when it failed the whole scan finalized having read no engine at all.
 
+LANGSTORE SLICE NQ (2026-12-28): LangStore.kt, the record over the three fields listVersion is built from. 1 comment block, 5
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the
+version moves from a setter rather than from each call site.
+
+- The three fields the detector's language sets are built from. Writing any of them moves listVersion, so the per-utterance
+  push can tell "nothing changed" without walking the list (owner, 2026-10-01) - a setter rather than a bump at each call
+  site, because the list is edited from the UI, the scan and the loaders.
+- Only while the entry IS in LangStore.languages: a rebuild fills a fresh list before replaceAll swaps it in, and those
+  writes bumped the version on every screen resume although replaceAll found the content identical.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
