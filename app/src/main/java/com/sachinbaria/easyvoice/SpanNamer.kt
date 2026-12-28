@@ -1,28 +1,6 @@
 package com.sachinbaria.easyvoice
 
-// NAMING ONE SCRIPT RUN: the language a run of one script is read in.
-//
-// Ported from nameRunAlone (tts_engine_core.cpp:2595). Three answers come
-// before the detector is asked at all:
-//
-//   script 0    nothing classified (digits, ASCII punctuation, spaces, emoji):
-//               "un", or the first enabled LATIN language when there is one.
-//               That is why a bare number is read in the Latin voice.
-//   slots 7..25  SCRIPT_FIXED_LANG, the scripts CLD2 has no model for.
-//   slots 34..63 kUniFixedSlotLang, CLD2's own answer for these is "un" or a
-//               private tag, so the language is the script's.
-//
-// Everything else is CLD2's: the run's bytes, cleaned of anything that is not
-// UTF-8, at most 1024 of them, with the per-script hint the language list
-// derived. The answer is kept only if the user has that language enabled;
-// otherwise the first rank of the three-answer summary that is enabled, and
-// otherwise the script's fallback. Getting that order wrong changes the voice
-// of a span, which is what the whole port is for.
-//
-// NOT PORTED HERE: the core's thread-local answer cache (cld2Cache). It is a
-// cache, not a decision: with it the same bytes and hint answer the same
-// language, and without it they answer the same language more slowly. It comes
-// back with the call site, where the cost is measurable.
+// Naming one script run, ported from nameRunAlone: the three answers that come before CLD2, then CLD2's own. CODE_NOTES, SPANNAMER SLICE QR.
 internal object SpanNamer {
 
     fun nameRunAlone(
@@ -77,10 +55,7 @@ internal object SpanNamer {
         return lang
     }
 
-    // cld2Bytes (tts_engine_core.cpp:2170): every byte that does not begin or
-    // continue a valid UTF-8 sequence becomes a space. The core does this in
-    // place and only when it finds something to replace; this returns the
-    // original array when there is nothing to replace.
+    // Invalid UTF-8 becomes a space; the original array comes back when nothing needs replacing. CODE_NOTES, SPANNAMER SLICE QS.
     fun clean(bytes: ByteArray, n: Int): ByteArray {
         // The answer is exactly n bytes. The core cleans a buffer it already
         // truncated; here the truncation is the first thing this does, or a run
@@ -114,12 +89,7 @@ internal object SpanNamer {
         }
         return copied ?: buf
     }
-    // THE LANGUAGES OF A SHARED SCRIPT (tts_engine_core.cpp:2787-2810).
-    //
-    // canonicalLanguage folds the codes CLD2 and Android disagree about, so
-    // that "he" and "iw" are one language when a slot is asked which languages
-    // write it. languageSlot is which slot a code writes: 1..6 for a script
-    // several languages share, 7..25 for a script one language is read in.
+    // canonicalLanguage folds the codes CLD2 and Android disagree about; languageSlot is which slot a code writes. CODE_NOTES, SPANNAMER SLICE QT.
     fun canonicalLanguage(c: String): String = when (c) {
         "he" -> "iw"
         "tl" -> "fil"
@@ -155,12 +125,7 @@ internal object SpanNamer {
         return out
     }
 
-    // EVERY RUN NAMED (tts_engine_core.cpp:3381). A script one enabled language
-    // writes is named run by run; a script two or more write is named sentence
-    // by sentence over the whole utterance, which is nameSharedSentences.
-    //
-    // The shared branch is SharedSentences.name: over every text of the
-    // utterance together, sentence by sentence.
+    // One enabled language names run by run; two or more name sentence by sentence through SharedSentences.name. CODE_NOTES, SPANNAMER SLICE QU.
     fun nameSpanTexts(texts: MutableList<SpanText>, hints: HintState, detector: Detector) {
         val slotLangs = Array(7) { emptyList<String>() }
         for (s in 1..6) slotLangs[s] = slotLanguages(s, hints.codes)
@@ -192,11 +157,7 @@ internal object SpanNamer {
         return Spans.spanTriples(t, blankWhole)
     }
 
-    // The fold, then the walk, in the two shapes the app asks for
-    // (tts_engine_core.cpp:3477). With `singleStops` and a fold of exactly one
-    // UTF-16 unit the caller answers that case without spans, so they are not
-    // computed. `forRecord` is processDirect's shape: the fold slot is empty
-    // because the record already carries the text, which IS the fold there.
+    // The fold then the walk, in the two shapes the app asks for; `forRecord` carries the text as the fold. CODE_NOTES, SPANNAMER SLICE QV.
     fun foldAndSpansFlat(
         text: String,
         singleStops: Boolean,
@@ -220,17 +181,7 @@ internal object SpanNamer {
         return flat
     }
 
-    // processDirect's records (mix and multilingual), for each chunk of type 0, 1
-    // or 2 that is not empty: what foldAndSpansFlat(chunk, singleStops, true,
-    // true) answers for it -- the fold slot as "" (the record carries the chunk's
-    // text, which IS the fold: buildMixChunks folded it), then the triples, a
-    // span covering the whole chunk as "" -- and nothing for any other chunk
-    // (tts_engine_core.cpp:3510).
-    //
-    // Unlike foldAndSpansFlat one chunk at a time, the chunks' runs are named
-    // TOGETHER: the chunks are one utterance, so a sentence of a shared script
-    // that an English word or a number cuts into chunks is still one sentence,
-    // named once, and the chunks in between are read for their sentence ends.
+    // The chunks of one utterance are named together, so a sentence cut by an English word is still one sentence. CODE_NOTES, SPANNAMER SLICE QW.
     fun chunksSpansFlat(
         chunks: List<ChunkResult>,
         singleStops: Boolean,
@@ -266,17 +217,7 @@ internal object SpanNamer {
         return out
     }
 
-    // THE RECORD ARRAY THE SERVICE READS (tts_engine_core.cpp:1694-1723).
-    //
-    // processDirect answers a flat String array: for each chunk, the number of
-    // fields that follow it, then type, "0" (the retired kind field), the chunk's
-    // language and its text, and then -- for a chunk of type 0, 1 or 2 that is
-    // not empty, when detection is on -- the fold and the span triples that
-    // chunksSpansFlat answers for that same chunk. One element per field, which
-    // is why nothing here is escaped or joined: the old packed string needed
-    // U+001D/U+001E/U+001F escaped inside the text, and an unescaped U+001E once
-    // cost the rest of the utterance.
-    //
+    // One element per field, so nothing is escaped or joined; the retired packed string needed the separators escaped. CODE_NOTES, SPANNAMER SLICE QX.
     // `detect` IS A PARAMETER BECAUSE THE C++ READS IT FROM ITS OWN STATE. The
     // core takes it from the reading settings processDirect snapshots; this
     // function has no process state to read, so the caller hands it over. It is

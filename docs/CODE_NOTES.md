@@ -10641,3 +10641,75 @@ owner's own file, line by line.
 - A short line ending in ':' or '?' ("What is Easy Voice?", "Dual Languages Mode:" ...) is a title, so it is a heading:
   heading navigation then jumps from one section to the next. The dialog's text slot does not scroll by itself (material3's
   AlertDialog gives it only a weight), so the Column does.
+
+SPANNAMER SLICE QR (2026-12-28): SpanNamer.kt, the record over the port's order. 1 comment block, 23 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to the tip. One behaviour - the order the answers come in when
+naming one script run.
+
+- NAMING ONE SCRIPT RUN: the language a run of one script is read in. Ported from nameRunAlone (tts_engine_core.cpp:2595).
+- THREE ANSWERS COME BEFORE THE DETECTOR IS ASKED AT ALL: script 0, nothing classified (digits, ASCII punctuation, spaces,
+  emoji) - "un", or the first enabled LATIN language when there is one, which is why a bare number is read in the Latin voice;
+  slots 7..25, SCRIPT_FIXED_LANG, the scripts CLD2 has no model for; slots 34..63, kUniFixedSlotLang, where CLD2's own answer
+  is "un" or a private tag, so the language is the script's.
+- EVERYTHING ELSE IS CLD2'S: the run's bytes, cleaned of anything that is not UTF-8, at most 1024 of them, with the per-script
+  hint the language list derived. The answer is kept only if the user has that language enabled; otherwise the first rank of
+  the three-answer summary that is enabled, and otherwise the script's fallback. Getting that order wrong changes the voice of
+  a span, which is what the whole port is for.
+- NOT PORTED HERE: the core's thread-local answer cache (cld2Cache). It is a cache, not a decision: with it the same bytes and
+  hint answer the same language, and without it they answer the same language more slowly. It comes back with the call site,
+  where the cost is measurable.
+
+SPANNAMER SLICE QS (2026-12-28): SpanNamer.kt, the record over clean(). 1 comment block, 4 comment lines out, 1 in, no code
+line touched: stripped of comments the file is identical to the tip. One behaviour - invalid UTF-8 becomes a space.
+
+- cld2Bytes (tts_engine_core.cpp:2170): every byte that does not begin or continue a valid UTF-8 sequence becomes a space.
+- The core does this in place and only when it finds something to replace; this returns the original array when there is
+  nothing to replace.
+
+SPANNAMER SLICE QT (2026-12-28): SpanNamer.kt, the record over canonicalLanguage. 1 comment block, 6 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to the tip. One behaviour - the codes CLD2 and Android
+disagree about.
+
+- THE LANGUAGES OF A SHARED SCRIPT (tts_engine_core.cpp:2787-2810).
+- canonicalLanguage folds the codes CLD2 and Android disagree about, so that "he" and "iw" are one language when a slot is
+  asked which languages write it. languageSlot is which slot a code writes: 1..6 for a script several languages share, 7..25
+  for a script one language is read in.
+
+SPANNAMER SLICE QU (2026-12-28): SpanNamer.kt, the record over nameSpanTexts. 1 comment block, 6 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - which naming a script gets.
+
+- EVERY RUN NAMED (tts_engine_core.cpp:3381). A script one enabled language writes is named run by run; a script two or more
+  write is named sentence by sentence over the whole utterance, which is nameSharedSentences.
+- The shared branch is SharedSentences.name: over every text of the utterance together, sentence by sentence.
+
+SPANNAMER SLICE QV (2026-12-28): SpanNamer.kt, the record over foldAndSpansFlat. 1 comment block, 5 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - the two shapes the app asks the fold
+and walk for.
+
+- The fold, then the walk, in the two shapes the app asks for (tts_engine_core.cpp:3477).
+- With `singleStops` and a fold of exactly one UTF-16 unit the caller answers that case without spans, so they are not computed.
+  `forRecord` is processDirect's shape: the fold slot is empty because the record already carries the text, which IS the fold
+  there.
+
+SPANNAMER SLICE QW (2026-12-28): SpanNamer.kt, the record over chunksSpansFlat. 1 comment block, 11 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - the chunks of one utterance are named
+together.
+
+- processDirect's records (mix and multilingual), for each chunk of type 0, 1 or 2 that is not empty: what
+  foldAndSpansFlat(chunk, singleStops, true, true) answers for it - the fold slot as "" (the record carries the chunk's text,
+  which IS the fold: buildMixChunks folded it), then the triples, a span covering the whole chunk as "" - and nothing for any
+  other chunk (tts_engine_core.cpp:3510).
+- Unlike foldAndSpansFlat one chunk at a time, the chunks' runs are named TOGETHER: the chunks are one utterance, so a sentence
+  of a shared script that an English word or a number cuts into chunks is still one sentence, named once, and the chunks in
+  between are read for their sentence ends.
+
+SPANNAMER SLICE QX (2026-12-28): SpanNamer.kt, the record over the record array. 1 comment block, 11 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to the tip. One behaviour - the shape the service reads, and
+why nothing is escaped.
+
+- THE RECORD ARRAY THE SERVICE READS (tts_engine_core.cpp:1694-1723). processDirect answers a flat String array: for each
+  chunk, the number of fields that follow it, then type, "0" (the retired kind field), the chunk's language and its text, and
+  then - for a chunk of type 0, 1 or 2 that is not empty, when detection is on - the fold and the span triples that
+  chunksSpansFlat answers for that same chunk.
+- One element per field, which is why nothing here is escaped or joined: the old packed string needed U+001D/U+001E/U+001F
+  escaped inside the text, and an unescaped U+001E once cost the rest of the utterance.
