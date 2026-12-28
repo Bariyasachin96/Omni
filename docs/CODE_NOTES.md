@@ -2115,6 +2115,19 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DE (2026-12-28): EasyVoiceTtsService.kt, the record above the promote-time prefetch. 1 comment block, 13
+comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - when
+the next chunk's load and queueing ahead may start for a chunk that was queued ahead.
+
+- THE NEXT CHUNK'S WORK STARTS HERE (owner, 2026-11-19: "turant"). From this moment the chunk in front is done and this one
+  is the current one - nothing can take it back - which is the earliest the next chunk's load and its queueing ahead may
+  start (the chunk queued ahead held the one prefetch slot until now). It used to wait for this chunk's onStart, which
+  comes later whenever this chunk's first audio was not ready when the chunk in front ended: the next chunk's load and
+  synthesis then began that much later (speakpipe, before this line: the chunk after such a chunk began 1.3-1.6 ms later
+  at 17 boundaries). A chunk spoken the ordinary way starts this work at its speak(); this is the same moment for a chunk
+  queued ahead. The onStart post stays for the order where it comes first, and does nothing when this already queued the
+  next one (it holds the slot).
+
 SERVICE SLICE DD (2026-12-28): EasyVoiceTtsService.kt, the header of ChunkJoiner. 1 comment block, 14 comment lines out,
 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - when two neighbouring
 pieces of text become one speak().

@@ -4211,19 +4211,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 }
             }
             if (failure != null) { queued.handOver(failure.first, failure.second); return }
-            // THE NEXT CHUNK'S WORK STARTS HERE (owner, 2026-11-19: "turant").
-            // From this moment the chunk in front is done and this one is the
-            // current one -- nothing can take it back -- which is the earliest the
-            // next chunk's load and its queueing ahead may start (the chunk queued
-            // ahead held the one prefetch slot until now). It used to wait for this
-            // chunk's onStart, which comes later whenever this chunk's first audio
-            // was not ready when the chunk in front ended: the next chunk's load
-            // and synthesis then began that much later (speakpipe, before this
-            // line: the chunk after such a chunk began 1.3-1.6 ms later at 17
-            // boundaries). A chunk spoken the ordinary way starts this work at its
-            // speak(); this is the same moment for a chunk queued ahead. The
-            // onStart post stays for the order where it comes first, and does
-            // nothing when this already queued the next one (it holds the slot).
+            // THE NEXT CHUNK'S WORK STARTS HERE (owner, 2026-11-19: "turant"): the moment the chunk in front is done and
+            // this one cannot be taken back, because the chunk queued ahead held the one prefetch slot. It used to wait for
+            // this chunk's onStart, which comes later when its first audio was not ready; the onStart post stays for the
+            // order where it comes first. CODE_NOTES, SERVICE SLICE DE.
             if (synchronized(chunkQueue) { chunkQueue.isNotEmpty() }) { prefetchNextLanguage(); queueNextAheadRef() }
         }
         // The engine's process died while this utterance held it. Run on the speak
