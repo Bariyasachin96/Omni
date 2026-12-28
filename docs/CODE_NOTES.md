@@ -11732,3 +11732,12 @@ itself, and the four rules it follows.
   part of a topologically sorted graph in its order is sorted too.
 - SHAPES ARE LEFT TO ONNX RUNTIME (no value_info is kept): "z" is declared as [batch, channels, frames] of the conv weight's
   element type.
+
+PIPERSPLIT SLICE ZK (2026-12-29): PiperSplit.kt, the record over the two checks that stand behind the cut. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to c62a3a0. One behaviour - a cut that is
+wrong is never used.
+
+- Anything the splitter does not expect THROWS, and the voice then keeps reading whole: a failed split costs the streaming, never
+  the speech.
+- PiperEngine checks every split once against the whole model before it is used (PiperEngine.splitVoice), and tools/verify/piper
+  checks it against Piper's own script - so the port is held to the original by something other than this file's own opinion.

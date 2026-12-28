@@ -13,10 +13,7 @@ import okio.Path.Companion.toOkioPath
 //
 // This is PIPER'S OWN SPLIT, ported: split_voice_for_streaming.py cuts at dec.conv_pre into an encoder (phoneme ids -> "z") and a decoder ("z" -> sound). CODE_NOTES, PIPERSPLIT SLICE ZI.
 // THE CUT IS MADE ON THE MODEL'S OWN BYTES. THE LATENT IS FOUND BY THE WEIGHT, NOT THE NODE NAME: Piper's script looks for "conv_pre" in the name, which older exports do not have (hi_IN-rohan-medium's is "Conv_5814"). CODE_NOTES, PIPERSPLIT SLICE ZJ.
-//  Anything it does not expect throws: the voice then keeps reading whole.
-//  PiperEngine checks every split once against the whole model before it is
-//  used (PiperEngine.splitVoice), and tools/verify/piper checks it against
-//  Piper's own script.
+// Anything the splitter does not expect THROWS and the voice keeps reading whole; PiperEngine.splitVoice checks every split against the whole model, and tools/verify/piper against Piper's own script. CODE_NOTES, PIPERSPLIT SLICE ZK.
 // ==========================================================================
 object PiperSplit {
     class Result(val latent: String, val channels: Long, val float16: Boolean)
