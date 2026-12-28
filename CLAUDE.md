@@ -1,3 +1,29 @@
+# THE ENCODER COPY FAILED TO OPEN BECAUSE OF ITS FILE NAME, NOT ITS BYTES (2026-12-28) - FIXED, WAITING ON A RUN
+
+Run 52228695265 (tip 962f531d) came back green with `encoderOrtBytes` still 0 and the note
+`en_US-amy-low: failed, ai.onnxruntime.OrtException: Error code - ORT_INVALID_PROTOBUF - message: Load model from
+/data/user/0/com.sachinbaria.easyvoice/files/piper/voices/en_US-amy-low/en_US-amy-low.encoder.ort.part failed:
+Protobuf parsing failed.` The write had fired and produced 57 MB; the load that was meant to prove it was the step that
+failed.
+
+**The cause is the name.** ONNX Runtime chooses its parser by the file's extension. A file called `....ort.part` is not
+recognised as ORT format, so the 57 MB flatbuffer was handed to the protobuf reader, which correctly said it was not
+protobuf. Nothing was half-written and nothing was unflushed: the verification load was reading a complete file through
+the wrong parser.
+
+**Reproduced on a desktop JVM with the same pinned jar (ort 1.32.0, `T2.kt`):** serialise the encoder to
+`enc.part.ort` -> 57,110,272 bytes in 267 ms; load that temp -> OK; `atomicMove` it to `enc.ort` -> load the final name
+-> OK in 59 ms. The same file under a `.part` name fails exactly as the phone reported.
+
+**What changed:** the temp is `$key.encoder.part.ort` (`PiperVoices.encoderOrtPartFile`), and the proof now loads the
+file from its FINAL name after the move - the name `load()` will actually hand ONNX Runtime - rather than the temp.
+The `.part.ort` is still deleted first and on every failure, so a killed process leaves at most one stale temp that the
+next attempt removes.
+
+**The note now names the step instead of only the exception** (`write` / `move` / `verify`, plus on success
+`written, 54 MB, loaded from its final name in N ms`), because a run that says only `failed, OrtException ...` costs an
+emulator run and buys nothing.
+
 # THE ENCODER OPENS FROM A PRE-OPTIMISED COPY, BIT-IDENTICAL AND 85-89 ms SOONER (2026-12-28) - NOT LANDED, WAITING ON A RUN
 
 The cold load is 92% ONNX Runtime opening the encoder (28.6 MB, 3,007 nodes): 70 ms reading the file, ~200 ms parsing
