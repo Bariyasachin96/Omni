@@ -3069,10 +3069,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (!bypassPrefix && perAppVoiceFlag && perAppSetups.isNotEmpty() && hasUsageAccess(this))
                 foregroundAppPackage(this)?.let { perAppSetups[it] }?.takeIf { it.langs.isNotEmpty() }
             else null
-        // ONE decision per language for the whole utterance, so a first-chunk load below and the forcing after the split cannot
-        // disagree: the app's voice when one is chosen and its engine is one we hold (ready or still starting), else null
-        // - the language's main voice. A dead or uninstalled engine therefore costs the app its own voice, never the
-        // speech.
+        // One decision per language, so the first load and the forcing cannot disagree. CODE_NOTES, SERVICE SLICE JH.
         val appVoiceMemo = HashMap<String, LangStore.AppLangVoice?>()
         // The engine an app's language is read with for THIS utterance while its own engine is away (Invert TTS):
         // (engine, locale). The app's voice keeps naming its own engine, so it is back the moment that engine is.

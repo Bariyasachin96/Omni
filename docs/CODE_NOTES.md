@@ -2717,6 +2717,15 @@ the engine's voice set is read to test a language.
   live client is the same answer from the same client until that client is replaced or its process dies, both of which
   clear refusedLocale.
 
+SERVICE SLICE JH (2026-12-28): EasyVoiceTtsService.kt, the record over appVoiceMemo. 1 comment block, 4 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - where the app's
+voice for a language is decided.
+
+- ONE decision per language for the whole utterance, so a first-chunk load below and the forcing after the split cannot
+  disagree: the app's voice when one is chosen and its engine is one we hold (ready or still starting), else null - the
+  language's main voice.
+- A dead or uninstalled engine therefore costs the app its own voice, never the speech.
+
 SERVICE SLICE JD (2026-12-28): EasyVoiceTtsService.kt, the record over applyForegroundSetting. 1 comment block, 6 comment
 lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
 switching "Show persistent notification" does, and what it no longer does.
