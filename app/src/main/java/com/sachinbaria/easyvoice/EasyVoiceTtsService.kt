@@ -848,10 +848,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         return true
     }
 
-    // Set when the load just made could not put the language on its engine: the
-    // engine had no live client ("TTS is not ready"), or setLanguage failed. Read
-    // by onLoadLanguage straight after its own loadVoice, on the same thread and
-    // under the same monitor, to decide whether to use another engine.
+    // voiceLoadFailed: the load could not put the language on its engine. CODE_NOTES, SERVICE SLICE FU.
     @Volatile private var voiceLoadFailed = false
     // ... and that failure will not end by waiting: the engine answered and has
     // no data for the language, or lists voices and none installed for it

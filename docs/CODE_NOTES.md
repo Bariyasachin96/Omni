@@ -2121,6 +2121,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE FU (2026-12-28): EasyVoiceTtsService.kt, the record over voiceLoadFailed. 1 comment block, 4 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what a
+failed load records, and who reads it.
+
+- SET WHEN THE LOAD JUST MADE COULD NOT PUT THE LANGUAGE ON ITS ENGINE: the engine had no live client (the "TTS is not
+  ready" path), or setLanguage failed. Read by onLoadLanguage straight after its own loadVoice, on the same thread and
+  under the same monitor, to decide whether to use another engine (switchToAlternative, FAIL_LOAD).
+- It says the load failed, not that it will keep failing: an engine that is away leaves voiceLoadLasting false, so a load
+  that failed only because the engine was not there yet is retried rather than moved.
+
 SERVICE SLICE FR (2026-12-28): EasyVoiceTtsService.kt, the record over the entry line. 1 comment block, 8 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what arrives is
 logged before anything can return, so a request that leaves no line can be placed.
