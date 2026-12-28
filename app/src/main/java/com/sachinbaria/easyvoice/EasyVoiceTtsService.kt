@@ -3909,12 +3909,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     }
                     speakHandler.post {
                         try {
-                        // Posted while THIS utterance was live; it runs on the
-                        // speak thread, which is neither the synthesis thread nor
-                        // the binder thread, so an interrupt in between means it
-                        // arrives after the utterance ended and the next one has
-                        // already refilled chunkQueue. The id check above cannot
-                        // see that -- it was true when we posted.
+                        // The id was true when posted; the generation is compared here too. CODE_NOTES, SERVICE SLICE HW.
                         if (myGeneration != synthesisGeneration) return@post
                         // The next chunk is already in this engine's queue (and
                         // starting now): it only becomes the current one.

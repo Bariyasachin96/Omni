@@ -2509,6 +2509,16 @@ is a function with those two parameters.
 - `appVoice` is the app's voice the chunk is spoken with, or null: an app's language has its OWN Backup TTS switch (see
   handOver).
 
+SERVICE SLICE HW (2026-12-28): EasyVoiceTtsService.kt, the record over the posted step's generation check. 1 comment
+block, 6 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - why the generation is compared here and not only the id.
+
+- POSTED WHILE THIS UTTERANCE WAS LIVE. It runs on the speak thread, which is neither the synthesis thread nor the binder
+  thread, so an interrupt in between means it arrives after the utterance ended and the next one has already refilled
+  chunkQueue.
+- The id check above cannot see that: the id was true when we posted, which is why the generation is compared here too
+  (INVARIANTS #26).
+
 SERVICE SLICE HO (2026-12-28): EasyVoiceTtsService.kt, the record over the span's resolved type. 1 comment block, 8
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 how a chunk's type decides which language it is read in.
