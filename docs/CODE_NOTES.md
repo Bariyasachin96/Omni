@@ -2289,6 +2289,14 @@ left of the core's log marker now that wantLog is false.
   only when wantLog is true, and it is false now, so a line that printed those would never print.
 - What is kept is the strip: the answer is the text before a marker if one is ever there.
 
+SERVICE SLICE GO (2026-12-28): EasyVoiceTtsService.kt, the record over the misspelt log lines. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+why two log lines keep AutoTTS's own spelling of "Language".
+
+- 5.7.7.26 fixed AutoTTS's "Languge" typo at seven of its nine sites and left it at two: the mix preflight's
+  language-is-not-supported line and the auto/Google one. Those two are these two, and the misspelling is kept so a log
+  search that follows AutoTTS's own text still finds them.
+
 SERVICE SLICE GL (2026-12-28): EasyVoiceTtsService.kt, the record over findAppBackup. 1 comment block, 5 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which engine an
 app's backup TTS picks.

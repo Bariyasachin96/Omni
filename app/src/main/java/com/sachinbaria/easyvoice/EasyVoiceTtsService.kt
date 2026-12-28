@@ -3416,10 +3416,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "engine: " + LangStore.engineFor(firstLang, modeInt) }
                     if (appVoiceForLang(firstLang) == null && !preflightLanguage(firstLang)) {
                         EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                            // 5.7.7.26 fixed AutoTTS's "Languge" typo at seven of its
-                            // nine sites and left it at two: the mix preflight (line
-                            // 1962 of the noexc decompile) and the auto/Google one
-                            // (1677). Those two are these two.
+                            // Two sites keep AutoTTS's "Languge" misspelling, as 5.7.7.26 does. CODE_NOTES, SERVICE SLICE GO.
                             "Language is not supported: " + firstLang + ", text: " + chunks[0].text)
                         finishCallback(callback, TextToSpeech.ERROR_NOT_INSTALLED_YET)
                         return
