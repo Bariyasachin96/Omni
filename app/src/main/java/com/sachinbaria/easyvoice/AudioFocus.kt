@@ -157,12 +157,7 @@ class AudioFocus(
         return am.requestAudioFocus(made.request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
     }
 
-    // Android 7 and older (minSdk 24): the legacy request, whose listener arrives on a binder thread -- onFocusChange
-    // moves it to the main one.
-    // ITS STREAM IS STREAM_MUSIC, AND THAT IS NOT A SLIP. The legacy API takes a stream type and nothing else, and
-    // STREAM_ACCESSIBILITY is API 26, the same level as the request above. So on 24/25 the request is CLASSIFIED as
-    // media while the sound still plays with the accessibility attributes, which decide its route and volume; the
-    // stream only says how the request is treated in the focus stack.
+    // ITS STREAM IS STREAM_MUSIC, AND THAT IS NOT A SLIP: STREAM_ACCESSIBILITY is API 26, so on 24/25 the request is classified as media while the sound plays with the accessibility attributes. Do not "fix" it. CODE_NOTES, "the focus this app takes".
     @Suppress("DEPRECATION")
     private fun requestLegacy(am: AudioManager): Boolean =
         am.requestAudioFocus(change, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) ==
