@@ -3661,12 +3661,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " spoke: it is not a wedged engine any more")
                         }
                         if (id != expectedId) return
-                        // The engine has the chunk, so all of it is free time: posted, not run on this binder callback, and never for
-                        // a chunk that was taken back. CODE_NOTES, THE POST AFTER A TAKEN CHUNK IS MADE ONLY WHEN A CHUNK IS WAITING.
-                        //
-                        // ONLY FOR A CHUNK QUEUED AHEAD: a chunk spoken the ordinary way starts this work the moment its speak()
-                        // is accepted. Why, and what owns the prefetch slot: CODE_NOTES, "the post after a taken chunk is made only
-                        // when a chunk is waiting".
+                        // The engine has the chunk, so all of it is free time: posted, not run on this binder callback, and never for a chunk that was
+                        // taken back. ONLY FOR A CHUNK QUEUED AHEAD: an ordinary chunk starts this work the moment its speak() is accepted.
+                        // CODE_NOTES, "the post after a taken chunk is made only when a chunk is waiting".
                         if (mine != null && synchronized(chunkQueue) { chunkQueue.isNotEmpty() }) speakHandler.post {
                             // Taken back, or the next chunk is already queued
                             // ahead (promote did this work first): it holds the slot.
