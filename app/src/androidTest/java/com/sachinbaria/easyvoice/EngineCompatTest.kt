@@ -54,28 +54,16 @@ class EngineCompatTest {
 
     @Test
     fun theDetectorLoadsAndRuns() {
-        // Touching any of these statics initialises EasyVoiceTtsService, whose
-        // <clinit> is what calls System.loadLibrary("easyvoice") -- so this is
-        // the library loading, and it is the library loading ON THIS API LEVEL.
-        // setReadingSettings takes exactly 7 codes and 10 values (the core throws
-        // IllegalArgumentException otherwise); these are the service's own
-        // defaults for a mixed read, English and Hindi.
-        EasyVoiceTtsService.setReadingSettings(
-            arrayOf("en", "hi", "mix", "en", "en", "en", "en"),
-            intArrayOf(0, 0, 0, 1, 1, 3, 1, 0, 1, 0))
-        EasyVoiceTtsService.setIsoMap(arrayOf("en", "hi"), arrayOf("eng", "hin"))
-        EasyVoiceTtsService.setLanguageHints(arrayOf("eng", "hin"))
-
-        // THE DETECTOR IS KOTLIN NOW, AND THIS IS WHAT THAT COSTS THE TEST (2026-12-25, CI health's
-        // 232 on top of the forward fix). This called EasyVoiceTtsService.processDirect - the native
-        // external - and that external is gone. The assertions are the old ones, unchanged: the answer
-        // is more than five record fields and one of them carries "Hello". What changed is who answers.
-        // The three native setters above stay, because loading the .so and proving the core still takes
-        // 7 codes and 10 values is half of what this test is for; but the port reads EngineSettings, not
-        // the core's globals, so the same settings are published there too - the service publishes to
-        // both on every setter (feedPortSettings, EasyVoiceTtsService.kt:4259), and a test that published
-        // to one would be measuring a default instead of a mixed read, and records() answers emptyArray()
-        // for a mode it does not recognise.
+        // THE CORE'S SETTERS ARE GONE FROM THE SERVICE (2026-12-28), so what loads the library here changed - not
+        // what this test proves. It used to call EasyVoiceTtsService.setReadingSettings, setIsoMap and
+        // setLanguageHints first: touching those statics ran EasyVoiceTtsService's <clinit>, which is what calls
+        // System.loadLibrary("easyvoice"), and the calls themselves proved the core still took 7 codes and 10
+        // values. Both of those go with the declarations; there is no service setter left to prove anything about.
+        //
+        // The library still loads inside this test: EasyVoiceTtsService.nativeRewarmTables() at the end touches
+        // the same companion and runs the same <clinit>, so a missing or broken .so still fails here, on the API
+        // level this test promises. And what the detector reads now is EngineSettings - the port's own state -
+        // so the settings are published there and nowhere else. The assertions below are unchanged.
         EngineSettings.setReadingSettings(
             arrayOf("en", "hi", "mix", "en", "en", "en", "en"),
             intArrayOf(0, 0, 0, 1, 1, 3, 1, 0, 1, 0))
