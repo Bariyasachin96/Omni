@@ -1997,28 +1997,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 } catch (_: Exception) {}
             }
             enginePool.clear(); initializingIndex = 0
-            // THE FIRST ENGINE'S CONSTRUCTOR IS GUARDED NOW (2026-09-10), and it
-            // was the last bare one in the app. restoreEngine's own comment even
-            // claimed "initAllEngines already guards the identical call" -- it
-            // did not: only EngineInitListener's walk over engines 2..N was
-            // wrapped, and engine ONE was constructed bare, right here.
-            //
-            // A TextToSpeech constructor does real work: it reads
-            // Settings.Secure, resolves the engine and calls bindService, so it
-            // throws when that engine is mid-update -- exactly what a Play Store
-            // update of a TTS engine produces, because the package is briefly
-            // unresolvable. And this runs from the SERVICE's onCreate, which
-            // does not wrap it either, so the throw killed onCreate: the TTS
-            // service dead at startup, the phone with no voice at all, and
-            // START_STICKY restarting it straight back into the same state.
-            //
-            // The recovery is not invented -- it is byte for byte the loop
-            // EngineInitListener already uses for every OTHER engine: log, step
-            // initializingIndex, try the next one. On the happy path this is
-            // what the old code did, statement for statement. A wrapper left in
-            // the pool at state 0 is inert: loadVoice* only ever matches
-            // state == 2 and onEngineProcessBack only acts on state == -1, which
-            // is already true of the listener's failure path.
+            // THE FIRST ENGINE'S CONSTRUCTOR IS GUARDED (2026-09-10): it was the last bare one, and a throw here runs
+            // from the service's onCreate, so the service died at startup and START_STICKY restarted it into the same
+            // state. The recovery is byte for byte the listener's loop for every other engine (SLICE BG in CODE_NOTES).
             walkList = ArrayList(engineList)
             startNextInitEngine()
         }

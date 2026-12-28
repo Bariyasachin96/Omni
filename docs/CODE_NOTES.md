@@ -2106,6 +2106,23 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BG (2026-12-28): EasyVoiceTtsService.kt, the first engine's constructor. 1 comment block, 22 comment lines
+out, 3 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the walk's
+first construction is wrapped, and why its recovery is the listener's own.
+
+- THE FIRST ENGINE'S CONSTRUCTOR IS GUARDED NOW (2026-09-10), and it was the last bare one in the app. restoreEngine's own
+  comment even claimed "initAllEngines already guards the identical call" - it did not: only EngineInitListener's walk over
+  engines 2..N was wrapped, and engine ONE was constructed bare, right here.
+- A TextToSpeech constructor does real work: it reads Settings.Secure, resolves the engine and calls bindService, so it
+  throws when that engine is mid-update - exactly what a Play Store update of a TTS engine produces, because the package
+  is briefly unresolvable. And this runs from the SERVICE's onCreate, which does not wrap it either, so the throw killed
+  onCreate: the TTS service dead at startup, the phone with no voice at all, and START_STICKY restarting it straight back
+  into the same state.
+- THE RECOVERY IS NOT INVENTED - it is byte for byte the loop EngineInitListener already uses for every OTHER engine: log,
+  step initializingIndex, try the next one. On the happy path this is what the old code did, statement for statement. A
+  wrapper left in the pool at state 0 is inert: loadVoice* only ever matches state == 2 and onEngineProcessBack only acts
+  on state == -1, which is already true of the listener's failure path.
+
 SERVICE SLICE BF (2026-12-28): EasyVoiceTtsService.kt, the two notes at the top of restoreEngineMain. 2 comment blocks,
 5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 why this builds a client at all, and why nothing is waited for first.
