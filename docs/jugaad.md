@@ -533,6 +533,25 @@ share what is shared: the same bridge, the same language flag, the same field sp
 flag has to be made in both, and only the one below is covered by `tools/verify/piper`. The Hebrew side is
 covered by `tools/verify/hebrewlatin`, which measures the sound.
 
+### J-67 — The service starts no scan of its own, and on some phones it never starts at all
+**Where** `EasyVoiceTtsService.kt`, `startupScan`, whose body is one call to `EngineFinder.scanIfOwed`.
+**The decision** the service runs no scan of its own (owner, 2026-11-19: "sirf ek hi jagah per scanning honi
+chahie vah bhi Ram Ke Andar"). The background scan is `EngineFinder`'s, and it runs from 2026-09-24 ("jaise hi
+RAM clear ho jaaye to automatically scanning shuru ho jaani chahie"). The service's start is still one of the
+events that asks for one, and so is the end of its startup walk, because every engine then has a ready client of ours,
+which the scan reads instead of binding every engine again. Easy Voice being chosen in the system's TTS settings
+asks too (`easyVoiceChosen`), and an engine's package change is counted by `EngineFinder`'s own receiver, which
+lives as long as the process. Whether a scan runs, when, and when its result is applied is `EngineFinder`'s
+alone; the service only adds to its pool the engines a finished scan found (`onScanFinished`). The scan restores
+nothing: restores come from events, and from Easy Voice being chosen.
+**Why it is there** one place for scanning, so two of them cannot read the engines twice or throw one walk's work
+away, and that place in RAM.
+**What it cannot do, and this is the part not to tidy** if the phone's maker does not let Easy Voice start by
+itself (Auto-start on Xiaomi, Oppo, Realme, Vivo, Huawei and others), the system never starts the service after a
+restart or a RAM clear, and nothing inside the app can run until the app or a screen reader starts it. So a
+service that looks as if it does too little at startup is not the gap: on those phones there is nothing of ours
+running to do more. The reasoning and its date are in `docs/CODE_NOTES.md`, SERVICE SLICE CC.
+
 ---
 
 ## Still open
