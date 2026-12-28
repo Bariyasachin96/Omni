@@ -285,8 +285,7 @@ val modeRowSpecs = listOf(
 class ModeSettingsActivity : EvActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // This screen persists in onPause, so it must not run with unloaded statics: Android can restore it alone into a
-        // fresh process. No-op whenever anything is already loaded (LangStore.ensureLoaded).
+        // This screen persists in onPause, so it must not run with unloaded statics: Android can restore it alone into a fresh process. No-op once anything is loaded (LangStore.ensureLoaded). CODE_NOTES, MODES SCREEN SLICE.
         LangStore.ensureLoaded(this)
         val mode = intent.getStringExtra("mode") ?: LangStore.readingMode()
         // NO setTitle HERE ANY MORE: the manifest's title is spoken when the window appears, and changing it in onCreate produced a SECOND announcement (owner, 2026-09-04). CODE_NOTES, MODES SCREEN SLICE.
