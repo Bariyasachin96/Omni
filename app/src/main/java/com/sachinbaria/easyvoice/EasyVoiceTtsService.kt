@@ -3293,9 +3293,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // give, and what the client is told is decided in finishCallback. INVARIANTS #75 has the five places, the run
         // and the two answers.
         fun answerDropped(why: String) {
-            // THE TWO CASES ARE NOT THE SAME CASE, and telling them apart is the point of this helper. A client that
-            // ASKED to stop has already been told: AOSP's stop() dispatches onStop to it before this code runs. A
-            // client whose utterance the APP dropped has been told nothing and is owed an answer.
+    // THE TWO CASES ARE NOT THE SAME CASE: a client that ASKED to stop has been told already, because AOSP's stop() dispatches onStop to it before this code runs; a client whose utterance the APP dropped is owed an answer. CODE_NOTES, SERVICE SLICE AAT.
             val stopped = synchronized(syncLock) { stopsSeen > stopsAtUtteranceStart }
             if (stopped) {
                 // NOTHING IS SENT, AND THAT IS NOT SILENCE: the client's own onStop is its answer. done() would be inert,

@@ -11882,3 +11882,11 @@ One behaviour - whose voice the Test button's sample is spoken in.
 
 - A FIFTH FIELD NAMES THE APP whose voice screen pressed Test: the rate, volume and pitch then come from that app's voice for the
   language, as they come from the language's own otherwise.
+
+SERVICE SLICE AAT (2026-12-29): EasyVoiceTtsService.kt, the record over the two cases this helper tells apart. 1 comment
+block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - whether a stopped client is still owed an answer.
+
+- THE TWO CASES ARE NOT THE SAME CASE, and telling them apart is the point of the helper: a client that ASKED to stop has
+  already been told, because AOSP's stop() dispatches onStop to it before this code runs; a client whose utterance the APP
+  dropped has been told nothing and is owed an answer.
