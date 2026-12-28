@@ -15,14 +15,7 @@ object EasyVoiceLogger {
     private val timestampFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
     private var logFile: File? = null
     @PublishedApi @Volatile internal var loggingOn = false
-    // THE WRITER IS HELD OPEN, a deliberate departure (owner, 2026-09-02: "latency bilkul aani hi nahin chahie"): AutoTTS
-    // opens the file, writes one line and closes it again for EVERY line, with exists() + length() before each - five
-    // syscalls per line, on a path that is not idle: one language switch writes 32 lines between onDone and the next
-    // speak(), on the main thread. Measured, 32 lines: 1.177 ms for open/write/close per line against 0.170 ms for one
-    // held writer plus flush, and a phone's flash is slower than the NVMe that was measured.
-    // THE LOG FILE IS BYTE-IDENTICAL: same lines, same order, flush() after every one, so a crash or a kill loses no
-    // line a caller had already logged. What goes is the open and the close, not the durability. The size is tracked in
-    // memory and seeded from the real length when the writer opens. CODE_NOTES, "the held writer".
+    // THE WRITER IS HELD OPEN, a deliberate departure (owner, 2026-09-02): five syscalls per line against one held writer plus flush, measured 1.177 ms against 0.170 ms for 32 lines. The file stays byte-identical - the open and the close go, not the durability. CODE_NOTES, "the held writer".
     private var writer: java.io.BufferedWriter? = null
     private var writtenBytes = 0L
     // Closed on every path that makes the held handle wrong: logging switched off, the file cleared, or the file rotated
