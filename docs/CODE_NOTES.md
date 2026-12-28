@@ -2434,6 +2434,16 @@ why wantLog is passed as false to the native windowed call.
   change what the detector RETURNS - the one thing this restore must not do.
 - False is exactly what the app passed before the restore, so a logged run stays the same program as a shipped one.
 
+SERVICE SLICE HK (2026-12-28): EasyVoiceTtsService.kt, the record over forEachRecord. 1 comment block, 7 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - how a
+processDirect answer is walked, and why it is walked in place.
+
+- processDirect's ANSWER, ONE RECORD AT A TIME: each record is the number of fields that follow, then the fields (type,
+  kind, lang, text and, for a detected chunk, its fold and spans). A count that runs past the end ends the walk rather
+  than reading what is not there.
+- READ IN PLACE (owner, 2026-10-07, item 5): the block gets the record's first field and its field count, so no list,
+  view or run object is made per record or per span - the answer is walked by index, once.
+
 SERVICE SLICE HE (2026-12-28): EasyVoiceTtsService.kt, the record over enabledIso2. 1 comment block, 7 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the enabled
 set is one HashSet for the life of the process.

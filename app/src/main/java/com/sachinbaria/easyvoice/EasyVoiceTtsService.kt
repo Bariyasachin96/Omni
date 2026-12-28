@@ -2677,13 +2677,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // access, no setup, the Test button -- and every one of those reads is the
     // line it was before.
     @Volatile private var appRoutedLangs: Set<String> = emptySet()
-    // processDirect's answer, one record at a time: each record is the number
-    // of fields that follow, then the fields (type, kind, lang, text and, for a
-    // detected chunk, its fold and spans). A count that runs past the end ends
-    // the walk rather than reading what is not there.
-    // READ IN PLACE (owner, 2026-10-07, item 5): `block` gets the record's
-    // first field and its field count, so no list, view or run object is made
-    // per record or per span -- the answer is walked by index, once.
+    // One record at a time, walked in place: no list or object per record. CODE_NOTES, SERVICE SLICE HK.
     private inline fun forEachRecord(flat: Array<String>, block: (at: Int, n: Int) -> Unit) {
         var at = 0
         while (at < flat.size) {
