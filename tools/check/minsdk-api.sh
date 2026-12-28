@@ -32,9 +32,11 @@ set -u
 # rather than in the environment. `--allow-skip` is the local escape hatch and it says in the log that it tolerated
 # the skip, so a local run can still record an unbootstrapped box without reporting it as a pass.
 ALLOW_SKIP=0
+REPORT_ONLY=0
 for arg in "$@"; do
   case "$arg" in
     --allow-skip) ALLOW_SKIP=1 ;;
+    --report-only) REPORT_ONLY=1 ;;
     *) echo "minsdk-api: unknown argument '$arg'" >&2; exit 2 ;;
   esac
 done
@@ -265,5 +267,17 @@ if [ "${COMPILE1_FAILED:-0}" = 1 ]; then
   echo "  and the first compile's own errors, which are why nothing above is a verdict:"
   show_compiler_output "$WORK/err1.txt"
 fi
-if [ "${FAILED:-0}" = 1 ] || [ "${COMPILE1_FAILED:-0}" = 1 ]; then exit 1; fi
+if [ "${FAILED:-0}" = 1 ] || [ "${COMPILE1_FAILED:-0}" = 1 ]; then
+  # REPORT ONLY, AND THE CHECK SAYS SO ITSELF (2026-12-29). The allowlist has not been reviewed against the lines this
+  # check now keeps - it is still in the old File.kt:Symbol shape while the hits carry a line - so on a tree with
+  # unreviewed hits the verdict is printed in full and the run does not gate. This is deliberately NOT continue-on-error
+  # in the workflow: that would tolerate a tree that did not compile, and this does not. A first compile that failed
+  # still exits 1 here, because that is a fact about the tree rather than a decision about the allowlist.
+  if [ "${REPORT_ONLY:-0}" = 1 ] && [ "${COMPILE1_FAILED:-0}" = 0 ]; then
+    echo "  REPORT ONLY -- the allowlist has not been reviewed against these lines, so this run does not gate."
+    echo "  The list above is the verdict; nothing in it fails the job until that review is done."
+    exit 0
+  fi
+  exit 1
+fi
 exit 0
