@@ -17,6 +17,83 @@ when it was broken.
 decide — #7, #9, #10, #11 and #13 — need judgement, and it says so rather than
 pretending.
 
+## Which number a citation means
+
+`tools/check/invariants.sh` labels every check it runs with a number of its own, and **those are not the numbers in
+this document**. The checker's numbering is the older one: it was written when this list was shorter, and when rules
+were later inserted here the checker was not renumbered with them. Of the 56 checks it labels, 39 name a different
+rule than the same number does below.
+
+**A citation in code, in CODE_NOTES or in a run's annotation means the CHECKER's number.** `(2026-12-24, invariant
+#27)` in `EasyVoiceTtsService.kt` is the checker's #27, "the framework entry points on the speaking path cannot let a
+Throwable escape" - this document's #29. A reader who looks up #27 below lands on "Every engine init owns its client"
+and concludes the comment is wrong; it is not, it is speaking the other dialect.
+
+The table is the translation. Read a citation against the left column, then find the rule in the right one.
+
+| checker | here | the rule |
+|---|---|---|
+| #1 | #1 | Every language-list rebuild must push the language sets |
+| #2 | #2 | Hints move only on a rebuild; detect sets move every utterance |
+| #3 | #3 | Never hold `LangStore.languages` while taking another lock |
+| #4 | #4 | Settings live in statics, never re-read from prefs at runtime |
+| #5 | #5 | `announceForAccessibility` is banned |
+| #6 | #6 | A label must never contain its own role word |
+| #8 | #8 | Never put a lazy list inside a `DropdownMenu` |
+| #12 | #12 | The workflow file must stay far under 500 KB |
+| #14 | #14 | A log tag is `EasyVoiceLogger.TAG`, or `"TTS"` at AutoTTS's own sites |
+| #16 | #16 | CLD2 is the only detector — CLD3 must not come back |
+| #17 | #17 | An activity that persists must load first |
+| #18 | #18 | A heading is a plain `Text`; never give a `Text` a `contentDescription` |
+| #26 | #28 | The user interface is PURE Jetpack Compose |
+| #27 | #29 | Nothing may escape a framework entry point on the speaking path |
+| #28 | #30 | A flag that describes the `TextToSpeech` CLIENT must not outlive it |
+| #29 | #31 | An engine wrapper must never reach a state no recovery path can see |
+| #30 | #32 | An interrupt must reach the utterance it was meant for |
+| #31 | #36 | One scan, in the background; its result lives in memory and no screen reads the engines |
+| #32 | #34 | A failure moves a language's setting only when its OWN engine failed for good |
+| #33 | #40 | What is asked once is not asked again: the scan, a Locale's codes, the core's settings |
+| #34 | #41 | Voice setup's rows are written by Voice setup alone, and persistAll reads nothing |
+| #35 | #42 | What a platform class does, the app does through that class -- measured before it went in |
+| #36 | #44 | "Screen reader voice on the phone" is its own feature, and asks Android only for the speaker |
+| #37 | #45 | The screen reader is recalled only after Easy Voice holds its engines |
+| #38 | #46 | A Piper voice is spoken in this process and is never an engine client |
+| #39 | #49 | Nothing of ours holds another app's engine alive (REVERSED 2026-12-24) |
+| #40 | #50 | Every tab of the main screen is on screen, each label sized to its tab, each tab one node |
+| #41 | #51 | A Piper chunk is queued ahead like an engine's: held until its turn, taken back or stopped with it |
+| #42 | #52 | Every engine is held by a client of ours; nothing of ours binds another app's engine; Piper binds at load |
+| #43 | #53 | A Piper voice ONNX Runtime cannot open is never installed; the release ships the smaller ONNX Runtime, checked |
+| #44 | #54 | Piper's voice folders: nothing unfinished stays, a voice being downloaded is never touched |
+| #45 | #55 | The Test button waits for a starting engine on Voice setup, never on the synthesis thread |
+| #46 | #56 | The log file is set as the process starts, whichever component starts it |
+| #47 | #57 | No engine is added to the pool before the startup walk has built it |
+| #48 | #58 | ONNX Runtime's telemetry classes are not kept; its provider stays out of the manifest |
+| #49 | #59 | The eSpeak NG dictionaries ship as their sources and the phone compiles them into the build's files |
+| #50 | #60 | A chunk on its way to an engine is always somewhere, and never goes back into the next utterance |
+| #51 | #61 | The GitHub APKs are recompressed by the SDK's zipalign -z, compared entry by entry, and signed again |
+| #52 | #62 | What a restart loads is what was saved: dedicated engines with every setting, the language list only once held |
+| #53 | #63 | A screen brought back into a new process shows what was saved |
+| #54 | #64 | A cancelled Piper download ends at once, and never meets another download of the voice |
+| #55 | #65 | What a failure or an empty screen says is what is true |
+| #56 | #66 | Announcements: Firebase never starts with the process; the topic follows the switch |
+| #57 | #67 | Logging never changes which voice is loaded; the engine's first sound is timed only while logging is on |
+| #58 | #68 | eSpeak NG is built smaller without being slower |
+| #59 | #69 | eSpeak NG's data: the tables ship, a language comes with its voice |
+| #60 | #71 | The scan's saved lists are data, never proof that an engine is alive |
+| #61 | - | the advanced-detection flag starts OFF, where the store starts it and where the owner asked (this document has no entry for it) |
+| #62 | - | a language is turned back on in one place, and that place clears both carriers (this document has no entry for it) |
+| #63 | #62 | What a restart loads is what was saved: dedicated engines with every setting, the language list only once held |
+| #64 | #72 | The notification switch never claims ON without a foreground service, and its default has one source |
+| #65 | - | every baseline row is a figure, a direction, an owner, what it counts and a way to zero, for a harness the push list runs (this document has no entry for it) |
+| #73 | #73 | The client is answered before the synthesis thread is released |
+| #74 | #74 | A clearing node is the LAST semantics modifier in its chain |
+| #75 | #75 | A request that is dropped is answered, never left silent |
+| #76 | #76 | The per-stage marks are written, reported and printed |
+
+Three checker labels have no entry in this document at all - the advanced-detection default, the baseline rows, and a
+language turned back on clearing both carriers. They are rules the gate enforces and this list does not describe, which
+is the same defect from the other side: a rule nobody can read is a rule only the checker knows.
+
 ---
 
 ## 1. Every language-list rebuild must push the language sets
@@ -3291,7 +3368,7 @@ must be written on the speak path, carried into `TtsLatencyTest`'s report JSON f
 `report.py` as its own table.
 
 **Why.** A measurement with no consumer is the shape that lost the last one. The engine's first-sound timing had a
-writer, a reader and a discard; the log line that justified it went away, and the timing went with it (see #57). This
+writer, a reader and a discard; the log line that justified it went away, and the timing went with it (see #67). This
 one is the answer to "was that utterance slow in the load, the first chunk or the rest of the decoder", which is the
 question every latency decision in this workstream is made from, so it is not allowed to rot quietly. The device
 reports it in JSON rather than a log line because the harnesses do not capture logcat and the file log is behind the
