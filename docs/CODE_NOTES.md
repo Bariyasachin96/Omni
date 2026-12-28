@@ -2109,6 +2109,19 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CW (2026-12-28): EasyVoiceTtsService.kt, the record over mainHandler. 1 comment block, 15 comment lines
+out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - one main-looper
+handler for the whole service, and why it is asynchronous.
+
+- THE SERVICE'S ONE MAIN-LOOPER HANDLER (2026-09-23). There were three - the init walk's, onMainThread's and the
+  restores' - plus a new Handler built for every chunk spoken, all on the same looper. One does all of it; every post is
+  removed by identity (removeCallbacks(runnable)), never by clearing the queue, so they cannot disturb each other.
+- ASYNCHRONOUS, from androidx (HandlerCompat.createAsync: the public Handler.createAsync on API 28+, the hidden async
+  constructor below it). The settings screens run in this same process, and while one is drawing, the view system puts a
+  SYNC BARRIER on the main queue that holds every ordinary message until the frame is done. The next chunk's hop, the
+  engine init callbacks and the restores go past that barrier instead of waiting behind a frame. Same thread and the same
+  order among our own posts; the only thing that changes is that UI drawing can no longer delay speech.
+
 SERVICE SLICE CV (2026-12-28): EasyVoiceTtsService.kt, the record over recallScreenReader. 1 comment block, 17 comment
 lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - telling the
 screen reader to look at the default-engine setting again, and why that is enough to bring it back.

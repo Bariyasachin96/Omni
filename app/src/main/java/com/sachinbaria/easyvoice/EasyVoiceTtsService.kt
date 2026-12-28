@@ -74,21 +74,10 @@ class ChunkJoiner(private val chunks: MutableList<TextChunk>) {
 }
 class EasyVoiceTtsService : TextToSpeechService() {
     private val enginePool = java.util.concurrent.CopyOnWriteArrayList<EngineWrapper>()
-    // THE SERVICE'S ONE MAIN-LOOPER HANDLER (2026-09-23). There were three --
-    // the init walk's, onMainThread's and the restores' -- plus a new Handler
-    // built for every chunk spoken, all on the same looper. One does all of it;
-    // every post is removed by identity (removeCallbacks(runnable)), never by
-    // clearing the queue, so they cannot disturb each other.
-    //
-    // ASYNCHRONOUS, from androidx (HandlerCompat.createAsync: the public
-    // Handler.createAsync on API 28+, the hidden async constructor below it).
-    // The settings screens run in this same process, and while one is drawing,
-    // the view system puts a SYNC BARRIER on the main queue that holds every
-    // ordinary message until the frame is done. The next chunk's hop, the
-    // engine init callbacks and the restores go past that barrier instead of
-    // waiting behind a frame. Same thread and the same order among our own
-    // posts; the only thing that changes is that UI drawing can no longer delay
-    // speech.
+    // THE SERVICE'S ONE MAIN-LOOPER HANDLER (2026-09-23): three handlers and a Handler per chunk became one, and
+    // every post is removed by identity, never by clearing the queue. It is ASYNCHRONOUS (HandlerCompat.createAsync)
+    // so the view system's SYNC BARRIER on the main queue cannot hold speech behind a frame: CODE_NOTES, SERVICE
+    // SLICE CW.
     private val mainHandler: android.os.Handler = androidx.core.os.HandlerCompat.createAsync(android.os.Looper.getMainLooper())
     // THE SPEAK THREAD (owner, 2026-10-01). Every step of an utterance after its
     // first chunk -- the next chunk, the prefetch, the chunk queued ahead, the
