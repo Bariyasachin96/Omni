@@ -3049,15 +3049,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         } catch (_: Exception) { false }
     }
     private fun normalizeLangCode(code: String): String = IsoCodes.toIso2(code) ?: code
-    // THE READING SETTINGS, WORKED OUT WHEN THEY CHANGE (owner, 2026-11-20: "jo
-    // bhi item mili hai sabhi fix kar do"). Every mix, multilingual and dual
-    // utterance normalized the two fallback languages and the three specific
-    // ones, looked up the auto language's code and the phone's own, and handed
-    // seven strings to processDirect -- each read across JNI twice -- though they
-    // change only when the user changes a setting. The fallbacks are now kept
-    // with the settings they come from (one comparison per utterance), and the
-    // segmenter's settings are handed to the core only when they differ from
-    // what it was last told (setReadingSettings); processDirect takes the text.
+    // THE READING SETTINGS, WORKED OUT WHEN THEY CHANGE (owner, 2026-11-20): the fallbacks are kept with the
+    // settings they come from, and the core is told only when they differ. CODE_NOTES, SERVICE SLICE DX.
     private class Fallbacks(val readingMode: String, val mixLatinRaw: String, val mixNonLatinRaw: String,
                             val dualRaw: String, val autoRaw: String,
                             val latin: String, val nonLatin: String, val autoIso3: String)

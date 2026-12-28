@@ -2121,6 +2121,17 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DX (2026-12-28): EasyVoiceTtsService.kt, the record over Fallbacks. 1 comment block, 10 comment lines
+out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the reading
+settings are worked out when they change, not on every utterance.
+
+- THE READING SETTINGS, WORKED OUT WHEN THEY CHANGE (owner, 2026-11-20: "jo bhi item mili hai sabhi fix kar do"). Every
+  mix, multilingual and dual utterance normalized the two fallback languages and the three specific ones, looked up the
+  auto language's code and the phone's own, and handed seven strings to processDirect - each read across JNI twice -
+  though they change only when the user changes a setting. The fallbacks are now kept with the settings they come from
+  (one comparison per utterance), and the segmenter's settings are handed to the core only when they differ from what it
+  was last told (setReadingSettings); processDirect takes the text.
+
 SERVICE SLICE DV (2026-12-28): EasyVoiceTtsService.kt, the record over the speaking engine's stop. 1 comment block, 9
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 what onStop stops, and the condition it deliberately does not use.
