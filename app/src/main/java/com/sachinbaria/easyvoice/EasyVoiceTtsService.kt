@@ -4353,10 +4353,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val pair = synchronized(chunkQueue) { if (chunkQueue.isEmpty()) null else chunkQueue.removeAt(0) }
             if (pair == null) {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "No more text to read." }
-                // Was four lines with two early returns. Identical in all four
-                // cases -- null callback, not started, already finished, and
-                // started-and-unfinished -- because the block ends in `return`
-                // either way, so the guards' only effect was the done() call.
+                // One block for all four cases: the guards' only effect was the done() call. CODE_NOTES, SERVICE SLICE GZ.
                 endSynthesis(callback, "7")
                 return
             }

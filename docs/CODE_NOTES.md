@@ -2362,6 +2362,13 @@ what an interrupt before and after the commit does to the chunk.
   onStop stops this engine (speakingPkg is it), and if that stop ran before the add landed, the check after the add stops
   it again.
 
+SERVICE SLICE GZ (2026-12-28): EasyVoiceTtsService.kt, the record over the collapsed finish block. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+why four cases share one block here.
+
+- WAS FOUR LINES WITH TWO EARLY RETURNS, identical in all four cases - null callback, not started, already finished, and
+  started-and-unfinished - because the block ends in `return` either way, so the guards' only effect was the done() call.
+
 SERVICE SLICE GV (2026-12-28): EasyVoiceTtsService.kt, the record over the lookup AutoTTS makes and throws away. 1
 comment block, 5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip.
 One behaviour - why no language is asked for here any more.
