@@ -3047,10 +3047,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (showNotificationFlag && !isForegroundActive()) {
             if (!foregroundRefused) startForegroundIfPossible()
         } else if (!showNotificationFlag && foregroundStarted) {
-            // The flag, not isForegroundActive(): with the switch OFF (the default) that asked the notification service over binder
-            // on EVERY utterance (owner, 2026-09-30: "bulane mein der"). Only this service starts its foreground state and a new
-            // instance starts without it, so the flag alone is exact. ServiceCompat.stopForeground with STOP_FOREGROUND_REMOVE,
-            // the value 1 this once passed by hand.
+            // The flag, not isForegroundActive(): no binder call per utterance. CODE_NOTES, SERVICE SLICE IQ.
             stopForegroundNow()
         }
         // Identity taken with the flags reset, in one monitor entry; stoppedBeforeStart answers in speakChunk. CODE_NOTES, SERVICE SLICE IJ.

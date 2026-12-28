@@ -2671,6 +2671,15 @@ is done when an engine answers with an empty voice list, and what is not.
 - Telling him beats silence, and it is not an engine switch - the words for this language end here, with a reason on
   screen.
 
+SERVICE SLICE IQ (2026-12-28): EasyVoiceTtsService.kt, the record over the foreground read. 1 comment block, 4 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which
+source says whether this service is in the foreground.
+
+- THE FLAG, NOT isForegroundActive(): with the switch OFF (the default) that asked the notification service over binder on
+  EVERY utterance (owner, 2026-09-30: "bulane mein der"). Only this service starts its foreground state and a new instance
+  starts without it, so the flag alone is exact.
+- ServiceCompat.stopForeground with STOP_FOREGROUND_REMOVE, the value 1 this once passed by hand.
+
 SERVICE SLICE IJ (2026-12-28): EasyVoiceTtsService.kt, the record over this utterance's identity. 1 comment block, 8
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 where the identity is taken, and where a stop from before it is answered.
