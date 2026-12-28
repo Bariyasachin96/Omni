@@ -620,10 +620,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         recallScreenReader(this, why)
     }
 
-    // ==========================================================================
-    //  THE ENGINE POOL
-    //  One TextToSpeech client per installed engine. state == 2 means ready.
-    // ==========================================================================
+    // The engine pool: one client per installed engine; state 2 is ready.
     inner class EngineWrapper(pkgName: String) {
         val pkg: String = normPkg(pkgName)
         // THE NAME AS ANDROID KNOWS IT, KEPT BESIDE THE NORMALISED ONE: construct a
