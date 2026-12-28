@@ -3528,6 +3528,17 @@ entry's disabled flag, and the one line that settles it.
   entries, built before replaceAll attaches them, never print. An OFF tick from the Languages screen does print, and that is
   accepted: one diagnostic line on a path the person drove, and a probe that stays quiet is what cost an evening.
 
+LANGSTORE SLICE NS (2026-12-28): LangStore.kt, the record over prefs(). 1 comment block, 6 comment lines out, 1 in, no code
+line touched: stripped of comments the file is identical to the tip. One behaviour - the settings snapshot, and what happens
+when the read fails.
+
+- THE SETTINGS AS THEY ARE NOW: DataStore's own snapshot (data.first()), read once per process - the app reads its settings
+  into the statics and the screens read on open, so this is never per utterance.
+- A READ THAT FAILS IS HANDLED EXACTLY THE WAY THE LIBRARY SAYS: catch(), emit emptyPreferences(), rethrow anything else.
+  Without it one failed read was a TTS service that could not start (onCreate reads here first).
+- AND WHILE IT RUNS ON DEFAULTS IT WRITES NOTHING (`readFailed`): persisting those defaults would put them over the user's
+  real settings the moment the file can be read again.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

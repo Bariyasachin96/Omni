@@ -84,12 +84,7 @@ object LangStore {
     const val SETTINGS_NAME = "easy_voice_settings"
     // files/datastore/easy_voice_scan.preferences_pb: the saved scan, and nothing else.
     const val SCAN_NAME = "easy_voice_scan"
-    // THE SETTINGS AS THEY ARE NOW: DataStore's own snapshot (data.first()), read once per process - the app reads its
-    // settings into the statics and the screens read on open, so this is never per utterance.
-    // A READ THAT FAILS IS HANDLED EXACTLY THE WAY THE LIBRARY SAYS: catch(), emit emptyPreferences(), rethrow
-    // anything else. Without it one failed read was a TTS service that could not start (onCreate reads here first).
-    // AND WHILE IT RUNS ON DEFAULTS IT WRITES NOTHING (`readFailed`): persisting those defaults would put them over
-    // the user's real settings the moment the file can be read again.
+    // The settings snapshot; a failed read emits empty and writes nothing. CODE_NOTES, LANGSTORE SLICE NS.
     @Volatile private var readFailed = false
     @JvmStatic
     fun prefs(ctx: Context): Preferences = runBlocking {
