@@ -4330,12 +4330,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         "onStop " + id + " interrupted=" + interrupted +
                         " mine=" + (id == expectedId) + " parked=" + parked }
                 }
-                // THE ENGINE'S FIRST SOUND IS NOT TIMED HERE (2026-12-25). The stamp this
-                // read was gated on the logging switch, so a logged run was a different
-                // program; it is one of the three flag branches that did not come back with
-                // the log. The listener routes the engine's own audio through unchanged, and
-                // the latency workstream reintroduces the measurement with a consumer
-                // (todo-01MAGHCW7P8SD78GTCAZMDC10N).
+                // THE ENGINE'S FIRST SOUND IS NOT TIMED HERE (2026-12-25): the stamp was gated on the logging switch, so a
+                // logged run was a different program. CODE_NOTES, SERVICE SLICE EP.
             }
         // A PIPER CHUNK QUEUED AHEAD (owner, 2026-12-08): handed to PiperEngine held and let play by promote when
         // the chunk in front ends, on whichever engine that one is, because Piper plays on its own track; the commit

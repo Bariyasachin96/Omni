@@ -2121,6 +2121,15 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EP (2026-12-28): EasyVoiceTtsService.kt, the record where the first-sound stamp used to be. 1 comment
+block, 6 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - the first sound is not timed here any more, and why.
+
+- THE ENGINE'S FIRST SOUND IS NOT TIMED HERE (2026-12-25). The stamp this read was gated on the logging switch, so a
+  logged run was a different program; it is one of the three flag branches that did not come back with the log. The
+  listener routes the engine's own audio through unchanged, and the latency workstream reintroduces the measurement with
+  a consumer (todo-01MAGHCW7P8SD78GTCAZMDC10N).
+
 SERVICE SLICE EO (2026-12-28): EasyVoiceTtsService.kt, the record over the dropped request that the client stopped
 itself. 1 comment block, 6 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to
 the tip. One behaviour - why nothing is called on the callback when the client asked for the stop.
