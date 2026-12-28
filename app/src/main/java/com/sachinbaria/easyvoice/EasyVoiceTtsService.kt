@@ -2819,13 +2819,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         feedPortSettings("setReadingSettings") { EngineSettings.setReadingSettings(readingCodes, readingValues) }
         coreReading = key
     }
-    // THE LIST IS RELOADED AT THE POINT OF USE (AutoTtsService.P() parity): loaded once in onCreate and never looked
-    // again, a service that started before the scan wrote anything kept an empty list for life. The guard is read
-    // under the list monitor and the reload runs outside it, or the two lock orders deadlock. CODE_NOTES, SLICE BN.
-    // THE FIRST UTTERANCE WAITS FOR THE FIRST SCAN, BOUNDED (owner's outcome, 2026-12-26): the scan's own result is
-    // the event, it waits on the synthesis thread so no client blocks, the bound is RESTORE_INIT_BOUND_MS, and it
-    // falls through with a -4 rather than hanging. Why each of those: CODE_NOTES, SERVICE SLICE BO. (This pointer
-    // also stands where slice BN's range clipped this paragraph's first two lines; both are in the BO entry.)
+    // THE LIST IS RELOADED AT THE POINT OF USE (AutoTtsService.P() parity): loaded once in onCreate and never looked again, a
+    // service that started before the scan wrote anything kept an empty list for life. The guard is read under the list monitor
+    // and the reload runs outside it, or the two lock orders deadlock. CODE_NOTES, SLICE BN.
+    // THE FIRST UTTERANCE WAITS FOR THE FIRST SCAN, BOUNDED (owner's outcome, 2026-12-26): the scan's result is the event, it waits
+    // on the synthesis thread, the bound is RESTORE_INIT_BOUND_MS, and it falls through with a -4 rather than hanging: SLICE BO.
     private fun awaitFirstScan() {
         if (!synchronized(LangStore.languages) { LangStore.languages.isEmpty() }) return
         if (!EngineFinder.scanOwed()) return
