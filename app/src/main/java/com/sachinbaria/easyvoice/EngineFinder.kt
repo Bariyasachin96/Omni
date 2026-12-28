@@ -1020,19 +1020,7 @@ object EngineFinder {
                     }
                 } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: "") }
                 if (added == 0) {
-                    // A COLD ENGINE IS NOT A BROKEN ONE (owner via main, 2026-12-24). This used to ask again on the
-                    // same client eight times, 250 ms apart, then fail the engine for this scan. His 1222 log shows
-                    // what that costs: Google spoke Hindi at 12:14:37, was idle while another engine talked, and at
-                    // 12:15:06 listed zero voices -- a cold process, not a wedged one. Eight asks inside two seconds
-                    // cannot outwait a cold start, and counting to eight is exactly the clock-driven behaviour he
-                    // has ruled out. So it is asked ONCE.
-                    //
-                    // The empty answer is recorded as cold and the engine is left alone: it is NOT failed for this
-                    // scan and its saved voice list is NOT touched, so nothing is dropped from the language list and
-                    // nothing is poisoned. The next thing that asks is the utterance that needs the engine, and by
-                    // then it is warm because we are speaking to it. release() here shuts only the temporary client
-                    // THIS scan built for the read; it is not the engine's own client and it is not the release that
-                    // put Google back to sleep.
+                    // A cold engine is not a broken one: asked once, not failed, its voices kept. CODE_NOTES, SERVICE SLICE NG.
                     val answeredEmpty = engineVoices != null && engineVoices.isEmpty()
                     if (answeredEmpty) {
                         if (!takeOver()) return
