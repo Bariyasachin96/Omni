@@ -1311,25 +1311,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
                           v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true } catch (_: Exception) { false }
                 }
                 val lasting = voices.isNotEmpty() && installedForLang == 0
-                // A CLIENT THAT LISTS NO VOICES HAS NOT ANSWERED (owner via main, 2026-12-23). The rule below was
-                // written for a COLD engine - "SUCCESS with 0 voices" after a reboot - and it keeps the client
-                // and waits. On the owner's phone the same shape is a STALE client: Google's process was killed
-                // (his log, 17:00:06, ten engines inside 300 ms), the client still answers, its voice list is
-                // empty, and it never speaks again until Easy Voice's own process dies - which is why Clear all
-                // from Recents fixed it and an app update, which kills the process, broke it again.
-                //
-                // So an empty voice list no longer means "be patient" on its own: it buys ONE restore, through
-                // the same one restore path every other refusal uses (clientIsDead -> restoreEngine) - the engine
-                // spoke, its process came back, it was updated), so this cannot become the 2026-09-23 loop of
-                // ten restores that gave an engine up for the life of the process. A cold engine costs one
-                // restore and settles; a stale client is replaced and speaks.
-                // HIS OWN PHONE DEMONSTRATED IT BEFORE WE WROTE IT. In the log of 2026-12-23 the only time
-                // Google spoke Hindi in the whole file - 17:00:22, first sound 1799.9 ms - was 2.5 seconds
-                // after "com.google.android.tts restored" at 17:00:19, on the fresh client that restore built.
-                // The same engine then went stale again and hung, five times, with no onStop at all: never
-                // stopped, never started. The five utterances on the other engine that produced no sound in
-                // that log all DO have an onStop - they were cut off by the next announcement, which is the
-                // app working normally. That is the difference between "we stopped it" and "it never started".
+                // A CLIENT THAT LISTS NO VOICES HAS NOT ANSWERED (owner via main, 2026-12-23): the rule was written
+                // for a COLD engine, but on his phone the same shape is a STALE client that never speaks again
+                // until our process dies. So an empty list buys ONE restore through the same one-restore path every
+                // other refusal uses, never the ten-restore loop; his log showing it is in the entry.
+                // CODE_NOTES, SERVICE SLICE BT.
                 // THE ENGINE SAYS YES AND THE CLIENT SAYS NO (2026-12-23, the owner's log on 1185): the engine
                 // answers isLanguageAvailable = 0 - available - while this same call returns -2. WHAT THE TWO
                 // ANSWERS MEAN IS READ OFF AOSP, NOT GUESSED (TextToSpeech.java 1579-1630): setLanguage asks the

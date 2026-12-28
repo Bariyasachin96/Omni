@@ -2106,6 +2106,26 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BT (2026-12-28): EasyVoiceTtsService.kt, a client that lists no voices. 1 comment block, 19 comment lines
+out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what an empty
+voice list buys, and the log that showed why.
+
+- A CLIENT THAT LISTS NO VOICES HAS NOT ANSWERED (owner via main, 2026-12-23). The rule below was written for a COLD
+  engine - "SUCCESS with 0 voices" after a reboot - and it keeps the client and waits. On the owner's phone the same shape
+  is a STALE client: Google's process was killed (his log, 17:00:06, ten engines inside 300 ms), the client still answers,
+  its voice list is empty, and it never speaks again until Easy Voice's own process dies - which is why Clear all from
+  Recents fixed it and an app update, which kills the process, broke it again.
+- SO AN EMPTY VOICE LIST NO LONGER MEANS "be patient" on its own: it buys ONE restore, through the same one restore path
+  every other refusal uses (clientIsDead -> restoreEngine) - the engine spoke, its process came back, it was updated - so
+  this cannot become the 2026-09-23 loop of ten restores that gave an engine up for the life of the process. A cold engine
+  costs one restore and settles; a stale client is replaced and speaks.
+- HIS OWN PHONE DEMONSTRATED IT BEFORE WE WROTE IT. In the log of 2026-12-23 the only time Google spoke Hindi in the whole
+  file - 17:00:22, first sound 1799.9 ms - was 2.5 seconds after "com.google.android.tts restored" at 17:00:19, on the
+  fresh client that restore built. The same engine then went stale again and hung, five times, with no onStop at all:
+  never stopped, never started. The five utterances on the other engine that produced no sound in that log all DO have an
+  onStop - they were cut off by the next announcement, which is the app working normally. That is the difference between
+  "we stopped it" and "it never started".
+
 SERVICE SLICE BS (2026-12-28): EasyVoiceTtsService.kt, the "again -- kept" short cut. 1 comment block, 7 comment lines
 out, 3 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why a refusal is
 examined every time instead of being answered from the first.
