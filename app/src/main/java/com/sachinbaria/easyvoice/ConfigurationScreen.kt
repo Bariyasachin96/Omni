@@ -53,9 +53,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
     ResponsiveContent {
         // The heading and the instruction sit ABOVE the list, not inside it: a LazyColumn's collectionInfo would count them as members and shift every row. CODE_NOTES, CONFIGURATION SCREEN SLICE.
         Column(modifier = Modifier.fillMaxSize()) {
-            // NOT "Languages": that is the heading of the screen the Add language button opens, so a screen reader announced the
-            // same word on both and there was no way to tell them apart by heading alone. This page is the one described by the
-            // line under it - pick a language, set up its voice.
+            // NOT "Languages": that is the heading of the screen Add language opens, and a reader could not tell the two apart by heading. CODE_NOTES, CONFIGURATION SCREEN SLICE.
             SectionHeader(header ?: stringResource(R.string.config_header))
             // An empty intro is left out (the per-app tab says its piece under its switch instead).
             val introText = intro ?: stringResource(R.string.config_intro)
