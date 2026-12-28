@@ -971,17 +971,7 @@ object PiperEngine {
                 val status = PiperNative.espeakCompile((sources.absolutePath + File.separator).toByteArray(Charsets.UTF_8),
                     one.dict.toByteArray(Charsets.UTF_8))
                 val made = File(dataDir(dir), one.dict + "_dict")
-                // Two ways this can be wrong, and they are not the same thing: the compiler
-                // refusing (COMPILE) and the compiler finishing with something else
-                // (COMPILE_BYTES). The first is eSpeak NG's own error; the second is the build's
-                // manifest disagreeing with what this phone's eSpeak NG produces.
-                // WHAT IT REFUSED WITH, NOT ONLY THAT IT REFUSED (2026-12-24). -5 is the bridge's own
-                // code: the voice was selected and the compile call answered something that was not
-                // ENS_OK. Which refusal that was is the only thing that can say why, and until now it was
-                // thrown away in C - every API level of the emulator matrix reported the same bare
-                // "COMPILE:-5". It is kept by the bridge and read here, so the record reads
-                // "COMPILE:-5:ENS_COMPILE_ERROR:Compile error" or
-                // "COMPILE:-5:0x2:No such file or directory: /data/.../dictsource/en_rules.txt".
+    // Two ways this can be wrong, and they are not the same thing: COMPILE (eSpeak NG's own error) and COMPILE_BYTES (the build's manifest disagreeing with what this phone produces). And WHAT IT REFUSED WITH, not only that it refused: -5 is the bridge's own code, and the refusal is now kept by the bridge and read here. CODE_NOTES, PIPERENGINE SLICE ACK.
                 if (status != 0)
                     throw SetupReason(SetupFailure.COMPILE, status.toString() + compileRefusal(status) + ":dictsource=" + sourcesHere,
                         "eSpeak NG refused to compile " + one.dict + " (" + status + ", dictsource=" + sourcesHere + ")")

@@ -12213,3 +12213,16 @@ why one fetch runs at a time, process-wide.
   a per-language map would have to be built with ConcurrentHashMap.computeIfAbsent (getOrPut is not atomic on a concurrent map) to
   buy concurrency the app has never had and does not need. It is held across the fetch only: the compile is already serialised by
   synthHandler (see awaitLanguage).
+
+PIPERENGINE SLICE ACK (2026-12-29): PiperEngine.kt, the record over the two ways a dictionary compile can fail. 1 comment
+block, 11 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - what the failure says.
+
+- TWO WAYS THIS CAN BE WRONG, AND THEY ARE NOT THE SAME THING: the compiler REFUSING (COMPILE) and the compiler finishing with
+  something else (COMPILE_BYTES). The first is eSpeak NG's own error; the second is the build's manifest disagreeing with what this
+  phone's eSpeak NG produces.
+- WHAT IT REFUSED WITH, NOT ONLY THAT IT REFUSED (2026-12-24). -5 is the bridge's own code: the voice was selected and the compile
+  call answered something that was not ENS_OK. Which refusal that was is the only thing that can say why, and until now it was
+  thrown away in C - every API level of the emulator matrix reported the same bare "COMPILE:-5". It is kept by the bridge and read
+  here, so the record reads "COMPILE:-5:ENS_COMPILE_ERROR:Compile error" or "COMPILE:-5:0x2:No such file or directory:
+  /data/.../dictsource/en_rules.txt".
