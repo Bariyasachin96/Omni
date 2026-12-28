@@ -3829,6 +3829,15 @@ in, no code line touched: stripped of comments the file is identical to the tip.
   follows with no space between.
 - A full stop between digits ("3.5") ends nothing: a digit after it takes that back.
 
+SHAREDSENTENCES SLICE OX (2026-12-28): SharedSentences.kt, the record over a cased letter written small. 1 comment block, 5
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - when a
+full stop after an abbreviation does not end a sentence.
+
+- A letter of a script with case, written small: after an abbreviation's full stop ("натис. для") the sentence goes on, where
+  after a sentence's it would start with a capital (tts_engine_core.cpp:2942).
+- "Cased with no lowercase mapping", which is not the platform's LOWERCASE property: 550 differ. CODE_NOTES, "Unicode: the
+  platform classes and our tables".
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

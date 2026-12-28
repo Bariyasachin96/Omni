@@ -399,11 +399,7 @@ internal object SharedSentences {
         close(to)
     }
 
-    // A letter of a script with case, written small: after an abbreviation's full
-    // stop ("натис. для") the sentence goes on, where after a sentence's it would
-    // start with a capital (tts_engine_core.cpp:2942).
-    // "Cased with no lowercase mapping", which is not the platform's LOWERCASE property: 550 differ.
-    // CODE_NOTES, "Unicode: the platform classes and our tables".
+    // A small cased letter after an abbreviation's full stop keeps the sentence going. CODE_NOTES, SHAREDSENTENCES SLICE OX.
     private fun smallLetter(cp: Int): Boolean {
         if (cp in 'a'.code..'z'.code) return true
         if (cp < 0x80) return false
