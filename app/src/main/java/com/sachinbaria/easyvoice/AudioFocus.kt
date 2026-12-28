@@ -157,8 +157,7 @@ class AudioFocus(
         am.requestAudioFocus(change, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) ==
             AudioManager.AUDIOFOCUS_REQUEST_GRANTED
 
-    // Gives the audio back. Called when the sound ends, and never left to the process: a request that outlives its
-    // sound keeps the next app's music ducked for as long as we live -- the AutoTTS defect in miniature.
+    // Gives the audio back, and never left to the process: a request that outlives its sound keeps the next app's music ducked. CODE_NOTES, "the focus this app takes".
     fun abandon() {
         if (!asked) return
         asked = false
