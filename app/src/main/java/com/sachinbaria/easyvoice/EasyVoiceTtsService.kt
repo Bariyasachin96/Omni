@@ -2699,14 +2699,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
 
     // ==========================================================================
-    //  SETTINGS
-    //  Loaded once into the companion statics and never re-read from prefs on the
-    //  synthesis path. INVARIANTS #4 -- prefs hold what was last persisted, the
-    //  statics hold what the user has just chosen.
+    //  SETTINGS                    loaded once into the companion statics, never re-read on the synthesis path
+    //  INVARIANTS #4: prefs hold what was last persisted, the statics hold what the user has just chosen.
     // ==========================================================================
-    // ONE SNAPSHOT PER LOADER, AND ONCE PER PROCESS (owner, 2026-11-19: "Ram mein le jaane layak"): a change
-    // the app made but has not saved is not replaced here. Why, and what each loader reads: CODE_NOTES, THE
-    // SNAPSHOT and THE ONE LOAD, FOR EVERYONE.
+    //  One snapshot per loader, once per process: CODE_NOTES, THE SNAPSHOT and THE ONE LOAD, FOR EVERYONE.
     private fun loadAllSettings(given: androidx.datastore.preferences.core.Preferences?) {
         val settings = given ?: LangStore.prefs(this)
         // The language list never reads the onCreate snapshot: the rebuild writes its flags after that read.
