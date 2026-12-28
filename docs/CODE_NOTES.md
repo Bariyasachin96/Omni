@@ -11875,3 +11875,10 @@ comment. One behaviour - the split that takes the prefix off a sample.
 
 - limit = 2 (2026-11-11), so ONLY THE FIRST "]" ends the prefix: a sample sentence that itself holds a "]" made three parts, the
   test was not recognised, and the prefix was read aloud as text.
+
+SERVICE SLICE AAS (2026-12-29): EasyVoiceTtsService.kt, the record over the fifth field of a sample. 1 comment block, 3
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - whose voice the Test button's sample is spoken in.
+
+- A FIFTH FIELD NAMES THE APP whose voice screen pressed Test: the rate, volume and pitch then come from that app's voice for the
+  language, as they come from the language's own otherwise.

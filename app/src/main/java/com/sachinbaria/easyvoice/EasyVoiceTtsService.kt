@@ -2998,9 +2998,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 var forcedEng = ""
                 var forcedLoc = ""
                 var forcedVariant = ""
-                // A fifth field names the app whose voice screen pressed Test:
-                // the rate, volume and pitch then come from that app's voice for
-                // the language, as they come from the language's own otherwise.
+    // A fifth field names the app whose voice screen pressed Test, so the rate, volume and pitch come from that app's voice for the language, as they come from the language's own otherwise. CODE_NOTES, SERVICE SLICE AAS.
                 var testAppPkg = ""
                 val innerParts = splitParts[0].substring(1).split(":").dropLastWhile { it.isEmpty() }
                 if (innerParts.size == 4 || innerParts.size == 5) {
