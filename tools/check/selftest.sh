@@ -273,8 +273,12 @@ run "#40 the tab row scrolls again" "#40" \
     "sed -i 's/^                PrimaryTabRow(selectedTabIndex = currentPage) {$/                PrimaryScrollableTabRow(selectedTabIndex = currentPage, edgePadding = 0.dp) {/' $K/MainActivity.kt"
 run "#40 the tab's name clears before the selectable" "#40" \
     "sed -i 's/^            .clearAndSetSemantics { contentDescription = title }$/            .fillMaxWidth()/' $K/MainActivity.kt"
+# THE BREAK DOES NOT NAME THE FONT SIZE (2026-12-28). This case used to match the auto-size line exactly, including
+# `minFontSize = 6.sp`; the app raised that floor to 10.sp, the sed matched nothing, the tree stayed intact, #40 kept
+# passing and the case printed NOT CAUGHT while the rule was fine - the seventh stale case in this suite and the same
+# shape as the other six. Anchored on the call instead of its arguments, so a size that moves does not disarm it.
 run "#40 the tab label is a fixed size again" "#40" \
-    "sed -i 's/^            autoSize = WholeWordsAutoSize(minFontSize = 6.sp, maxFontSize = labelStyle.fontSize)$/            softWrap = true/' $K/MainActivity.kt"
+    "sed -i 's/^\( *\)autoSize = WholeWordsAutoSize(.*)$/\1softWrap = true/' $K/MainActivity.kt"
 run "#40 the auto-size lets a word break across lines" "#40" \
     "sed -i 's/ \&\& laid.multiParagraph.intrinsics.minIntrinsicWidth <= constraints.maxWidth$//' $K/MainActivity.kt"
 run "#42 an unused engine is left unheld again" "#42" \
