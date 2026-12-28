@@ -2106,6 +2106,23 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CE (2026-12-28): EasyVoiceTtsService.kt, the undo of the force-accessibility switch in buildParams. 1
+comment block, 23 comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip.
+One behaviour - what happens when the force switch is turned back OFF.
+
+- TURNING THE SWITCH BACK OFF HAS TO UNDO IT, which is the other half of the same AOSP fact and is NOT free.
+  DELIBERATE DEPARTURE (owner request, 2026-09-03). setAudioAttributes writes into the client's mParams and there is no
+  way to take it back out: TextToSpeech.java:1522 answers ERROR for a null argument and leaves mParams untouched, and
+  mParams lives as long as the TextToSpeech object. So an engine that was ever spoken to with the force switch on keeps
+  USAGE_ASSISTANCE_ACCESSIBILITY in its mParams for the life of the process, and getParams() hands it downstream whenever
+  the merged bundle carries no attributes of its own - either because the strip switch just removed the caller's, or
+  because the caller never set any. The user turns the switch off and still hears the accessibility routing.
+- Overwriting the key is the only way to beat mParams in that merge, so we put back exactly what AOSP itself would have
+  built had the key been absent: TextToSpeechService's AudioOutputParams.createFromParamsBundle falls back to
+  `setLegacyStreamType(KEY_PARAM_STREAM, default Engine.DEFAULT_STREAM = STREAM_MUSIC = 3).setContentType(CONTENT_TYPE_SPEECH = 1)`.
+  Inert unless this wrapper really is carrying our attributes (`!isForceAccessibility && wrapper.audioAttrSet &&
+  !params.containsKey("audioAttributes")`).
+
 SERVICE SLICE CD (2026-12-28): EasyVoiceTtsService.kt, the banner over splitByLocaleSpans. 1 comment block, 21 comment
 lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - where the
 text is cut into chunks when locale spans are on.

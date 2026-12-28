@@ -4466,29 +4466,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // read from API 37's android.jar with javap, and the 2026-10-15 exception:
             // CODE_NOTES, "the accessibility stream".
             if (isStripAudioAttr || isForceAccessibility) { params.remove(TextToSpeech.Engine.KEY_PARAM_STREAM); params.remove("audioAttributes") }
-            // ...and turning the switch back OFF has to undo it, which is the
-            // other half of the same AOSP fact and is NOT free. DELIBERATE
-            // DEPARTURE (owner request, 2026-09-03).
-            //
-            // setAudioAttributes writes into the client's mParams and there is
-            // no way to take it back out: TextToSpeech.java:1522 answers ERROR
-            // for a null argument and leaves mParams untouched, and mParams
-            // lives as long as the TextToSpeech object. So an engine that was
-            // ever spoken to with the force switch on keeps
-            // USAGE_ASSISTANCE_ACCESSIBILITY in its mParams for the life of the
-            // process, and getParams() hands it downstream whenever the merged
-            // bundle carries no attributes of its own -- either because the
-            // strip switch just removed the caller's, or because the caller
-            // never set any. The user turns the switch off and still hears the
-            // accessibility routing.
-            //
-            // Overwriting the key is the only way to beat mParams in that
-            // merge, so we put back exactly what AOSP itself would have built
-            // had the key been absent: TextToSpeechService's
-            // AudioOutputParams.createFromParamsBundle falls back to
-            // `setLegacyStreamType(KEY_PARAM_STREAM, default Engine.DEFAULT_STREAM
-            // = STREAM_MUSIC = 3).setContentType(CONTENT_TYPE_SPEECH = 1)`.
-            // Inert unless this wrapper really is carrying our attributes.
+            // ...and turning the switch back OFF has to undo it, which is NOT free: setAudioAttributes writes into the
+            // client's mParams and nothing takes it back out, so the key is overwritten with what AOSP itself would have
+            // built. DELIBERATE DEPARTURE (owner request, 2026-09-03); the AOSP reading and the exact values are in
+            // CODE_NOTES, SERVICE SLICE CE.
             if (!isForceAccessibility && wrapper.audioAttrSet && !params.containsKey("audioAttributes")) {
                 try { params.putParcelable("audioAttributes", AudioAttributes.Builder().setLegacyStreamType(params.getInt(TextToSpeech.Engine.KEY_PARAM_STREAM, TextToSpeech.Engine.DEFAULT_STREAM)).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()) } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.toString()) }
             }
