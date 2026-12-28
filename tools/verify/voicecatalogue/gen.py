@@ -10,6 +10,15 @@ import os, re
 import sys
 
 src = open(sys.argv[1], encoding='utf-8').read()
+# THE CATALOGUE'S OWN KEYS MOVED TO THE APP'S JSON LAYER (2026-12-28). PiperVoices.kt used to declare BASE_KEY and
+# PREVIEW_KEY itself; the platform work moved them to PiperJson.kt as EASYVOICE_BASE_KEY and EASYVOICE_PREVIEW_KEY, so
+# the lift looks in both files. Read beside the file this generator was pointed at, and optional: a tree that still
+# declares them locally needs nothing from it.
+_json_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), 'PiperJson.kt')
+try:
+    json_lines = open(_json_path, encoding='utf-8').read().split('\n')
+except OSError:
+    json_lines = []
 lines = src.split('\n')
 
 # THE HEBREW VOICE'S FRONTEND MODEL IS PART OF ITS DOWNLOAD (2026-12-26). Voice.downloadSize counts Nakdimon
@@ -58,10 +67,11 @@ def block(marker):
     return '\n'.join(out)
 
 
-def declaration(marker):
-    found = [l for l in lines if l.startswith(marker)]
+def declaration(*markers):
+    """The one line starting with any of `markers`, in this file or in the app's JSON layer."""
+    found = [l for l in lines + json_lines if any(l.startswith(m) for m in markers)]
     if len(found) != 1:
-        sys.exit(why(marker, len(found)))
+        sys.exit(why(' or '.join(markers), len(found)))
     return found[0]
 
 
@@ -72,8 +82,8 @@ def function(name):
 
 parts = [
     declaration('    private const val LEGACY_SOURCE'),
-    declaration('    private const val BASE_KEY'),
-    declaration('    private const val PREVIEW_KEY'),
+    declaration('    private const val BASE_KEY', 'internal const val EASYVOICE_BASE_KEY'),
+    declaration('    private const val PREVIEW_KEY', 'internal const val EASYVOICE_PREVIEW_KEY'),
     declaration('    private val OTHER_PHONEMIZER_FAMILIES'),
     declaration('    private val SPOKEN_PHONEME_TYPES'),
     declaration('    private const val SPEAKER_MARK'),
@@ -108,10 +118,20 @@ body = re.sub(r'(?m)^(\s*)private (const val|val|fun)', r'\1\2', body)
 # THE LIFT BRINGS ITS IMPORTS (2026-12-23). The app's Voice.url calls the androidx KTX extension toUri(), and
 # an extension is only in scope where it is imported - the generated file is its own compilation unit, so it
 # carries the import the app has. ToUri.kt beside this file is the stand-in that import resolves to.
-open(sys.argv[2], 'w', encoding='utf-8').write('''import java.util.Locale
-import androidx.core.net.toUri
-import org.json.JSONObject
-
+# THE LIFT BRINGS THE JSON LIBRARY'S IMPORTS TOO (2026-12-28). parseCatalog now decodes through the app's own
+# piperJson, whose serializer calls name MapSerializer, JsonElement and the built-in serializers; an import is
+# only in scope where it is written, and the generated file is its own compilation unit. Added only when the
+# lifted body names them, so a tree that reads its catalogue by hand still generates a file with no kotlinx
+# import at all.
+_imports = ['import java.util.Locale', 'import androidx.core.net.toUri', 'import org.json.JSONObject']
+if 'MapSerializer' in body:
+    _imports.append('import kotlinx.serialization.builtins.MapSerializer')
+if '.serializer()' in body:
+    _imports.append('import kotlinx.serialization.builtins.serializer')
+if 'JsonElement' in body:
+    _imports.append('import kotlinx.serialization.json.JsonElement')
+HEADER = '\n'.join(_imports) + '\n'
+open(sys.argv[2], 'w', encoding='utf-8').write(HEADER + '''
 object Nakdimon {
 ''' + NAKDIMON_SIZE[0] + '''
 }

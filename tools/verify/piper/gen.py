@@ -10,6 +10,20 @@ src_dir, out = sys.argv[1], sys.argv[2]
 engine = open(src_dir + "/PiperEngine.kt", encoding="utf-8").read()
 voices = open(src_dir + "/PiperVoices.kt", encoding="utf-8").read()
 
+# WHICH JSON SHAPE THE APP'S Config TAKES (2026-12-28). The stand-ins below build a config out of a JSON string for the
+# harness to call the lifted code with, and how they do that depends on the APP, not on the harness: org.json's
+# `Config(JSONObject(text))` on the tree that reads JSON by hand, or a decode through the app's own `piperJson` on the
+# tree that moved to kotlinx-serialization. Asked of the app's own sources rather than passed as a flag, so the two
+# trees need no different command and a tree in between is not a third case nobody wrote down. The literal is DECODED
+# rather than constructed, so this file never has to know the model's constructor or the order of its fields.
+if "piperJson" in voices or "PiperConfigJson" in engine:
+    CONFIG_FROM = "piperJson.decodeFromString(PiperConfigJson.serializer(), configJson)"
+    CONFIG_LITERAL = 'piperJson.decodeFromString(PiperConfigJson.serializer(), """{"audio":{"sample_rate":22050}}""")'
+else:
+    CONFIG_FROM = "JSONObject(configJson)"
+    CONFIG_LITERAL = 'JSONObject().put("audio", JSONObject().put("sample_rate", 22050))'
+
+
 def block(text, header):
     """The declaration starting at `header` (a regex), braces matched."""
     m = re.search(header, text, re.M)
@@ -51,7 +65,12 @@ native = native.replace('System.loadLibrary("easyvoicepiper")', 'System.load(Sys
 
 pieces = [
     block(engine, r"^    private fun sessionOptions\("),
-    block(engine, r"^    private class Config\(json: JSONObject"),
+    # MATCHED ON THE DECLARATION, NOT ON ITS PARAMETER TYPE (2026-12-28). This read
+    # `private class Config\(json: JSONObject` and stopped with "not found" the moment the app moved that class onto a
+    # kotlinx model (`private class Config(json: PiperConfigJson)`), which took the whole piper harness red on
+    # instinct/platform-json while the app compiled. The lift copies the class body; it does not care what the parameter
+    # type is called, so it should not name it. The declaration is what this needs to find.
+    block(engine, r"^    private class Config\b"),
     block(engine, r"^    private class Loaded\("),
     line(engine, r"^    private val languageFlag = "),
     block(engine, r"^    private fun codePoints\("),
@@ -83,10 +102,19 @@ pieces = [
     block(engine, r"^    private fun streamPiece\("),
     block(engine, r"^    private fun level\("),
 ]
-m = re.search(r"^    @JvmStatic fun phonemeType\(config: JSONObject\): String =\n.*$", voices, re.M)
+# AND THIS ONE TOO (2026-12-28): it read `phonemeType\(config: JSONObject\)` and stopped with "not found" on the tree
+# that moved the config to a kotlinx model (`phonemeType(config: PiperConfigJson)`). Same rule as Config above - the
+# parameter type is the app's business, the lift only needs the function - so the type is not named here either.
+m = re.search(r"^    @JvmStatic fun phonemeType\(.*\): String =", voices, re.M)
 if not m:
-    sys.exit("gen.py: PiperVoices.phonemeType not found")
-phoneme_type = m.group(0)
+    sys.exit("gen.py: PiperVoices.phonemeType not found (looked for `@JvmStatic fun phonemeType(...): String =`)")
+# THE BODY IS ON THE NEXT LINE ON ONE TREE AND ON THE SAME LINE ON THE OTHER (2026-12-28). org.json's form writes
+# `= ` and puts the expression below; the kotlinx form writes `= config.phonemeType ?: "espeak"` on the line itself.
+# Both are lifted whole; only a signature that ends in `=` needs the line after it.
+_end = voices.index("\n", m.end())
+phoneme_type = voices[m.start():_end]
+if phoneme_type.rstrip().endswith("="):
+    phoneme_type += "\n" + voices[_end + 1:voices.index("\n", _end + 1)]
 
 # The desktop org.json jar (Android's own code, 2013) declares keys() as a raw
 # Iterator; Android's android.jar types it Iterator<String>.
@@ -329,4 +357,13 @@ typealias Context = Any
     }
 }
 """)
+# THE STAND-INS' CONFIG, IN THE SHAPE THIS APP HAS (2026-12-28). Rewritten after the file is written, so the text above
+# reads as one stand-in rather than four conditionals with a branch each.
+with open(out, encoding="utf-8") as fh:
+    _text = fh.read()
+_text = _text.replace("Config(JSONObject(configJson))", "Config(" + CONFIG_FROM + ")")
+_text = _text.replace('Config(JSONObject().put("audio", JSONObject().put("sample_rate", 22050)))', "Config(" + CONFIG_LITERAL + ")")
+with open(out, "w", encoding="utf-8") as fh:
+    fh.write(_text)
+
 print("gen.py: lifted PiperNative, sessionOptions, Config, Loaded, languageFlag, codePoints, mergeClusters, phonemize, ids, MAX_IDS, MAX_SENTENCE_IDS, pieces, splitLong, Tensors, inputsFor, speakerTensor, runStoppable, floatsOf, infer, STREAM_*, StreamClock, Latent, decodeRange, decodeChunk, streamPiece, level, Stages, phonemeType, Pinyin.GROUP_END (the pinyin and hebrew frontends themselves are not lifted)")

@@ -146,10 +146,21 @@ fi
 # gen.py strips the same line from IsoCodes for the same reason.
 # AND THE LOGGER IT CALLS, IN THE SAME (DEFAULT) PACKAGE (2026-12-23). Main.kt carries the app's
 # logger stand-in, but Main.kt is in com.sachinbaria.easyvoice -- the app's own package, because it is
-"$CACHE/kotlinc/bin/kotlinc" -nowarn -cp "${EV_APP_CP:-}$ORT:$JSON:$OKIO" "$WORK/Harness.kt" "$APP/PiperSplit.kt" "$HERE/Main.kt" -d "$WORK/harness.jar" 2> "$WORK/kotlinc.log" ||
+# THE APP'S KOTLINX JSON LAYER, WHEN THE LIFT CALLS IT (2026-12-28). Config and phonemeType are lifted from files that
+# read a voice's JSON; on a tree that reads it with a @Serializable class the lift needs that class, the two runtime jars
+# and the serialization plugin. On a tree that still reads it with org.json the three variables stay empty and this
+# classpath is byte for byte what it was.
+SERCP=""; SERARGS=""; SERFILE=""
+if lib_uses_piperjson "$WORK/Harness.kt"; then
+  SERCP=$(lib_serialization_core):$(lib_serialization_json) || exit 1
+  SERARGS="-Xplugin=$(lib_serialization_plugin)"
+  sed '/^package /d' "$APP/PiperJson.kt" > "$WORK/PiperJson.kt"
+  SERFILE="$WORK/PiperJson.kt"
+fi
+"$CACHE/kotlinc/bin/kotlinc" -nowarn $SERARGS -cp "${EV_APP_CP:-}$ORT:$JSON:$OKIO${SERCP:+:$SERCP}" "$WORK/Harness.kt" "$APP/PiperSplit.kt" "$HERE/Main.kt" ${SERFILE:+"$SERFILE"} -d "$WORK/harness.jar" 2> "$WORK/kotlinc.log" ||
   { cat "$WORK/kotlinc.log"; exit 1; }
 KRT="$CACHE/kotlinc/lib/kotlin-stdlib.jar"
-run_app() { LC_ALL=C.UTF-8 java -Dsun.jnu.encoding=UTF-8 -Dfile.encoding=UTF-8 -Dpiper.lib="$HOSTLIB" ${EV_ORT_NATIVE:+-Donnxruntime.native.path=$EV_ORT_NATIVE} -cp "$WORK/harness.jar:$ORT:$JSON:$KRT:$OKIO" com.sachinbaria.easyvoice.MainKt "$@"; }
+run_app() { LC_ALL=C.UTF-8 java -Dsun.jnu.encoding=UTF-8 -Dfile.encoding=UTF-8 -Dpiper.lib="$HOSTLIB" ${EV_ORT_NATIVE:+-Donnxruntime.native.path=$EV_ORT_NATIVE} -cp "$WORK/harness.jar:$ORT:$JSON:$KRT:$OKIO${SERCP:+:$SERCP}" com.sachinbaria.easyvoice.MainKt "$@"; }
 
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0

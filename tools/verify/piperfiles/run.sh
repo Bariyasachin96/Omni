@@ -33,9 +33,22 @@ case "${EV_NEG:-}" in
 esac
 if [ -n "${EV_NEG:-}" ] && cmp -s "$WORK/PV.kt" "$WORK/PV.orig"; then echo "EV_NEG=$EV_NEG changed nothing"; exit 1; fi
 cp "$HERE/Driver.kt" "$WORK/Driver.kt"
-"$KOTLINC" -nowarn -cp "$JSON:$CO" "$WORK/PV.kt" "$WORK/Driver.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
+# THE APP'S KOTLINX JSON LAYER, WHEN THE LIFT CALLS IT (2026-12-28). Same block as piper's, and the same reason:
+# PiperVoices reads its marker and split files through `piperJson` on the tree that moved to kotlinx-serialization. Empty
+# on the org.json tree, so the classpath and the source list are unchanged there.
+SERCP=""; SERARGS=""; SERFILE=""
+if lib_uses_piperjson "$WORK/PV.kt"; then
+  SERCP=$(lib_serialization_core):$(lib_serialization_json) || exit 1
+  SERARGS="-Xplugin=$(lib_serialization_plugin)"
+  sed '/^package /d' "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/PiperJson.kt" > "$WORK/PiperJson.kt"
+  SERFILE="$WORK/PiperJson.kt"
+fi
+"$KOTLINC" -nowarn $SERARGS -cp "$JSON:$CO${SERCP:+:$SERCP}" "$WORK/PV.kt" "$WORK/Driver.kt" ${SERFILE:+"$SERFILE"} -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 
-java -cp "$WORK/check.jar:$JSON:$CO" -Djava.io.tmpdir="$WORK" DriverKt "${1:-4000}" "${2:-400}" 2>&1 | grep -v -e JAVA_TOOL -e '^Picked up'
+# AND AT RUN TIME (2026-12-28): -include-runtime bundles the Kotlin stdlib and nothing else, so a build that carries the
+# serialization plugin still dies on its first JSON call with ClassNotFoundException: kotlinx.serialization.json.JsonBuilder
+# unless the two runtime jars are on the java classpath as well. Measured both ways before writing this line.
+java -cp "$WORK/check.jar:$JSON:$CO${SERCP:+:$SERCP}" -Djava.io.tmpdir="$WORK" DriverKt "${1:-4000}" "${2:-400}" 2>&1 | grep -v -e JAVA_TOOL -e '^Picked up'

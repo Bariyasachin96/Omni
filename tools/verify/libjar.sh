@@ -35,6 +35,24 @@ lib_okio() { libjar okio https://repo1.maven.org/maven2 com/squareup/okio okio-j
 # app's inference code on it (tools/verify/piper).
 lib_ort() { libjar onnxruntime https://repo1.maven.org/maven2 com/microsoft/onnxruntime onnxruntime; }
 lib_xz() { libjar xz https://repo1.maven.org/maven2 org/tukaani xz; }
+# THE APP'S KOTLINX JSON LAYER, WHEN A LIFTED FILE CALLS IT (2026-12-28). The app moved its three Piper JSON files onto
+# kotlinx-serialization, so a harness that lifts PiperEngine's Config or PiperVoices' parse now compiles code that says
+# `json.audio.sampleRate` over a @Serializable class, or calls the `piperJson` instance the app declares in PiperJson.kt.
+# That needs three things the harness classpath did not have: the two runtime jars, and the compiler plugin that
+# GENERATES the serializers - without the plugin a @Serializable class compiles and then throws at its first use, which
+# is the failure the app's own comment records. The plugin ships inside the kotlinc the harnesses already use, so its
+# version is the catalog's Kotlin exactly, and the runtime jars come from the catalog's kotlinxSerialization, the -jvm
+# artifacts: the plain ones are multiplatform metadata jars with no classes in them, the same trap as okio.
+lib_serialization_core() { libjar kotlinxSerialization https://repo1.maven.org/maven2 org/jetbrains/kotlinx kotlinx-serialization-core-jvm; }
+lib_serialization_json() { libjar kotlinxSerialization https://repo1.maven.org/maven2 org/jetbrains/kotlinx kotlinx-serialization-json-jvm; }
+lib_serialization_plugin() {
+  local root
+  root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+  echo "$root/tools/.cache/kotlinc/lib/kotlinx-serialization-compiler-plugin.jar"
+}
+# ONE QUESTION, ASKED OF THE LIFTED FILE: does it call the app's JSON layer? A tree whose app still reads JSON with
+# org.json answers no, and then every harness that asks leaves its classpath exactly as it was.
+lib_uses_piperjson() { grep -qE 'piperJson|PiperConfigJson|PiperCatalogueEntry|PiperSplitJson' "$1"; }
 
 # ICU4J, THE JAR BEHIND THE android.icu STAND-IN (2026-12-26). The harnesses compile
 # app code that calls android.icu; tools/verify/androidstub/android/icu/ answers from

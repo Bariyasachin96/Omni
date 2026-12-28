@@ -21,6 +21,35 @@ WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-voicecatalogue-parse
 # vaadin jar returns Iterator<?>, so every key would need a cast the app does
 # not have, and the harness would be compiling something the app does not.
 JSON=$ROOT/tools/.cache/json-20250107.jar
+# THE APP'S JSON LAYER, WHEN THE LIFT CALLS IT (2026-12-28). parseEntry and parseCatalog now take the app's own
+# PiperCatalogueEntry and decode through its piperJson, so this harness has to compile that layer in, with the
+# kotlinx-serialization compiler plugin and the json and core jars - the same way scanmemory compiles ScanMemory.kt,
+# and with those jars on the java line as well, because -include-runtime bundles the Kotlin stdlib and nothing else,
+# with the versions read from the catalog so the plugin cannot drift from the compiler that runs it. The generated
+# file is in the DEFAULT package while PiperJson.kt declares `package com.sachinbaria.easyvoice`, so the copy
+# compiled here has its package line stripped, as piper does with SynthTrace. Empty on a tree whose app reads its
+# catalogue by hand: nothing is fetched and nothing is added to the line.
+json_layer_args() {  # <generated file>; sets SERARGS, SERCP, SERFILE
+  SERARGS=""; SERCP=""; SERFILE=""
+  grep -q 'PiperCatalogueEntry\|piperJson' "$1" || return 0
+  local kver sver plugin serjson sercore spec f rel
+  kver=$(sed -n 's/^kotlin *= *"\([^"]*\)".*/\1/p' "$ROOT/gradle/libs.versions.toml")
+  sver=$(sed -n 's/^kotlinxSerialization *= *"\([^"]*\)".*/\1/p' "$ROOT/gradle/libs.versions.toml")
+  [ -n "$kver" ] && [ -n "$sver" ] || { echo "could not read kotlin/kotlinxSerialization from the catalog"; exit 1; }
+  plugin=$ROOT/tools/.cache/kotlin-serialization-compiler-plugin-embeddable-$kver.jar
+  serjson=$ROOT/tools/.cache/kotlinx-serialization-json-jvm-$sver.jar
+  sercore=$ROOT/tools/.cache/kotlinx-serialization-core-jvm-$sver.jar
+  for spec in "$plugin|org/jetbrains/kotlin/kotlin-serialization-compiler-plugin-embeddable/$kver/kotlin-serialization-compiler-plugin-embeddable-$kver.jar" \
+              "$serjson|org/jetbrains/kotlinx/kotlinx-serialization-json-jvm/$sver/kotlinx-serialization-json-jvm-$sver.jar" \
+              "$sercore|org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/$sver/kotlinx-serialization-core-jvm-$sver.jar"; do
+    f=${spec%%|*}; rel=${spec#*|}
+    [ -s "$f" ] || curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 300 -o "$f" "https://repo1.maven.org/maven2/$rel" || { echo "could not fetch $(basename "$f")"; exit 1; }
+  done
+  SERARGS="-Xplugin=$plugin"
+  SERCP=$sercore:$serjson
+  grep -v '^package ' "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/PiperJson.kt" > "$WORK/PiperJson.kt"
+  SERFILE="$WORK/PiperJson.kt"
+}
 if [ ! -s "$JSON" ]; then
   mkdir -p "$(dirname "$JSON")"
   # THE SAME RETRIES ITS SIBLINGS HAVE (2026-12-25, run 51734530333). This fetched with a bare `curl -sfL -m 300` and exited
@@ -32,7 +61,8 @@ if [ ! -s "$JSON" ]; then
 fi
 rm -rf "$WORK"; mkdir -p "$WORK"
 python3 "$HERE/gen.py" "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt" "$WORK/PV.kt"
-"$KOTLINC" -nowarn -cp "$JSON" "$WORK/PV.kt" "$HERE/Uri.kt" "$HERE/ToUri.kt" "$HERE/Driver.kt" -include-runtime -d "$WORK/check.jar" 2>&1 |
+json_layer_args "$WORK/PV.kt"
+"$KOTLINC" -nowarn $SERARGS -cp "$JSON${SERCP:+:$SERCP}" "$WORK/PV.kt" "$HERE/Uri.kt" "$HERE/ToUri.kt" "$HERE/Driver.kt" ${SERFILE:+"$SERFILE"} -include-runtime -d "$WORK/check.jar" 2>&1 |
   grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
@@ -41,7 +71,7 @@ python3 "$HERE/gen.py" "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/PiperV
 ASSET=$ROOT/app/src/main/assets/piper/voices.json
 MANIFEST=$ROOT/tools/verify/ttslatency/fp16-manifest.json
 run() {
-  java -cp "$WORK/check.jar:$JSON" DriverKt "$1" "$MANIFEST" 2>&1 |
+  java -cp "$WORK/check.jar:$JSON${SERCP:+:$SERCP}" DriverKt "$1" "$MANIFEST" 2>&1 |
     grep -v -e JAVA_TOOL -e _JAVA_OPTIONS
 }
 
@@ -74,10 +104,11 @@ scheme_fault() {  # <fault> <the check that must name it>
   local neg=$1 must=$2 d="$WORK/src-$1" out
   rm -rf "$d"; mkdir -p "$d"
   EV_SRC_NEG=$neg python3 "$HERE/gen.py" "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt" "$d/PV.kt"
-  "$KOTLINC" -nowarn -cp "$JSON" "$d/PV.kt" "$HERE/Uri.kt" "$HERE/ToUri.kt" "$HERE/Driver.kt" -include-runtime -d "$d/check.jar" 2>&1 |
+  json_layer_args "$d/PV.kt"
+  "$KOTLINC" -nowarn $SERARGS -cp "$JSON${SERCP:+:$SERCP}" "$d/PV.kt" "$HERE/Uri.kt" "$HERE/ToUri.kt" "$HERE/Driver.kt" ${SERFILE:+"$SERFILE"} -include-runtime -d "$d/check.jar" 2>&1 |
     grep -v -e '^warning' -e '^Picked up' || true
   [ -f "$d/check.jar" ] || { echo "FAIL: the scheme fault $neg did not compile"; exit 1; }
-  if out=$(java -cp "$d/check.jar:$JSON" DriverKt "$ASSET" "$MANIFEST" 2>&1); then
+  if out=$(java -cp "$d/check.jar:$JSON${SERCP:+:$SERCP}" DriverKt "$ASSET" "$MANIFEST" 2>&1); then
     echo "FAIL: the scheme fault $neg was not caught at all"; exit 1
   fi
   if ! printf '%s\n' "$out" | grep -q -- "$must"; then

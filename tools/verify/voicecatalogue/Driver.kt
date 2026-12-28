@@ -13,6 +13,17 @@ import java.io.File
 import java.util.Locale
 import org.json.JSONObject
 
+// THE APP'S OWN ENTRY TYPE, NOT org.json (2026-12-28). parseEntry and parseCatalog take the app's
+// PiperCatalogueEntry and decode through its piperJson now, so this driver reads an entry the same way the app
+// does - from its JSON text - and round-trips a marker through the serializer that writes it. PiperJson.kt is
+// compiled in beside the lift, in the default package (parse.sh strips its package line), so its names are in
+// scope here unqualified.
+private fun entryFromJson(text: String): PiperCatalogueEntry =
+    piperJson.decodeFromString(PiperCatalogueEntry.serializer(), text)
+
+private fun entryRoundTrip(entry: PiperCatalogueEntry): PiperCatalogueEntry =
+    entryFromJson(piperJson.encodeToString(PiperCatalogueEntry.serializer(), entry))
+
 // IsoCodes.localeOf, which the app has and this harness does not need to lift:
 // the catalogue only needs a Locale out of a code.
 fun localeOf(language: String, country: String = "", variant: String = ""): Locale = Locale(language, country)
@@ -41,7 +52,7 @@ fun main(args: Array<String>) {
     while (keys.hasNext()) {
         val key = keys.next()
         want("the manifest names $key", manifest.has(key))
-        val voice = PV.parseEntry(raw.optJSONObject(key) ?: JSONObject())
+        val voice = PV.parseEntry(entryFromJson((raw.optJSONObject(key) ?: JSONObject()).toString()))
         if (voice == null) { want("$key parses", false); continue }
         want("$key keeps its own key", voice.key == key) { voice.key }
         want("$key has a model", voice.model != null)
@@ -74,7 +85,7 @@ fun main(args: Array<String>) {
         want("$key's model hash is the manifest's", model.sha256.equals(m.getString("sha256"), ignoreCase = true))
         want("$key's speaker count is the manifest's", voice.speakers.size == if ((manifest.getJSONObject(key).optInt("speakers", 1)) <= 1) 0 else manifest.getJSONObject(key).optInt("speakers", 1))
         // A downloaded voice's marker is its entry, written out and read back.
-        val again = PV.parseEntry(JSONObject(voice.entry.toString()))
+        val again = PV.parseEntry(entryRoundTrip(voice.entry))
         want("$key's marker reads back", again != null && again.key == key && again.model?.path == model.path &&
             again.config?.sha256 == config.sha256 && again.base == base && again.previewUrl == voice.previewUrl)
     }
@@ -116,7 +127,7 @@ fun main(args: Array<String>) {
     //      a bare path  the same, joined onto the base - never null, never the raw string
     fun voiceWith(preview: String?) = PV.Voice(
         "k", "n", "q", "hin", "piper", "English", "Hindi", "India", 1,
-        emptyList(), JSONObject(), base, preview)
+        emptyList(), voices.first().entry, base, preview)
     val httpsPreview = "https://example.test/a.mp3"
     val httpPreview = "http://example.test/a.mp3"
     val barePreview = "previews/a.mp3"
