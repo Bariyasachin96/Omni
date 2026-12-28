@@ -2481,6 +2481,16 @@ field holds and who reads it.
   speakingPkg names (2026-12-08, queuePiperAhead). It is written under syncLock with the commit and read by onStop in the
   same monitor, so an interrupt stops Piper as well as the engine that was speaking.
 
+SERVICE SLICE HS (2026-12-28): EasyVoiceTtsService.kt, the record over foldAndDetect's answer. 1 comment block, 7
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+what the detector's array holds, and what a throw from it leaves behind.
+
+- nativeFoldAndDetect: element 0 is the folded text, the triples follow. It is the only route to the span detector (owner,
+  2026-09-30: no second path).
+- If it throws, the text goes on unfolded as ONE "un" span, so the caller reads it in the preferred language (Latin when
+  its first code point is Latin/Common/Inherited, as the detector's script-0 rule does). Answering the folded text alone -
+  the first version - gave the mix and multilingual loops no span at all, and that chunk was never spoken.
+
 SERVICE SLICE HO (2026-12-28): EasyVoiceTtsService.kt, the record over the span's resolved type. 1 comment block, 8
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 how a chunk's type decides which language it is read in.

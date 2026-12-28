@@ -2749,13 +2749,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val winner = bestReal ?: bestAny ?: return "un"
         return winner.substring(0, winner.indexOf('|'))
     }
-    // nativeFoldAndDetect: element 0 is the folded text, the triples follow.
-    // It is the only route to the span detector (owner, 2026-09-30: no second
-    // path). If it throws, the text goes on unfolded as ONE "un" span, so the
-    // caller reads it in the preferred language (Latin when its first code
-    // point is Latin/Common/Inherited, as the detector's script-0 rule does).
-    // Answering the folded text alone -- the first version -- gave the mix and
-    // multilingual loops no span at all, and that chunk was never spoken.
+    // Element 0 is the folded text, the triples follow; a throw leaves one "un" span. CODE_NOTES, SERVICE SLICE HS.
     private fun foldAndDetect(text: String): Array<String> =
         try { PortDirect.foldAndSpans(text, quickCharacterFlag) } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "nativeFoldAndDetect failed: $ex")
