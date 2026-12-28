@@ -952,26 +952,7 @@ object EngineFinder {
             }
             walk.step { if (!finalized) startEngine("(2)") }
         }
-        // ONE ENGINE, ONE LISTENER, ONE TIMEOUT, ONE CLIENT -- all captured
-        // together (owner, 2026-09-09, explicitly overriding rule 5 here:
-        // "properly sources ke through fix karo ... latency bilkul nahin aani
-        // chahie").
-        // WHAT WAS WRONG: ONE shared listener read the mutable `index`, and the
-        // 30 s timeout advanced the walk WITHOUT shutting the abandoned client
-        // down - so a slow engine's onInit was attributed to the NEXT engine,
-        // masked its own timeout, marked the wrong index failed, skipped an
-        // engine, and left every abandoned client bound for the process's life.
-        // THE FIX IS AOSP'S OWN (TextToSpeech.java): shutdown() on a connecting
-        // client is unbindService(), after which onServiceConnected never
-        // arrives - so shutting the abandoned client down at timeout PREVENTS the
-        // late callback and releases the binding. dispatchOnInit nulls the
-        // listener (onInit fires at most once), and every inline dispatchOnInit
-        // is ERROR, so `cell[0]` is set by the time SUCCESS can come.
-        // `handled` is the belt to shutdown()'s braces: a callback already queued
-        // on the main looper can still land. Both run on the main thread, so the
-        // check is a plain read - no lock, no clock, nothing to tune.
-        // NO LATENCY IS ADDED: the 30 s and 180 s timeouts are AutoTTS's own and
-        // untouched; this only stops abandoned work from continuing.
+        // One engine, one listener, one timeout, one client per attempt. CODE_NOTES, SERVICE SLICE MX.
         startEngine = startEngine@{ suffix ->
             val myIndex = index
             val pkg = engines[myIndex].pkg

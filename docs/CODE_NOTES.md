@@ -3309,6 +3309,24 @@ own list when our own query comes back empty.
   can only ever add what our own query missed for a different reason (the framework's own filter, which drops a service with
   no CATEGORY_DEFAULT - a service the framework would never bind either).
 
+SERVICE SLICE MX (2026-12-28): EngineFinder.kt, the record over startEngine's attempt. 1 comment block, 20 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - one attempt owns its
+engine, its listener, its timeout and its client.
+
+- ONE ENGINE, ONE LISTENER, ONE TIMEOUT, ONE CLIENT - all captured together (owner, 2026-09-09, explicitly overriding rule 5
+  here: "properly sources ke through fix karo ... latency bilkul nahin aani chahie").
+- WHAT WAS WRONG: ONE shared listener read the mutable `index`, and the 30 s timeout advanced the walk WITHOUT shutting the
+  abandoned client down - so a slow engine's onInit was attributed to the NEXT engine, masked its own timeout, marked the
+  wrong index failed, skipped an engine, and left every abandoned client bound for the process's life.
+- THE FIX IS AOSP'S OWN (TextToSpeech.java): shutdown() on a connecting client is unbindService(), after which
+  onServiceConnected never arrives - so shutting the abandoned client down at timeout PREVENTS the late callback and
+  releases the binding. dispatchOnInit nulls the listener (onInit fires at most once), and every inline dispatchOnInit is
+  ERROR, so `cell[0]` is set by the time SUCCESS can come.
+- `handled` is the belt to shutdown()'s braces: a callback already queued on the main looper can still land. Both run on the
+  main thread, so the check is a plain read - no lock, no clock, nothing to tune.
+- NO LATENCY IS ADDED: the 30 s and 180 s timeouts are AutoTTS's own and untouched; this only stops abandoned work from
+  continuing.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
