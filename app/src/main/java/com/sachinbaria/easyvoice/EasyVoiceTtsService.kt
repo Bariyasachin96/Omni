@@ -4233,17 +4233,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // either leaves the synthesis thread parked with no callback
                     // left to come.
                     try {
-                    // THE LAST CHUNK ENDS HERE, ON THE BINDER THREAD (owner,
-                    // 2026-10-01). With nothing queued and nothing queued ahead,
-                    // the posted step below would only reach speakChunk(false),
-                    // find the queue empty and call endSynthesis #7 -- one thread
-                    // hop later, while the screen reader's synthesis thread (and
-                    // its next utterance behind it) waits. Same checks, same
-                    // ending, no hop. Nothing can refill the queue after this
-                    // point: a pending queueNextAhead finds it empty, and a
-                    // retry only follows an error, not this onDone. A
-                    // queueNextAhead already past its pop holds handingAhead:
-                    // then the posted step below decides, after the hand-over.
+                    // THE LAST CHUNK ENDS HERE, ON THE BINDER THREAD (owner, 2026-10-01): the posted step would only reach
+                    // speakChunk(false) and end it one hop later. CODE_NOTES, SERVICE SLICE DT.
                     if (myGeneration == synthesisGeneration && !isStopped && !isFlushed &&
                         synchronized(chunkQueue) { !handingAhead && ahead.get() == null && chunkQueue.isEmpty() }) {
                         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "No more text to read." }

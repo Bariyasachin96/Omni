@@ -2121,6 +2121,17 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DT (2026-12-28): EasyVoiceTtsService.kt, the record over the last chunk's ending. 1 comment block, 11
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+the last chunk is ended here, on the binder thread, with no hop.
+
+- THE LAST CHUNK ENDS HERE, ON THE BINDER THREAD (owner, 2026-10-01). With nothing queued and nothing queued ahead, the
+  posted step below would only reach speakChunk(false), find the queue empty and call endSynthesis #7 - one thread hop
+  later, while the screen reader's synthesis thread (and its next utterance behind it) waits. Same checks, same ending,
+  no hop. Nothing can refill the queue after this point: a pending queueNextAhead finds it empty, and a retry only
+  follows an error, not this onDone. A queueNextAhead already past its pop holds handingAhead: then the posted step
+  below decides, after the hand-over.
+
 SERVICE SLICE DS (2026-12-28): EasyVoiceTtsService.kt, the record over detectWindowThenAggregate. 1 comment block, 7
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 the detector's two answers crossed in one call.
