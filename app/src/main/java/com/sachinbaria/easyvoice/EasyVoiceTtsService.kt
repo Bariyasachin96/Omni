@@ -3871,9 +3871,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // The stop between utterances is answered here, once, before any engine has the text. CODE_NOTES, SERVICE SLICE D.
             if (first && stoppedBeforeStart && callback != null) {
                 if (callback.hasFinished()) {
-                    // A callback that is already finished cannot carry this utterance. Ended, not spoken, for the same reason the stopped
-                    // one is: the reader asked for silence and the utterance is not this one's to speak. Said at INFO, like every
-                    // ending of this kind.
+    // A callback that is already finished cannot carry this utterance: ended, not spoken, for the same reason as the null one - the reader asked for silence and the utterance is not this one's to speak, said at INFO like every ending of this kind. CODE_NOTES, SERVICE SLICE ABG.
                     EasyVoiceLogger.info(EasyVoiceLogger.TAG, "stopped before it began: the callback was already finished, not spoken, gen " + myGeneration)
                     synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
                     return
