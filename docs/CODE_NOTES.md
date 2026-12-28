@@ -11750,3 +11750,10 @@ record every parse and every raw copy goes through.
 
 - A field is kept as its NUMBER and its wire type, where its TAG starts, where its VALUE starts (after the length, for a
   length-delimited field) and where it ENDS - the end is kept so a field can be copied out as raw bytes without being decoded.
+
+SERVICE SLICE ZP (2026-12-29): EasyVoiceTtsService.kt, the record over why one field is declared as java.lang.Object. 1 comment
+block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - the wait/notify pair the interrupt path needs.
+
+- java.lang.Object on purpose: wait() and notifyAll() are ITS methods and kotlin.Any does not expose them, so this is the one
+  place the compiler's "use kotlin.Any" advice does not apply.

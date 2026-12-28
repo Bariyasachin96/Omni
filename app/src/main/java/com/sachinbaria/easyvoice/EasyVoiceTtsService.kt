@@ -139,9 +139,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         } catch (_: Throwable) { false }
     }
     @Volatile var engineIndex = -1
-    // java.lang.Object on purpose: wait() and notifyAll() are ITS methods and
-    // kotlin.Any does not expose them, so this is the one place the compiler's
-    // "use kotlin.Any" advice does not apply.
+    // java.lang.Object on purpose: wait() and notifyAll() are ITS methods, which kotlin.Any does not expose, so the compiler's advice does not apply here. CODE_NOTES, SERVICE SLICE ZP.
     @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
     private val syncLock = Object()
     @Volatile private var isStopped = false
