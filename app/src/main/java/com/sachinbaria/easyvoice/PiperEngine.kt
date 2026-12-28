@@ -1031,12 +1031,7 @@ object PiperEngine {
         }
     }
 
-    // THE HEBREW VOICE'S FRONTEND IS A SECOND MODEL, NOT A SECOND VOICE (2026-12-26). Its phonemes come from
-    // Nakdimon (a 21.3 MB ONNX model downloaded with the voice, Nakdimon.kt) and then from HebrewRules.kt, and
-    // neither is eSpeak. ONE SESSION FOR THE PROCESS, opened on first use: the model is a frontend, so nothing
-    // about it changes with which Hebrew voice is loaded, and a Hebrew voice's first word should not pay 21 MB of
-    // model parsing that its second word would not. It is closed when Android trims memory (trim) and when the
-    // last Hebrew voice is deleted (PiperVoices.delete), and reopened on the next word - the same life a voice has.
+    // THE HEBREW VOICE'S FRONTEND IS A SECOND MODEL, NOT A SECOND VOICE: its phonemes come from Nakdimon (21.3 MB, downloaded with the voice) and then HebrewRules.kt, and neither is eSpeak - ONE SESSION FOR THE PROCESS, opened on first use, closed on a memory trim and when the last Hebrew voice is deleted. CODE_NOTES, PIPERENGINE SLICE ADN.
     @Volatile private var nakdimonSession: OrtSession? = null
     private val nakdimonLock = Any()
 

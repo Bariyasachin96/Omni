@@ -12532,3 +12532,14 @@ One behaviour - the load moves off the request path.
   THE REQUEST PATH, so the first Chinese sentence costs what the second one costs.
 - phonemize keeps the lazy load as the fallback for a voice that is not held - a per-app voice, a stand-in - where a request is
   the only place it can happen.
+
+PIPERENGINE SLICE ADN (2026-12-29): PiperEngine.kt, the record over the Hebrew frontend's session. 1 comment block, 6 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - one session for the process, and its life.
+
+- THE HEBREW VOICE'S FRONTEND IS A SECOND MODEL, NOT A SECOND VOICE (2026-12-26). Its phonemes come from Nakdimon (a 21.3 MB ONNX
+  model downloaded with the voice, Nakdimon.kt) and then from HebrewRules.kt, and neither is eSpeak.
+- ONE SESSION FOR THE PROCESS, opened on first use: the model is a frontend, so nothing about it changes with which Hebrew voice is
+  loaded, and a Hebrew voice's first word should not pay 21 MB of model parsing that its second word would not. It is closed when
+  Android trims memory (trim) and when the last Hebrew voice is deleted (PiperVoices.delete), and reopened on the next word - the
+  same life a voice has.
