@@ -1766,9 +1766,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // ==========================================================================
     //  RESTORE: ONE PER EPISODE, EVERY ENGINE ON ITS OWN, AND ONLY ON AN EVENT (owner, 2026-09-23:
     //  "restore wala baar-baar try mat karaya karo, is vajah se hi problem ho rahi hai ... ek bar mein sab restore ho jaaye").
-    // ==========================================================================
-    //  WHAT A RESTORE IS FOR: CODE_NOTES, SERVICE SLICE BC. WHAT IT IS NOW: SERVICE SLICE BD.
-    //  THROUGH THE SYSTEM, NOT AFTER OUR OWN BINDING: SERVICE SLICE BE.
+    //  WHAT A RESTORE IS FOR: SERVICE SLICE BC. WHAT IT IS NOW: BD. THROUGH THE SYSTEM, NOT AFTER OUR OWN BINDING: BE.
     // ==========================================================================
     private fun restoreEngine(pkg: String, why: String, viaSystem: Boolean = false, quiet: Boolean = false) {
         onMainThread { restoreEngineMain(pkg, why, viaSystem, quiet) }
