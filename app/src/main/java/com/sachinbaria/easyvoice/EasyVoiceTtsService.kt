@@ -3447,17 +3447,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             mayAwaitEngine.set(true)
             try { return onLoadLanguage(lang, "", "") } finally { mayAwaitEngine.set(false) }
         }
-        // Runs on the SPEAK THREAD, posted from onStart -- never on the binder thread
-        // the callback arrives on, for the same reason onDone posts: this can
-        // construct or shut down a TextToSpeech and that must not happen inside an
-        // engine callback.
-        // AN APP'S OWN VOICE IS LOADED AHEAD TOO (owner, 2026-11-19): the same forced
-        // load (engine, locale, variant, exact) made while the chunk before is still
-        // being heard, under the service's monitor, not for an ended utterance, and
-        // not waiting for an engine that is still starting. AOSP queues the engine's
-        // load at QUEUE_ADD behind what is playing, so the chunk on the speaker is
-        // untouched. The gap at every change of voice, and tools/verify/prefetch:
-        // CODE_NOTES, "an app's voice is loaded ahead".
+        // Runs on the SPEAK THREAD, posted from onStart: constructing a TextToSpeech must not happen inside an engine callback.
+        // An app's voice is loaded ahead too: CODE_NOTES, "an app's voice is loaded ahead".
         fun prefetchAppVoice(next: TextChunk) {
             val engine = next.forcedEngine ?: return
             try {
