@@ -4051,12 +4051,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 }
                 // -5 and -8 are not the engine's failure; anything else goes to another engine. CODE_NOTES, SERVICE SLICE GS.
                 fun handOver(code: Int, n: String) {
-                    // THE SOUND IS ALREADY IN THE CLIENT'S OWN QUEUE (the direct
-                    // path): another engine speaking this chunk again would play
-                    // over the end of it. End the utterance instead, which is what
-                    // this does anyway when no backup is left. Before the first
-                    // piece the callback has not been started, so a hand-over is
-                    // as safe as it ever was.
+                    // Direct path: the sound is already queued, so a hand-over would play over it. CODE_NOTES, SERVICE SLICE GT.
                     if (callbackCarriesAudio) {
                         if (myGeneration == synthesisGeneration) endSynthesis(callback, n) else finishCallback(callback)
                         return

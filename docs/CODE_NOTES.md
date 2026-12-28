@@ -2322,6 +2322,14 @@ behaviour - which failures are handed to another engine and where the hand-over 
   another engine.
 - The hand-over is posted off this binder callback, because that may build a client.
 
+SERVICE SLICE GT (2026-12-28): EasyVoiceTtsService.kt, the record over a hand-over after the direct path has spoken. 1
+comment block, 6 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip.
+One behaviour - why a chunk whose sound already reached the client is not spoken again elsewhere.
+
+- THE SOUND IS ALREADY IN THE CLIENT'S OWN QUEUE (the direct path): another engine speaking this chunk again would play
+  over the end of it, so the utterance is ended instead, which is what this does anyway when no backup is left.
+- Before the first piece the callback has not been started, so a hand-over is as safe as it ever was.
+
 SERVICE SLICE GL (2026-12-28): EasyVoiceTtsService.kt, the record over findAppBackup. 1 comment block, 5 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which engine an
 app's backup TTS picks.
