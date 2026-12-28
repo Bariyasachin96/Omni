@@ -462,11 +462,7 @@ object EngineFinder {
             .firstOrNull { it.pkg.startsWith(GOOGLE_NAMESPACE) }?.pkg ?: ""
     }
 
-    // ONE ENTRY, ONE CONDITION. Every caller used to carry its own test for when
-    // the answer may be asked again -- attach asked only while it was unknown, the
-    // package receiver asked every time -- so the rule lived in two places. It lives
-    // here now: asked when it is not known yet, or when the caller says the reason it
-    // may have changed (a package was installed, replaced or removed).
+    // One condition in one place: asked when unknown, or when the caller names the reason it may have changed. CODE_NOTES, SERVICE SLICE LP.
     @JvmStatic fun refreshBuiltInEngine(force: Boolean = false) {
         if (builtInKnown && !force) return
         val ctx = appContext ?: return

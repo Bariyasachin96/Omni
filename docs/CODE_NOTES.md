@@ -2960,6 +2960,15 @@ code line touched: stripped of comments the file is identical to the tip. One be
   speaks with the engine the language loaded (EasyVoiceTtsService, the forced-load branch), which is the behaviour the J-51
   fix depends on.
 
+SERVICE SLICE LP (2026-12-28): EngineFinder.kt, the record over refreshBuiltInEngine. 1 comment block, 5 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - where the rule for asking
+the built-in engine again lives.
+
+- ONE ENTRY, ONE CONDITION. Every caller used to carry its own test for when the answer may be asked again - attach asked
+  only while it was unknown, the package receiver asked every time - so the rule lived in two places. It lives here now:
+  asked when it is not known yet, or when the caller says the reason it may have changed (a package was installed,
+  replaced or removed).
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
