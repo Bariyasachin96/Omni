@@ -2106,6 +2106,23 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CG (2026-12-28): EasyVoiceTtsService.kt, the `answered` notes above the refusal-cache fields. 1 comment
+block, 15 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - what the engine's "answering" meant, and why nothing records it any more.
+
+- `answered`: THE ENGINE'S LAST ANSWER, AS EVIDENCE RATHER THAN AS A CONNECTION (owner, 2026-12-24, his 1227 log).
+  "Answering" has exactly two proofs: setLanguage returned SUCCESS, or the client LISTED VOICES. The two opposite proofs
+  are a refusal (-2) and an empty list, and either of them makes the engine COLD whatever else is true about its
+  connection. For forty minutes his Google gave both while this file called it "connected and answering", kept the client,
+  and then refused the restore that asks again - 21 times. It was set where an answer is actually read (languageLoaded,
+  setLanguageFailed, setVoiceFailed, clientListsNoVoices, speakRefused, onStart), and NOT cleared by forgetClientState:
+  the question is about the engine INSTANCE the release let go of, and a new client on that instance does not change what
+  the engine last answered.
+- `answered` IS GONE (2026-12-27). It was written at seven places and read at none: its only reader was
+  releasedEngineRefusesRebuild, deleted the same day. What it was for is answered where it happens: each decision below
+  reads the engine's answer at the moment it arrives and acts on that value, rather than on a field recording that some
+  answer once came back. Nothing here is left to record.
+
 SERVICE SLICE CF (2026-12-28): EasyVoiceTtsService.kt, the record above endSynthesis's finishCallback call. 1 comment
 block, 22 comment lines out, 3 in, no code line touched: stripped of comments the file is identical to the tip. NOTHING
 MOVED - this is a delete-with-pointer, and the block itself said where it belonged: its own last line pointed at

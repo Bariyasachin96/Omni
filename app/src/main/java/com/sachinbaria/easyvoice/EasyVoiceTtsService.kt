@@ -804,21 +804,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //                 the guard that once read it, since deleted). It is still counted, still logged, and cleared by a
         //                 sound (onStart).
         @Volatile var wedged: Boolean = false
-        //   answered      THE ENGINE'S LAST ANSWER, as EVIDENCE rather than as a connection (owner, 2026-12-24, his
-        //                 1227 log). "Answering" has exactly two proofs: setLanguage returned SUCCESS, or the client
-        //                 LISTED VOICES. The two opposite proofs are a refusal (-2) and an empty list, and either of
-        //                 them makes the engine COLD whatever else is true about its connection. For forty minutes
-        //                 his Google gave both while this file called it "connected and answering", kept the client,
-        //                 and then refused the restore that asks again - 21 times. Set where an answer is actually
-        //                 read (languageLoaded, setLanguageFailed, setVoiceFailed, clientListsNoVoices, speakRefused,
-        //                 onStart), and NOT cleared by forgetClientState: the question is about the engine INSTANCE
-        //                 the release let go of, and a new client on that instance does not change what the engine
-        //                 last answered.
-        // `answered` IS GONE (2026-12-27). It recorded the engine's own two proofs - a voice list, or a setLanguage
-        // SUCCESS - and it was written at seven places and read at none: its only reader was
-        // releasedEngineRefusesRebuild, deleted the same day. What it was for is answered where it happens: each
-        // decision below reads the engine's answer at the moment it arrives and acts on that value, rather than on
-        // a field recording that some answer once came back. Nothing here is left to record.
+        // `answered` (the engine's last answer held as evidence) is gone: written at seven places, read at none.
+        // What it meant and what replaced it: CODE_NOTES, SERVICE SLICE CG.
         // THE REFUSAL CACHE. Describes this client, so forgetClientState clears it;
         // a load of the same language ends it (loadSucceeded). Set by
         // setLanguageFailed. See docs/CODE_NOTES.md.
