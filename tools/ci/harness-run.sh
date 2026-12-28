@@ -469,6 +469,43 @@ for h in $LIST; do
     slow+=("$h ${dur}s$([ "$timedout" -eq 1 ] && echo ' (TIMEOUT)')")
   fi
 done
+# THE NEGATIVES THAT MUST FAIL, RUN ON EVERY PUSH (2026-12-28, main's call). A negative control is what shows a harness
+# can still catch the thing it is for. langstore's two - noinvalidate and noversion - were named in its own header and
+# run by nothing: a negative that never runs rots, and the gate would go green over a harness that had stopped
+# measuring. Each costs about 25 s, which is why they sat on demand; three is under a minute and a half, and that is
+# cheaper than a harness nobody can vouch for.
+#
+# A NEGATIVE IS GOOD WHEN IT FAILS AND SAYS SO, and the exit status alone cannot tell that. A break that did not apply
+# - gen.py's own assert, or portdrop's "changed nothing" - also exits non-zero and would read as a healthy negative. So
+# the test is the harness's verdict line: it must have run far enough to print HARNESS VERDICT: FAIL.
+NEGATIVES=${EV_HARNESS_NEGATIVES:-"langstore:portdrop langstore:noinvalidate langstore:noversion"}
+for spec in $NEGATIVES; do
+  nh=${spec%%:*}
+  nn=${spec#*:}
+  nr="tools/verify/$nh/run.sh"
+  if [ ! -f "$nr" ]; then
+    fails+=("$nh EV_NEG=$nn: no $nr")
+    echo "FAIL negative $nh EV_NEG=$nn: no $nr"
+    continue
+  fi
+  started=$SECONDS
+  if nout=$(EV_NEG=$nn timeout "$TIMEOUT" bash "$nr" 2>&1); then
+    fails+=("$nh EV_NEG=$nn: the negative PASSED, so nothing shows this harness still catches a $nn break")
+    echo "FAIL negative $nh EV_NEG=$nn after $((SECONDS - started))s: it passed, and a negative that passes proves nothing"
+    printf '%s\n' "$nout" | tail -3
+  elif nverdict=$(printf '%s\n' "$nout" | grep -m1 '^HARNESS VERDICT: FAIL'); then
+    echo "ok negative  $nh EV_NEG=$nn in $((SECONDS - started))s: $nverdict"
+  else
+    nlast=$(printf '%s\n' "$nout" | grep -v '^[[:space:]]*$' | tail -1 | tr -d '\r')
+    fails+=("$nh EV_NEG=$nn: the break did not apply, so nothing was measured: ${nlast:-(no output)}")
+    echo "FAIL negative $nh EV_NEG=$nn after $((SECONDS - started))s: no HARNESS VERDICT line, so the break did not apply"
+    printf '%s\n' "$nout" | tail -3
+  fi
+  ndur=$((SECONDS - started))
+  total_harness_seconds=$((total_harness_seconds + ndur))
+  [ "$ndur" -lt 60 ] || slow+=("$nh EV_NEG=$nn ${ndur}s")
+done
+
 # A LIST THAT MATCHES NOTHING MUST FAIL: a typo in the list would otherwise read as a green job that ran nothing.
 if [ "$ran" -eq 0 ]; then
   echo "nothing ran: the list matched no harness, which is a failure and not a pass" >&2
