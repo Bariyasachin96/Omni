@@ -2882,17 +2882,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
 
     // ==========================================================================
     //  SYNTHESIS                   AutoTTS onSynthesizeText
-    //  The one entry point. Order: reload the list if missing, read the request,
-    //  pick the mode, build the chunk list in one of five branches below, then
-    //  speakChunk walks the queue.
+    //  The one entry point; the whole body runs inside onSynthesizeTextImpl and this wrapper is the net.
     // ==========================================================================
-    // AN EXCEPTION THROWN OUT OF HERE KILLED THE PROCESS, AND A DEAD PROCESS IS A SILENT
-    // PHONE (2026-09-11): AOSP catches nothing on this path (playImpl -> onSynthesizeText
-    // on a plain HandlerThread), and 570 lines of the body were outside the one try it
-    // had. The whole method now runs inside onSynthesizeTextImpl and this wrapper is the
-    // net, so the worst case is one dropped utterance instead of a mute phone. Throwable,
-    // not Exception, on purpose - the ones that reach here are Errors. CODE_NOTES,
-    // "the exception net".
+    //  An exception thrown out of here kills the process: CODE_NOTES, "the exception net".
     override fun onSynthesizeText(request: SynthesisRequest?, callback: SynthesisCallback?) {
         // Perfetto sees the synthesis (2026-12-26).
         mayAwaitEngine.set(true)
