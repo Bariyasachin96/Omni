@@ -2601,10 +2601,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // restore, so a logged run stays the same program as a shipped one.
             val out = PortDirect.windowed(text, latinFallback, nonLatinFallback, disableAdvancedFlag, quick)
             val head = out[0]
-            // THE MARKER AND ITS LINES ARE GONE WITH wantLog (2026-12-25). The core appends its
-            // own log text after a \u0001 marker only when wantLog is true, and it is false now,
-            // so a line that printed those would never print. What is kept is the strip: the
-            // answer is the text before a marker if one is ever there.
+            // wantLog is false, so only the strip is kept: the text before a \u0001 marker. CODE_NOTES, SERVICE SLICE GM.
             val markerIdx = head.indexOf('\u0001')
             val lang = if (markerIdx >= 0) head.substring(0, markerIdx) else head
             if (!lang.equals("unknown", ignoreCase = true)) return lang

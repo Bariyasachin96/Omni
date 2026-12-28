@@ -2281,6 +2281,14 @@ each chunk of an app's utterance is spoken with, and why the speak thread reads 
   language's are read from its LangEntry, so a change on the app's voice screen reaches the next chunk.
 - Filled before the chunks are queued and never changed after, so the speak thread reads it without a lock.
 
+SERVICE SLICE GM (2026-12-28): EasyVoiceTtsService.kt, the record over the marker strip. 1 comment block, 4 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what is
+left of the core's log marker now that wantLog is false.
+
+- THE MARKER AND ITS LINES ARE GONE WITH wantLog (2026-12-25). The core appends its own log text after a \u0001 marker
+  only when wantLog is true, and it is false now, so a line that printed those would never print.
+- What is kept is the strip: the answer is the text before a marker if one is ever there.
+
 SERVICE SLICE GL (2026-12-28): EasyVoiceTtsService.kt, the record over findAppBackup. 1 comment block, 5 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which engine an
 app's backup TTS picks.
