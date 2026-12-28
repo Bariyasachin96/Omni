@@ -2966,14 +2966,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
             try { finishCallback(callback, TextToSpeech.ERROR_SERVICE) } catch (_: Throwable) {}
         } finally {
-            // Every stop counted so far belonged to this utterance (AOSP had it
-            // current until now); one counted after this line arrived between
-            // utterances, and the next onSynthesizeText asks whose it was.
-            // THE FALLBACK, AND ONLY THE FALLBACK (2026-12-27, port wiring #118). finishCallback records the boundary
-            // when it answers; this writes it only for an utterance that never got an answer at all - a null callback,
-            // or a path that died before reaching it - because a boundary that is never written leaves the next
-            // utterance reading a stop from before it as its own, and the guard then misfires in the other direction.
-            // hasFinished() is the utterance's own state, so the two writers can never both claim the same utterance.
+            // finishCallback records the boundary; this write is only the fallback. CODE_NOTES, SIXTH SLICE.
             if (callback?.hasFinished() != true) synchronized(syncLock) { stopsAtLastEnd = stopsSeen }
             mayAwaitEngine.set(false)
             synthesizingNow = false
