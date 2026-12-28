@@ -2750,10 +2750,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         forEachRun(flat, at + 4, at + n, quick, text, block)
     }
-    // AutoTTS 5.7.7.26 clsCLD2.f. Ask for every span the detector can see, add up
-    // how much text each language covers, and take the biggest -- except that a
-    // real language beats "un" even when "un" covers more, which is what the two
-    // separate best-so-far candidates below are for.
+    // The biggest total wins, and a real language beats "un". CODE_NOTES, SERVICE SLICE GJ.
     private fun detectLanguageAggregate(text: String): String {
         if (text.isEmpty()) return "un"
         return aggregateOf(foldAndDetect(text).asList(), 0, quickCharacterFlag)

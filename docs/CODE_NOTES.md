@@ -2265,6 +2265,14 @@ how forEachDetectedRun reads a record, and what a record without a crossing mean
 - A record without them - the empty chunk, which the core skips - is detected here as before: an empty text is one "un"
   span without the core, anything else one trip into it (fold and spans together).
 
+SERVICE SLICE GJ (2026-12-28): EasyVoiceTtsService.kt, the record over detectLanguageAggregate. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+how the aggregate language is chosen.
+
+- AutoTTS 5.7.7.26 clsCLD2.f, in our own code: ask for every span the detector can see, add up how much text each
+  language covers, and take the biggest - except that a real language beats "un" even when "un" covers more, which is
+  what the two separate best-so-far candidates below are for.
+
 SERVICE SLICE FR (2026-12-28): EasyVoiceTtsService.kt, the record over the entry line. 1 comment block, 8 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what arrives is
 logged before anything can return, so a request that leaves no line can be placed.
