@@ -10376,3 +10376,11 @@ is the honest way to say what ORT returns.
   float[][][], which Kotlin spells Array<Array<FloatArray>>.
 - The suppression is the honest way to say that - the alternative is a build that fails on -Werror for a cast the library
   makes unavoidable, or a run-time wrapper that adds nothing.
+
+HEBREWFRONTEND SLICE PP (2026-12-28): HebrewFrontend.kt, the record over the three-argument sentences(). 1 comment block, 5
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - one chunk
+in, the voice's phonemes out.
+
+- ONE CHUNK IN, THE VOICE'S PHONEMES OUT, in Piper's own order (phonemize_hebrew.py): the numbers are spoken first, then
+  Nakdimon points the text, then HebrewRules makes the IPA, and that IPA is the phoneme stream - one list, because Piper's
+  Hebrew frontend returns one sentence and the app's chunker has already cut the text.
