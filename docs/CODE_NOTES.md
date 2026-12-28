@@ -11691,3 +11691,12 @@ things a Choice carries, and when it is null.
 - THE VOICE A LANGUAGE SET UP ON PIPER SPEAKS WITH: the engine, the voice's key (PiperEngine's), the speaker of a voice with
   several (-1 otherwise), and its name for the log.
 - null means no Piper voice for that language is on the phone - a missing voice, not an error.
+
+IN-APP VOICES SLICE ZG (2026-12-29): InAppVoices.kt, the record over the lock discipline in languagesUsing. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to f8a7440. One behaviour - what is
+copied under the list's lock and what is resolved outside it.
+
+- The languages of the language list that speak with the voice now, so its row can say so before it is deleted.
+- The entries are COPIED under the list's lock and RESOLVED OUTSIDE IT: nothing else is taken while LangStore.languages is held
+  (INVARIANTS), because resolve() reads PiperVoices and a voice directory, and holding the list's lock across that would put file
+  work inside the one lock every language reader shares.

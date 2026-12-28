@@ -89,10 +89,7 @@ object InAppVoices {
     // Off the phone, and out of memory.
     @JvmStatic fun delete(ctx: Context, key: String, onDone: (Boolean) -> Unit = {}) = PiperVoices.delete(ctx, key, onDone)
 
-    // The languages of the language list that speak with the voice now (so its
-    // row can say so before it is deleted). The entries are copied under the
-    // list's lock and resolved outside it (INVARIANTS: nothing else is taken
-    // while LangStore.languages is held).
+    // The languages of the language list that speak with the voice now, COPIED under the list's lock and RESOLVED outside it - nothing else is taken while LangStore.languages is held (INVARIANTS). CODE_NOTES, IN-APP VOICES SLICE ZG.
     @JvmStatic fun languagesUsing(ctx: Context, key: String): List<String> {
         val entries = ArrayList<Triple<String, String, Pair<String, String>>>()
         synchronized(LangStore.languages) {
