@@ -2121,6 +2121,15 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE FI (2026-12-28): EasyVoiceTtsService.kt, the record over RESTORE_INIT_BOUND_MS. 1 comment block, 5
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why
+a restore's init gets 30 s, and how the number is meant to be replaced.
+
+- HOW LONG A RESTORE'S INIT MAY TAKE BEFORE THE CLOCK GIVES IT UP (J-21). It is 30 s because EngineFinder's scan uses 30 s
+  and that is the only number the app had; it is NOT derived from anything. The restore logs the time every init actually
+  took (RestoreInitListener), so a week of the owner's own use can set this above the slowest legitimate answer instead of
+  guessing it.
+
 SERVICE SLICE FH (2026-12-28): EasyVoiceTtsService.kt, the record over setVoiceFailed's answer. 1 comment block, 9
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
 setVoiceFailed's true and false each mean.

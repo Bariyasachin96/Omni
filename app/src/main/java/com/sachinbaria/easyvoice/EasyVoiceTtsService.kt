@@ -29,11 +29,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
-// HOW LONG A RESTORE'S INIT MAY TAKE BEFORE THE CLOCK GIVES IT UP (J-21). It is
-// 30 s because EngineFinder's scan uses 30 s and that is the only number the app
-// had; it is NOT derived from anything. The restore now logs the time every init
-// actually took (RestoreInitListener), so a week of the owner's own use can set
-// this above the slowest legitimate answer instead of guessing it.
+// HOW LONG A RESTORE'S INIT MAY TAKE BEFORE THE CLOCK GIVES IT UP (J-21): 30 s is the scan's number, not
+// derived from anything, and every init's real time is logged. CODE_NOTES, SERVICE SLICE FI.
 private const val RESTORE_INIT_BOUND_MS = 30000L
 data class TextChunk(var text: String, var lang: String, var typeCode: Int = 0, var forcedEngine: String? = null, var forcedLocale: String? = null, var forcedVariant: String? = null) {
     // toIso3(lang) WORKED OUT ONCE PER CHUNK (owner, 2026-10-06): keyed by `lang` itself, one immutable pair, so
