@@ -1872,44 +1872,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val wrapper = poolEntry.value
         // A NEW LOAD, A NEW ANSWER (see voicesOf).
         wrapper.loadVoicesRead = false; wrapper.loadVoices = null
-        // THIS GUARD PINS ONE VOICE PER **ENGINE**, NOT PER LANGUAGE, and until
-        // 2026-09-11 it was the only path in the app that could keep the wrong
-        // voice while writing NOTHING to the log.
-        //
-        // It is AutoTTS's, byte for byte -- h0 (noexc:1023) wraps its whole body
-        // in `if (!bl || !((k0)f.get(d)).f)`, which is `if (dedicated &&
-        // localeSet) skip` written the other way round, and `localeSet` is
-        // assigned at the SAME seven sites in both apps (three in loadVoice, one
-        // in loadVoiceOriginal, three here). So the guard itself is parity and
-        // stays.
-        //
-        // WHAT WAS A DEFECT WAS THE FLAG IT READS, and that is fixed upstream in
-        // forgetClientState() (2026-09-16) -- read the comment there before
-        // touching anything here. In short: restoring an engine replaces `tts`
-        // without clearing localeSet, so this guard would return for a client
-        // that had never had a language loaded into it, and -- because the guard
-        // returns BEFORE any setLanguage or setVoice -- nothing could ever
-        // discover that the client was dead, so the restoreEngine those failures
-        // trigger never ran either. The plain loadVoice path heals itself from a
-        // bad restore precisely because it does make those calls and does see
-        // them fail; this path could not, and that is why "Use dedicated
-        // engines" went permanently silent where the normal path only stuttered.
-        //
-        // What it MEANS is worth stating, because it is surprising and it
-        // matches a real report: "Use dedicated engines" assumes one engine per
-        // language. Put Hindi, Gujarati and Marathi all on Google TTS and the
-        // FIRST of them to load pins that engine's voice; every other language
-        // on it is skipped here and speaks in the first one's voice, for the
-        // life of the process, whatever the detector said. The owner reported
-        // exactly that on 2026-09-11 (Marathi read in the Hindi voice, either
-        // order), and detection was measured clean -- see
-        // tools/verify/devanagari/run.sh.
-        //
-        // The line below is a LOG, not a behaviour change. Without it the one
-        // path that can silently keep the wrong voice left no trace at all, so
-        // no log the owner sends could ever name it.
-        // A voice an app put on the engine (appLoaded) is not the voice this
-        // guard keeps: the language's own voice is loaded back first, then kept.
+        // THIS GUARD PINS ONE VOICE PER ENGINE, NOT PER LANGUAGE (AutoTTS's h0, byte for byte), and until 2026-09-11 it
+        // was the only path that could keep the wrong voice while logging nothing. The defect was the flag it reads,
+        // fixed in forgetClientState (2026-09-16); what it means for several languages on one engine, the owner's
+        // 2026-09-11 report, and why the line below is only a log: CODE_NOTES, SERVICE SLICE BM.
         if (dedicated && wrapper.localeSet && !wrapper.appLoaded) {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
                 " *dedicated: keeping " + wrapper.voiceName + " on " + wrapper.pkg +

@@ -2106,6 +2106,31 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BM (2026-12-28): EasyVoiceTtsService.kt, the dedicated-engine guard. 1 comment block, 38 comment lines out,
+4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what the guard before
+a dedicated load pins, and the defect that used to sit in the flag it reads.
+
+- THIS GUARD PINS ONE VOICE PER ENGINE, NOT PER LANGUAGE, and until 2026-09-11 it was the only path in the app that could
+  keep the wrong voice while writing NOTHING to the log.
+- IT IS AutoTTS's, byte for byte: h0 (noexc:1023) wraps its whole body in `if (!bl || !((k0)f.get(d)).f)`, which is
+  `if (dedicated && localeSet) skip` written the other way round, and `localeSet` is assigned at the SAME seven sites in
+  both apps (three in loadVoice, one in loadVoiceOriginal, three here). The guard itself is parity and stays.
+- WHAT WAS A DEFECT WAS THE FLAG IT READS, fixed upstream in forgetClientState() (2026-09-16): restoring an engine replaces
+  `tts` without clearing localeSet, so this guard returned for a client that had never had a language loaded into it, and
+  because the guard returns BEFORE any setLanguage or setVoice, nothing could discover the client was dead - so the
+  restoreEngine those failures trigger never ran either. The plain loadVoice path heals itself from a bad restore because
+  it does make those calls and does see them fail; this path could not, which is why "Use dedicated engines" went
+  permanently silent where the normal path only stuttered.
+- WHAT IT MEANS is worth stating, because it matches a real report: "Use dedicated engines" assumes one engine per
+  language. Put Hindi, Gujarati and Marathi all on Google TTS and the FIRST to load pins that engine's voice; every other
+  language on it is skipped here and speaks in the first one's voice for the life of the process, whatever the detector
+  said. The owner reported exactly that on 2026-09-11 (Marathi read in the Hindi voice, either order), and detection was
+  measured clean - tools/verify/devanagari/run.sh.
+- THE LINE BELOW IS A LOG, NOT A BEHAVIOUR CHANGE: without it the one path that can silently keep the wrong voice left no
+  trace at all, so no log the owner sends could name it.
+- A VOICE AN APP PUT ON THE ENGINE (appLoaded) is not the voice this guard keeps: the language's own voice is loaded back
+  first, then kept.
+
 SERVICE SLICE BL (2026-12-28): EasyVoiceTtsService.kt, what the walk's end does. 2 comment blocks, 5 comment lines out,
 3 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the two things
 initFinished must not do, and the reason it reports.
