@@ -2106,6 +2106,24 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CC (2026-12-28): EasyVoiceTtsService.kt, the banner over startupScan. 1 comment block, 23 comment lines
+out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the service
+starts no scan of its own, and the one thing it cannot do.
+
+- THE SERVICE STARTS NO SCAN OF ITS OWN ANY MORE (owner, 2026-11-19: "sirf ek hi jagah per scanning honi chahie vah bhi
+  Ram Ke Andar"). The scan runs in the background from its start in 2026-09-24 ("jaise hi RAM clear ho jaaye to
+  automatically scanning shuru ho jaani chahie"), and the service's start is still one of the events that asks for it: the
+  process starting is the first change EngineFinder counts, and the end of the startup walk (every engine then has a
+  ready client of ours, which the scan reads instead of binding every engine again) asks EngineFinder's scanIfOwed. So
+  does Easy Voice being chosen in the system's TTS settings (easyVoiceChosen). An engine's package changing is counted by
+  EngineFinder's own receiver, which lives as long as the process. Deciding whether a scan runs, when, and when its
+  result is applied is EngineFinder's alone; the service only adds to its pool the engines a finished scan found
+  (onScanFinished). The scan itself restores nothing (owner, 2026-11-19): restores come from events, and from Easy Voice
+  being chosen.
+- WHAT IT CANNOT DO, stated: if the phone's maker does not let Easy Voice start by itself (Auto-start on Xiaomi, Oppo,
+  Realme, Vivo, Huawei and others), the system never starts the service after a restart or a RAM clear, and nothing
+  inside the app can run until the app or a screen reader starts it.
+
 SERVICE SLICE CB (2026-12-28): EasyVoiceTtsService.kt, the record above resumedQueryAnswered. 1 comment block, 24
 comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 how the last app brought to the front is found, and why one query is enough once the filtered one has answered.

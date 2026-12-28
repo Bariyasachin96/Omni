@@ -1985,27 +1985,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
 
     // ==========================================================================
-    //  THE SERVICE STARTS NO SCAN OF ITS OWN ANY MORE (owner, 2026-11-19:
-    //  "sirf ek hi jagah per scanning honi chahie vah bhi Ram Ke Andar")
-    //
-    //  The scan runs in the background from its start in 2026-09-24 ("jaise hi
-    //  RAM clear ho jaaye to automatically scanning shuru ho jaani chahie"), and
-    //  the service's start is still one of the events that asks for it: the
-    //  process starting is the first change EngineFinder counts, and the end of
-    //  the startup walk (every engine then has a ready client of ours, which the
-    //  scan reads instead of binding every engine again) asks EngineFinder's
-    //  scanIfOwed. So does Easy Voice being chosen in the system's TTS settings
-    //  (easyVoiceChosen). An engine's package changing is counted by EngineFinder's
-    //  own receiver, which lives as long as the process. Deciding whether a scan
-    //  runs, when, and when its result is applied is EngineFinder's alone; the
-    //  service only adds to its pool the engines a finished scan found
-    //  (onScanFinished). The scan itself restores nothing (owner, 2026-11-19):
-    //  restores come from events, and from Easy Voice being chosen.
-    //
-    //  WHAT IT CANNOT DO, stated: if the phone's maker does not let Easy Voice start
-    //  by itself (Auto-start on Xiaomi, Oppo, Realme, Vivo, Huawei and others),
-    //  the system never starts the service after a restart or a RAM clear, and
-    //  nothing inside the app can run until the app or a screen reader starts it.
+    //  THE SERVICE STARTS NO SCAN OF ITS OWN (owner, 2026-11-19: "sirf ek hi jagah per scanning honi chahie
+    //  vah bhi Ram Ke Andar"). Which events still ask for one, and what it cannot do: CODE_NOTES, SERVICE SLICE CC.
     // ==========================================================================
     private fun startupScan() {
         EngineFinder.scanIfOwed(applicationContext, "the service's engines are ready")
