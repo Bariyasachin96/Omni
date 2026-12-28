@@ -874,15 +874,7 @@ object EngineFinder {
             knownVoices = LinkedHashMap<String, List<ScanMemory.SavedVoice>>().also { map ->
                 for (pkg in surviving) (readVoices[pkg] ?: previousVoices[pkg])?.let { map[pkg] = it }
             }
-            // A LANGUAGE WHOSE ENGINE IS NO LONGER INSTALLED MOVES TO THE FIRST ONE
-            // THIS SCAN FOUND FOR IT (owner, 2026-09-23: "system mein jo TTS
-            // available ho usko scan karke ... jo pahle mil jaaye scanning mein vah
-            // setup ho jaaye"). Only an engine the package manager no longer
-            // resolves as a TTS service -- uninstalled or disabled -- counts: one
-            // that is installed but could not be read this time keeps its place
-            // (above), because moving languages off an engine that merely hiccuped
-            // is how Google's configuration used to vanish. The service does the
-            // same at speaking time for an engine that dies while it runs.
+            // A language whose engine is gone moves to the first one this scan found for it. CODE_NOTES, SERVICE SLICE MU.
             repointUninstalled(ctx, stored, lastScanVoices)
             // The one way the language list is built (LangStore.ensureList): this
             // scan is a new list object, so the list is rebuilt, and the screens

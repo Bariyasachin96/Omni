@@ -3278,6 +3278,17 @@ language's own setting is kept as a voice when the engine could not be read.
   languages lost the voice, and the owner heard Google "go away" for every language configured on it.
 - Each language's own "<pkg>#<locale>" key names the voice it was set up with, so that voice is kept as well.
 
+SERVICE SLICE MU (2026-12-28): EngineFinder.kt, the record over repointing a language off an engine that is gone. 1 comment
+block, 9 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour
+- which engine a language moves to when its own is no longer installed.
+
+- A LANGUAGE WHOSE ENGINE IS NO LONGER INSTALLED MOVES TO THE FIRST ONE THIS SCAN FOUND FOR IT (owner, 2026-09-23: "system
+  mein jo TTS available ho usko scan karke ... jo pahle mil jaaye scanning mein vah setup ho jaaye").
+- Only an engine the package manager no longer resolves as a TTS service - uninstalled or disabled - counts: one that is
+  installed but could not be read this time keeps its place, because moving languages off an engine that merely hiccuped is
+  how Google's configuration used to vanish. The service does the same at speaking time for an engine that dies while it
+  runs.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
