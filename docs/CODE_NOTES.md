@@ -12413,3 +12413,11 @@ was a comment. One behaviour - the code, and the detail after it.
   WHAT IT REFUSED WITH, and that number is the only thing in the failure that could tell a reader why. `label()` is what goes on
   the record: the code, and the detail after it when there is one - "COMPILE:8". The code stays the whole of the part before the
   colon, so anything that reads codes keeps working, and the number is what gets read while the code is the index.
+
+PIPERENGINE SLICE ADB (2026-12-29): PiperEngine.kt, the record over the sink the sound goes to. 1 comment block, 6 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - the callback, and what its two refusals mean.
+
+- THE SOUND GOES HERE INSTEAD OF THE PLAYER (owner, 2026-12-22: the player costs latency, and the service's own path should carry
+  it). Called on this thread with 16-bit mono PCM and the voice's own rate; FALSE means the other end cannot take it (stopped, or
+  the callback refused) and the request ends there; NULL means the in-app player plays it, as before.

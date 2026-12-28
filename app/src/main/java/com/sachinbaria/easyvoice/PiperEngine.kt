@@ -88,12 +88,7 @@ object PiperEngine {
         // Queued ahead by the speak pipeline (owner, 2026-12-08: one speak
         // system): made now, heard when the service lets it (startHeld).
         held: Boolean = false,
-        // THE SOUND GOES HERE INSTEAD OF THE PLAYER (owner, 2026-12-22: "jo Piper
-        // direct player mein baj raha hai ... wo direct service ke through hona
-        // chahiye ... player mein latency aati hai"). Called on this thread with
-        // 16-bit mono PCM and the voice's own rate; false means the other end
-        // cannot take it (stopped, or the callback refused) and the request ends
-        // there. null: the in-app player plays it, as before.
+        // THE SOUND GOES HERE INSTEAD OF THE PLAYER: called on this thread with 16-bit mono PCM and the voice's own rate; false means the other end cannot take it (stopped, or the callback refused) and the request ends there; null means the in-app player plays it, as before. CODE_NOTES, PIPERENGINE SLICE ADB.
         val sink: ((ShortArray, Int) -> Boolean)? = null
     ) : InAppPlayer.Item {
         // Piper makes the whole rate itself (length_scale).
