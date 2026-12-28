@@ -29,22 +29,19 @@ appBad=0; exportedBad=0; appJvm=0; piperBad=0; pexportedBad=0; piperJvm=0
 # THE APP PHASE IS RETIRED WITH THE CORE (2026-12-28). It compared the C++ registerNatives table, read out
 # of tts_engine_core.cpp, against the methods the compiled EasyVoiceTtsService declares - and both sides are
 # gone: the file is deleted and the class now declares one native, nativeRewarmTables. What is still worth
-# checking here is the Piper bridge's seven, below, and the exported-symbol count above.
-
-# WHAT THE RETIRED APP PHASE DEFINED, AND WHAT THE PHASE BELOW STILL READS (2026-12-28). Deleting a block
-# deletes the variables it set, not only the things it called: this harness then died at line 74 with
-# "WORK: unbound variable" under set -u, before it could print a verdict. These two are the whole list -
-# JH for the gcc -I flags and WORK for the build directory - and the app phase's other definitions (CPP,
-# INC, objs) went with it because nothing below reads them.
+# checking here is the Piper bridge's seven, below.
+#
+# WHAT THE RETIRED BLOCK SET UP AND THIS ONE STILL NEEDS (2026-12-28). A deleted block takes what it set up
+# with it, not only what it called, and the survivors here were found by diffing this file against 007ac02's
+# rather than by reading it for symbols: the harness died at "WORK: unbound variable", then on the missing
+# version script, then on the directory that script is written into. The whole list is JH and WORK (the two
+# variables), the work directory itself, and only-onload.map (the one file). Everything else the block
+# defined - CPP, INC, objs, CLS, TMP, CORE, core-neg.cpp, obj/ and cls/ - is read by nothing below and stays
+# deleted.
 JH=${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")}
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-registernatives${EV_NEG:+-$EV_NEG}
-
-# AND THE ONE FILE IT CREATED THAT THE PHASE BELOW STILL READS (2026-12-28). The retired app phase created
-# six things under $WORK: obj/ (its objects), core-neg.cpp (only under EV_NEG=noregister), the .o files, this
-# version script, libeasyvoice.so and cls/ (the compiled stub). Of those the Piper phase reads exactly one -
-# only-onload.map, at the -Wl,--version-script below - and the other five went with the block that made them.
-# It is written here, before it is used, with the same contents: the Piper test library must export
-# JNI_OnLoad and nothing else, which is what this script says.
+mkdir -p "$WORK"
+# The version script the Piper test library is linked against: it must export JNI_OnLoad and nothing else.
 printf '{ global: JNI_OnLoad; local: *; };\n' > "$WORK/only-onload.map"
 
 # ---- the Piper bridge (2026-12-09) ------------------------------------------
