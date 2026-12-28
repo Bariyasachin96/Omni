@@ -39,7 +39,10 @@ def guard_reason(lines, idx, symbol):
     # 0. THE HIT LINE IS ITSELF THE ANNOTATION (2026-12-29). PhoneSpeakerRoute's O is only ever the argument of
     # @RequiresApi, so a hit on that line has no function below it to look at and every rule that looks ABOVE the
     # enclosing function misses it. The annotation is the guard.
-    if 'RequiresApi' in line:
+    # The line must BE the annotation, not merely mention it: an unguarded call with the comment
+    # "// no @RequiresApi here, this is API 30" on the same line must survive, and a filter that can be talked out of
+    # a finding by a comment is the failure this whole script exists to avoid.
+    if 'RequiresApi' in line and line.lstrip().startswith('@'):
         return 'the hit is inside the @RequiresApi annotation that guards it'
     # 1. the guard and the call on the same line, guard first. The symbol is matched as a WHOLE TOKEN and only the
     # occurrence after the comparison counts: with a one-letter symbol, find('O') lands inside "VERSION" long before
