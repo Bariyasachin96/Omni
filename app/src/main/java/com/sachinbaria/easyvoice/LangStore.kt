@@ -220,10 +220,7 @@ object LangStore {
     // CheckVoiceData only reads it (2026-11-21).
     fun parseLanguages(settings: Preferences): ArrayList<LangEntry> {
         val parsed = ArrayList<LangEntry>()
-        // e0() reads language_0 upward and stops at the FIRST empty key: no cap and no tolerance for a gap, and three
-        // things that were here instead are gone because none of them is AutoTTS's and two were doing real damage -
-        // a 64-language cap that lost every language past it, an emptyRun tolerance that read back the stale keys of a
-        // longer list, and two "keep the previous state" returns (e0 always clears and replaces).
+        // language_0 upward to the first empty key: no cap, no gap tolerance. CODE_NOTES, LANGSTORE SLICE NV.
         var index = 0
         while (true) {
             val iso = settings[stringPreferencesKey("language_$index")] ?: ""

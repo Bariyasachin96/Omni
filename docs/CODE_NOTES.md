@@ -3559,6 +3559,15 @@ happen in.
 - A DOWNGRADE FINDS NOTHING and rescans on first start: a slower first open, and the engine's default voice until the scan
   lands. Accepted, and written here so it is not rediscovered.
 
+LANGSTORE SLICE NV (2026-12-28): LangStore.kt, the record over the stored list's reader. 1 comment block, 4 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - how the stored list
+is read back.
+
+- e0() reads language_0 upward and stops at the FIRST empty key: no cap and no tolerance for a gap.
+- Three things that were here instead are gone because none of them is AutoTTS's and two were doing real damage - a
+  64-language cap that lost every language past it, an emptyRun tolerance that read back the stale keys of a longer list, and
+  two "keep the previous state" returns (e0 always clears and replaces).
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
