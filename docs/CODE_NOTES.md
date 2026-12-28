@@ -2115,6 +2115,18 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DK (2026-12-28): EasyVoiceTtsService.kt, the record over synthesisGeneration. 1 comment block, 12
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+who writes the utterance's generation, and why the read-modify-write needs no lock.
+
+- ONE WRITER, SO NO LOCK. Three threads touch the speaking state - the screen reader's synthesis thread runs
+  onSynthesizeText, the target engine's callbacks arrive on our own binder threads, and onDone posts the next-chunk step
+  to the main looper - and before the generation existed nothing said which utterance an arriving callback belonged to.
+  Only onSynthesizeText writes it, and AOSP guarantees exactly one writer: SynthHandler is a single HandlerThread,
+  SpeechItem.play() throws on a second call, and playImpl() is the only caller of onSynthesizeText. The
+  read-modify-write therefore needs no lock; @Volatile is for the readers. What the readers do with it is INVARIANTS
+  #26: the id where the engine hands it back, the generation where it does not.
+
 SERVICE SLICE DJ (2026-12-28): EasyVoiceTtsService.kt, the record over answerDropped. 1 comment block, 12 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. NOTHING MOVED - INVARIANTS #75 (A
 request that is dropped is answered, never left silent) already carries the whole argument: the five places t4e found on

@@ -175,18 +175,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // hasFinished() returned at once - so the client got neither onDone nor onError. This is the gap stop's count,
     // taken when the utterance begins; a stop DURING the utterance still suppresses error() exactly as before.
     private var stopsAtUtteranceStart = 0L
-    // ---- WHICH UTTERANCE A CALLBACK BELONGS TO ------------------------------
-    // Bumped once at the top of every onSynthesizeText and captured by that
-    // utterance's listener closures. Three different threads touch the speaking
-    // state -- the screen reader's synthesis thread runs onSynthesizeText, the
-    // target engine's callbacks arrive on OUR binder threads, and onDone posts
-    // the next-chunk step to the main looper -- and until this existed nothing
-    // said which utterance an arriving callback belonged to.
-    //
-    // Only onSynthesizeText writes it, and AOSP guarantees exactly one writer:
-    // SynthHandler is a single HandlerThread, SpeechItem.play() throws on a
-    // second call, and playImpl() is the only caller of onSynthesizeText. So the
-    // read-modify-write needs no lock; @Volatile is for the readers.
+    // ---- WHICH UTTERANCE A CALLBACK BELONGS TO: bumped once per onSynthesizeText and read by every callback that
+    // arrives for it; one writer, so no lock. CODE_NOTES, SERVICE SLICE DK; the guard itself, INVARIANTS #26.
     @Volatile private var synthesisGeneration = 0
     // ---- WHO IS SPEAKING, so engine death can unblock the wait. onSynthesizeText parks the screen reader's one
     // synthesis thread on syncLock, and a live engine always calls back, so the only silent path is its process going
