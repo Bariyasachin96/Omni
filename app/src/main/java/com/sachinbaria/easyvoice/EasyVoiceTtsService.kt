@@ -3292,10 +3292,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             else appSetup.langs.mapNotNullTo(HashSet()) { voice -> if (appVoiceForLang(voice.iso3) != null) voice.iso3 else null }
         if (routedNow != appRoutedLangs) appRoutedLangs = routedNow
         applyAppLanguages(appRoutedLangs)
-        // The chunks spoken with an app's voice, and that voice: its rate,
-        // volume and pitch are read from it live, as a language's are read from
-        // its LangEntry. Filled before the chunks are queued and never changed
-        // after, so the speak thread reads it without a lock.
+        // An app's voice per chunk, read live and never changed after the queue. CODE_NOTES, SERVICE SLICE GK.
         val appChunkVoices = java.util.IdentityHashMap<TextChunk, LangStore.AppLangVoice>()
         var bypassed = false
         if (bypassPrefix) {

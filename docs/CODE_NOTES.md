@@ -2273,6 +2273,14 @@ how the aggregate language is chosen.
   language covers, and take the biggest - except that a real language beats "un" even when "un" covers more, which is
   what the two separate best-so-far candidates below are for.
 
+SERVICE SLICE GK (2026-12-28): EasyVoiceTtsService.kt, the record over appChunkVoices. 1 comment block, 4 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the voice
+each chunk of an app's utterance is spoken with, and why the speak thread reads it without a lock.
+
+- THE CHUNKS SPOKEN WITH AN APP'S VOICE, AND THAT VOICE: its rate, volume and pitch are read from it live, as a
+  language's are read from its LangEntry, so a change on the app's voice screen reaches the next chunk.
+- Filled before the chunks are queued and never changed after, so the speak thread reads it without a lock.
+
 SERVICE SLICE FR (2026-12-28): EasyVoiceTtsService.kt, the record over the entry line. 1 comment block, 8 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what arrives is
 logged before anything can return, so a request that leaves no line can be placed.
