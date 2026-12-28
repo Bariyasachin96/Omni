@@ -2652,6 +2652,15 @@ line is written at INFO.
   is the one event that answers whether the recall ran and why.
 - At debug it reached the log file only when logging was switched on, and never logcat at all. One line, nothing else.
 
+SERVICE SLICE IO (2026-12-28): EasyVoiceTtsService.kt, the record over the package receiver. 1 comment block, 5 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - who owns
+the package broadcast, and how the service's half reaches it.
+
+- ONE RECEIVER FOR THE PROCESS, BOTH JOBS ON IT (2026-12-24). This class used to register a receiver of its own for the
+  same four package actions plus the voice-data one: one broadcast delivered twice while the service ran, and this half of
+  it missing entirely while it did not.
+- EngineFinder's receiver lives as long as the process, so it hands this half here, through the running instance.
+
 SERVICE SLICE IJ (2026-12-28): EasyVoiceTtsService.kt, the record over this utterance's identity. 1 comment block, 8
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 where the identity is taken, and where a stop from before it is answered.

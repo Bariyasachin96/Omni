@@ -4745,11 +4745,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 if (!service.isForegroundActive()) service.startForegroundIfPossible()
             }
         }
-        // ONE RECEIVER FOR THE PROCESS, BOTH JOBS ON IT (2026-12-24). This class used to
-        // register a receiver of its own for the same four package actions plus the
-        // voice-data one: one broadcast delivered twice while the service ran, and this
-        // half of it missing entirely while it did not. EngineFinder's receiver lives as
-        // long as the process, so it hands this half here, through the running instance.
+        // One receiver for the process; the service's half arrives through the running instance. CODE_NOTES, SERVICE SLICE IO.
         @JvmStatic fun enginePackageEvent(intent: android.content.Intent?) {
             val event = intent ?: return
             try { running?.get()?.let { service -> service.onMainThread { service.handlePackageIntent(event) } } } catch (_: Throwable) {}
