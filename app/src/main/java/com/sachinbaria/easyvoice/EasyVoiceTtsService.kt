@@ -2738,12 +2738,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             index += 3
         }
     }
-    // A processDirect record of type 0, 1 or 2 at flat[at], n fields: type /
-    // kind / lang / text, then (owner, 2026-10-01, one crossing per span) the
-    // chunk's fold and spans, exactly what nativeFoldAndDetect would answer for
-    // that text. A record without them -- the empty chunk, which the core
-    // skips -- is detected here as before: an empty text is one "un" span
-    // without the core, anything else one trip into it (fold and spans together).
+    // type / kind / lang / text, then the fold and spans when the core gave them. CODE_NOTES, SERVICE SLICE GI.
     private inline fun forEachDetectedRun(flat: Array<String>, at: Int, n: Int, quick: Boolean,
                                           block: (lang: String, latin: Boolean, text: String) -> Unit) {
         val text = flat[at + 3]

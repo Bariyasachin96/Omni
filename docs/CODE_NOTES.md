@@ -2256,6 +2256,15 @@ per-language totals are a plain HashMap and what settles a tie.
 - Kotlin's HashMap is java.util.HashMap, so the same keys inserted in the same order iterate in the same sequence, which
   is what makes the answer reproducible at all.
 
+SERVICE SLICE GI (2026-12-28): EasyVoiceTtsService.kt, the record over a processDirect record. 1 comment block, 6
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+how forEachDetectedRun reads a record, and what a record without a crossing means.
+
+- A processDirect record of type 0, 1 or 2 at flat[at], n fields: type / kind / lang / text, then (owner, 2026-10-01,
+  one crossing per span) the chunk's fold and spans, exactly what nativeFoldAndDetect would answer for that text.
+- A record without them - the empty chunk, which the core skips - is detected here as before: an empty text is one "un"
+  span without the core, anything else one trip into it (fold and spans together).
+
 SERVICE SLICE FR (2026-12-28): EasyVoiceTtsService.kt, the record over the entry line. 1 comment block, 8 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what arrives is
 logged before anything can return, so a request that leaves no line can be placed.
