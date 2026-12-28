@@ -11642,7 +11642,7 @@ line touched: stripped of comments the file is identical to 45d7edd. One behavio
   fast speech might say 两百.
 
 IN-APP VOICES SLICE ZA (2026-12-29): InAppVoices.kt, the record over which voices the app speaks itself. 1 comment block, 6
-comment lines out, 2 in, no code line touched: stripped of comments the file is identical to f8a7440. One behaviour - the set of
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to f8a7440. One behaviour - the set of
 in-app engines is Piper's and nothing else.
 
 - THE VOICES EASY VOICE SPEAKS ITSELF ARE PIPER'S (PiperVoices, PiperEngine) - only Piper's (owner, 2026-12-03: "onley paper
