@@ -171,14 +171,7 @@ private fun voiceDataIntent(context: Context, enginePkg: String): Intent? {
     } catch (_: Exception) { null }
 }
 
-// A ROW'S KEY, FROM WHAT THE ROW IS (2026-12-26). Every list of rows in this app used items(count) with no key, which
-// makes the position the identity: anything remembered inside it - an open menu, a reader's focus, the scroll
-// anchor - stays at the position when a row is inserted or removed above it. For the three-dot menu that is a wrong
-// action, not a cosmetic shift: its items close over the row's own index (onDisable / onDeleteConfiguration), so a
-// menu left open while a language is added acts on the language that moved into its place.
-// THE KEY IS THE ROW'S OWN LABEL, WITH A SUFFIX FOR A REPEAT. A language is listed once, but an APP's name can
-// repeat - two packages can carry one label - and a duplicate key is a LazyColumn crash rather than a wrong row, so
-// the second and later copies get #2, #3.
+// A ROW'S KEY, FROM WHAT THE ROW IS (2026-12-26): position is not identity, and a duplicate key is a crash, so a repeated label gets #2, #3. CODE_NOTES, CONFIGURATION SCREEN SLICE.
 internal fun rowKeysOf(labels: List<String>): List<String> {
     val seen = HashMap<String, Int>(labels.size)
     return labels.map { label ->
