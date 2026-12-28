@@ -4516,10 +4516,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (default != app.packageName) return
             recallWhenBound(app, "Easy Voice was updated")
         }
-        // THE SCREEN READER IS RECALLED ONLY ONCE EASY VOICE HOLDS ITS ENGINES (owner's log, 2026-11-25): recalling
-        // earlier lets TalkBack's own failover shut Google's client down mid-sentence, which destroyed Google's service
-        // and left it refusing Hindi. What holds the engines now is our clients, not the deleted keep-alive binding.
-        // The AOSP path, the owner's logs and the 2026-12-27 correction: CODE_NOTES, SERVICE SLICE BQ.
+        // Recalled only once our clients hold the engines (owner's log, 2026-11-25): CODE_NOTES, SERVICE SLICE BQ.
         // WHAT A LOG STARTS WITH WHEN IT IS SWITCHED ON (owner's log, 2026-11-25).
         // That log was switched on after the problem began, so it named neither
         // the build nor what any engine had answered: the one line that said why
