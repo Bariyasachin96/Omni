@@ -1275,19 +1275,7 @@ object PiperEngine {
         return all
     }
 
-    // ONE RUN OF NON-HEBREW TEXT, IN eSPEAK'S ENGLISH (2026-12-27). The Hebrew voice's frontend says Hebrew and
-    // nothing else, so a Latin word inside its text was silence, and silence is the one thing this app may not do.
-    // eSpeak says the run instead, with the ENGLISH voice: a Latin word gets the same phonemes from "en" as from
-    // this voice's own "he" (measured 2026-12-27, "iPhone" is ˈ a ɪ f ˈ ə ʊ n under both), and English's data is
-    // the one set a voice's setup already brings, while this voice deliberately never asks for Hebrew's
-    // (PiperVoices.finishInstall). The voice is put back by the eSpeak path's own check before it speaks again.
-    //
-    // WHY THIS IS NOT THE eSPEAK PATH ABOVE, VERBATIM: that path splits a text into sentences and applies the
-    // voice's vowel clusters and Lithuanian's substitution. A Latin run is a few words inside one sentence of a
-    // voice that declares no clusters, and a second copy of the sentence logic would be a second place to keep
-    // right. What it does share is the call, the language flag and the field split, which is where the format is.
-    // An eSpeak that will not answer costs the Latin word and not the Hebrew one: this returns nothing rather than
-    // throwing, so the rest of the utterance still speaks.
+    // ONE RUN OF NON-HEBREW TEXT IS SPOKEN IN eSPEAK'S ENGLISH: a Latin word inside a Hebrew voice's text was silence, and silence is the one thing this app may not do. This is deliberately not the eSpeak path above, which splits sentences and applies vowel clusters - a Latin run is a few words inside one sentence. CODE_NOTES, PIPERENGINE SLICE ACL.
     private fun espeakRun(ctx: Context, text: String): List<String> {
         if (!ensureEspeak(ctx)) return emptyList()
         if (espeakVoiceSet != "en") {
