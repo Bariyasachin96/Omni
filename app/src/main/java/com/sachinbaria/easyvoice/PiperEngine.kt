@@ -200,18 +200,7 @@ object PiperEngine {
 
     // ----- the voices in memory (synthesis thread only) --------------------
 
-    // The voices kept loaded, most recently used first (a model is 20 to 140 MB
-    // in memory). SIX when all are split, three when one is whole (owner,
-    // 2026-12-02: "hamare pass already Ram jyada hi hai ... Sabhi Ke Pass 4GB ki
-    // to Ram already hoti hi hai" -- it was three and two): a split voice
-    // speaking needs far less on top than a whole one (measured,
-    // hi_IN-rohan-medium, x86, a swipe's labels and sentences: whole model
-    // +167 MB while speaking, split +31 MB). Loading one costs 0.3 to 1.1 s
-    // (measured, x86, the same voice: 308-326 ms, 1,148 ms with the file not yet
-    // in the page cache; a phone is slower), so every language set up on an
-    // in-app voice, and the voice or two tried with Voice setup's Test, stay
-    // loaded and moving between them loads nothing. Android's memory trim
-    // still unloads them all (trim).
+    // The voices kept loaded, MOST RECENTLY USED FIRST (a model is 20 to 140 MB in memory): six when all are split, three when one is whole - a split voice speaking needs far less on top (+31 MB against +167 MB measured), and loading one costs 0.3 to 1.1 s, so every language set up on an in-app voice stays loaded; Android's memory trim still unloads them all. CODE_NOTES, PIPERENGINE SLICE ACD.
     const val KEEP_LOADED = 6
     private val loaded = ArrayList<Loaded>(KEEP_LOADED)
     private fun keepLoaded(): Int = if (loaded.all { it.decoder != null }) KEEP_LOADED else 3

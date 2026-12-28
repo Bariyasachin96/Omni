@@ -12124,3 +12124,15 @@ was a comment. One behaviour - the answer when there is no resume event at all.
 
 - IDLE READING: with NO RESUME IN THE STORE AT ALL the app in front was foregrounded before the store's own retention, and the
   most recently used app is the answer.
+
+PIPERENGINE SLICE ACD (2026-12-29): PiperEngine.kt, the record over the voices kept loaded. 1 comment block, 12 comment lines
+out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour -
+the cache, its size and why it is worth having.
+
+- THE VOICES KEPT LOADED, MOST RECENTLY USED FIRST (a model is 20 to 140 MB in memory). SIX when all are split, THREE when one is
+  whole (owner, 2026-12-02: "hamare pass already Ram jyada hi hai ... Sabhi Ke Pass 4GB ki to Ram already hoti hi hai" - it was
+  three and two): a split voice speaking needs far less on top than a whole one (measured, hi_IN-rohan-medium, x86, a swipe's
+  labels and sentences: whole model +167 MB while speaking, split +31 MB).
+- Loading one costs 0.3 to 1.1 s (measured, x86, the same voice: 308-326 ms, 1,148 ms with the file not yet in the page cache; a
+  phone is slower), so every language set up on an in-app voice, and the voice or two tried with Voice setup's Test, stay loaded
+  and moving between them loads nothing. Android's memory trim still unloads them all (trim).
