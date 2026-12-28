@@ -655,11 +655,7 @@ object EngineFinder {
         compareBy<Triple<String, String, String>> { it.first }
             .thenBy(String.CASE_INSENSITIVE_ORDER) { it.second }
             .thenBy(String.CASE_INSENSITIVE_ORDER) { it.third }
-    // Only for a language whose Backup TTS is on (EasyVoiceTtsService.backupLangs),
-    // and for one set up on a removed in-app engine whatever its switch says
-    // (InAppVoices.isRemoved: Supertonic 2026-11-26, Meta MMS 2026-12-02): with no
-    // voice of the language in the scan, that one goes back to not set up instead
-    // of naming an engine that will never exist again.
+    // Only for a language whose Backup TTS is on, or one set up on a removed in-app engine. CODE_NOTES, SERVICE SLICE MG.
     private fun repointUninstalled(ctx: Context, prefs: androidx.datastore.preferences.core.Preferences, voices: List<ScanVoice>) {
         try {
             val editor = mutablePreferencesOf()

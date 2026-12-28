@@ -3112,6 +3112,15 @@ rows.
   the map gives the same rows, in the same order, with the same names (tools/verify/scanmerge). Each voice now asks for its
   own two codes once, and those come from the Locale cache (IsoCodes.cachedIso3Language).
 
+SERVICE SLICE MG (2026-12-28): EngineFinder.kt, the record over repointUninstalled's condition. 1 comment block, 5 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which languages
+are repointed off an engine that is gone.
+
+- Only for a language whose Backup TTS is on (EasyVoiceTtsService.backupLangs), and for one set up on a removed in-app
+  engine whatever its switch says (InAppVoices.isRemoved: Supertonic 2026-11-26, Meta MMS 2026-12-02).
+- With no voice of the language in the scan, that one goes back to not set up instead of naming an engine that will never
+  exist again.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
