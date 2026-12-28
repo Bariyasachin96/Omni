@@ -41,9 +41,7 @@ class AudioFocus(
         fun end()
     }
 
-    // A SAMPLE: another app's prompt lowers it, a call or another app's own sound
-    // pauses it, and it plays on from where it stopped when the audio comes back
-    // (the voice preview, PiperVoicesActivity).
+    // A SAMPLE is the voice preview (PiperVoicesActivity): it ducks, pauses and resumes where it stopped. CODE_NOTES, "the focus this app takes".
     class Sample(private val sound: () -> Sound?) : Listener {
         private var paused = false
         override fun onDuck() { sound()?.setVolume(DUCKED) }
