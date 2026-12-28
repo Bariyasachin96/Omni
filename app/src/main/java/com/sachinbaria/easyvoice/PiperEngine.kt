@@ -548,16 +548,7 @@ object PiperEngine {
             PiperVoices.writeSplitInfo(ctx, key, PiperVoices.SplitInfo(peak, result.float16))
             model.delete()
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + key + " split for streaming in " + (android.os.SystemClock.uptimeMillis() - started) + " ms (largest difference " + worst + ")" }
-            // A HELD VOICE STAYS HELD ACROSS ITS SPLIT (2026-12-23). Holding a voice that has
-            // not been split yet holds the WHOLE model, and this step used to close it and
-            // leave the next chunk to load the halves -- so a voice the engine had just
-            // reported as held was loaded again on the first request that used it (measured:
-            // held-second, loaded@306 on the request path, 361 ms of it a load that should not
-            // have happened). A held voice is re-loaded here as its halves, on the synthesis
-            // thread, with the whole one closed first, so no request can run between the two
-            // and the voice is held continuously in the form the requests will use. A voice
-            // nobody holds keeps the old behaviour: the whole model goes and the next chunk
-            // loads the halves.
+            // A HELD VOICE STAYS HELD ACROSS ITS SPLIT: a held voice is re-loaded here as its halves, on the synthesis thread, with the whole one closed first, so no request can run between the two and the voice is held continuously in the form the requests will use; a voice nobody holds keeps the old behaviour. CODE_NOTES, PIPERENGINE SLICE ACN.
             synthHandler.post {
                 val index = loaded.indexOfFirst { it.key == key && it.session != null }
                 if (index >= 0) {

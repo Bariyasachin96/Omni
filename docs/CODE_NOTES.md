@@ -12255,3 +12255,14 @@ One behaviour - what happens when one half fails or the caller is interrupted.
   are what stop the utterance, exactly as before.
 - tools/verify/pipersplitload drives this block with a fake createSession: both succeed, either one fails, both fail, and an
   interrupt.
+
+PIPERENGINE SLICE ACN (2026-12-29): PiperEngine.kt, the record over what happens to a held voice when it is split. 1 comment
+block, 10 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - the held voice is re-loaded as its halves rather than dropped.
+
+- A HELD VOICE STAYS HELD ACROSS ITS SPLIT (2026-12-23). Holding a voice that has not been split yet holds the WHOLE model, and
+  this step used to close it and leave the next chunk to load the halves - so a voice the engine had just reported as held was
+  loaded again on the first request that used it (measured: held-second, loaded@306 on the request path, 361 ms of it a load that
+  should not have happened). A held voice is re-loaded here as its halves, on the synthesis thread, with the whole one closed
+  first, so no request can run between the two and the voice is held continuously in the form the requests will use.
+- A voice nobody holds keeps the old behaviour: the whole model goes and the next chunk loads the halves.
