@@ -5352,18 +5352,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 synchronized(sentDetectLock) { pushedListVersion = version }
             }
         }
-        // AN APP'S LANGUAGES IN THE DETECTOR (per-app voice, owner 2026-11-10:
-        // "add language per click karta hun ... Puri list aani chahie"). An app
-        // may tick a language the main setup does not have; while that app is in
-        // front the detector must be able to name it, so the core holds the main
-        // sets and hints PLUS the app's languages -- the same additions ticking
-        // them on the Configuration tab would make -- and the main ones again as
-        // soon as no such app is in front. Called once per utterance with the
-        // languages the app in front reads with its own voice (none: no app).
-        // Nothing is sent when nothing changes: compared, as the per-utterance
-        // push is, with what the core holds. With no app languages and none left
-        // in the core, it returns before taking the lock -- the switch off costs
-        // one boolean read.
+        // AN APP'S LANGUAGES IN THE DETECTOR (per-app voice, owner 2026-11-10): held alongside the main sets while
+        // that app is in front, and sent only when they change. CODE_NOTES, SERVICE SLICE EB.
         @JvmStatic
         fun applyAppLanguages(appIso3: Collection<String>) {
             if (appIso3.isEmpty() && !appSetsActive) return

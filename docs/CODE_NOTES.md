@@ -2121,6 +2121,18 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EB (2026-12-28): EasyVoiceTtsService.kt, the record over applyAppLanguages. 1 comment block, 12 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - an app's
+own languages are held in the detector while that app is in front.
+
+- AN APP'S LANGUAGES IN THE DETECTOR (per-app voice, owner 2026-11-10: "add language per click karta hun ... Puri list
+  aani chahie"). An app may tick a language the main setup does not have; while that app is in front the detector must be
+  able to name it, so the core holds the main sets and hints PLUS the app's languages - the same additions ticking them
+  on the Configuration tab would make - and the main ones again as soon as no such app is in front. Called once per
+  utterance with the languages the app in front reads with its own voice (none: no app). Nothing is sent when nothing
+  changes: compared, as the per-utterance push is, with what the core holds. With no app languages and none left in the
+  core, it returns before taking the lock - the switch off costs one boolean read.
+
 SERVICE SLICE EA (2026-12-28): EasyVoiceTtsService.kt, the record over pushDetectSetsOnly. 1 comment block, 11 comment
 lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the detect
 sets are pushed per utterance, and not even built when the language list has not changed.
