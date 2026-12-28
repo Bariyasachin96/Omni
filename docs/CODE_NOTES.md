@@ -11926,3 +11926,10 @@ line was a comment. One behaviour - the answer a dropped request still gets.
 
 - A REQUEST THAT IS DROPPED IS STILL A REQUEST (2026-12-27, t4e): silence is the one answer this app may not give, and what the
   client is told is decided in finishCallback. INVARIANTS #75 has the five places, the run and the two answers.
+
+SERVICE SLICE AAZ (2026-12-29): EasyVoiceTtsService.kt, the record over prefetchedApp. 1 comment block, 3 comment lines out,
+1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour - the
+chunk the prefetch was made for.
+
+- The chunk whose APP voice the prefetch loaded (prefetchAppVoice), or null. It is THE SAME ONE SLOT as prefetchedLang: at most
+  one of the two is set, and only ever for the chunk at the head of the queue.

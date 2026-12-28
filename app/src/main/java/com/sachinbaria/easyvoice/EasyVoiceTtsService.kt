@@ -3309,9 +3309,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // What the serial chain cost and the harness's 200,000 scenarios: CODE_NOTES, "the language is loaded early".
         var prefetchedLang = ""
         var prefetchedResult = 0
-        // The chunk whose APP voice the prefetch loaded (prefetchAppVoice), or
-        // null. The same one slot as prefetchedLang: at most one of the two is
-        // set, and only ever for the chunk at the head of the queue.
+        // The chunk whose APP voice the prefetch loaded (prefetchAppVoice), or null - the same one slot as prefetchedLang: at most one of the two is set, and only ever for the chunk at the head of the queue. CODE_NOTES, SERVICE SLICE AAZ.
         var prefetchedApp: TextChunk? = null
         // A prefetch that ran while the engine was still starting found no
         // client (engineIndex -1). Its answer is not reused: the chunk loads
