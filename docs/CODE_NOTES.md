@@ -2121,6 +2121,18 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EA (2026-12-28): EasyVoiceTtsService.kt, the record over pushDetectSetsOnly. 1 comment block, 11 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the detect
+sets are pushed per utterance, and not even built when the language list has not changed.
+
+- THE DETECT SETS ALONE. This has no AutoTTS counterpart: their detector reads c3.n.c and c3.n.f live from Java, ours
+  lives in C++ and has to be told, so the sets are refreshed per utterance. The HINTS are not refreshed here, and that
+  distinction matters - see pushLanguageSets.
+- NOT EVEN BUILT when the list has not changed (owner, 2026-10-01): the sets come only from entries' iso3 / engine /
+  disabled and from which entries are in the list, and LangStore.listVersion moves on every one of those writes. Read
+  BEFORE the walk, so a change during it leaves the recorded version behind and the next utterance builds again.
+  Recorded only when the core holds the sets (sendDetectSets true), so a push that threw is retried.
+
 SERVICE SLICE DZ (2026-12-28): EasyVoiceTtsService.kt, the record over HINT_TARGET_NANOS. 1 comment block, 12 comment
 lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - ADPF's
 target for one utterance's work, and that 1 ms is a chosen number rather than a measurement.

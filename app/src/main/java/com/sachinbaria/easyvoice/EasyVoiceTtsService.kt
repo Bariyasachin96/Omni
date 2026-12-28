@@ -5339,17 +5339,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             return detectOkList
         }
-        // The detect sets ALONE. This has no AutoTTS counterpart: their detector
-        // reads c3.n.c and c3.n.f live from Java, ours lives in C++ and has to be
-        // told, so the sets are refreshed per utterance. The HINTS are not
-        // refreshed here, and that distinction matters -- see pushLanguageSets.
-        // NOT EVEN BUILT when the list has not changed (owner, 2026-10-01):
-        // the sets come only from entries' iso3 / engine / disabled and from
-        // which entries are in the list, and LangStore.listVersion moves on
-        // every one of those writes. Read BEFORE the walk, so a change during
-        // it leaves the recorded version behind and the next utterance builds
-        // again. Recorded only when the core holds the sets (sendDetectSets
-        // true), so a push that threw is retried.
+        // THE DETECT SETS ALONE, and NOT EVEN BUILT when the list has not changed (owner, 2026-10-01): the core
+        // is told per utterance, the hints are not. CODE_NOTES, SERVICE SLICE EA.
         @JvmStatic
         fun pushDetectSetsOnly() {
             val version = LangStore.listVersion.get()
