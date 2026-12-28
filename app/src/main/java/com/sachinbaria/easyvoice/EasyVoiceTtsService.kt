@@ -3402,13 +3402,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // voice, and the whole path exactly as it is without per-app voice.
         fun appVoiceOf(chunk: TextChunk): LangStore.AppLangVoice? =
             if (appChunkVoices.isEmpty()) null else appChunkVoices[chunk]
-        // THE NEXT CHUNK'S LANGUAGE IS LOADED WHILE THIS ONE IS STILL SPEAKING (owner,
-        // 2026-09-16): setLanguage is four blocking binder round trips and the last is a
-        // FULL getVoices marshal that nothing here reads. It is safe early because AOSP's
-        // loadVoice/loadLanguage enqueue at QUEUE_ADD and only QUEUE_FLUSH stops. It runs
-        // on the speaking engine too, since a failed setLanguage no longer shuts a live
-        // client down. What the serial chain cost, the AOSP lines, and the prefetch
-        // harness's 200,000 scenarios: CODE_NOTES, "the language is loaded early".
+        // THE NEXT CHUNK'S LANGUAGE IS LOADED WHILE THIS ONE IS STILL SPEAKING (owner, 2026-09-16): setLanguage is four blocking
+        // binder round trips and the last is a full getVoices marshal nothing reads, and AOSP's loadVoice enqueues at QUEUE_ADD.
+        // What the serial chain cost and the harness's 200,000 scenarios: CODE_NOTES, "the language is loaded early".
         var prefetchedLang = ""
         var prefetchedResult = 0
         // The chunk whose APP voice the prefetch loaded (prefetchAppVoice), or
