@@ -2121,6 +2121,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DS (2026-12-28): EasyVoiceTtsService.kt, the record over detectWindowThenAggregate. 1 comment block, 7
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+the detector's two answers crossed in one call.
+
+- ONE CROSSING DOES BOTH (owner, 2026-10-01). Auto and Google mode read clsCLD2.d's windowed answer and, when that is
+  unknown, clsCLD2.f's (5.7.7.26's third step). detectWindowOrSpans answers the windowed result and, only when it is
+  unknown, the fold and spans clsCLD2.f weighs up - the same thing nativeFoldAndDetect would have answered for this text.
+  The two early answers (empty text, a lone character under quick read) are clsCLD2.d's own, made here without the core,
+  exactly as before.
+
 SERVICE SLICE DP (2026-12-28): EasyVoiceTtsService.kt, the record over installedForLang. 1 comment block, 10 comment
 lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which
 refused voice load is lasting, and which is only for now.

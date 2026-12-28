@@ -2707,13 +2707,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //  detectLanguageAggregate the most-text-wins fallback. They are hinted
     //  DIFFERENTLY in the native half -- see docs/AUTOTTS_MAP.md.
     // ==========================================================================
-    // Auto and Google mode: clsCLD2.d's windowed answer and, when that is
-    // unknown, clsCLD2.f's (5.7.7.26's third step). ONE crossing does both
-    // (owner, 2026-10-01): detectWindowOrSpans answers the windowed result and,
-    // only when it is unknown, the fold and spans clsCLD2.f weighs up -- the
-    // same thing nativeFoldAndDetect would have answered for this text. The
-    // two early answers (empty text, a lone character under quick read) are
-    // clsCLD2.d's own, made here without the core, exactly as before.
+    // ONE CROSSING DOES BOTH (owner, 2026-10-01): the windowed answer, and the fold and spans only when it is
+    // unknown. CODE_NOTES, SERVICE SLICE DS.
     private fun detectWindowThenAggregate(text: String, latinFallback: String, nonLatinFallback: String): String {
         if (text.isEmpty()) return detectLanguageAggregate(text)
         val quick = quickCharacterFlag
