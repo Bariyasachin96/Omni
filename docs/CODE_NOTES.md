@@ -12432,3 +12432,14 @@ comment. One behaviour - what the tail of the label can and cannot say.
   NOT A GAP, and the status name alone is then what a reader works from.
 - The number for ENS_COMPILE_ERROR is espeak_ng.h's at the pinned eSpeak NG commit; it is the only named status this path can
   produce, the other two possibilities being plain errno values from a file that would not open.
+
+PIPERENGINE SLICE ADD (2026-12-29): PiperEngine.kt, the record over the phoneme count on the log line. 1 comment block, 7
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - telling two silences apart from outside.
+
+- THE PHONEME COUNT, SO A SILENT UTTERANCE SAYS WHICH HALF WAS EMPTY (2026-12-27). The harness proves the frontend on a host; what
+  it cannot prove is what a phone did with one text. From outside, "the frontend made nothing" and "synthesis made no sound" are the
+  same silence, so this line carries the fact that decides between them, plus the one that says whether the text could have been
+  Hebrew at all: phonemes=0 with hebrewLetters=0 is a Latin word handed to a Hebrew voice, which this frontend drops as Piper drops
+  it (a routing question, not a frontend fault); phonemes=0 with hebrewLetters>0 is the frontend or the model.
+- Debug, and the lambda is not run unless the log is on.

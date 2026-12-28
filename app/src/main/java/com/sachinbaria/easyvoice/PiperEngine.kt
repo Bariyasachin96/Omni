@@ -1126,13 +1126,7 @@ object PiperEngine {
             // no Hebrew in it at all, silence for the whole utterance. eSpeak says the run instead, and its
             // phonemes are merged into the Hebrew stream in the order the text was read.
             val sentences = HebrewFrontend.sentences(text, session, environment()) { run -> espeakRun(ctx, run) }
-            // THE PHONEME COUNT, SO A SILENT UTTERANCE SAYS WHICH HALF WAS EMPTY (2026-12-27). The harness proves
-            // the frontend on a host; what it cannot prove is what a phone did with one text. From outside, "the
-            // frontend made nothing" and "synthesis made no sound" are the same silence, so this line carries the
-            // fact that decides between them, plus the one that says whether the text could have been Hebrew at
-            // all: phonemes=0 with hebrewLetters=0 is a Latin word handed to a Hebrew voice, which this frontend
-            // drops as Piper drops it (a routing question, not a frontend fault); phonemes=0 with hebrewLetters>0
-            // is the frontend or the model. Debug, and the lambda is not run unless the log is on.
+            // THE PHONEME COUNT, SO A SILENT UTTERANCE SAYS WHICH HALF WAS EMPTY: from outside, "the frontend made nothing" and "synthesis made no sound" are the same silence, so this line carries the fact that decides between them - phonemes=0 with hebrewLetters=0 is a Latin word handed to a Hebrew voice, phonemes=0 with hebrewLetters>0 is the frontend or the model. CODE_NOTES, PIPERENGINE SLICE ADD.
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
                 "hebrew phonemes=" + sentences.fold(0) { n, one -> n + one.size } +
                     " sentences=" + sentences.size + " chars=" + text.length +
