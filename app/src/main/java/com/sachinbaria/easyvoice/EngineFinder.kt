@@ -543,10 +543,7 @@ object EngineFinder {
     @Volatile @JvmStatic var defaultVoiceNames: Map<String, String> = emptyMap()
     @JvmStatic fun defaultVoiceKey(pkg: String, locale: java.util.Locale): String = pkg + "\u0000" + locale.toLanguageTag()
     @JvmStatic fun knownDefaultVoice(pkg: String, locale: java.util.Locale): String? = defaultVoiceNames[defaultVoiceKey(pkg, locale)]
-    // Main thread, and only from a load that just succeeded by language, so the write is one entry in a
-    // map that is otherwise read-only, then the scan memory written whole by the same writer the scan
-    // uses. The name is re-checked by its CALLER against the recorded voices before it is ever set: a
-    // name from a previous process may be gone, and a gone name falls back to setLanguage.
+    // Main thread, from a load that just succeeded by language; the caller re-checks the name. CODE_NOTES, SERVICE SLICE LZ.
     @JvmStatic fun rememberDefaultVoice(app: Context, pkg: String, locale: java.util.Locale, name: String) {
         val key = defaultVoiceKey(pkg, locale)
         if (defaultVoiceNames[key] == name) return

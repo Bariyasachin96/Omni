@@ -3031,6 +3031,15 @@ voice name for a language.
   owner's own log: -2 nine times in 22 s) no longer costs the language its voice.
 - Saved with the scan, for the same reason the voices are.
 
+SERVICE SLICE LZ (2026-12-28): EngineFinder.kt, the record over rememberDefaultVoice. 1 comment block, 4 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the thread the name is
+written on, and who checks it again.
+
+- Main thread, and only from a load that just succeeded by language, so the write is one entry in a map that is otherwise
+  read-only, then the scan memory written whole by the same writer the scan uses.
+- THE NAME IS RE-CHECKED BY ITS CALLER against the recorded voices before it is ever set: a name from a previous process may
+  be gone, and a gone name falls back to setLanguage.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
