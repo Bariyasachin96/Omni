@@ -238,10 +238,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         } else if (callback.hasFinished()) {
             outcome = "no-op already finished"
         } else {
-            // NOT WHEN THE CLIENT ALREADY STOPPED US. AOSP's stop() sets the callback's status to STOPPED and has already told the
-            // client onStop; error() would overwrite that status and the client would get onError for an interrupt it asked
-            // for. stopsSeen counts onStop calls and stopsAtUtteranceStart is its value when this utterance began, so a stop
-            // arriving during it is stopsSeen being above that. Both are read under syncLock.
+            // Nothing is told when the client already stopped us: CODE_NOTES, SERVICE SLICE B.
             val stopped = synchronized(syncLock) { stopsSeen > stopsAtUtteranceStart }
             val fileClient = callback.javaClass.simpleName == "FileSynthesisCallback"
             val started = callback.hasStarted()
