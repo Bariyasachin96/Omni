@@ -3010,30 +3010,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
         } catch (_: Exception) { null }
     }
-    // A TTS THAT STOPS WORKING HANDS ITS LANGUAGE TO ANOTHER ONE, AT THAT MOMENT
-    // (owner, 2026-09-23: "achanak se vahan per kuchh TTS ki awaaz nahin a rahi
-    // hai ... Google TTS nahin chal raha hai to automatically scan karen aur use
-    // language ke liye jo bhi TTS available ho pahle ... vah setup ho jana
-    // chahie usi time per ... aur settings bhi update ho jaani chahie"). DELIBERATE
-    // DEPARTURE -- AutoTTS stays on the configured engine and says nothing.
-    //
-    // Called from two places, both at the moment of failure: onLoadLanguage, when
-    // its load could not put the language on its engine (no live client, or
-    // setLanguage failed -- including "no voice data"), and the speak path, when
-    // the engine fails the chunk it was given (onError, speak() failing, its
-    // process dying, its client re-bound elsewhere). The speak path then says the
-    // same chunk again on the engine chosen here.
-    //
-    // THE SCAN, DONE THEN AND THERE: first the voices the last full scan saved
-    // (voice_N, in scan order -- "jo pahle mil jaaye scanning mein"), then every
-    // engine that is live right now, asked directly with isLanguageAvailable. An
-    // engine that is not live is asked to come back and skipped for this chunk.
-    // Easy Voice itself and every engine already failed for this chunk are
-    // skipped, so the search always ends.
-    //
-    // THE SETTING IS UPDATED AT ONCE (setUpAlternative) -- except in Google mode,
-    // whose engine is fixed, and while the startup walk has simply not reached
-    // the configured engine yet, which is not a failure.
+    // A TTS that stops working hands its language to another engine at that moment: the scan runs then and there
+    // and the setting is updated at once, except in Google mode (CODE_NOTES: SERVICE SLICE AT).
     private fun normPkg(pkg: String): String = pkg.replace("-", "").replace("_", "")
     private fun walkPending(rawPkg: String): Boolean {
         if (InAppVoices.isInApp(rawPkg)) return false
