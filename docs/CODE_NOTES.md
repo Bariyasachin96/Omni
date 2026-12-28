@@ -3483,6 +3483,16 @@ can throw.
   so it can throw when that engine is mid-update.
 - The recovery is what the timeout does: mark this engine failed and advance the walk.
 
+SERVICE SLICE NO (2026-12-28): EngineFinder.kt, the record over the context a scan's client is built with. 1 comment block, 8
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which
+context the scan's clients hang off.
+
+- THE APPLICATION CONTEXT, NOT THE SCREEN (2026-09-24). Up to Android 11 a TextToSpeech binds the engine with the context it
+  is given; the main screen scans with ITSELF as that context, so rotating the phone or closing the screen mid-scan destroyed
+  the Activity and unbound every engine still being read ("has leaked ServiceConnection") - the scan then failed them and
+  saved the lists without their voices.
+- The scan outlives the screen by design, so its clients hang off the application.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

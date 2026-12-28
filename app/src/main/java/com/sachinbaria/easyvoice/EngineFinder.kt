@@ -1160,14 +1160,7 @@ object EngineFinder {
                 return@startEngine
             }
             // The constructor is guarded: it can throw when the engine is mid-update. CODE_NOTES, SERVICE SLICE NN.
-            // THE APPLICATION CONTEXT, NOT THE SCREEN (2026-09-24). Up to Android
-            // 11 a TextToSpeech binds the engine with the context it is given; the
-            // main screen scans with ITSELF as that context, so rotating the phone
-            // or closing the screen mid-scan destroyed the Activity and unbound
-            // every engine still being read ("has leaked ServiceConnection") -- the
-            // scan then failed them and saved the lists without their voices. The
-            // scan outlives the screen by design, so its clients hang off the
-            // application.
+            // The application context, not the screen: the scan outlives the screen. CODE_NOTES, SERVICE SLICE NO.
             try {
                 cell[0] = TextToSpeech(ctx.applicationContext, listener, pkg)
             } catch (ex: Exception) {
