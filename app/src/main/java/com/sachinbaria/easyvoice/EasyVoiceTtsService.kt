@@ -1776,10 +1776,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun easyVoiceChosen() {
         val why = "Easy Voice was chosen in the system's TTS settings"
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, why + " -- making every engine ready")
-        // rearmRestore hands each engine's restore back, restores one without a
-        // client (-1) now, and marks one being restored (1) for one more try if
-        // that restore fails. An engine whose first start is still running (0)
-        // or that is ready (2) is left as it is.
+        // -1 restored now, 1 for one more try, 0 and 2 left alone. CODE_NOTES, SERVICE SLICE GF.
         for (wrapper in ArrayList(enginePool)) rearmRestore(wrapper, why, viaSystem = true)
         // Numbered first, so the scan that runs covers it: now, or -- when the
         // choice itself started this process -- when the startup walk ends.

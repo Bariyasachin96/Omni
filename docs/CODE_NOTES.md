@@ -2231,6 +2231,14 @@ when a request's language provably differs from the client's params.
   locale that cannot answer counts as "not provably different", so the caller keeps the old read rather than moving a
   language on a guess.
 
+SERVICE SLICE GF (2026-12-28): EasyVoiceTtsService.kt, the record over one rearmRestore pass. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+what rearmRestore does to each engine in the pool in one pass.
+
+- rearmRestore hands every engine's restore back, restores one without a client (-1) now, and marks one being restored
+  (1) for one more try if that restore fails. An engine whose first start is still running (0) or that is ready (2) is
+  left as it is: there is nothing to restore, and nothing of its own has failed.
+
 SERVICE SLICE FR (2026-12-28): EasyVoiceTtsService.kt, the record over the entry line. 1 comment block, 8 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what arrives is
 logged before anything can return, so a request that leaves no line can be placed.
