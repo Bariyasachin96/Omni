@@ -2767,6 +2767,14 @@ looked up.
   gave it - but looked up in a map built once per scan result, instead of walking every scanned voice for every row of the
   Configuration list on every recomposition (owner, 2026-10-01). A new scan result is a new list, which rebuilds it.
 
+SERVICE SLICE KS (2026-12-28): EngineFinder.kt, the record over the unknown-name row. 1 comment block, 4 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what the row says when
+an engine's name is unknown.
+
+- NOT A NAME DERIVED FROM THE PACKAGE (J-55, 2026-12-24). friendlyName() turned "com.foo.tts" into "Foo Tts" and the row
+  drew it as the engine's own name, so a reader heard a name the engine never called itself.
+- The row now says the name is unknown and names the package, which is the one fact here.
+
 SERVICE SLICE JH (2026-12-28): EasyVoiceTtsService.kt, the record over appVoiceMemo. 1 comment block, 4 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - where the app's
 voice for a language is decided.

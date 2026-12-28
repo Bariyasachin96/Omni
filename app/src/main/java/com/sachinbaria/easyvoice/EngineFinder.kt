@@ -54,10 +54,7 @@ object EngineFinder {
         labelCache[pkg]?.let { return it }
         val label = installedEngines(ctx, pkg).firstOrNull()?.label?.takeIf { it.isNotBlank() }
         if (label != null) { labelCache[pkg] = label; return label }
-        // NOT A NAME DERIVED FROM THE PACKAGE (J-55, 2026-12-24). friendlyName() turned
-        // "com.foo.tts" into "Foo Tts" and the row drew it as the engine's own name, so a
-        // reader heard a name the engine never called itself. The row now says the name is
-        // unknown and names the package, which is the one fact here.
+        // Not a name derived from the package (J-55): say the name is unknown and name the package. CODE_NOTES, SERVICE SLICE KS.
         return ctx.getString(R.string.engine_name_unknown, pkg)
     }
     // A PACKAGE THAT CHANGED IS ASKED AGAIN (2026-09-24). Both caches above and
