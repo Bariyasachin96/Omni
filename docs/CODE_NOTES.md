@@ -2121,6 +2121,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE FQ (2026-12-28): EasyVoiceTtsService.kt, the record over appRoutesLanguage. 1 comment block, 8 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - one
+predicate answers "is this language the app in front's own?", because three copies of it drift apart.
+
+- IS THIS LANGUAGE THE APP IN FRONT'S OWN? (J-11, 2026-12-23) The same test was written out three times - in
+  hasEngineForLang, in languageForDetectedRun and in the auto branch of buildMixChunks - with the same shape, which is how
+  the three drift apart. One predicate, beside the field it reads: appRoutedLangs is replaced whole at the top of every
+  utterance on the synthesis thread, and every reader of it is on that thread. The isNotEmpty() the three copies carried
+  is gone because an empty set contains nothing: the two tests answer the same.
+
 SERVICE SLICE FP (2026-12-28): EasyVoiceTtsService.kt, the record over taking a client away. 1 comment block, 7 comment
 lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a scan's
 omission is not enough to take a live engine's client away; the package manager has to agree.

@@ -2668,14 +2668,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "setIsoMap failed, will retry: " + ex.toString())
         }
     }
-    // IS THIS LANGUAGE THE APP IN FRONT'S OWN? (J-11, 2026-12-23) The same test
-    // was written out three times -- in hasEngineForLang, in
-    // languageForDetectedRun and in the auto branch of buildMixChunks -- with the
-    // same shape, which is how the three drift apart. One predicate, beside the
-    // field it reads: appRoutedLangs is replaced whole at the top of every
-    // utterance on the synthesis thread, and every reader of it is on that thread.
-    // The isNotEmpty() the three copies carried is gone because an empty set
-    // contains nothing: the two tests answer the same.
+    // IS THIS LANGUAGE THE APP IN FRONT'S OWN? (J-11, 2026-12-23): one predicate beside the field it reads, where
+    // three written-out copies used to drift apart. CODE_NOTES, SERVICE SLICE FQ.
     private fun appRoutesLanguage(lang: String): Boolean = appRoutedLangs.contains(iso3OfCode(lang))
     private fun hasEngineForLang(lang: String): Boolean {
         if (appRoutesLanguage(lang)) return true
