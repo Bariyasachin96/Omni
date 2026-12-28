@@ -11947,3 +11947,10 @@ line was a comment. One behaviour - which setup the engine taking over is writte
 
 - A chunk spoken with an app's own voice follows THAT voice's Backup TTS, and the engine taking over is set up FOR THE APP, never
   for the language's main setup - switchToAlternative rewrites that one.
+
+SERVICE SLICE ABD (2026-12-29): EasyVoiceTtsService.kt, the record over putting a chunk back at the head of the queue. 1
+comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed
+line was a comment. One behaviour - when the chunk may go back.
+
+- It goes back AT THE HEAD ONLY WHILE THIS UTTERANCE IS THE CURRENT ONE: the queue is shared, and the engine search above can
+  take long enough for the reader to have moved on - see cancelAhead.

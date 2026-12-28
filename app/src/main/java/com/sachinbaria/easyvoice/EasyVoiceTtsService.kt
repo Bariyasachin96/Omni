@@ -3414,9 +3414,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 prefetchedLang = ""
                 prefetchedApp = null
                 retryCount++
-                // Back at the head only while this utterance is the current one:
-                // the queue is shared, and the engine search above can take long
-                // enough for the reader to have moved on (see cancelAhead).
+    // Back at the head only while this utterance is the current one: the queue is shared, and the engine search above can take long enough for the reader to have moved on. CODE_NOTES, SERVICE SLICE ABD.
                 synchronized(chunkQueue) { if (myGeneration == synthesisGeneration) chunkQueue.add(0, pair) }
                 speakChunkRef(currentPairFirst)
                 return true
