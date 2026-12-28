@@ -200,6 +200,23 @@ object PiperVoices {
     @JvmStatic fun voiceDir(ctx: Context, key: String): File = File(voicesDir(ctx), key)
     @JvmStatic fun modelFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "$key.onnx")
     @JvmStatic fun configFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "$key.onnx.json")
+    // WHAT A VOICE'S FRONTEND IS, READ FROM ITS OWN CONFIG AND KEPT (2026-12-28). The speaking path asks this once
+    // per chunk of a reading that may have to route a run the voice cannot say (ScriptRoute), and a config is a few
+    // kilobytes of JSON with a large id map: it is parsed once per voice per process, keyed by the file's own size
+    // and time so a re-downloaded voice is read again. null: no config on the phone, or it cannot be read, and the
+    // caller then leaves the text alone rather than guessing what the voice can say.
+    private val phonemeTypes = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
+    @JvmStatic fun phonemeTypeOf(ctx: Context, key: String): String? {
+        val file = configFile(ctx, key)
+        if (!file.isFile) return null
+        val stamp = file.length().toString() + "@" + file.lastModified()
+        phonemeTypes[key]?.let { if (it.first == stamp) return it.second }
+        return try {
+            val type = phonemeType(JSONObject(file.readText()))
+            phonemeTypes[key] = Pair(stamp, type)
+            type
+        } catch (_: Exception) { null }
+    }
     private fun markerFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "voice.json")
     // A voice split for streaming (PiperSplit): its two halves, and split.json written last, saying they were checked.
     @JvmStatic fun encoderFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "$key.encoder.onnx")
