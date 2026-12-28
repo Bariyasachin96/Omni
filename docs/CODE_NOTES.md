@@ -2853,6 +2853,14 @@ scan is still owed.
 - So a scan is owed exactly while changeSeq > coveredSeq, whoever's scan it is (the main screen's or the service's). It
   starts at 1 with nothing covered: the process starting is the first change, and the first scan to finish in it covers it.
 
+SERVICE SLICE LD (2026-12-28): EngineFinder.kt, the record over engineChanged. 1 comment block, 4 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - which package changes need a new
+scan.
+
+- A TTS engine's package changed (main thread: a receiver runs there). One the running scan will read anyway - it has not
+  reached that engine yet, or the package is gone and applying the result drops it - owes nothing.
+- Any other is numbered, and the next scan covers it.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

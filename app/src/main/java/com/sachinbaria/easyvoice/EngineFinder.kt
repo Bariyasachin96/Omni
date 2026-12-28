@@ -263,10 +263,7 @@ object EngineFinder {
         runScan(ctx.applicationContext)
     }
 
-    // A TTS engine's package changed (main thread: a receiver runs there). One
-    // the running scan will read anyway -- it has not reached that engine yet, or
-    // the package is gone and applying the result drops it -- owes nothing; any
-    // other is numbered, and the next scan covers it.
+    // Only a change the running scan will not read is numbered. CODE_NOTES, SERVICE SLICE LD.
     @JvmStatic fun engineChanged(ctx: Context, pkg: String, why: String) {
         // KNOWN GONE, not "not installed": a package manager that could not answer is not
         // evidence the running scan covers this change, and reading it as covered would
