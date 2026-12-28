@@ -771,10 +771,7 @@ object EngineFinder {
             scanPending.clear()
             // An installed engine the system did not list keeps its place, as an engine this scan could not read. CODE_NOTES, SERVICE SLICE MO.
             val listed = engines.map { it.pkg }.toHashSet()
-            // THE ENGINE THE FRAMEWORK CANNOT SEE AT ALL, marked once per scan, from one query (owner via
-            // main, 2026-12-23). This is the other half of the silent fallback: an engine with no DEFAULT
-            // category on its TTS filter is found by this app's MATCH_ALL query and by nothing in
-            // TextToSpeech, so asking for it falls through to the default engine and the user is told nothing.
+            // An engine with no DEFAULT category is invisible to TextToSpeech, so it is marked. CODE_NOTES, SERVICE SLICE MP.
             frameworkVisible(ctx)?.let { visible ->
                 for (pkg in listed) {
                     if (isSelfEngine(pkg)) continue

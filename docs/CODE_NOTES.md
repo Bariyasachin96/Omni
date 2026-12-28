@@ -3217,6 +3217,14 @@ engine the system did not list keeps its place.
 - It is added here as an engine this scan could not read, which keeps the voices it had exactly as a failed read does. Only a
   package that is really gone - the package manager has no such app - is dropped.
 
+SERVICE SLICE MP (2026-12-28): EngineFinder.kt, the record over frameworkVisible's mark. 1 comment block, 4 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the engine the
+framework cannot see at all.
+
+- THE ENGINE THE FRAMEWORK CANNOT SEE AT ALL, marked once per scan, from one query (owner via main, 2026-12-23). This is the
+  other half of the silent fallback: an engine with no DEFAULT category on its TTS filter is found by this app's MATCH_ALL
+  query and by nothing in TextToSpeech, so asking for it falls through to the default engine and the user is told nothing.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
