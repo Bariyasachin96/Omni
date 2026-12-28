@@ -2121,6 +2121,14 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE FC (2026-12-28): EasyVoiceTtsService.kt, the record over applyAppLanguages' early return. 1 comment block,
+5 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+nothing is sent when nothing changed since the last call.
+
+- NOTHING CHANGED SINCE THE LAST CALL (owner, 2026-11-20): the same app languages (the caller keeps an equal set as the
+  same object) over the same main sets (every push replaces them) with the core still holding what that call sent. Every
+  utterance with an app in front copied the main sets, compared them and built the hints again.
+
 SERVICE SLICE FB (2026-12-28): EasyVoiceTtsService.kt, the record over the language hints. 1 comment block, 6 comment
 lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the same
 hints in the same order are not sent again.

@@ -5253,11 +5253,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val okMain = mainDetectOk ?: return
                 val enabledMain = mainEnabled ?: return
                 val hintsMain = mainHints ?: return
-                // NOTHING CHANGED SINCE THE LAST CALL (owner, 2026-11-20): the same
-                // app languages (the caller keeps an equal set as the same object)
-                // over the same main sets (every push replaces them) with the core
-                // still holding what that call sent. Every utterance with an app in
-                // front copied the main sets, compared them and built the hints again.
+                // NOTHING CHANGED SINCE THE LAST CALL (owner, 2026-11-20): identity comparisons on the app set, the main sets
+                // and what the core holds. CODE_NOTES, SERVICE SLICE FC.
                 if (appIso3 === appAppliedFor && okMain === appAppliedOk && enabledMain === appAppliedEnabled &&
                     hintsMain === appAppliedHints && sentDetectOk != null && sentHints != null) return
                 val ok = HashSet(okMain)
