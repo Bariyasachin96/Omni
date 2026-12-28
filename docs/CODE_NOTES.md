@@ -3254,6 +3254,21 @@ written over a platform that names an engine.
 - AND IF IT IS STILL EMPTY, this says SO IN WORDS. The silence was the defect: a scan that wrote an empty list and logged
   nothing looked exactly like a scan that never finished.
 
+SERVICE SLICE MS (2026-12-28): EngineFinder.kt, the record over an engine this scan did not read. 1 comment block, 17
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
+survives a failed read, and what does not.
+
+- A FAILED ENGINE IS STILL INSTALLED - it came out of this scan's own queryIntentServices - so it stays in the engine list
+  and keeps the voices it had (2026-09-23). Dropping it is what made Google vanish from the list and fall silent after one
+  bad attempt: the persisted engine list lost it, so the service never bound it again. Its voices come from the previous
+  scan in this process, or, in a fresh process, from the voice_N entries the last good scan saved. An engine with nothing on
+  record simply contributes nothing, which is what happened before.
+- EVERY ENGINE THIS SCAN DID NOT READ SUCCESSFULLY COUNTS, not just the ones in `failed`: the 180 s watchdog firing
+  finalizes with engines the walk never reached, and those used to be saved with no voices at all - the whole list wiped.
+- AN ENGINE UNINSTALLED WHILE THE SCAN RAN IS DROPPED HERE, whether it was read or not: its voices are not kept from
+  before, and none it answered earlier in this scan survive either. This is what lets a package REMOVED mid-scan be left to
+  this scan instead of a second one.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

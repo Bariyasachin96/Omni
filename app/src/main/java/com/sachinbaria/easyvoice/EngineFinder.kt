@@ -829,23 +829,7 @@ object EngineFinder {
                             " -- persisting the empty list, with this line as the reason")
                 }
             }
-            // A FAILED ENGINE IS STILL INSTALLED -- it came out of this scan's
-            // own queryIntentServices -- so it stays in the engine list and keeps
-            // the voices it had (2026-09-23). Dropping it is what made Google
-            // vanish from the list and fall silent after one bad attempt: the
-            // persisted engine list lost it, so the service never bound it again.
-            // Its voices come from the previous scan in this process, or, in a
-            // fresh process, from the voice_N entries the last good scan saved.
-            // An engine with nothing on record simply contributes nothing, which
-            // is what happened before.
-            // Every engine this scan did not read successfully counts, not just
-            // the ones in `failed`: the 180 s watchdog firing finalizes with
-            // engines the walk never reached, and those
-            // used to be saved with no voices at all -- the whole list wiped.
-            // AN ENGINE UNINSTALLED WHILE THE SCAN RAN IS DROPPED HERE, whether it
-            // was read or not: its voices are not kept from before, and none it
-            // answered earlier in this scan survive either. This is what lets a
-            // package REMOVED mid-scan be left to this scan instead of a second one.
+            // A failed engine is still installed, so it keeps its voices; an engine uninstalled mid-scan is dropped. CODE_NOTES, SERVICE SLICE MS.
             val gone = engines.map { it.pkg }.filter { !isSelfEngine(it) && isKnownAbsent(ctx, it) }.toHashSet()
             val notRead = engines.indices.filter { !succeeded.contains(it) }
                 .map { engines[it].pkg }.filter { !isSelfEngine(it) && it !in gone }.distinct()
