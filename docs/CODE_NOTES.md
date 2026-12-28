@@ -2297,6 +2297,14 @@ why two log lines keep AutoTTS's own spelling of "Language".
   language-is-not-supported line and the auto/Google one. Those two are these two, and the misspelling is kept so a log
   search that follows AutoTTS's own text still finds them.
 
+SERVICE SLICE GQ (2026-12-28): EasyVoiceTtsService.kt, the record over a language the app in front has its own voice
+for. 1 comment block, 4 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the
+tip. One behaviour - how such a language's chunks are set up.
+
+- A LANGUAGE THE APP IN FRONT HAS ITS OWN VOICE FOR IS READ WITH IT: the chunk carries the app's engine, voice and
+  variant (the same forced load the Test button uses), and its rate, volume and pitch come from the app's voice
+  (appChunkVoices, SERVICE SLICE GK). The language is the one speakChunk speaks it as.
+
 SERVICE SLICE GL (2026-12-28): EasyVoiceTtsService.kt, the record over findAppBackup. 1 comment block, 5 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which engine an
 app's backup TTS picks.

@@ -3558,10 +3558,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             android.os.Trace.endSection()
         }
         if (forceGoogle && !bypassed) { chunks.forEach { it.forcedEngine = EngineFinder.builtInEngine } }
-        // A language the app in front has its own voice for is read with it:
-        // the chunk carries the app's engine, voice and variant (the same forced
-        // load the Test button uses), and its rate, volume and pitch come from
-        // the app's voice. The language is the one speakChunk speaks it as.
+        // The app's engine, voice and variant, forced as the Test button does. CODE_NOTES, SERVICE SLICE GQ.
         if (appSetup != null) for (chunk in chunks) {
             val appLang = effectiveLangOf(chunk)
             val voice = appVoiceForLang(appLang) ?: continue
