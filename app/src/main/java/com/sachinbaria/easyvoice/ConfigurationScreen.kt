@@ -104,11 +104,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                             // A LIST ITEM, not a button: role stays null on purpose, and the row declares its own collectionItemInfo. CODE_NOTES, CONFIGURATION SCREEN SLICE.
                             // NEVER put the clearing node on anything that CONTAINS an interactive child - builds 832 and 833 lost the three-dot menu that way. CODE_NOTES, CONFIGURATION SCREEN SLICE.
                             modifier = Modifier
-                                // MATERIAL3 1.5.0 (BOM 2026.11.01): the headlineContent ListItem is deprecated, and the new one puts its own
-                                // semantics(mergeDescendants = true) AFTER the caller's modifier - read in 1.5.0's InteractiveListItem - where the
-                                // clearing node below resets it (calculateSemanticsConfiguration walks tail to head and a clearing node starts the
-                                // config afresh). The old ListItem's Surface carried the same merge node AHEAD of the caller's modifier, so it stays
-                                // here, first: the row is the one merging, cleared node it always was.
+                                // MATERIAL3 1.5.0: the new ListItem merges AFTER the caller's modifier, so the clearing node stays FIRST here. CODE_NOTES, CONFIGURATION SCREEN SLICE.
                                 .semantics(mergeDescendants = true) {}
                                 .weight(1f)
                                 .clickable(onClickLabel = setUpLabel) { onLanguage(index) }
