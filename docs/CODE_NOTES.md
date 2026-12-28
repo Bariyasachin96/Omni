@@ -11414,3 +11414,36 @@ to files written by other builds.
 PIPERJSON SLICE UA (2026-12-28): PiperJson.kt, the second block's closing rule. 1 comment line out, nothing kept, no code line
 touched: stripped of comments the file is identical to ca3bce3. The line was the ruled footer ("// ----...") and carried no
 reason, so nothing moved to CODE_NOTES.
+
+LANGUAGESACTIVITY SLICE UB (2026-12-28): LanguagesActivity.kt, the record over the heading's name. 1 comment block, 3 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to d464405. One behaviour - why a heading carries
+no contentDescription.
+
+- A heading is a Text with Modifier.semantics { heading() }: a Text is a LEAF and already named, so a contentDescription on it only
+  overrides its own text - the opposite of a merged clickable row, where the extra name IS needed (INVARIANTS #7).
+
+LANGUAGESACTIVITY SLICE UD (2026-12-28): LanguagesActivity.kt, the record over the selected-only chip. 1 comment block, 4 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to d464405. One behaviour - a chip, not a button
+with a flipping label.
+
+- A FilterChip, not a Button whose label flipped: a chip carries a real selected state, so a reader announces "selected".
+- The label is "My languages", NOT "Show selected", because a chip already publishes its state and a label carrying the state word
+  announces it twice (RedundantDescriptionCheck); WCAG asks for that by changing only the contentDescription, so the visible text
+  changed with it.
+
+LANGUAGESACTIVITY SLICE UE (2026-12-28): LanguagesActivity.kt, the record over the check's slot. 1 comment block, 4 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to d464405. One behaviour - the check sits in the label
+slot, not leadingIcon.
+
+- THE CHECK SITS IN THE LABEL SLOT, not leadingIcon (2026-09-30): Material animates leadingIcon with AnimatedVisibility, whose fade
+  is a graphicsLayer - a semantics node - so a SELECTED chip's check became its own node, and a reader that looks only at the
+  focused node lost its role and name. In the label slot the chip stays ONE node.
+
+LANGUAGESACTIVITY SLICE UF (2026-12-28): LanguagesActivity.kt, the record over the row keys. 1 comment block, 4 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to d464405. One behaviour - a row is its language, not its
+position.
+
+- A ROW IS ITS LANGUAGE, NOT ITS POSITION (2026-12-26): without keys the row at position N is position N, so a tick, a reader's
+  focus and the scroll anchor all stay at the position when the search or a filter moves a language above them - and a tick lands
+  on another language.
+- rowKeysOf() is the same key the configuration list uses.

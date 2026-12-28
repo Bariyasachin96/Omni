@@ -72,9 +72,7 @@ class LanguagesActivity : EvActivity() {
         super.onPause()
     }
 }
-// A heading is a Text with Modifier.semantics { heading() }: a Text is a LEAF and already named, so a
-// contentDescription on it only overrides its own text - the opposite of a merged clickable row, where the extra
-// name IS needed (INVARIANTS #7).
+// A heading is a leaf and already named; a contentDescription on it would override its own text (INVARIANTS #7). CODE_NOTES, LANGUAGESACTIVITY SLICE UB.
 // DO NOT put focusOnOpen back: a reader has already put its initial focus on the first element of a new window, so
 // the name was read twice (owner, 2026-09-04); the heading under the status bar was the insets fix. CODE_NOTES,
 // "a heading and nothing more".
@@ -322,10 +320,7 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                         LangStore.persistDisabled(context, later = true)
                     }
                 )
-                // A FilterChip, not a Button whose label flipped: a chip carries a real selected state, so a reader says
-                // "selected". The label is "My languages", NOT "Show selected", because a chip already publishes `selected`
-                // and a label carrying the state word announces it twice (RedundantDescriptionCheck); WCAG 2.5.3 forbids fixing
-                // that by changing only the contentDescription, so the visible text changed with it.
+                // A chip, not a flipping button: "My languages", never "Show selected", or the state is announced twice. CODE_NOTES, LANGUAGESACTIVITY SLICE UD.
                 val myLanguages = stringResource(R.string.my_languages)
                 FilterChip(
                     selected = showSelectedOnly,
@@ -333,10 +328,7 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                         showSelectedOnly = !showSelectedOnly
                         haptic.toggled(showSelectedOnly)
                     },
-                    // THE CHECK SITS IN THE LABEL SLOT, not leadingIcon (2026-09-30): Material animates leadingIcon in and out with
-                    // AnimatedVisibility, whose fade is a graphicsLayer - a semantics node - so a SELECTED chip had a semantics child
-                    // and a reader that looks only at the focused node lost its role and name. The label slot is a plain Row, so the
-                    // chip stays ONE node.
+                    // The check sits in the label slot, so a selected chip stays one semantics node (2026-09-30). CODE_NOTES, LANGUAGESACTIVITY SLICE UE.
                     label = {
                         if (showSelectedOnly) {
                             Icon(
@@ -401,10 +393,7 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
             val otherIdx = visibleIdx.filter { !(it < codes.size && regionLangs.contains(codes[it])) }
             // Only group when there is something on both sides, otherwise the headings are noise on a flat list.
             val grouped = regionName.isNotEmpty() && regionIdx.isNotEmpty() && otherIdx.isNotEmpty()
-            // A ROW IS ITS LANGUAGE, NOT ITS POSITION (2026-12-26): without keys the row at position N is position N, so a
-            // tick, a reader's focus and the scroll anchor all stay at the position when the search or a filter adds or drops
-            // a language above them - and a tick lands on another language. rowKeysOf() is the same key the configuration
-            // list uses.
+            // A row is its language, not its position, with the same keys the configuration list uses (2026-12-26). CODE_NOTES, LANGUAGESACTIVITY SLICE UF.
             val regionKeys = remember(regionIdx) { rowKeysOf(regionIdx.map { codes.getOrElse(it) { "" } }) }
             val otherKeys = remember(otherIdx) { rowKeysOf(otherIdx.map { codes.getOrElse(it) { "" } }) }
             val visibleKeys = remember(visibleIdx) { rowKeysOf(visibleIdx.map { codes.getOrElse(it) { "" } }) }
