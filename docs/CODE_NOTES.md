@@ -12292,3 +12292,19 @@ was a comment. One behaviour - what is checked, and what is deliberately not.
   there, as it did before - the check cannot invent a refusal for a file it knows nothing about.
 - Outside the dictionary branch below on purpose: it is a fact about the files, not about compiling, and it has to be checkable
   without a compiler.
+
+PIPERENGINE SLICE ACQ (2026-12-29): PiperEngine.kt, the record over the first chunk's size. 1 comment block, 13 comment lines
+out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour -
+the ladder, the measurements behind it, and the default before a speed is known.
+
+- THE FIRST CHUNK IS AS SMALL AS THIS VOICE'S OWN DECODER ALLOWS (2026-12-26). libpiper's 32 frames is 8,192 samples - 512 ms of
+  sound at 16 kHz - and the first sound waits for ALL of it, because nothing is played until the chunk is made. Measured on the
+  real voice (en_US-amy-low's fp16 file, the one the catalogue installs): a decoder makes a frame-unit in about 0.5 ms, so 32
+  frames cost 24.7 ms of decoding before anything is heard and 8 frames cost 11.5 - and a smaller first chunk costs nothing in
+  sound, only a second chunk boundary (4.0e-6 of peak) and the context that boundary re-decodes.
+- WHAT IT COSTS WHEN THE DECODER IS SLOW is not sound but silence: the 512 ms is the runway the next chunk is made in. With a
+  first chunk of 8 frames the simulation of this class's own rule (tools/verify/streamsched) leaves a gap in 38 of 40 requests at
+  r = 0.2 and in every one at r = 0.3, against none at all with libpiper's 32. So the size is not a constant and not a guess: it
+  is the smallest of the ladder whose piece, played through on paper at this voice's measured speed, has no more gaps and no more
+  silence than libpiper's 32 would have. Until a speed is measured - a voice's first request, and every voice too slow for a
+  smaller chunk to be free - it is libpiper's 32.
