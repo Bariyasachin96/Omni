@@ -165,12 +165,7 @@ object HebrewFrontend {
         return listOf(codePoints(ipa))
     }
 
-    // THE SAME FRONTEND, WITH EVERYTHING THAT IS NOT HEBREW SPOKEN BY [latin] (2026-12-27). Piper's frontend has
-    // no phonemes for a Latin word and drops it; this app's rule is that nothing goes silent, so each Latin run is
-    // handed to [latin] (eSpeak, in PiperEngine) and its phonemes are put back in the order the text was read. A run
-    // whose phonemes come back empty is left out rather than kept as a gap, and a frontend that throws for one run
-    // does not take the Hebrew down with it. A text with no Latin word in it is exactly the three-argument call, so
-    // a Hebrew sentence is pointed and read whole, as before.
+    // The same frontend with every non-Hebrew run spoken by the caller's voice. CODE_NOTES, HEBREWFRONTEND SLICE PU.
     fun sentences(text: String, session: OrtSession, env: OrtEnvironment, latin: (String) -> List<String>): List<List<String>> {
         val out = ArrayList<List<String>>()
         for (run in runs(text)) {

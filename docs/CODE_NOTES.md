@@ -10428,3 +10428,14 @@ pointed again.
 - PIPER'S OWN TEST for "already pointed" (its _NIQQUD_PATTERN), with one addition: a spelled number or letter is a NEW word
   with no points, so a pointed sentence that gained one is pointed again whole rather than left with a vowelless word in it.
 - Nakdimon strips what is there first, so re-pointing costs the original points nothing.
+
+HEBREWFRONTEND SLICE PU (2026-12-28): HebrewFrontend.kt, the record over the four-argument overload. 1 comment block, 6
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the same
+frontend with every non-Hebrew run spoken by the caller's voice.
+
+- THE SAME FRONTEND, WITH EVERYTHING THAT IS NOT HEBREW SPOKEN BY [latin] (2026-12-27). Piper's frontend has no phonemes for
+  a Latin word and drops it; this app's rule is that nothing goes silent, so each Latin run is handed to [latin] (eSpeak, in
+  PiperEngine) and its phonemes are put back in the order the text was read.
+- A run whose phonemes come back empty is left out rather than kept as a gap, and a frontend that throws for one run does not
+  take the Hebrew down with it. A text with no Latin word in it is exactly the three-argument call, so a Hebrew sentence is
+  pointed and read whole, as before.
