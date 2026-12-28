@@ -168,9 +168,18 @@ BC
   | grep ": error:" > "$WORK/err.txt"
 
 # One line per (file, symbol). R is generated locally and never an android API.
+# THE LINE NUMBER IS KEPT, BECAUSE A GUARD IS READ FROM THE SOURCE (2026-12-29). This used to reduce each hit to
+# File.kt:Symbol, which threw away the one thing that says whether the call can run: the line it is on. kotlinc
+# reports a call whether or not it is guarded, so the first CI run of this check produced fourteen hits, eight of them
+# behind a guard the source shows plainly - on the same line, on the line the call continues from, behind an early
+# return in the enclosing function, or under an @RequiresApi on it. Fourteen allowlist lines would have recorded the
+# matcher's blindness as reviewed judgement. minsdk-guards.py reads those guards; what it cannot judge it prints
+# rather than dropping.
 grep -oE "[A-Za-z]+\.kt:[0-9]+:[0-9]+: error: unresolved reference '[A-Za-z_]+'" "$WORK/err.txt" \
-  | sed -E "s|.*/||; s|:[0-9]+:[0-9]+: error: unresolved reference .|:|; s|'$||" \
-  | grep -v ":R$" | sort -u > "$WORK/hits.txt"
+  | sed -E "s|.*/||; s|:([0-9]+):[0-9]+: error: unresolved reference .|:\1:|; s|'$||" \
+  | grep -v ":R:" | grep -v ":[0-9]*:R$" | sort -u > "$WORK/hits_raw.txt"
+python3 "$ROOT/tools/check/minsdk-guards.py" "$SRC" "$WORK/hits_raw.txt" > "$WORK/hits.txt" || {
+  echo "minsdk-api  FAILED -- the guard filter did not run"; exit 1; }
 
 echo "minsdk-api  compiled against API $MIN, $(wc -l < "$WORK/hits.txt") symbol(s) above it"
 sed -E 's/[[:space:]]*#.*//; /^[[:space:]]*$/d' "$ALLOW" | sort -u > "$WORK/allow.txt"
