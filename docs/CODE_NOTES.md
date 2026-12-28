@@ -2707,6 +2707,17 @@ a cold engine's answer means for the client we hold.
 - releaseHeldEngine defers itself when this engine is holding the sentence he is hearing, and the deferred release is
   performed by endSynthesis.
 
+SERVICE SLICE JD (2026-12-28): EasyVoiceTtsService.kt, the record over applyForegroundSetting. 1 comment block, 6 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
+switching "Show persistent notification" does, and what it no longer does.
+
+- Switched on one of the app's own screens (the Advanced tab). ON: a start is sent while the screen shows, so the
+  foreground service begins now rather than on the next utterance in the background. OFF: only a running service is told,
+  so switching it off never creates one just to stop it again.
+- OFF ended the STARTED state too from 2026-11-06 to 2026-11-11 (stopSelf). It no longer does: the service keeps itself
+  started while it is in use, so that Android restarts it after a kill (keepStarted), and OFF only drops the foreground
+  state and its notification.
+
 SERVICE SLICE IT (2026-12-28): EasyVoiceTtsService.kt, the record over disableAdvancedFlag's initializer. 1 comment
 block, 5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One
 behaviour - why the advanced-detection switch starts OFF.

@@ -4558,12 +4558,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @JvmStatic fun liveClientFailed(rawPkg: String, client: TextToSpeech) {
             try { running?.get()?.onLiveClientFailed(rawPkg, client) } catch (_: Throwable) {}
         }
-        // "Show persistent notification" was switched, on one of the app's own screens (the Advanced tab). ON: a start is sent
-        // while the screen shows, so the foreground service begins now rather than on the next utterance in the background.
-        // OFF: only a running service is told, so switching it off never creates one just to stop it again.
-        // OFF ended the STARTED state too from 2026-11-06 to 2026-11-11 (stopSelf). It no longer does: the service keeps
-        // itself started while it is in use, so that Android restarts it after a kill (keepStarted), and OFF only drops the
-        // foreground state and its notification.
+        // ON starts it while the screen shows; OFF only tells a running service. CODE_NOTES, SERVICE SLICE JD.
         @JvmStatic fun applyForegroundSetting(ctx: android.content.Context) {
             try {
                 if (showNotificationFlag) ctx.startService(android.content.Intent(ctx, EasyVoiceTtsService::class.java))
