@@ -5132,12 +5132,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "recallWhenBound: " + ex.toString())
             }
         }
-        // THE ONE PLACE A SCREEN'S RESUME IS HANDLED (2026-12-23). A cold open made three onStartCommands for one moment -
-        // MainActivity's recallWhenBound, EngineFinder.mainScreen's visible-moment start, and restoreForegroundFromScreen -
-        // and every later return made two. Now there is one function, and what it does is exactly what happened before, not
-        // more: with the switch ON, one visible-moment start per resume (that is the start that confers while-in-use) and
-        // the foreground put up on the instance already there instead of a second start; with it OFF, NO start from here -
-        // that stays with the main screen's own visible moment, so a screen that never started the service still does not.
+        // THE ONE PLACE A SCREEN'S RESUME IS HANDLED (2026-12-23): one function, and with the switch off no start from
+        // here. CODE_NOTES, the visible-moment entry.
         @JvmStatic fun screenInFront(ctx: android.content.Context) {
             if (!showNotificationFlag) return
             startFromVisibleMoment(ctx)
