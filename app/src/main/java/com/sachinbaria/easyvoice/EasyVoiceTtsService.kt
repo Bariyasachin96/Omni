@@ -4488,12 +4488,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             recallWhenBound(app, "Easy Voice was updated")
         }
         // Recalled only once our clients hold the engines (owner's log, 2026-11-25): CODE_NOTES, SERVICE SLICE BQ.
-        // WHAT A LOG STARTS WITH WHEN IT IS SWITCHED ON (owner's log, 2026-11-25).
-        // That log was switched on after the problem began, so it named neither
-        // the build nor what any engine had answered: the one line that said why
-        // Google was refusing Hindi had been written before logging was on.
-        // Called by the Advanced tab's switch; a process that starts with
-        // logging on writes its version in onCreate instead.
+        // WHAT A LOG STARTS WITH WHEN IT IS SWITCHED ON (owner's log, 2026-11-25): the build and what each engine answered, so a
+        // log switched on after the problem began still says why. Called by the Advanced tab's switch; onCreate writes it otherwise.
         @JvmStatic fun logStateNow() {
             try {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
