@@ -3333,6 +3333,20 @@ code line touched: stripped of comments the file is identical to the tip. One be
 - The client this attempt is reading: cell[0] when the walk bound one itself, or the service's ready client when one was lent
   (2026-10-01). The waits in applyRead read the SAME client again, so they need whichever it was (J-22).
 
+SERVICE SLICE MZ (2026-12-28): EngineFinder.kt, the record over retryOrFail. 1 comment block, 16 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - one retry, then this scan gives the
+engine up.
+
+- ONE RETRY, THEN GIVE UP ON THIS SCAN ONLY (2026-09-23, owner: "Google baar-baar skip ho jata hai ... Google fir ismein
+  dikhta hi nahin hai"). A single failed attempt used to drop the engine from the scan, and finalizeScan then PERSISTED the
+  list without it: its languages vanished and, through persistEngines, the service stopped binding it at all, so every
+  language configured on it went silent until some later scan happened to succeed.
+- The causes are all transient - an engine mid-update or frozen, the system session answering ERROR, a read that came back
+  null - and one fresh bind clears them. The 30 s timeout does NOT retry: an engine that hung once would cost the scan
+  another 30 s.
+- AN EMPTY VOICE LIST IS NOT ONE OF THEM ANY MORE (J-22, 2026-12-23): the engine answered SUCCESS and had nothing loaded
+  yet, so a fresh bind starts the same race over. That case waits on the client it already answered on - see applyRead.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

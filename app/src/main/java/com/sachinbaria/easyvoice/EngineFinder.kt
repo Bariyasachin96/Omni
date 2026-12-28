@@ -1000,22 +1000,7 @@ object EngineFinder {
             }
             mainHandler.postDelayed(timeout, boundMs)
 
-            // ONE RETRY, then give up on THIS scan only (2026-09-23, owner:
-            // "Google baar-baar skip ho jata hai ... Google fir ismein dikhta hi
-            // nahin hai"). A single failed attempt used to drop the engine from
-            // the scan, and finalizeScan then PERSISTED the list without it: its
-            // languages vanished and, through persistEngines, the service stopped
-            // binding it at all, so every language configured on it went silent
-            // until some later scan happened to succeed. The causes are all
-            // transient -- an engine mid-update or frozen, the system session
-            // answering ERROR, a read that came back null. One fresh bind clears
-            // them. The 30 s timeout does NOT retry: an engine that hung once
-            // would cost the scan another 30 s.
-            //
-            // AN EMPTY VOICE LIST IS NOT ONE OF THEM ANY MORE (J-22, 2026-12-23):
-            // the engine answered SUCCESS and had nothing loaded yet, so a fresh
-            // bind starts the same race over. That case waits on the client it
-            // already answered on -- see applyRead.
+            // One retry, then this scan gives the engine up; the 30 s timeout does not retry. CODE_NOTES, SERVICE SLICE MZ.
             fun retryOrFail(why: String): Boolean {
                 if (!retried.add(myIndex)) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan of " + pkg + " failed again (" + why + ")")
