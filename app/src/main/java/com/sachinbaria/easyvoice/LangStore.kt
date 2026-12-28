@@ -392,11 +392,7 @@ object LangStore {
     // `later`: the writes that wait, and what a waiting write costs. CODE_NOTES, LANGSTORE SLICE NX.
     // No list in this process, nothing to write: 20 of 20 restarts lost every language without this guard. CODE_NOTES, LANGSTORE SLICE NY.
     @Volatile private var languagesKnown = false
-    // A WRITE THAT DID NOT HAPPEN IS SAID OUT LOUD, ONCE (2026-12-26). The guard below is right - writing a list this
-    // process never built empties the stored one (see above) - but a silent no-op looks exactly like a write that
-    // happened, which is the shape this file already fixed for a failed read (:243). Said once, so a screen toggling
-    // before the list is built cannot fill the log with it. The notice lives INSIDE the guard, and the guard stays the
-    // function's second line and still returns: invariants #52 pins that shape, not the wording.
+    // A write that did not happen is said out loud, once; invariants #52 pins the shape. CODE_NOTES, LANGSTORE SLICE NZ.
     @Volatile private var persistSkippedNoted = false
     @JvmStatic
     fun persistLanguages(ctx: Context, later: Boolean = false) {

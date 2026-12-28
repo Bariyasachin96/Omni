@@ -3596,6 +3596,16 @@ memory writes nothing.
 - Writing it made language_0 the terminator and emptied the stored list: 20 of 20 such restarts lost all 12 languages, 0
   with this guard. The engine and voice lists have had the same guard since 2026-09-23.
 
+LANGSTORE SLICE NZ (2026-12-28): LangStore.kt, the record over the skipped write's notice. 1 comment block, 5 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a write that did not
+happen is said out loud, once.
+
+- A WRITE THAT DID NOT HAPPEN IS SAID OUT LOUD, ONCE (2026-12-26). The guard below is right - writing a list this process
+  never built empties the stored one - but a silent no-op looks exactly like a write that happened, which is the shape this
+  file already fixed for a failed read.
+- Said once, so a screen toggling before the list is built cannot fill the log with it. The notice lives INSIDE the guard,
+  and the guard stays the function's second line and still returns: invariants #52 pins that shape, not the wording.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
