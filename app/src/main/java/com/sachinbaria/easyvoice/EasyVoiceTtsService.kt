@@ -996,11 +996,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 }
                 val lasting = voices.isNotEmpty() && installedForLang == 0
                 // A client that lists no voices has not answered: one restore through the one-restore path. CODE_NOTES, SERVICE SLICE BT.
-                // THE ENGINE SAYS YES AND THE CLIENT SAYS NO (2026-12-23, the owner's log on 1185):
-                // isLanguageAvailable = 0 while setLanguage returns -2. AOSP's setLanguage asks four questions and
-                // answers -2 at three of them after the first has said yes, and which one disagreed is recorded
-                // nowhere, so the client ended up with no voice and is replaced rather than the engine blamed.
-                // The "zxx" in the log is our own placeholder. CODE_NOTES, SERVICE SLICE BU.
+                // THE ENGINE SAYS YES AND THE CLIENT SAYS NO (2026-12-23, the owner's log on 1185): isLanguageAvailable = 0 while setLanguage
+                // returns -2, and which of AOSP's four questions disagreed is recorded nowhere, so the client is replaced rather than the engine
+                // blamed. The "zxx" in the log is our own placeholder. CODE_NOTES, SERVICE SLICE BU.
                 if (result == TextToSpeech.LANG_NOT_SUPPORTED && available != null && available >= TextToSpeech.LANG_AVAILABLE) {
                     val askWhy = "refresh[ask-refused] setLanguage(" + locale + ") = -2 while isLanguageAvailable = " + available +
                         " (the engine says available, the client refuses: its list is stale)"
