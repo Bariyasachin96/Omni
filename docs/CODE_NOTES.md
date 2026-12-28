@@ -2121,6 +2121,17 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE FM (2026-12-28): EasyVoiceTtsService.kt, the record over the release that is not undone. 1 comment block, 7
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the
+release stands, and the very next line must not restore the same instance.
+
+- AND THEN IT IS NOT RESTORED (2026-12-24, his 1215 log). The release decides "this engine instance has no voices" and the
+  very next line used to refresh it: clientIsDead -> restoreEngine -> bindEngineKeepAlive on the SAME instance, which is
+  the connection the release had just dropped. That is how a release is defeated - his log shows the guard saying "not
+  released again" eight times over sixteen restores and no first sound from Google at all. So the decision stands: the
+  client is shut down and left, and the system gets its chance to build a fresh engine. The next load asks again; if it
+  answers, we speak.
+
 SERVICE SLICE FL (2026-12-28): EasyVoiceTtsService.kt, the record over voicesOf. 1 comment block, 6 comment lines out,
 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - one voice-list read
 answers every reader in a load.

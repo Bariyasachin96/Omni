@@ -1103,13 +1103,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         voiceLoadLasting = false
                         return
                     }
-                    // AND THEN IT IS NOT RESTORED (2026-12-24, his 1215 log). The release decides "this engine
-                    // instance has no voices" and the very next line used to refresh it: clientIsDead -> restoreEngine
-                    // -> bindEngineKeepAlive on the SAME instance, which is the connection the release had just
-                    // dropped. That is how a release is defeated - his log shows the guard saying "not released
-                    // again" eight times over sixteen restores and no first sound from Google at all. So the
-                    // decision stands: the client is shut down and left, and the system gets its chance to build
-                    // a fresh engine. The next load asks again; if it answers, we speak.
+                    // AND THEN IT IS NOT RESTORED (2026-12-24, his 1215 log): refreshing the same instance is the connection the
+                    // release just dropped. CODE_NOTES, SERVICE SLICE FM.
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg +
                         " setLanguage(" + locale + ") refused and the client lists NO voices at all -- the engine was" +
                         " let go of and is NOT restored: rebuilding a client over the same connection is what" +
