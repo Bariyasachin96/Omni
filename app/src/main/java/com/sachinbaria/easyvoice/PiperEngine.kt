@@ -332,17 +332,7 @@ object PiperEngine {
         val started = android.os.SystemClock.uptimeMillis()
         val split = PiperVoices.splitInfo(ctx, key)
         val made = if (split != null) {
-            // THE TWO HALVES ARE TWO INDEPENDENT MODELS, SO THEY ARE OPENED TOGETHER
-            // (2026-12-23, measured). A cold first word was 475 ms on API 30 and 752 ms
-            // on API 34, and 87% of it was this load - while everything the synthesiser
-            // does warm is 40-150 ms. The encoder and the decoder share nothing at open
-            // time: each reads its own file, parses its own graph and registers its own
-            // kernels. Opened one after the other that work is added; opened together it
-            // overlaps, and the load costs the longer of the two instead of both. Nothing
-            // about the sessions themselves changes: same files, same options, same
-            // threads, and either failing closes the other and throws as before.
-            // THE ENCODER FROM ITS PRE-OPTIMISED COPY WHEN THIS RUNTIME WROTE ONE (writeEncoderOrt): same graph, same
-            // sound (bit-identical latents), 85-89 ms less to open. A copy another runtime wrote, or none, is the .onnx.
+    // THE TWO HALVES ARE TWO INDEPENDENT MODELS, SO THEY ARE OPENED TOGETHER: they share nothing at open time, so opened together the load costs the longer of the two instead of both - 87% of a 475-752 ms cold first word - and the encoder is taken from its pre-optimised copy when this runtime wrote one. CODE_NOTES, PIPERENGINE SLICE ACI.
             val encoderFile = PiperVoices.encoderSessionFile(ctx, key, runtimeId())
             if (encoderFile == PiperVoices.encoderOrtFile(ctx, key)) ortOwner = key
             val decoderFile = PiperVoices.decoderFile(ctx, key)

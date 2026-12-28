@@ -12187,3 +12187,16 @@ behaviour - when a whole model on the phone is asked whether this runtime can op
   sit on the thread speech waits on.
 - A voice ONNX Runtime refuses can never speak: it is removed, and a language set up on it moves as for any voice taken off the
   phone (PiperVoices.delete -> the next scan, EngineFinder.repointUninstalled).
+
+PIPERENGINE SLICE ACI (2026-12-29): PiperEngine.kt, the record over opening the two halves together. 1 comment block, 11
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - the load, and why its two halves go in parallel.
+
+- THE TWO HALVES ARE TWO INDEPENDENT MODELS, SO THEY ARE OPENED TOGETHER (2026-12-23, measured). A cold first word was 475 ms on
+  API 30 and 752 ms on API 34, and 87% of it was this load - while everything the synthesiser does warm is 40-150 ms. The encoder
+  and the decoder share nothing at open time: each reads its own file, parses its own graph and registers its own kernels. Opened
+  one after the other that work is added; opened together it overlaps, and the load costs the longer of the two instead of both.
+  Nothing about the sessions themselves changes: same files, same options, same threads, and either failing closes the other and
+  throws as before.
+- THE ENCODER COMES FROM ITS PRE-OPTIMISED COPY WHEN THIS RUNTIME WROTE ONE (writeEncoderOrt): same graph, same sound
+  (bit-identical latents), 85-89 ms less to open. A copy another runtime wrote, or none, is the .onnx.
