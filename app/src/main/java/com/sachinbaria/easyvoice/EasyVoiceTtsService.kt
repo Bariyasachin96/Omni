@@ -3042,13 +3042,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val trimmedText = rawText.trim()
         if (trimmedText.isEmpty()) {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Speak text is empty" }
-            // NOTHING IS FLUSHED HERE (owner, 2026-10-14: "jo screen reader kar sakta hai vah bhi ham likh rahe hain ... is vajah
-            // se thoda delay ho raha hai"). A screen reader interrupts with an empty utterance at QUEUE_FLUSH, and AOSP's
-            // stopForApp has already run our onStop(), which stopped the engine that was speaking. This branch then flushed
-            // engines AGAIN with speak("", QUEUE_FLUSH) - and EVERY engine in the pool, because speakingPkg is cleared when
-            // the previous utterance ends, so the 2026-09-17 narrowing never applied here. That was one binder call per
-            // engine on this thread before the reader's next utterance could start, plus an empty request queued in every
-            // engine. AutoTTS's q0(FALSE) flushes: DELIBERATE DEPARTURE.
+            // Nothing is flushed here: onStop already stopped the engine. CODE_NOTES, SERVICE SLICE C.
             synchronized(chunkQueue) { chunkQueue.clear() }
             synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
     // FINISHED WITHOUT BEING STARTED (owner, 2026-10-14) - the trap and the AOSP internals: CODE_NOTES.
