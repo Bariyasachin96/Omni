@@ -243,8 +243,7 @@ object PiperSplit {
                 return keep
             }
             val inputNames = inputs.map { it.name }.toSet()
-            // Everything the kept nodes read must come from a kept node, an
-            // initializer or one of `allowed`.
+            // Everything the kept nodes read must come from a kept node, an initializer or one of `allowed`, or the part throws. CODE_NOTES, PIPERSPLIT SLICE ZJ.
             fun check(keep: BooleanArray, allowed: Set<String>, part: String): Set<String> {
                 val made = HashSet<String>()
                 val read = HashSet<String>()
