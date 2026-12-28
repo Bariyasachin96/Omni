@@ -2596,6 +2596,15 @@ condition under which an app's voice is used at all.
   Usage Access is not granted - behaves exactly as before: a pure override, never a change to the normal path. The map is
   replaced whole, never changed in place, like backupLangs (LangStore's per-app functions are its only writers).
 
+SERVICE SLICE IH (2026-12-28): EasyVoiceTtsService.kt, the record over an engine the scan has just added. 1 comment
+block, 7 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - why nothing is restored through the system at that point.
+
+- NO RESTORE THROUGH THE SYSTEM HERE (owner, 2026-11-19: "system se jo ... scanning ke time per vah Nahin Rakhna hai").
+  Nothing is asked for an engine the scan has just added: the client the pool builds for it IS the ask.
+- The events that restore it afterwards are a language that needs it, its package changing, and Easy Voice being chosen
+  in the settings.
+
 SERVICE SLICE HZ (2026-12-28): EasyVoiceTtsService.kt, the record over the prefetch after a switch. 1 comment block, 7
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 why a prefetch is dropped when the retry has just loaded the language elsewhere.

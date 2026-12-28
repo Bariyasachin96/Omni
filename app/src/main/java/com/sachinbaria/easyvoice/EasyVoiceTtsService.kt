@@ -1679,13 +1679,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 if (initializingIndex >= walkList.size) {
                     for (rawPkg in ArrayList(engineList)) {
                         if (rawPkg == packageName || EngineFinder.isSelfEngine(rawPkg) || wrapperFor(rawPkg) != null) continue
-                        // NO RESTORE THROUGH THE SYSTEM HERE (owner, 2026-11-19:
-                        // "system se jo ... scanning ke time per vah Nahin Rakhna
-                        // hai"). Nothing is asked for an engine the scan has just
-                        // added: the client the pool builds for it IS the ask, and
-                        // the events that restore it afterwards are a language that
-                        // needs it, its package changing, and Easy Voice being
-                        // chosen in the settings.
+                        // The pool's own client is the ask; nothing is restored through the system here. CODE_NOTES, SERVICE SLICE IH.
                         EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan found " + rawPkg + ", which the engine pool did not have -- adding it; its binding starts it")
                         val added = EngineWrapper(rawPkg)
                         added.state = -1
