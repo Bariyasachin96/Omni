@@ -2962,17 +2962,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " -res " + result }
         return result
     }
-    // THE VOICE LIST, SPLIT ONCE (owner, 2026-10-01): four callers each walked every voice of every engine and
-    // split it again, findEngineForLocale three times over, on the main looper between two chunks; each entry is
-    // split once now, parsed again only when the list is replaced or grows (CODE_NOTES: SERVICE SLICE AP).
+    // Split once per list, parsed again when the list is replaced or grows (CODE_NOTES: SERVICE SLICE AP).
     private inner class VoiceEntry(val raw: String) {
         val parts: List<String> = raw.split("#")
         val storedLocale: java.util.Locale? by lazy { parseVoiceNameAsLocale(parts[1]) }
         val storedIso3: String by lazy { storedLocale?.let { localeIso3(it) } ?: "" }
         val storedCountry: String by lazy { storedLocale?.let { try { it.cachedIso3Country() } catch (_: Exception) { "" } } ?: "" }
     }
-    // WITH THE SPLIT LIST, TWO LOOKUPS ARE MADE WHEN IT IS PARSED (owner, 2026-11-20): the first entry of an engine
-    // and locale, and the first entry of an engine, which is exactly what the walks used to return (SLICE AP).
+    // The two lookups the walks made, taken once at parse time (CODE_NOTES: SERVICE SLICE AP).
     private class ParsedVoices(val source: ArrayList<String>, val entries: List<VoiceEntry>,
                                val firstOfPkgLocale: Map<Pair<String, String>, VoiceEntry>,
                                val firstOfPkg: Map<String, VoiceEntry>)
