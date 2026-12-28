@@ -3906,6 +3906,13 @@ three-letter code.
   voice (owner, 2026-10-16).
 - Nothing the tables above already know is touched.
 
+ISOCODES SLICE PF (2026-12-28): IsoCodes.kt, the record over normalizeTag. 1 comment block, 4 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - the tag is split by the library.
+
+- KOTLIN'S OWN SPLIT AT THE FIRST SEPARATOR (2026-12-23). The loop that walked the tag to find the first '-' or '_' was
+  substringBefore written out by hand.
+- "en-US" and "en_US" both answer "en", and a tag that starts with a separator still answers "" exactly as the loop did.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

@@ -49,10 +49,7 @@ object IsoCodes {
             toIso3Map[code] = code
         }
     }
-    // KOTLIN'S OWN SPLIT AT THE FIRST SEPARATOR (2026-12-23). The loop that walked
-    // the tag to find the first '-' or '_' was substringBefore written out by hand;
-    // "en-US" and "en_US" both answer "en", and a tag that starts with a separator
-    // still answers "" exactly as the loop did.
+    // The tag is split by the library, not by a hand-written loop. CODE_NOTES, ISOCODES SLICE PF.
     fun normalizeTag(tag: String?): String? {
         val trimmed = tag?.trim().orEmpty()
         if (trimmed.isEmpty()) return null
