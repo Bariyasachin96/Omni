@@ -4430,9 +4430,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @JvmStatic fun scanFinished() {
             try { running?.get()?.onScanFinished() } catch (_: Throwable) {}
         }
-        // Is the running service's startup walk still building its engines'
-        // clients? EngineFinder's scan waits for it rather than binding every
-        // engine a second time; the walk's end asks for the scan again.
+    // Is the running service's startup walk still building its engines' clients? EngineFinder's scan waits for it rather than binding every engine a second time, and the walk's end asks for the scan again. CODE_NOTES, SERVICE SLICE ABL.
         @JvmStatic fun startupWalkPending(): Boolean = try {
             running?.get()?.let { !it.destroyed && it.initializingIndex < it.walkList.size } ?: false
         } catch (_: Throwable) { false }
