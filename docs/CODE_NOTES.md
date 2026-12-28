@@ -11649,3 +11649,12 @@ in-app engines is Piper's and nothing else.
   voice hi acche kam kar de yah Sher per vagaira acche se kam nahin kar raha hai").
 - Beside them, each removed at the owner's word: Supertonic (2026-11-25 to 26), Ninada and Meta MMS (2026-11-26 to 2026-12-02),
   and for one build on 2026-12-02 sherpa-onnx, which spoke them all.
+
+IN-APP VOICES SLICE ZB (2026-12-29): InAppVoices.kt, the record over why an in-app engine is a name and not a package. 1 comment
+block, 5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to f8a7440. One behaviour - the
+test every caller uses to tell an in-app name from an installed engine.
+
+- An in-app engine is an engine NAME, not a package: a voice row of one is spoken in this process, and NO TextToSpeech client may
+  ever be built for one. AOSP's initTts binds the DEFAULT engine - Easy Voice itself - when the engine asked for is not installed,
+  so a client built for a name would come back as this app talking to itself.
+- Every place that must tell such a name from an installed engine's asks here (isInApp), which is why this file exists at all.

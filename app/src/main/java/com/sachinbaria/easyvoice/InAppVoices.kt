@@ -5,11 +5,7 @@ import android.content.Context
 // ==========================================================================
 // THE VOICES EASY VOICE SPEAKS ITSELF ARE PIPER'S, and only Piper's (owner, 2026-12-03). The engines removed beside them are listed below. CODE_NOTES, IN-APP VOICES SLICE ZA.
 //
-//  An in-app engine is an engine NAME, not a package: a voice row of one is spoken in this
-//  process, and no TextToSpeech client may ever be built for one (AOSP's initTts
-//  binds the DEFAULT engine -- Easy Voice itself -- when the one asked for is not
-//  installed). Every place that must tell such a name from an installed engine's
-//  asks here.
+// An in-app engine is an engine NAME, not a package: no TextToSpeech client may ever be built for one, because AOSP's initTts binds the DEFAULT engine - this app - when the one asked for is not installed. CODE_NOTES, IN-APP VOICES SLICE ZB.
 // ==========================================================================
 object InAppVoices {
     // ENGINES REMOVED FROM THE APP -- Supertonic (2026-11-26), Meta MMS and
