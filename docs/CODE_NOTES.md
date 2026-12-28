@@ -2120,6 +2120,22 @@ failureIsLasting decides, and why an in-app chunk is not evidence.
   that answer says "stay for now" is the package manager asked (engineGoneForGood, one binder call) - the one answer
   that can turn a stay into gone for good. The || short-circuits, so an engine the kind already condemns is never asked.
 
+SERVICE SLICE AW (2026-12-28): EasyVoiceTtsService.kt, the backup search. 1 comment block, 18 comment lines out, 3 in,
+no code line touched: stripped of comments the file is identical to the tip. One behaviour - how findBackupEngine finds
+an engine for a language the current one could not speak.
+
+- THE BACKUP SEARCH, REWRITTEN (owner, 2026-10-06: "purana delete karke bilkul nai tarike se ... acche se likhna"). One
+  question per engine, in a fixed order, and the language LOADED on the first engine that can take it - loadVoice is the
+  only thing that proves an engine can speak it now. `tried` grows with every engine asked, so nothing is asked twice
+  and the search always ends. It answers the engine and the locale it was loaded with.
+- THE ORDER. 1. The voices the last full scan saved, in scan order - the user's own engines first, with the locale the
+  scan found for the language. 2. Every engine that is live right now, asked isLanguageAvailable. 3. Installed TTS
+  services that are not live are brought up (bound and restored) for the NEXT chunk: a bind is asynchronous, so this
+  chunk cannot wait for one, and the next finds it live in step 2.
+- IT IS LOADED AT "*Default", the variant setUpAlternative stores, so the backup speaks this chunk with the voice the
+  next utterance will get too. It used to pass "", which loadVoice treats as "keep the voice this engine already has" -
+  another language's named voice could be kept.
+
 SERVICE SLICE AV (2026-12-28): EasyVoiceTtsService.kt, the stand-in kept across utterances. 1 comment block, 6 comment
 lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
 appStandInCache holds and when it is dropped.

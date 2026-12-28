@@ -3087,24 +3087,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         return null
     }
-    // THE BACKUP SEARCH, REWRITTEN (owner, 2026-10-06: "purana delete karke
-    // bilkul nai tarike se ... acche se likhna"). One question per engine, in a
-    // fixed order, and the language LOADED on the first engine that can take it
-    // -- loadVoice is the only thing that proves an engine can speak it now.
-    // `tried` grows with every engine asked, so nothing is asked twice and the
-    // search always ends. Answers the engine and the locale it was loaded with.
-    //
-    //   1. the voices the last full scan saved, in scan order -- the user's own
-    //      engines first, with the locale the scan found for the language;
-    //   2. every engine that is live right now, asked isLanguageAvailable;
-    //   3. installed TTS services that are not live are brought up (bound and
-    //      restored) for the NEXT chunk: a bind is asynchronous, so this chunk
-    //      cannot wait for one, and the next finds it live in step 2.
-    //
-    // It is loaded at "*Default", the variant setUpAlternative stores, so the
-    // backup speaks this chunk with the voice the next utterance will get too.
-    // (It used to pass "", which loadVoice treats as "keep the voice this engine
-    // already has" -- another language's named voice could be kept.)
+    // THE BACKUP SEARCH: one question per engine, in a fixed order, the language loaded on the first engine
+    // that can take it, and `tried` growing so nothing is asked twice. The order, the *Default variant and
+    // the history: CODE_NOTES, SERVICE SLICE AW.
     private fun findBackupEngine(lang: String, tried: HashSet<String>): Pair<String, Locale>? {
         fun usable(rawPkg: String): Boolean {
             if (rawPkg.isEmpty() || tried.contains(normPkg(rawPkg))) return false
