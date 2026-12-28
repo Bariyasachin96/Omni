@@ -36,11 +36,8 @@ import kotlinx.coroutines.flow.update
 // this above the slowest legitimate answer instead of guessing it.
 private const val RESTORE_INIT_BOUND_MS = 30000L
 data class TextChunk(var text: String, var lang: String, var typeCode: Int = 0, var forcedEngine: String? = null, var forcedLocale: String? = null, var forcedVariant: String? = null) {
-    // toIso3(lang) worked out once per chunk (owner, 2026-10-06): the prefetch,
-    // the queue-ahead, speakChunk and onDone each converted the same chunk's
-    // language again. Keyed by `lang` itself, so a chunk whose language is
-    // reassigned converts the new one; one immutable pair, so a reader on
-    // another thread sees a key and its value together or neither.
+    // toIso3(lang) WORKED OUT ONCE PER CHUNK (owner, 2026-10-06): keyed by `lang` itself, one immutable pair, so
+    // a reader on another thread sees key and value together. CODE_NOTES, SERVICE SLICE FD.
     @Volatile private var iso3Memo: Pair<String, String>? = null
     fun iso3(): String {
         val l = lang

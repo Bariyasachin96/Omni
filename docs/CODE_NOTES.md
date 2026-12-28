@@ -2121,6 +2121,14 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE FD (2026-12-28): EasyVoiceTtsService.kt, the record over iso3Memo. 1 comment block, 5 comment lines out,
+2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a chunk's ISO3 is
+worked out once and kept with the language it came from.
+
+- toIso3(lang) worked out once per chunk (owner, 2026-10-06): the prefetch, the queue-ahead, speakChunk and onDone each
+  converted the same chunk's language again. Keyed by `lang` itself, so a chunk whose language is reassigned converts the
+  new one; one immutable pair, so a reader on another thread sees a key and its value together or neither.
+
 SERVICE SLICE FC (2026-12-28): EasyVoiceTtsService.kt, the record over applyAppLanguages' early return. 1 comment block,
 5 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 nothing is sent when nothing changed since the last call.
