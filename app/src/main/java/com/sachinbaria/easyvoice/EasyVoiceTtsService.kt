@@ -2748,14 +2748,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             else arrayOf(text, "un", if (UnicodeTables.isLatinCommonInherited(text.codePointAt(0))) "1" else "0", text)
         }
 
-    // A detected run's final iso3, as the mix and multilingual loops add it:
-    // iso3OfCode(languageForDetectedRun(...)). The answer depends only on the
-    // run's language and latin flag within one utterance, so with a `memo` it is
-    // worked out once per (language, latin) instead of once per run -- each
-    // time an ISO conversion and a walk of the language list (owner,
-    // 2026-10-01). While logging is on the callers pass no memo, so the log
-    // keeps every getEngine4Language block it had. One map per latin flag
-    // (owner, 2026-10-07): the key is the language itself, no string is joined.
+    // Memoised per (language, latin) for one utterance; no memo while logging. CODE_NOTES, SERVICE SLICE IC.
     private class RunLangMemo { val latin = HashMap<String, String>(); val nonLatin = HashMap<String, String>() }
     private fun detectedLangOf(lang: String, latin: Boolean, latinFallback: String, nonLatinFallback: String, memo: RunLangMemo?): String {
         if (memo == null) return iso3OfCode(languageForDetectedRun(lang, latin, latinFallback, nonLatinFallback))

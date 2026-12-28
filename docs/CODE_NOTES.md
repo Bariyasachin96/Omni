@@ -2550,6 +2550,17 @@ which evidence makes a client stale, and what stops the refresh becoming a storm
   (restoring, restoreWanted) is what stops a storm: one refresh per client at a time, and the utterance that failed is
   handed on as before.
 
+SERVICE SLICE IC (2026-12-28): EasyVoiceTtsService.kt, the record over RunLangMemo. 1 comment block, 8 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what a detected
+run's language costs once it is memoised.
+
+- A DETECTED RUN'S FINAL ISO3, as the mix and multilingual loops add it: iso3OfCode(languageForDetectedRun(...)). The
+  answer depends only on the run's language and latin flag within one utterance, so with a memo it is worked out once per
+  (language, latin) instead of once per run - each time an ISO conversion and a walk of the language list (owner,
+  2026-10-01).
+- While logging is on the callers pass no memo, so the log keeps every getEngine4Language block it had. One map per latin
+  flag (owner, 2026-10-07): the key is the language itself, no string is joined.
+
 SERVICE SLICE HZ (2026-12-28): EasyVoiceTtsService.kt, the record over the prefetch after a switch. 1 comment block, 7
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 why a prefetch is dropped when the retry has just loaded the language elsewhere.
