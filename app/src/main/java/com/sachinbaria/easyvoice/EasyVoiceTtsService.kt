@@ -898,9 +898,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         wrapper.currentVoiceKnown = false
         wrapper.namedBy = 0
         wrapper.appLoaded = appLoaded
-        // G2 AND G3, IN THE ONE PLACE EVERY SUCCESSFUL LOAD PASSES (2026-12-23). 463f5f3e asked this inside the
-        // REFUSAL branch only, so a client that answers SUCCESS and lists nothing - the owner's shape, which
-        // 1181 did not fix - was never tested. The question is asked here, once, for every way a language loads.
+    // G2 AND G3, IN THE ONE PLACE EVERY SUCCESSFUL LOAD PASSES (2026-12-23): 463f5f3e asked this inside the REFUSAL branch only, so a client that answers SUCCESS and lists nothing was never tested - the question is asked here, once, for every way a language loads. CODE_NOTES, SERVICE SLICE ABS.
         if (!clientListsNoVoices(wrapper)) return
         val staleWhy = "refresh[stale-client] setLanguage(" + locale + ") answered SUCCESS and the client lists NO voices at all"
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " " + staleWhy + " -- the engine is fine and" +

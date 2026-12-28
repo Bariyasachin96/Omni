@@ -12043,3 +12043,11 @@ comment. One behaviour - which of the three outcomes counts as an answer.
 - ONE READ, AND THE ANSWER IS THIS VALUE: a list WITH VOICES IN IT is an answer; a list that came back EMPTY is the engine saying
   "I have none", which is not one; a read that could not answer at all is neither, and returns false so nothing is concluded
   from it.
+
+SERVICE SLICE ABS (2026-12-29): EasyVoiceTtsService.kt, the record over where the empty-list question is asked. 1 comment
+block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - the one place every successful load passes through.
+
+- G2 AND G3, IN THE ONE PLACE EVERY SUCCESSFUL LOAD PASSES (2026-12-23): 463f5f3e asked this inside the REFUSAL branch only, so
+  a client that answers SUCCESS and lists nothing - the owner's shape, which 1181 did not fix - was never tested. The question is
+  asked here, once, for every way a language loads.
