@@ -2897,6 +2897,15 @@ deleted in-app voice reaches the voice rows.
   under.
 - Every scan result and the saved scan bring them too.
 
+SERVICE SLICE LI (2026-12-28): EngineFinder.kt, the record over voiceDataChanged. 1 comment block, 5 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to the tip. One behaviour - the change that arrives with no
+package event.
+
+- A CHANGE THE PLATFORM ANNOUNCES WITH NO PACKAGE EVENT: voice data installed inside an engine that was already there. One
+  event, one way in - the change is numbered here and the scan that runs covers it, now or when the startup walk ends.
+- The service used to also set rescanOnReturn for the same event, so a scan that was already owed ran once for the ask and
+  again on the return.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
