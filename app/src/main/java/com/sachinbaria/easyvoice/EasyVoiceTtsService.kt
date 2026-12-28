@@ -825,18 +825,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     }, "TtsStop").apply { isDaemon = true }
                 })
                 .apply { prestartCoreThread() }
-        // THE CLIENT IS CAPTURED HERE, NOT READ INSIDE THE RUNNABLE (2026-09-16): `tts`
-        // read when the worker runs can be the REPLACEMENT client restoreEngine has just
-        // built, and the queued shutdown then unbinds that one (state 2, no client).
-        // stopExec is ONE thread - an unbounded queue never grows the pool, so
-        // maximumPoolSize = 5 is dead config - and that is what makes the window wide.
-        // A STOP ORDERED FOR ONE UTTERANCE MUST NOT LAND ON THE NEXT ONE (owner,
-        // 2026-09-17): the order carries the generation it was issued for and is skipped
-        // once that generation is spent, because every speakChunk QUEUE_FLUSHes anyway,
-        // so a late stop can only cancel the wrong thing. No clock: the generation
-        // advancing IS the event, and -1 is unconditional for the two shutdown callers.
-        // The corner that leaves, and the log that corrected the first version:
-        // CODE_NOTES, "the stop order carries its generation".
+        // THE CLIENT IS CAPTURED, NOT READ INSIDE THE RUNNABLE, and a stop order carries the generation it was issued
+        // for so a late stop cannot land on the next utterance. CODE_NOTES, FOURTH SLICE, THE STOP ORDER CARRIES ITS
+        // GENERATION.
         @Volatile var flushedGeneration: Int = -1
         val speakLock = Any()
         fun stop(forGeneration: Int = -1) {
