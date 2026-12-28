@@ -416,11 +416,7 @@ object EngineFinder {
         changeSeq.incrementAndGet()
         scanIfOwed(ctx, why)
     }
-    // THE MAIN SCREEN'S LIFECYCLE (it adds this observer in onCreate). In front:
-    // a return from installing voices is counted, a held result is applied, and
-    // an owed scan starts (a process with no scan in memory at all -- the
-    // scanning page is showing -- or that return). Nothing is owed on an
-    // ordinary open, so it reads nothing.
+    // A resume: a return from installing voices counted, a held result applied, an owed scan started. CODE_NOTES, SERVICE SLICE LJ.
     @JvmStatic val mainScreen: DefaultLifecycleObserver = object : DefaultLifecycleObserver {
         override fun onResume(owner: LifecycleOwner) {
             mainScreenInFront = true

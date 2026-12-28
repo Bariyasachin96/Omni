@@ -2906,6 +2906,15 @@ package event.
 - The service used to also set rescanOnReturn for the same event, so a scan that was already owed ran once for the ask and
   again on the return.
 
+SERVICE SLICE LJ (2026-12-28): EngineFinder.kt, the record over mainScreen. 1 comment block, 5 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - what a resume of the main screen
+does.
+
+- A RESUME DOES THREE THINGS, IN ONE ORDER: a return from installing voices is counted, a held result is applied, and an
+  owed scan starts. The scan starts for one of two reasons - no scan has finished in this process at all (the scanning page
+  is showing), or that return.
+- NOTHING IS OWED ON AN ORDINARY OPEN, so a resume that follows a finished scan reads nothing.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
