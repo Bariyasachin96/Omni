@@ -25,18 +25,7 @@ import kotlinx.coroutines.tasks.await
 import java.util.concurrent.Executors
 
 // The developer's message reaching a phone: the sender app, FCM, the topic, the service. CODE_NOTES, ANNOUNCEMENTS SLICE PW.
-// WHAT RUNS, AND WHEN, read in the Firebase SDK's own source (firebase-android-sdk,
-// firebase-messaging 26.0.3):
-// - NOTHING AT THE PROCESS START. Firebase's FirebaseInitProvider would start
-//   FirebaseApp on the main thread at every process start, and FirebaseMessaging is
-//   an alwaysEager component (FirebaseMessagingRegistrar), so its executors,
-//   lifecycle callbacks and token checks would come with it -- in front of the
-//   first word a screen reader asks for after Easy Voice's process was started
-//   for it. The manifest removes that provider; Firebase starts here, on its own
-//   background-priority thread, when the service is ready (its startup walk has
-//   ended), when the main screen opens, and when the switch changes -- and not
-//   at all once the user has switched announcements off and the topic was left.
-//   Started, the SDK keeps its registration fresh itself (Store.Token: once a week).
+// Nothing of Firebase runs at the process start, and what starts it instead. CODE_NOTES, ANNOUNCEMENTS SLICE PX.
 // - AN ARRIVING MESSAGE NEEDS NO FIREBASE START: the receiver, the broadcast
 //   processor and FirebaseMessagingService's dispatch use no FirebaseApp, and its
 //   analytics are guarded and off unless the message asks for them

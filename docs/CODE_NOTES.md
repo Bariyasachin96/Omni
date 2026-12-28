@@ -10450,3 +10450,16 @@ reaches a phone.
   Voice joined that topic once, and Google Play services - which keeps one connection open for every app - hands the message
   to AnnouncementService, which shows it as a notification on the "Announcements" channel. A screen reader reads it as it
   arrives.
+
+ANNOUNCEMENTS SLICE PX (2026-12-28): Announcements.kt, the record over what Firebase starts and when. 1 comment block, 12
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - nothing
+of Firebase runs at the process start.
+
+- WHAT RUNS, AND WHEN, read in the Firebase SDK's own source (firebase-android-sdk, firebase-messaging 26.0.3).
+- NOTHING AT THE PROCESS START. Firebase's FirebaseInitProvider would start FirebaseApp on the main thread at every process
+  start, and FirebaseMessaging is an alwaysEager component (FirebaseMessagingRegistrar), so its executors, lifecycle callbacks
+  and token checks would come with it - in front of the first word a screen reader asks for after Easy Voice's process was
+  started for it. The manifest removes that provider; Firebase starts here, on its own background-priority thread, when the
+  service is ready (its startup walk has ended), when the main screen opens, and when the switch changes - and not at all
+  once the user has switched announcements off and the topic was left. Started, the SDK keeps its registration fresh itself
+  (Store.Token: once a week).
