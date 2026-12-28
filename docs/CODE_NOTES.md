@@ -3856,6 +3856,15 @@ the text's letters rule out.
 - `lettersOnly`: a word's own letters and marks alone, not the punctuation around them. `fold`: the same letter on another
   keyboard counts too.
 
+SHAREDSENTENCES SLICE PA (2026-12-28): SharedSentences.kt, the record over cld2Unit. 1 comment block, 6 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - one sentence's CLD2 answer,
+and that a null is a failure.
+
+- cld2Unit: CLD2's answer for one sentence, asked with the per-script hint (UNKNOWN wherever two or more enabled languages
+  write the script).
+- NO ANSWER IS A FAILURE, not a default: the core always has CLD2 in process, so a null here means the port asked something
+  the core never asked, and a plausible answer would hide it.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

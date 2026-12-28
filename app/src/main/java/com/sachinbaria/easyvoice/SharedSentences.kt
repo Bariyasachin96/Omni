@@ -493,12 +493,7 @@ internal object SharedSentences {
         return SpanNamer.clean(all, detectBytes)
     }
 
-    // cld2Unit: CLD2's answer for one sentence, asked with the per-script hint
-    // (UNKNOWN wherever two or more enabled languages write the script).
-    //
-    // NO ANSWER IS A FAILURE, not a default: the core always has CLD2 in process,
-    // so a null here means the port asked something the core never asked, and a
-    // plausible answer would hide it.
+    // One sentence's CLD2 answer with the script hint; no answer is a failure, not a default. CODE_NOTES, SHAREDSENTENCES SLICE PA.
     private fun answer(joined: String, s: Int, hints: HintState, detector: Detector): Detected {
         val hint = if (hints.codes.isEmpty()) detector.unknown else ScriptHints.hintOf(hints, s)
         return detector.detect(detectorBytes(joined), hint)
