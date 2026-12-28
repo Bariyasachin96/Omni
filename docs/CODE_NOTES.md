@@ -2877,6 +2877,16 @@ code line touched: stripped of comments the file is identical to the tip. One be
 - The running service adds any engine it found that its pool does not have yet; the result is in memory, so the screens that
   show it hear about it; and a change that arrived during the scan is scanned now.
 
+SERVICE SLICE LG (2026-12-28): EngineFinder.kt, the record over the scan's log line. 1 comment block, 5 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why that line is written at
+INFO.
+
+- AT INFO, NOT DEBUG, BECAUSE THIS IS THE ONE LINE A READER OF LOGCAT NEEDS (owner via main, 2026-12-23). A debug line reaches
+  only the app's own log file, so neither the owner reading adb logcat nor the engine-scenarios harness could see that a scan
+  had finished and saved.
+- The harness was left comparing the saved file with what it held before, which calls a correct scan "not written" whenever
+  its answer is the same as the last one. One line per scan is the cost.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
