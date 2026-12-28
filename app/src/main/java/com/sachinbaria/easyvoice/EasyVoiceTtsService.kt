@@ -279,12 +279,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 try { callback.done() } catch (_: Throwable) {}
                 outcome = "done-success-playback"
             } else {
-                // NOTHING WAS SPOKEN, and the code is the family's own: -9 the language or voice cannot be spoken here, -4 the engine
-                // is the failure (threw, not ready, re-bound, could not take the chunk), -3 the synthesis produced nothing for this
-                // client and no engine fault explains it. SynthesisCallback.error(int) permits exactly ERROR_SYNTHESIS,
-                // ERROR_SERVICE, ERROR_OUTPUT, ERROR_NETWORK, ERROR_NETWORK_TIMEOUT, ERROR_INVALID_REQUEST and
-                // ERROR_NOT_INSTALLED_YET; the generic TextToSpeech.ERROR (-1) is none of them, which lint rejects and a client
-                // cannot act on.
+                // The error family's own codes, never the generic TextToSpeech.ERROR (-1): CODE_NOTES, SERVICE SLICE B.
                 try { callback.error(code) } catch (_: Throwable) {}
                 try { callback.done() } catch (_: Throwable) {}
                 outcome = "error " + code + " then done"
