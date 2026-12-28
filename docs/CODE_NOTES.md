@@ -10500,3 +10500,13 @@ exists before the first announcement.
   because Android does not let an app raise a channel's importance after the user has seen it. LangStore.preload calls this on
   its own background thread as the process starts, so the channel is there the moment the app first runs; show() calls the
   same function, so there is exactly one definition of the level.
+
+ANNOUNCEMENTS SLICE QC (2026-12-28): Announcements.kt, the record over the channel's importance. 1 comment block, 5 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the announcement
+is a heads-up one.
+
+- HIGH, not DEFAULT (owner, 2026-12-22: the announcement is the kind that comes to the top of the screen). IMPORTANCE_HIGH is
+  what makes a notification a heads-up one: it drops over whatever is on screen and rings, instead of waiting silently in the
+  shade for the next pull-down.
+- The sound is the device's own notification sound, so it is the one the user already knows; nothing here picks a sound of its
+  own.

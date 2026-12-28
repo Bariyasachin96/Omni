@@ -113,12 +113,7 @@ object Announcements {
     }
 
     // The channel exists before the first announcement, created at the process start. CODE_NOTES, ANNOUNCEMENTS SLICE QB.
-    // HIGH, not DEFAULT (owner, 2026-12-22: the announcement is the kind that comes
-    // to the top of the screen). IMPORTANCE_HIGH is what makes a notification a
-    // heads-up one: it drops over whatever is on screen and rings, instead of
-    // waiting silently in the shade for the next pull-down. The sound is the
-    // device's own notification sound, so it is the one the user already knows;
-    // nothing here picks a sound of its own.
+    // HIGH, not DEFAULT: a heads-up announcement, with the device's own sound. CODE_NOTES, ANNOUNCEMENTS SLICE QC.
     @JvmStatic
     fun ensureChannel(ctx: Context) {
         if (!configured(ctx)) return
