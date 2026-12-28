@@ -1280,31 +1280,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // from the memory of the first, with the client stale the whole time. His phone's shape is exactly that - the
         // same refusal nine times in 22 s - so each refusal is examined now, and the cheap answers (-1, a call, a
         // session) still cost no read.
-        // A LIVE ENGINE THAT SAYS NO IS NOT RESTORED (2026-09-23, owner: "force stop
-        // karta hun to Google mar jata hai ... aapko find karna chahie ki TTS mar
-        // kyon jaate hain"). The owner's log: Google failed setLanguage on every
-        // Hindi chunk, the restore answered "not applicable" because its ten were
-        // already spent, yet speak() on the SAME client returned SUCCESS -- a dead
-        // client cannot do that. And the scan's fresh clients got SUCCESS from
-        // Google with ZERO voices. AOSP's setLanguage returns LANG_NOT_SUPPORTED
-        // (-2) not only for a dead client but also when the engine's
-        // getDefaultVoiceNameFor is empty or its getVoices() lacks that name --
-        // i.e. an engine that is up but has not loaded its voices yet, which is a
-        // cold Google after a reboot or after this app was force-stopped.
-        //
-        // Restoring that engine shut its client down and built a new one, over
-        // and over, while it was still starting: each one a new session through
-        // the system's TTS manager, and after ten the engine was given up on for
-        // the life of the process. It never helped -- the engine was alive -- and
-        // it kept the engine from ever settling.
-        //
-        // The test is AOSP's own: getVoices()'s runAction error result is NULL (no
-        // connection, or the call threw), while a connected engine answers a Set,
-        // empty or not. So: connected AND bound to the engine we asked for ->
-        // keep the client; the next utterance calls setLanguage again (curLocale
-        // stays unknown), and speaks the moment the engine has its voices. Dead,
-        // or re-bound elsewhere (the AOSP fallback to the default engine, i.e. us)
-        // -> restore exactly as before.
+        // A LIVE ENGINE THAT SAYS NO IS NOT RESTORED (2026-09-23, owner's log): speak() on the same client answered
+        // SUCCESS, so the client was alive, and -2 also covers an engine that is up but has not loaded its voices.
+        // Restoring it cost a session per attempt and never settled it. The test is getVoices()'s runAction error
+        // result, NULL versus a Set: CODE_NOTES, SERVICE SLICE BR.
         try {
             val client = wrapper.tts
             val available = try { client?.isLanguageAvailable(locale) } catch (_: Exception) { null }

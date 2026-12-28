@@ -2106,6 +2106,26 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BR (2026-12-28): EasyVoiceTtsService.kt, a live engine that says no. 1 comment block, 25 comment lines out,
+4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the test that decides
+whether a refused setLanguage costs the engine its client.
+
+- A LIVE ENGINE THAT SAYS NO IS NOT RESTORED (2026-09-23, owner: "force stop karta hun to Google mar jata hai ... aapko
+  find karna chahie ki TTS mar kyon jaate hain"). The owner's log: Google failed setLanguage on every Hindi chunk, the
+  restore answered "not applicable" because its ten were already spent, yet speak() on the SAME client returned SUCCESS - a
+  dead client cannot do that - and the scan's fresh clients got SUCCESS from Google with ZERO voices. AOSP's setLanguage
+  returns LANG_NOT_SUPPORTED (-2) not only for a dead client but also when the engine's getDefaultVoiceNameFor is empty or
+  its getVoices() lacks that name, i.e. an engine that is up but has not loaded its voices yet, which is a cold Google
+  after a reboot or after this app was force-stopped.
+- RESTORING THAT ENGINE shut its client down and built a new one, over and over, while it was still starting: each one a
+  new session through the system's TTS manager, and after ten the engine was given up on for the life of the process. It
+  never helped - the engine was alive - and it kept the engine from ever settling.
+- THE TEST IS AOSP's OWN: getVoices()'s runAction error result is NULL (no connection, or the call threw), while a
+  connected engine answers a Set, empty or not. So connected AND bound to the engine we asked for keeps the client; the
+  next utterance calls setLanguage again (curLocale stays unknown) and speaks the moment the engine has its voices, while
+  dead or re-bound elsewhere (the AOSP fallback to the default engine, i.e. us) restores exactly as before. The -1 / -2
+  taxonomy behind it is in "a negative setLanguage is not always a dead client".
+
 SERVICE SLICE BQ (2026-12-28): EasyVoiceTtsService.kt, the recall waits for the engines. 1 comment block, 28 comment
 lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the
 screen reader is recalled only after this process holds its engines, and what holds them now.
