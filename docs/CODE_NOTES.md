@@ -2106,6 +2106,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BZ (2026-12-28): EasyVoiceTtsService.kt, the invert-TTS header above engineGoneForGood. 24 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. NOTHING MOVED - this is a
+delete-with-pointer. The argument is already in CODE_NOTES, FORTY-EIGHTH SLICE (2026-12-26), which records this very
+header's first trim (38 lines to 24) and holds the owner's 2026-11-12 quote, the four-row table (gone for good,
+FAIL_AWAY, FAIL_LOAD, FAIL_SPEAK) in full sentences, and the staying-costs-nothing paragraph. What was left at the site
+restated that entry clause for clause, so it is one pointer line now rather than a second copy of the argument.
+Checked before deleting: each of the 24 lines has its claim in the FORTY-EIGHTH SLICE entry - the table's four rows,
+the stand-in rule (a failing stand-in must not cost the language its engine), walkPending, Google mode never moving a
+setting, and an in-app voice being gone for good when nothing of it is left on the phone.
+
 SERVICE SLICE BY (2026-12-28): EasyVoiceTtsService.kt, the episode's restore. 1 comment block, 25 comment lines out, 4 in,
 no code line touched: stripped of comments the file is identical to the tip. One behaviour - what languageLoaded is for:
 two shapes of a stale client, one restore path with no budget, and the log tags that name the trigger.

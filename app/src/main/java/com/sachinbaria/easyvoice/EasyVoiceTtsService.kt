@@ -2660,30 +2660,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         return true
     }
-    // INVERT TTS: SPEAK ELSEWHERE AT ONCE, MOVE THE SETTING ONLY WHEN IT WILL
-    // NOT COME BACK (owner, 2026-11-12: "backup TTS ki jagah per invert TTS ...
-    // uska koi error Ho Kuchh bag ho to usko fix kar dena").
-    // It switches the language to another engine while its own is not working,
-    // and back when it works again. The switch used to do the first half only:
-    // every failure moved the setting (setUpAlternative), so an engine that was
-    // merely AWAY - killed by an update's PackageFreezer, or a cold start that
-    // lists no voices until it loads them (setLanguage -2) - lost its languages
-    // for good. Now the chunk is still spoken elsewhere at once, and the setting
-    // moves only when the language's OWN engine (a stand-in failing must not cost
-    // the language its engine) failed in a way waiting will not mend:
-    //   gone for good  the package manager no longer resolves it        -> move
-    //   FAIL_AWAY      no client, not ready, re-bound, dead, nothing
-    //                  could take the language, NOT_INSTALLED_YET       -> stay
-    //   FAIL_LOAD      refused the language: move only for a lasting
-    //                  refusal (voiceLoadLasting)                      -> stay otherwise
-    //   FAIL_SPEAK     took the chunk and failed it: move while it is up
-    //                  and answering, found dead on the way             -> stay
-    // Staying costs nothing audible: the next load finds it away and the same
-    // search speaks with the engine that took over, until it is back (its
-    // restore, the scan, its package broadcasts). The startup walk's walkPending
-    // exemption is unchanged, Google mode never moves a setting, and an in-app
-    // voice is gone for good when nothing of it is left on the phone.
-    // The measurements behind the table: CODE_NOTES, "invert TTS".
+    // INVERT TTS: a failure may speak elsewhere at once and still leave the setting alone - the table, the
+    // owner's quote and the measurements are in CODE_NOTES, FORTY-EIGHTH SLICE.
     private fun engineGoneForGood(rawPkg: String): Boolean =
         if (InAppVoices.isInApp(rawPkg)) (try { !InAppVoices.hasVoices(this, rawPkg) } catch (_: Throwable) { false })
         else rawPkg.isNotEmpty() && !EngineFinder.isTtsEngine(this, rawPkg, whenUnknown = true)
