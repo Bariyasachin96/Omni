@@ -11847,3 +11847,10 @@ comment. One behaviour - what clears notInstalled.
 
 - An event that says the engine can be reached again ALSO UNSAYS "its package is gone" (J-21): an install, a process that came
   back, or Easy Voice being chosen in the settings. The flag is one-way until one of those arrives.
+
+SERVICE SLICE AAN (2026-12-29): EasyVoiceTtsService.kt, the record over how an app's voice follows the engine that took over.
+1 comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed
+line was a comment. One behaviour - the write, in the same two steps the main setup uses.
+
+- The app's voice for the language now NAMES THE ENGINE THAT TOOK OVER, written the way setUpAlternative writes the main one: at
+  once in memory, which is the object the next utterance reads, and then queued to the file.

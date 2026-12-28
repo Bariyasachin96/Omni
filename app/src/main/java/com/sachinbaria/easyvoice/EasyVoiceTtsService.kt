@@ -2284,9 +2284,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             null
         }
     }
-    // The app's voice for the language now names the engine that took over,
-    // written the way setUpAlternative writes the main one: at once in memory
-    // (the object the next utterance reads), queued to the file.
+    // The app's voice for the language now names the engine that took over, written the way setUpAlternative writes the main one: at once in memory (the object the next utterance reads), queued to the file. CODE_NOTES, SERVICE SLICE AAN.
     private fun setUpAppAlternative(appPkg: String, voice: LangStore.AppLangVoice, pkg: String, loc: String) {
         voice.enginePkg = pkg
         voice.localeTag = loc
