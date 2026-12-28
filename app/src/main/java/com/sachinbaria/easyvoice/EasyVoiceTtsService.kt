@@ -3928,14 +3928,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     if (queued != null && queued.wrapper === wrapper) {
                         try { wrapper.tts?.stop() } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "stop of the queued chunk: " + ex.toString()) }
                     }
-                    // Switch OFF: straight to endSynthesis on this thread, which
-                    // is exactly what onError did before the hand-over existed.
-                    // THE SWITCH IS THE CHUNK'S OWN (2026-11-11). A chunk spoken
-                    // with an app's voice asked the MAIN language's switch here,
-                    // so an app with Backup TTS on (and the main one off) ended
-                    // at the engine's error instead of being retried elsewhere --
-                    // retryChunkElsewhere, which this gate guards, reads the
-                    // app's switch. Read live, as backupFor is.
+                    // The chunk's own backup switch, read live; off means end here as onError did. CODE_NOTES, SERVICE SLICE IL.
                     if (!(appVoice?.backup ?: backupFor(lang)) || code == TextToSpeech.ERROR_OUTPUT || code == TextToSpeech.ERROR_INVALID_REQUEST) {
                         // Only while this is still the utterance: endSynthesis's flags are shared. CODE_NOTES, SERVICE SLICE GU.
                         if (queued == null) {

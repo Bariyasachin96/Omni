@@ -2627,6 +2627,15 @@ the app in front reads with its own voice, and when it counts as unchanged.
   (owner, 2026-11-20). Each language is still decided afresh above: an engine can go away at any moment, and that decision
   is the only way to notice it.
 
+SERVICE SLICE IL (2026-12-28): EasyVoiceTtsService.kt, the record over the hand-over's backup gate. 1 comment block, 8
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+whose backup switch decides whether a failed chunk is retried elsewhere.
+
+- SWITCH OFF: straight to endSynthesis on this thread, which is exactly what onError did before the hand-over existed.
+- THE SWITCH IS THE CHUNK'S OWN (2026-11-11). A chunk spoken with an app's voice asked the MAIN language's switch here, so
+  an app with Backup TTS on (and the main one off) ended at the engine's error instead of being retried elsewhere -
+  retryChunkElsewhere, which this gate guards, reads the app's switch. Read live, as backupFor is.
+
 SERVICE SLICE IJ (2026-12-28): EasyVoiceTtsService.kt, the record over this utterance's identity. 1 comment block, 8
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 where the identity is taken, and where a stop from before it is answered.
