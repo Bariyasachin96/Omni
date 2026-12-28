@@ -2457,35 +2457,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // refreshes (what is coalesced is a second refresh while one is in flight); state 1 while in flight; no cap,
     // counter or clock on the speaking path, so nothing can loop. It runs on the main looper like every callback
     // that ends it. CODE_NOTES, SERVICE SLICE BD.
-    // THROUGH THE SYSTEM, NOT AFTER OUR OWN BINDING (owner, 2026-11-11: "Google
-    // TTS ... update ... scan Karke restore bhi nahin kar raha hai ... ram ko
-    // clear Karke ... fir Chalna shuru ho jata hai"). Every client we build goes
-    // through the system's TTS manager (TextToSpeech's public constructor:
-    // isSystem = true; TextToSpeechManagerPerUserService binds the engine), and
-    // system_server starts the engine's process itself. Our keep-alive binding used to be the other path, an
-    // app's own bind, and two things could keep it from ever seeing the process come back, read in AOSP main
-    // (ActiveServices). The binding is gone (2026-12-24); the reasoning is kept because it is why every client
-    // goes through the system and nothing waits on a bind of ours:
-    //   * a bind made while the package is FROZEN for its install is parked in
-    //     mPendingBringups (deferServiceBringupIfFrozenLocked) and is brought up
-    //     only by a PACKAGE_CHANGED for that package
-    //     (BroadcastController -> schedulePendingServiceStartLocked), or dropped
-    //     when the record is brought down;
-    //   * a phone maker's auto-start control may refuse one app starting another
-    //     app's process, and our bind is such a start; the system's is not.
-    // Before this, a restore waited for that binding (processGone /
-    // engineProcessUp) and refused otherwise -- also when the engine's package
-    // had just been replaced and when the settings scan had just read the engine
-    // through a fresh client. Nothing else could start the engine (the reader
-    // speaks to us, not to it), so its languages stayed silent until this
-    // process died. `viaSystem`: the event says the engine can be reached (its
-    // package was installed, replaced or changed; the scan read it), so the
-    // restore is made now and the system brings the engine up. It is read by the
-    // restore's own log line, which says whether this one came from an event; its
-    // other half, the released instance, is gone (2026-12-27). `quiet`: the
-    // wrapper stays at -1 while the restore is in flight, so no utterance waits
-    // for a restore whose engine may still be mid-install (awaitEngineStarting
-    // waits on 0 and 1 only).
+    // THROUGH THE SYSTEM, NOT AFTER OUR OWN BINDING (owner, 2026-11-11): every client goes through the system's
+    // TTS manager, and system_server starts the engine itself. Our own keep-alive bind could be parked in
+    // mPendingBringups while the package was frozen for its install, or refused by a phone maker's auto-start
+    // control - both read in AOSP main (ActiveServices) - and nothing else could start the engine, so a
+    // language stayed silent until this process died. `viaSystem` and `quiet` are explained there too:
+    // CODE_NOTES, SERVICE SLICE BE.
     private fun restoreEngine(pkg: String, why: String, viaSystem: Boolean = false, quiet: Boolean = false) {
         onMainThread { restoreEngineMain(pkg, why, viaSystem, quiet) }
     }
