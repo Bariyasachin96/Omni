@@ -2396,11 +2396,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         private val myIndex: Int,
         private val done: java.util.concurrent.atomic.AtomicBoolean
     ) : TextToSpeech.OnInitListener {
-        // Guarded 2026-09-11 for the same two reasons as RestoreInitListener: this
-        // is the main looper, so an escape is a process death, and it is also the
-        // only thing that advances the pool walk -- every engine after the one that
-        // threw would never be initialised, and every language on those engines
-        // would answer "TTS is not ready" for the life of the process.
+        // Guarded 2026-09-11: an escape is a process death, and only this advances the walk (CODE_NOTES: BA).
         override fun onInit(status: Int) { onMainThread { handleInit(status) } }
         private fun handleInit(status: Int) {
             // One shot: an onInit that lands after the watchdog gave up on this

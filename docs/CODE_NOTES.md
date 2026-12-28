@@ -2106,6 +2106,15 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BA (2026-12-28): EasyVoiceTtsService.kt, the guard around EngineInitListener's body. 1 comment block,
+5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+why this listener's body is wrapped in a catch at all.
+
+- GUARDED 2026-09-11 FOR THE SAME TWO REASONS AS RestoreInitListener: this runs on the main looper, so an escape is a
+  process death; and this is also the only thing that advances the pool walk, so every engine after the one that threw
+  would never be initialised, and every language on those engines would answer "TTS is not ready" for the life of the
+  process.
+
 SERVICE SLICE AZ (2026-12-28): EasyVoiceTtsService.kt, each init owns its client. 1 comment block, 25 comment lines out,
 3 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what EngineInitListener
 captures, and the cross-engine bug the shared field it replaced caused.
