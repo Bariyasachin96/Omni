@@ -3051,12 +3051,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         try { nativeRewarmTables() } catch (_: Throwable) {}
         val readingMode = when (modeInt) { 1 -> "dual"; 2 -> "auto"; 3 -> "google"; 4 -> "mix"; 5 -> "multilingual"; else -> "none" }
         val isStripAudioAttr      = stripAudioAttrFlag
-        // "Force to use audio accessibility stream" forces OUR attributes only when the screen reader has not asked for that
-        // stream itself (owner, 2026-10-15: what the reader does, we do not do again). TalkBack sets
-        // USAGE_ASSISTANCE_ACCESSIBILITY + FLAG_LOW_LATENCY on its own client (FailoverTextToSpeech, setAudioAttributes
-        // after its engine is up), so every request of its carries them; forcing replaced them with ours, which have no
-        // FLAG_LOW_LATENCY, and the engine lost its fast output track. The switch still forces ours for a reader that
-        // sends none or another usage, and with strip on the reader's are removed first.
+        // Forces our attributes only when the reader has not asked for that stream. CODE_NOTES, FIFTH SLICE.
         val isForceAccessibility  = forceAccessibilityFlag && (isStripAudioAttr || !readerAsksAccessibility(requestParams))
         val fallbacks = fallbacksFor(readingMode)
         val latinFallback = fallbacks.latin
