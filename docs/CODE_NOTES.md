@@ -2115,6 +2115,18 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DF (2026-12-28): EasyVoiceTtsService.kt, the record over the language-hint rebuild. 1 comment block, 14
+comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - who
+rebuilds the detector's two-letter hints, and from where.
+
+- AutoTtsService.s0, "updateLanguage2LetterCodes": it rebuilds the enabled two-letter set from the language list and pushes
+  it to the detector - `n.f.clear(); n.f.addAll(codes); clsCLD2.i(c3.n.f);`, which is nativeSetLanguageHints.
+- AutoTTS runs it from eleven places - every radio in onRadioButtonClicked, the Modes and Voices tab builds, and the
+  service's own list loader - so it is a companion function here rather than a private method: the settings screens
+  rebuild the list too, and they have no service instance to call.
+- Ours used to push the hints only in onCreate, so a mode switch left the native detector running on the hints it was
+  given at process start.
+
 SERVICE SLICE DE (2026-12-28): EasyVoiceTtsService.kt, the record above the promote-time prefetch. 1 comment block, 13
 comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - when
 the next chunk's load and queueing ahead may start for a chunk that was queued ahead.

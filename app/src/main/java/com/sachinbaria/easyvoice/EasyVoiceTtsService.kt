@@ -5413,20 +5413,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // kernel dropped (image_warm.h). One mutex and a signal here.
         @JvmStatic external fun nativeRewarmTables()
 
-        // AutoTtsService.s0, "updateLanguage2LetterCodes". It rebuilds the enabled
-        // two-letter set from the language list and pushes it to the detector:
-        //
-        //     n.f.clear(); n.f.addAll(codes);
-        //     clsCLD2.i(c3.n.f);        // -> nativeSetLanguageHints
-        //
-        // AutoTTS runs it from eleven places -- every radio in
-        // onRadioButtonClicked, the Modes and Voices tab builds, and the
-        // service's own list loader -- so it is a companion function here rather
-        // than a private method: the settings screens rebuild the list too, and
-        // they have no service instance to call.
-        //
-        // Ours used to push the hints only in onCreate, so a mode switch left the
-        // native detector running on the hints it was given at process start.
+        // AutoTtsService.s0, "updateLanguage2LetterCodes": it rebuilds the enabled two-letter set from the language
+        // list and pushes it to the detector (nativeSetLanguageHints). AutoTTS runs it from eleven places, which is why
+        // it is a companion function here; ours used to push the hints only in onCreate, so a mode switch left the
+        // detector on the hints it was given at process start. CODE_NOTES, SERVICE SLICE DF.
         @JvmStatic
         fun pushLanguageSets(): HashSet<String> {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "updateLanguage2LetterCodes" }
