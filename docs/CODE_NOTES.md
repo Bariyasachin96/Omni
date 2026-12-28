@@ -11818,3 +11818,10 @@ behaviour - the variant a load is given, and the one it must not be swapped for.
 
 - `exact` MEANS THE VARIANT IS THE ONE TO LOAD, AS ASKED: an app's own voice (and its Test) is never replaced by the main
   setup's variant for the same engine and locale - see loadVoiceImpl.
+
+SERVICE SLICE AAI (2026-12-29): EasyVoiceTtsService.kt, the record over paramLocale. 1 comment block, 3 comment lines out,
+1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour -
+the locale the params named while the voice's name was still unknown.
+
+- paramLocale is the current voice's locale as loadVoice last read it from the client's params while the voice NAME was unknown.
+  It is kept exactly as long as voiceNow() would keep the voice it reads, and it goes with the client.

@@ -638,9 +638,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile var currentVoice: android.speech.tts.Voice? = null
         @Volatile var currentVoiceKnown: Boolean = true
             set(value) { field = value; if (!value) paramLocale = null }
-        // The current voice's locale as loadVoice last read it from the client's
-        // params while the voice NAME was unknown. Kept exactly as long as
-        // voiceNow() would keep the voice it reads, and with the client.
+    // The current voice's locale as loadVoice last read it from the client's params while the voice NAME was unknown, kept exactly as long as voiceNow() would keep the voice. CODE_NOTES, SERVICE SLICE AAI.
         @Volatile var paramLocale: Array<String>? = null
         // WHOSE NAMED VOICE THE CLIENT IS ON (per-app voice, owner 2026-11-11):
         // 0 the engine's own default for its language, or nothing loaded yet;
