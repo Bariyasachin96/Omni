@@ -1,13 +1,6 @@
 package com.sachinbaria.easyvoice
 
-// PER-APP VOICE: ITS OWN TAB AND ITS OWN SCREENS (owner, 2026-11-10: "per app voice iske liye Hamen Ek alag sa hi
-// tab Rakhna chahie aur alag Sahi setup ... add application ka button ... jaise ki language ki list khulati Hai ...").
-// The same shape as the main setup, one level down, and the same SCREENS: the per-app voice tab; Add app
-// (AppsActivity) with every launchable app ticked like Languages; an app's own languages and their voices, with the
-// same More actions and Add language; LanguagesActivity with the app; VoiceSetupActivity with the app.
-// The speaking side is EasyVoiceTtsService.onSynthesizeTextImpl (appSetup, appChunkVoices); the storage is
-// LangStore's per-app block. Which app is in front is read on the phone only (UsageStatsManager, the user's own
-// grant), and only while the switch is on.
+// Per-app voice has its own tab and the same screens one level down (owner, 2026-11-10). CODE_NOTES, PERAPP SLICE SN.
 
 import android.content.Context
 import android.content.Intent
@@ -70,10 +63,7 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// The user's launchable apps for the Add app list, made visible by the manifest's MAIN/LAUNCHER <queries> - the
-// documented alternative to QUERY_ALL_PACKAGES. Easy Voice itself is left out. It reads every app's label, i.e.
-// every app's resources, which takes seconds on a slow phone, so it runs OFF the main thread (2026-11-11) and is
-// KEPT IN MEMORY per phone language (owner, 2026-11-19), forgotten when any app is installed, updated or removed.
+// AppNames: launchable apps via the manifest <queries>, off the main thread, kept per phone language (owner, 2026-11-19). CODE_NOTES, PERAPP SLICE SO.
 object AppNames {
     @Volatile private var apps: Pair<String, List<Pair<String, String>>>? = null
     private val labels = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
@@ -103,11 +93,7 @@ object AppNames {
 private fun readLauncherApps(ctx: Context): List<Pair<String, String>> {
     val pm = ctx.packageManager
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    // ONE CALL, THE ONE THAT EXISTS ON EVERY LEVEL THIS APP INSTALLS ON (2026-12-23). This used to branch at API 33 for
-    // the ResolveInfoFlags form, on the belief that the int form was deprecated there. It is not: neither
-    // queryIntentActivities(Intent, int) nor getApplicationInfo(String, int) carries @Deprecated in AOSP's
-    // PackageManager.java, and the flags form's javadoc says it is for long flags. So the branch and its two helpers
-    // are gone.
+    // One PackageManager call, the form that exists on every level this app installs on (2026-12-23). CODE_NOTES, PERAPP SLICE SP.
     val found = try { pm.queryIntentActivities(intent, 0) } catch (_: Throwable) { emptyList() }
     // In the phone language's alphabetical order: java.text.Collator, as the language list is sorted (LangStore.sortedByName),
     // not lowercased text compared character by character, which put every accented or non-Latin name after "z"
@@ -149,13 +135,7 @@ fun namesAsList(names: List<String>, locale: Locale): String =
 private fun listFormat26(names: List<String>, locale: Locale): String =
     android.icu.text.ListFormatter.getInstance(locale).format(names)
 
-// The switch, usage access while it is missing, and the chosen apps - one row per app, its languages under its name.
-// USAGE ACCESS OPENS EASY VOICE'S OWN PAGE, NOT THE LIST (owner, 2026-11-12: "Puri app ki list khulati hai ... mujhe
-// aisa Nahin chahie Direct Access"). Read in AOSP's Settings: its manifest has TWO activities for
-// android.settings.USAGE_ACCESS_SETTINGS - the list, and, since Android 10, one with <data android:scheme="package"/>
-// whose fragment is that one app's switch. An intent with data cannot match a filter with no <data>, so on Android
-// 7-9, or a maker's Settings without that page, the first start throws ActivityNotFoundException and the list opens
-// as before. False when neither page could be opened.
+// Usage access opens Easy Voice's own page, falling back to the list where that page is missing (owner, 2026-11-12). CODE_NOTES, PERAPP SLICE SQ.
 private fun openUsageAccess(context: Context): Boolean {
     try {
         context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
@@ -171,20 +151,10 @@ private fun openUsageAccess(context: Context): Boolean {
 fun PerAppScreen(modeRefresh: Int, onOpenApp: (String) -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    // THE SWITCH ASKS FOR USAGE ACCESS ITSELF (owner, 2026-11-19: "switch chalu karne ke time per hi a Jana chahie ...
-    // alag se button aur alag se yah thoda time kharab karta hai"). Android has no dialog for this permission:
-    // PACKAGE_USAGE_STATS is signature|privileged|development|appop|retailDemo, so its page IS the request - turning the
-    // switch on without access opens Easy Voice's own page at once. When the screen comes back (ON_RESUME) with the
-    // switch on and no access, the switch is turned off and a short message says why: a switch that says On while
-    // nothing can work would tell a screen reader the wrong thing. ON_RESUME, not modeRefresh: a scan can finish while
-    // the page is in front, and that must not turn the switch off under the user.
+    // The switch asks for usage access itself, and ON_RESUME turns it back off without access (owner, 2026-11-19). CODE_NOTES, PERAPP SLICE SR.
     var accessOff by remember { mutableIntStateOf(0) }
     var on by remember(modeRefresh, accessOff) { mutableStateOf(EasyVoiceTtsService.perAppVoiceFlag) }
-    // lifecycle-runtime-compose's own effect (owner, 2026-11-19: "manual code likhane ki jarurat nahin hai"), where a
-    // hand-written walk to the activity plus DisposableEffect and a LifecycleEventObserver used to be. Read in the
-    // library: an observer added to a resumed lifecycle is handed ON_RESUME at once, so the check also runs when the
-    // tab first shows; and the block is held with rememberUpdatedState, so the newest one runs without registering
-    // again.
+    // lifecycle-runtime-compose's own effect replaces the hand-written observer (owner, 2026-11-19). CODE_NOTES, PERAPP SLICE SS.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         if (EasyVoiceTtsService.perAppVoiceFlag && !EasyVoiceTtsService.hasUsageAccess(context)) {
             LangStore.persistPerAppFlag(context, false)

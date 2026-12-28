@@ -11033,3 +11033,99 @@ language's own script.
 - The engine's text must be mostly in one of them, counted with the same table, whose Han, kana and Hangul are one script. A
   language the system knows no script for takes the sentence as it is. Not caught: an English sentence for another Latin-script
   language.
+
+VOICEROWS SLICE SJ (2026-12-28): VoiceRows.kt, the record over the variant order. 1 comment block, 3 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to d06dfe6. One behaviour - the saved variant first, then the
+rest in order.
+
+- The saved variant first, then every other one in order (2026-11-21): the sort used to stop one short (AutoTTS's b3()
+  off-by-one), so the last name stayed unsorted at the bottom, and a saved variant the voice no longer offers took a slot of its
+  own - leaving the voice's LAST variant out, unpickable.
+
+VOICEROWS SLICE SK (2026-12-28): VoiceRows.kt, the record over when the text is passed. 1 comment block, 3 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to d06dfe6. One behaviour - the text goes in immediately
+before the client is asked for it, on the first ask and on the retry.
+
+- Called with the text about to be spoken, immediately before the client is asked for it: the voice screen takes the audio there
+  (AudioFocus).
+- The retry carries it too, so a Test held for a starting engine asks at the moment it is really said.
+
+VOICEROWS SLICE SL (2026-12-28): VoiceRows.kt, the record over the sample resolver's three answers. 1 comment block, 3 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to d06dfe6. One behaviour - what each answer
+from the provider means.
+
+- null = never asked, ask now.
+- "" = asked, the engine gave nothing, so nothing is read.
+- other = the engine's own sentence.
+
+VOICEROWS SLICE SM (2026-12-28): VoiceRows.kt, the record over the country code table. 1 comment block, 3 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to d06dfe6. One behaviour - the walk asks ICU once, not on
+every press.
+
+- Every country's three-letter code -> (its position in the system's list, its two-letter code), the first one for each, built
+  once when Test first asks (owner, 2026-11-20: "Ram mein ..."): the walk asked ICU about every country on every Test press.
+
+PERAPP SLICE SN (2026-12-28): PerAppScreens.kt, the record over the per-app tab. 1 comment block, 8 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to d06dfe6. One behaviour - the per-app voice's own tab and its
+screens.
+
+- PER-APP VOICE: ITS OWN TAB AND ITS OWN SCREENS (owner, 2026-11-10: "per app voice iske liye Hamen Ek alag sa hi tab Rakhna
+  chahie aur alag Sahi setup ... add application ka button ... jaise ki language ki list khulati Hai ...").
+- The same shape as the main setup, one level down, and the same SCREENS: the per-app voice tab; Add app (AppsActivity) with
+  every launchable app ticked like Languages; an app's own languages and their voices, with the same More actions and Add
+  language; LanguagesActivity with the app; VoiceSetupActivity with the app.
+- The speaking side is EasyVoiceTtsService.onSynthesizeTextImpl (appSetup, appChunkVoices); the storage is LangStore's per-app
+  block. Which app is in front is read on the phone only (UsageStatsManager, the user's own grant), and only while the switch is
+  on.
+
+PERAPP SLICE SO (2026-12-28): PerAppScreens.kt, the record over AppNames. 1 comment block, 4 comment lines out, 1 in, no code
+line touched: stripped of comments the file is identical to d06dfe6. One behaviour - where the Add app list comes from, and how
+it is cached.
+
+- The user's launchable apps for the Add app list, made visible by the manifest's MAIN/LAUNCHER <queries> - the documented
+  alternative to QUERY_ALL_PACKAGES. Easy Voice itself is left out.
+- It reads every app's label, i.e. every app's resources, which takes seconds on a slow phone, so it runs OFF the main thread
+  (2026-11-11) and is KEPT IN MEMORY per phone language (owner, 2026-11-19), forgotten when any app is installed, updated or
+  removed.
+
+PERAPP SLICE SP (2026-12-28): PerAppScreens.kt, the record over the single PackageManager call. 1 comment block, 5 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to d06dfe6. One behaviour - one call, the form
+that exists on every level the app installs on.
+
+- ONE CALL, THE ONE THAT EXISTS ON EVERY LEVEL THIS APP INSTALLS ON (2026-12-23). This used to branch at API 33 for the
+  ResolveInfoFlags form, on the belief that the int form was deprecated there.
+- It is not: neither queryIntentActivities(Intent, int) nor getApplicationInfo(String, int) carries @Deprecated in AOSP's
+  PackageManager.java, and the flags form's javadoc says it is for long flags. So the branch and its two helpers are gone.
+
+PERAPP SLICE SQ (2026-12-28): PerAppScreens.kt, the record over opening usage access. 1 comment block, 7 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to d06dfe6. One behaviour - the switch opens Easy Voice's own
+usage-access page, and falls back to the list.
+
+- The screen: the switch, usage access while it is missing, and the chosen apps - one row per app, its languages under its
+  name.
+- USAGE ACCESS OPENS EASY VOICE'S OWN PAGE, NOT THE LIST (owner, 2026-11-12: "Puri app ki list khulati hai ... mujhe aisa Nahin
+  chahie Direct Access"). Read in AOSP's Settings: its manifest has TWO activities for android.settings.USAGE_ACCESS_SETTINGS -
+  the list, and, since Android 10, one with <data android:scheme="package"/> whose fragment is that one app's switch.
+- An intent with data cannot match a filter with no <data>, so on Android 7-9, or a maker's Settings without that page, the first
+  start throws ActivityNotFoundException and the list opens as before. False when neither page could be opened.
+
+PERAPP SLICE SR (2026-12-28): PerAppScreens.kt, the record over the switch asking for usage access itself. 1 comment block, 7
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to d06dfe6. One behaviour - turning the
+switch on opens the page, and ON_RESUME turns it back off if access was not granted.
+
+- THE SWITCH ASKS FOR USAGE ACCESS ITSELF (owner, 2026-11-19: "switch chalu karne ke time per hi a Jana chahie ... alag se button
+  aur alag se yah thoda time kharab karta hai"). Android has no dialog for this permission: PACKAGE_USAGE_STATS is
+  signature|privileged|development|appop|retailDemo, so its page IS the request - turning the switch on without access opens Easy
+  Voice's own page at once.
+- When the screen comes back (ON_RESUME) with the switch on and no access, the switch is turned off and a short message says why:
+  a switch that says On while nothing can work would tell a screen reader the wrong thing.
+- ON_RESUME, not modeRefresh: a scan can finish while the page is in front, and that must not turn the switch off under the user.
+
+PERAPP SLICE SS (2026-12-28): PerAppScreens.kt, the record over LifecycleEventEffect. 1 comment block, 5 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to d06dfe6. One behaviour - the library's own effect replaces
+the hand-written observer.
+
+- lifecycle-runtime-compose's own effect (owner, 2026-11-19: "manual code likhane ki jarurat nahin hai"), where a hand-written walk
+  to the activity plus DisposableEffect and a LifecycleEventObserver used to be.
+- Read in the library: an observer added to a resumed lifecycle is handed ON_RESUME at once, so the check also runs when the tab
+  first shows; and the block is held with rememberUpdatedState, so the newest one runs without registering again.

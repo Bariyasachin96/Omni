@@ -139,9 +139,7 @@ object VoiceRows {
         val picked = rows.firstOrNull() ?: return true
         return picked.variants.any { it.equals(variant, ignoreCase = true) }
     }
-    // The saved variant first, then every other one in order (2026-11-21): the sort used to stop one short
-    // (AutoTTS's b3() off-by-one), so the last name stayed unsorted at the bottom, and a saved variant the voice no
-    // longer offers took a slot of its own - leaving the voice's LAST variant out, unpickable.
+    // The saved variant comes first, then the rest in order; the old sort stopped one short (2026-11-21). CODE_NOTES, VOICEROWS SLICE SJ.
     fun variantsFor(rows: List<EngineFinder.ScanVoice?>, savedVariant: String): List<String> {
         if (rows.isEmpty()) return emptyList()
         val picked = rows[0] ?: return emptyList()
@@ -163,9 +161,7 @@ object VoiceRows {
         // THE WAIT FOR A STARTING ENGINE IS THE SCREEN'S (2026-12-11): true when it has kept the Test to say once that
         // engine has answered (VoiceSetupActivity's testWhenReady); null speaks at once.
         whenReady: ((String, () -> Unit) -> Boolean)? = null,
-        // Called with the text about to be spoken, immediately before the client is asked for it: the voice screen takes the
-        // audio there (AudioFocus). The retry carries it too, so a Test held for a starting engine asks at the moment it
-        // is really said.
+        // Called with the text just before the client is asked for it, and the retry carries it too. CODE_NOTES, VOICEROWS SLICE SK.
         beforeSpeak: ((String) -> Unit)? = null
     ) {
         val row = rows.firstOrNull()
@@ -197,9 +193,7 @@ object VoiceRows {
 object EngineSample {
     private val cache = HashMap<String, String>()
     @JvmStatic fun key(pkg: String, locale: Locale): String = pkg + "|" + locale.toString()
-    // null  = never asked, ask now
-    // ""    = asked, engine gave nothing -> nothing is read
-    // other = the engine's own sentence
+    // null = ask now, "" = asked and the engine had none, other = the engine's own sentence. CODE_NOTES, VOICEROWS SLICE SL.
     @JvmStatic @Synchronized fun cached(key: String): String? = cache[key]
     @JvmStatic @Synchronized fun put(key: String, text: String) { cache[key] = text }
     // Two-letter language and country codes are sent, as Settings does (owner, 2026-09-24). CODE_NOTES, VOICEROWS SLICE SH.
@@ -218,9 +212,7 @@ object EngineSample {
         // early; the map keeps that answer exactly.
         return if (found.first < countryCodes.second) found.second else country
     }
-    // Every country's three-letter code -> (its position in the system's list, its two-letter code), the first one for
-    // each, built once when Test first asks (owner, 2026-11-20: "Ram mein ..."): the walk asked ICU about every
-    // country on every Test press.
+    // The country code table is built once when Test first asks, not on every press (owner, 2026-11-20). CODE_NOTES, VOICEROWS SLICE SM.
     private val countryCodes: Pair<Map<String, Pair<Int, String>>, Int> by lazy {
         val out = HashMap<String, Pair<Int, String>>()
         var firstBad = Int.MAX_VALUE
