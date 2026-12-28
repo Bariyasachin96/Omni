@@ -12073,3 +12073,10 @@ was a comment. One behaviour - the list, and what it replaced.
 
 - The languages set up on this engine, IN LIST ORDER, FROM THE LANGUAGE INDEX (owner, 2026-11-20): the old shape walked every
   language with a lock per entry to find them.
+
+SERVICE SLICE ABW (2026-12-29): EasyVoiceTtsService.kt, the record over the order of folding and measuring in the parity port.
+1 comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed
+line was a comment. One behaviour - the length is taken after the fold, as clsCLD2.e does.
+
+- clsCLD2.e FOLDS FIRST AND ONLY THEN MEASURES THE LENGTH: a lone maths-bold letter is two UTF-16 units, so testing the raw text
+  would miss the single-character case that folding creates.

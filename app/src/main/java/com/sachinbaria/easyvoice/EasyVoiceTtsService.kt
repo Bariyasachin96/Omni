@@ -2506,9 +2506,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private inline fun forEachRun(flat: Array<String>, first: Int, end: Int, quick: Boolean, sameAs: String?,
                                   block: (lang: String, latin: Boolean, text: String) -> Unit) {
         val folded = if (sameAs != null && flat[first].isEmpty()) sameAs else flat[first]
-        // clsCLD2.e folds first and only then measures the length. A lone
-        // maths-bold letter is two UTF-16 units, so testing the raw text would
-        // miss the single-character case that folding creates.
+    // clsCLD2.e folds first and only then measures the length: a lone maths-bold letter is two UTF-16 units, so testing the raw text would miss the single-character case that folding creates. CODE_NOTES, SERVICE SLICE ABW.
         if (quick && folded.length == 1) {
             block("un", UnicodeTables.isLatinCommonInherited(folded.codePointAt(0)), folded)
             return
