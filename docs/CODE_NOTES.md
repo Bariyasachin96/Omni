@@ -12543,3 +12543,13 @@ behaviour - one session for the process, and its life.
   loaded, and a Hebrew voice's first word should not pay 21 MB of model parsing that its second word would not. It is closed when
   Android trims memory (trim) and when the last Hebrew voice is deleted (PiperVoices.delete), and reopened on the next word - the
   same life a voice has.
+
+PIPERENGINE SLICE ADO (2026-12-29): PiperEngine.kt, the record over what the ORT copy attempt decided. 1 comment block, 5 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - every exit from the copy writer names itself, for the report.
+
+- WHAT THE ATTEMPT DECIDED, FOR THE REPORT AND NOT ONLY FOR LOGCAT (2026-12-28). A run came back with `encoderOrtBytes` 0 and
+  every silent exit of the writer looked the same from the outside: an early return on a missing file, a budget refusal, and a
+  swallowed exception are one 0 in an artefact and one line in a logcat the harness does not capture.
+- So each exit names itself in `ortNote`, `lastOrtNote()` hands it to the report, and the next run says which one it was instead
+  of leaving it to be guessed.

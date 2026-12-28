@@ -367,11 +367,7 @@ object PiperEngine {
     @Volatile private var ortOwner: String? = null
     // ONE ATTEMPT PER VOICE PER PROCESS, AND NEVER WHILE SOMETHING IS WAITING TO SPEAK: a copy written right after an utterance collides with the next one - a full session open (~400 ms) plus 57 MB on the synthesis thread - which run 52221535838 measured as cold 2054.6 ms and warm medians 64.9/130.5/185.7 against 444.1 and 47.6/83.4/116.3. Attempted once, three seconds after a voice has spoken, re-posted while speech is waiting, never retried after a failure. CODE_NOTES, PIPERENGINE SLICE ADH.
     private val ortTried: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet<String>())
-    // WHAT THE ATTEMPT DECIDED, FOR THE REPORT AND NOT ONLY FOR LOGCAT (2026-12-28). A run came back with
-    // `encoderOrtBytes` 0 and every silent exit of the writer looked the same from the outside: an early return on a
-    // missing file, a budget refusal, and a swallowed exception are one 0 in an artefact and one line in a logcat the
-    // harness does not capture. So each exit names itself here, `lastOrtNote()` hands it to the report, and the next
-    // run says which one it was instead of leaving it to be guessed.
+    // WHAT THE ATTEMPT DECIDED, FOR THE REPORT AND NOT ONLY FOR LOGCAT: each silent exit of the writer names itself here, `lastOrtNote()` hands it to the report, and the next run says which one it was. CODE_NOTES, PIPERENGINE SLICE ADO.
     @Volatile private var ortNote = "not attempted"
     @JvmStatic fun lastOrtNote(): String = ortNote
     private fun noteOrt(note: String) { ortNote = note }
