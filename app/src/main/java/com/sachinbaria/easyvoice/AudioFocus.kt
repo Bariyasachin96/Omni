@@ -76,10 +76,7 @@ class AudioFocus(
         fun ended() { paused = false }
     }
 
-    // A SENTENCE THIS APP SAYS ITSELF (the Test on the voice screen). Speech is left at full volume when another app
-    // ducks; a transient loss stops it and it is said again FROM ITS START when the audio comes back, because a TTS
-    // client cannot resume mid-utterance and a half sentence is worse than none. `inFront` is the screen's own answer
-    // to "is this still the screen the user is on" -- a sentence is never said into another screen.
+    // A SENTENCE IS SAID AGAIN FROM ITS START after a transient loss (a TTS client cannot resume mid-utterance), and never into another screen. CODE_NOTES, "the focus this app takes".
     class Sentence(
         private val say: (String) -> Unit,
         private val stop: () -> Unit,
