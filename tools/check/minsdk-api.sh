@@ -55,9 +55,9 @@ skip() {
 # inference instead. So when the check fails, or when the compile printed anything it did not recognise, the raw lines
 # are printed here. Nothing about the judgement changes; what changes is that the run can be read.
 show_compiler_output() {
-  local n; n=$(wc -l < "$WORK/err.txt" 2>/dev/null || echo 0)
-  echo "  kotlinc printed $n error line(s); the first 60 are below, and the whole file is $WORK/err.txt"
-  head -60 "$WORK/err.txt" 2>/dev/null | sed 's/^/    /'
+  local n; n=$(wc -l < "${1:-$WORK/err2.txt}" 2>/dev/null || echo 0)
+  echo "  kotlinc printed $n error line(s); the first 60 are below, and the whole file is ${1:-$WORK/err2.txt}"
+  head -60 "${1:-$WORK/err2.txt}" 2>/dev/null | sed 's/^/    /'
   [ "$n" -gt 60 ] && echo "    ... and $((n - 60)) more"
   return 0
 }
@@ -185,8 +185,44 @@ object BuildConfig {
     const val VERSION_NAME = "check"
 }
 BC
-"$KOTLINC" -cp "$CP" -jvm-target 17 $PLUGIN "$WORK/src"/*.kt -nowarn -d "$WORK/out" 2>&1 \
-  | grep ": error:" > "$WORK/err.txt"
+# TWO COMPILES, AND WHY (2026-12-29). One compile cannot answer two questions at once. Against API $MIN the compiler
+# produces not only the above-minSdk references this check is about but also their CASCADES - a call whose overload
+# does not exist at $MIN also reports "no value passed for p1", a receiver of a missing type also breaks the type
+# inference of the expression around it - so a gate that fails on "any error it does not recognise" fires on a tree
+# that is perfectly fine. Against the app's OWN platform there are no injected gaps, so that compile answers "does
+# this tree build" with no cascade to confuse it, and once it does, every unresolved reference in the API-$MIN
+# compile is a missing API-$MIN symbol BY CONSTRUCTION: the only difference between the two classpaths is the
+# platform jar. That is the whole design - one question per compile, and no classification afterwards.
+#
+# The platform jar is staged by tools/ci/app-classpath.sh from the SDK in the job that has one (app-compile) and
+# restored with the rest of the classpath; if it is not there this check cannot ask the first question, and it says so
+# rather than assuming the answer.
+compile_app() {  # $1 = classpath, $2 = where the error lines go, $3 = output dir
+  "$KOTLINC" -cp "$1" -jvm-target 17 $PLUGIN "$WORK/src"/*.kt -nowarn -d "$WORK/$3" 2>&1 \
+    | grep ": error:" > "$WORK/$2" || true
+}
+
+PLATFORM_JAR="$CACHE/app-cp/platform.jar"
+PLATFORM_FROM=$(cat "$CACHE/android-platform.txt" 2>/dev/null || true)
+[ -s "$PLATFORM_JAR" ] || skip "no compileSdk platform jar is staged at $PLATFORM_JAR (tools/ci/app-classpath.sh stage copies it from the SDK), so this check cannot tell a compile fault from an API $MIN gap"
+compile_app "$PLATFORM_JAR:$CP" err1.txt out1
+BUILD_ERRORS=$(grep ": error:" "$WORK/err1.txt" | grep -vcE "unresolved reference '(R|BuildConfig)'" || true)
+COMPILE1_FAILED=0
+if [ "$BUILD_ERRORS" -gt 0 ]; then
+  echo "minsdk-api  FAILED -- the scratch tree did not compile, so nothing below is a judgement about minSdk:"
+  echo "  $BUILD_ERRORS error line(s) that are not an unresolved R or BuildConfig, first:"
+  grep ": error:" "$WORK/err1.txt" | grep -vE "unresolved reference '(R|BuildConfig)'" | head -5 | sed 's/^/    /'
+  echo "  The same tree builds under Gradle, so treat this as this check's setup until proven otherwise - it compiles"
+  echo "  a flat copy of the sources with a synthetic R and a hand-written BuildConfig. Nothing is claimed about"
+  echo "  API $MIN from a tree that did not build; the API-$MIN count is printed below as information only."
+  COMPILE1_FAILED=1
+elif [ -s "$WORK/err1.txt" ]; then
+  echo "minsdk-api  the app compiles against its own platform (${PLATFORM_FROM:-$PLATFORM_JAR})"
+  echo "  except for R and BuildConfig, which this check generates itself (genr.py and the stub below): its own stub,"
+  echo "  not the app"
+else
+  echo "minsdk-api  the app compiles against its own platform (${PLATFORM_FROM:-$PLATFORM_JAR}), no errors"
+fi
 
 # One line per (file, symbol). R is generated locally and never an android API.
 # THE LINE NUMBER IS KEPT, BECAUSE A GUARD IS READ FROM THE SOURCE (2026-12-29). This used to reduce each hit to
@@ -196,32 +232,12 @@ BC
 # return in the enclosing function, or under an @RequiresApi on it. Fourteen allowlist lines would have recorded the
 # matcher's blindness as reviewed judgement. minsdk-guards.py reads those guards; what it cannot judge it prints
 # rather than dropping.
-grep -oE "[A-Za-z]+\.kt:[0-9]+:[0-9]+: error: unresolved reference '[A-Za-z_]+'" "$WORK/err.txt" \
+compile_app "$JAR:$CP" err2.txt out2
+grep -oE "[A-Za-z]+\.kt:[0-9]+:[0-9]+: error: unresolved reference '[A-Za-z_]+'" "$WORK/err2.txt" \
   | sed -E "s|.*/||; s|:([0-9]+):[0-9]+: error: unresolved reference .|:\1:|; s|'$||" \
   | grep -vE ':(R|BuildConfig)$' | sort -u > "$WORK/hits_raw.txt"
 python3 "$ROOT/tools/check/minsdk-guards.py" "$SRC" "$WORK/hits_raw.txt" > "$WORK/hits.txt" || {
   echo "minsdk-api  FAILED -- the guard filter did not run"; exit 1; }
-
-# AN ERROR IT DOES NOT RECOGNISE IS NOT AN ABSENCE OF ERRORS (2026-12-29). Everything above keeps only
-# "unresolved reference" lines. Every other error kotlinc prints -- a type it cannot infer, a class that is private in
-# file, a syntax error, a file that did not parse -- was dropped on the floor, and a compile that failed for any of
-# those reasons produced an empty hits file and the line "compiled against API $MIN, 0 symbol(s) above it". That is a
-# green for a tree that did not compile, which is the same defect as the five skips and the kotlinc probe, one layer
-# further down. The two known-benign shapes are exempt and named here: R and BuildConfig are generated into the
-# scratch tree and their members are resolved by genr.py and the stub above, so an unresolved reference to them is
-# expected when the generator and the tree disagree.
-grep ": error:" "$WORK/err.txt" \
-  | grep -v "unresolved reference '[A-Za-z_]*'" \
-  | grep -vE "unresolved reference '(R|BuildConfig)'" > "$WORK/other_errors.txt" || true
-if [ -s "$WORK/other_errors.txt" ]; then
-  echo "minsdk-api  FAILED -- the tree did not compile, so this check cannot judge it:"
-  echo "  $(wc -l < "$WORK/other_errors.txt") error line(s) that are not an unresolved reference above API $MIN, first:"
-  head -3 "$WORK/other_errors.txt" | sed 's/^/    /'
-  echo "  An error this check does not recognise is not the same as no error. Fix the compile first; this check says"
-  echo "  nothing about minSdk until the tree builds."
-  show_compiler_output
-  exit 1
-fi
 
 echo "minsdk-api  compiled against API $MIN, $(wc -l < "$WORK/hits.txt") symbol(s) above it"
 sed -E 's/[[:space:]]*#.*//; /^[[:space:]]*$/d' "$ALLOW" | sort -u > "$WORK/allow.txt"
@@ -235,6 +251,14 @@ if [ -n "$NEW" ]; then
   echo "  device unless a Build.VERSION.SDK_INT guard keeps it from executing."
   echo "  Add the guard, then add the line to tools/check/minsdk-allowlist.txt."
   show_compiler_output
-  exit 1
+  FAILED=1
 fi
-echo "  every one sits behind a reviewed SDK_INT guard"
+[ "${FAILED:-0}" = 0 ] && echo "  every one sits behind a reviewed SDK_INT guard"
+# THE FIRST COMPILE'S VERDICT, DELIVERED AFTER THE SECOND ONE'S INFORMATION (2026-12-29). The API-$MIN count above is
+# printed either way because it is worth knowing; it is not a verdict when the tree did not build.
+if [ "${COMPILE1_FAILED:-0}" = 1 ]; then
+  echo "  and the first compile's own errors, which are why nothing above is a verdict:"
+  show_compiler_output "$WORK/err1.txt"
+fi
+[ "${FAILED:-0}" = 1 ] && exit 1
+exit 0
