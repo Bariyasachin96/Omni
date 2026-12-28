@@ -2121,6 +2121,17 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DP (2026-12-28): EasyVoiceTtsService.kt, the record over installedForLang. 1 comment block, 10 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which
+refused voice load is lasting, and which is only for now.
+
+- LASTING OR FOR NOW (Invert TTS, 2026-11-12; failureIsLasting). A live engine that lists voices and NONE installed for
+  this language cannot speak it, and waiting will not change that. One with no voices at all is still loading them - a
+  cold start after a reboot, an update or a kill, the log line "SUCCESS with 0 voices" (2026-09-23) - and one that has
+  an installed voice for the language refused only for now. A voice listed with KEY_FEATURE_NOT_INSTALLED
+  ("notInstalled", AOSP TextToSpeech.Engine: "may need to download additional data to be fully functional") is not one
+  it can speak.
+
 SERVICE SLICE DO (2026-12-28): EasyVoiceTtsService.kt, the record over the stop's spent-generation test. 1 comment
 block, 10 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One
 behaviour - when a stop ordered for an older utterance is skipped, and why the test is a flush rather than a

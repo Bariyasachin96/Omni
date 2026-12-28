@@ -1111,16 +1111,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 "; engine says " + engineSays)
             if (client != null && voices != null &&
                 isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {
-                // LASTING OR FOR NOW (Invert TTS, 2026-11-12; see
-                // failureIsLasting). A live engine that lists voices and NONE
-                // installed for this language cannot speak it, and waiting will
-                // not change that. One with no voices at all is still loading
-                // them -- a cold start after a reboot, an update or a kill: the
-                // 2026-09-23 log above, "SUCCESS with 0 voices" -- and one that
-                // has an installed voice for it refused only for now. A voice
-                // listed with KEY_FEATURE_NOT_INSTALLED ("notInstalled", AOSP
-                // TextToSpeech.Engine: "may need to download additional data to
-                // be fully functional") is not one it can speak.
+                // LASTING OR FOR NOW (Invert TTS, 2026-11-12): none installed for the language is lasting; no voices at all
+                // is only for now. CODE_NOTES, SERVICE SLICE DP.
                 val installedForLang = voices.count { v ->
                     try { v.locale.cachedIso3Language() == locale.cachedIso3Language() &&
                           v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true } catch (_: Exception) { false }
