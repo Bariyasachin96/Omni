@@ -12370,3 +12370,14 @@ comment. One behaviour - how a caller learns that the hold happened.
   utterance still read `loaded@325`, because the hold had not run yet and the request then waited behind it on that same thread.
 - SLEEPING IS NOT A SIGNAL. `then` runs on the synthesis thread when the last voice is in (or has failed), so a caller that needs
   to know says so instead of guessing, and isHeld() answers it afterwards.
+
+PIPERENGINE SLICE ACX (2026-12-29): PiperEngine.kt, the record over the .part file and the scope of a failed language's cleanup.
+1 comment block, 8 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line
+was a comment. One behaviour - the rename that makes a write safe, and the delete that must not be wider than it.
+
+- THE .part + RENAME IS LOAD-BEARING FOR MORE THAN A HALF-WRITTEN DOWNLOAD (2026-12-24). Since the fetch runs off eSpeak NG's
+  thread, a language file is written while the synthesis thread may read that directory: the rename is what makes a reader see the
+  OLD FILE OR THE NEW ONE AND NEVER A PARTIAL. Writing in place would make the split unsafe, with no test standing between the two.
+- THE FILES A FAILED LANGUAGE MAY TAKE WITH IT: its own sources and their .part files, and nothing else. One definition used by
+  both halves' failure paths, because the scope of a clean-up is the same question in both, and two answers to it is how the
+  directory-wide delete happened in the first place.

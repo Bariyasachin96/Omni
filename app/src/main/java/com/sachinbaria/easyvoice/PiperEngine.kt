@@ -955,14 +955,7 @@ object PiperEngine {
         }
     }
 
-    // THE .part + RENAME IS LOAD-BEARING FOR MORE THAN A HALF-WRITTEN DOWNLOAD (2026-12-24).
-    // Since the fetch runs off eSpeak NG's thread, a language file is written while the synthesis
-    // thread may read that directory: the rename is what makes a reader see the old file or the
-    // new one and never a partial. Writing in place would make the split unsafe, with no test
-    // standing between the two.
-    // THE FILES A FAILED LANGUAGE MAY TAKE WITH IT: its own sources and their .part files, and nothing else.
-    // One definition used by both halves' failure paths, because the scope of a clean-up is the same question
-    // in both, and two answers to it is how the directory-wide delete happened in the first place.
+    // THE .part + RENAME IS LOAD-BEARING FOR MORE THAN A HALF-WRITTEN DOWNLOAD: since the fetch runs off eSpeak NG's thread, a language file is written while the synthesis thread may read that directory - the rename is what makes a reader see the old file or the new one and never a partial. And THE FILES A FAILED LANGUAGE MAY TAKE WITH IT are its own sources and their .part files, and nothing else: one definition, because two answers is how the directory-wide delete happened. CODE_NOTES, PIPERENGINE SLICE ACX.
     private fun deleteOwnSources(dir: File, one: LanguageData) {
         val sources = File(dir, "dictsource")
         for (path in one.sources) {
