@@ -3645,6 +3645,16 @@ starts cleared.
 - The line below already re-enables whatever the mode requires, so the default language stays ticked and nothing else does.
   Only where the key has never been written: an install with choices saved keeps them.
 
+LANGSTORE SLICE OE (2026-12-28): LangStore.kt, the record over what starts on. 1 comment block, 4 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to the tip. One behaviour - which languages are enabled on a
+phone that has never been set up.
+
+- WHAT STARTS ON, IN ONE PLACE: what the reading mode requires, and - on a phone that has never been set up - the device's
+  own languages, the only choice such a phone has made and the only way a client that binds before any screen opens gets
+  served.
+- The second half runs ONCE per phone (the mark is written with the flags), so a person who later turns every language off
+  keeps them off.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

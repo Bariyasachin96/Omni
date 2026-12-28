@@ -572,10 +572,7 @@ object LangStore {
                 // A scanned language starts cleared, against AutoTTS's default. CODE_NOTES, LANGSTORE SLICE OD.
                 val storedDisabled = settings[booleanPreferencesKey(iso3 + "_disabled")]
                 entry.disabled = storedDisabled ?: true
-                // WHAT STARTS ON, IN ONE PLACE: what the reading mode requires, and - on a phone that has never been set
-                // up - the device's own languages, the only choice such a phone has made and the only way a client that
-                // binds before any screen opens gets served. The second half runs ONCE per phone (the mark is written
-                // with the flags), so a person who later turns every language off keeps them off.
+                // What starts on, in one place: the mode's requirements and, once per phone, the device's languages. CODE_NOTES, LANGSTORE SLICE OE.
                 if (entry.disabled && (required.contains(iso3) ||
                         (neverConfigured && deviceLangs.contains(iso3.lowercase())))) entry.disabled = false
                 if (storedDisabled != entry.disabled) flagsToWrite[iso3] = entry.disabled
