@@ -2113,34 +2113,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
     }
 
-    // ==========================================================================
-    //  EASY VOICE CHOSEN IN THE SYSTEM'S TTS SETTINGS MAKES EVERY ENGINE READY
-    //  (owner, 2026-11-19: "system ka jo Text tu speech output Mein jakar Ham Jab
-    //  yah iji voice ko chalu karte hain use time per hi yah sari prakriya Ho
-    //  Jaani chahie")
-    //
-    //  Read in AOSP's Settings, main, not assumed. TtsEnginePreferenceFragment:
-    //  picking an engine runs updateDefaultEngine(), which builds
-    //  `new TextToSpeech(mContext, mUpdateListener, engine)` -- that binds this
-    //  service, so this process is running -- and only on that client's SUCCESS
-    //  does onUpdateEngine() write Settings.Secure.TTS_DEFAULT_SYNTH. And
-    //  SettingsProvider notifies observers only when a value really changes
-    //  (SettingsState.Setting.update: "Is something gonna change?" -> false, no
-    //  notify). So TTS_DEFAULT_SYNTH turning INTO this package is exactly "the
-    //  user has just chosen Easy Voice", and it reaches this observer while
-    //  Settings' own client still holds the service. No clock.
-    //
-    //  At that moment everything is made ready: every engine's restore is handed
-    //  back, every engine without a client is restored through the system at
-    //  once, and the engines are scanned again. When the choice itself started
-    //  this process, the startup walk is building every engine's client and
-    //  startupScan runs when it ends, so the scan waits for that instead of
-    //  competing with it (the change is counted first, so that scan covers it).
-    //
-    //  A notifyChange that leaves the value as it was -- recallScreenReader's own,
-    //  or Settings writing the same engine again -- is not a choice and does
-    //  nothing. Choosing another engine does nothing either.
-    // ==========================================================================
+    // EASY VOICE CHOSEN IN THE SYSTEM'S TTS SETTINGS MAKES EVERY ENGINE READY (owner, 2026-11-19): read in AOSP's
+    // Settings, not assumed - only on the SUCCESS of the client updateDefaultEngine builds does onUpdateEngine write
+    // TTS_DEFAULT_SYNTH, and SettingsProvider notifies only on a real change, so that write is exactly the user's
+    // choice and no clock is involved. What it does, and what is not a choice: CODE_NOTES, SERVICE SLICE BX.
     @Volatile private var defaultEngineSeen: String? = null
     @Volatile private var defaultEngineWatched = false
     private val defaultEngineObserver = object : android.database.ContentObserver(mainHandler) {

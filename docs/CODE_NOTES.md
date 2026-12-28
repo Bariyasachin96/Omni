@@ -2106,6 +2106,25 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BX (2026-12-28): EasyVoiceTtsService.kt, Easy Voice chosen makes every engine ready. 1 comment block, 28
+comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
+TTS_DEFAULT_SYNTH turning into this package means, and what happens on it.
+
+- EASY VOICE CHOSEN IN THE SYSTEM'S TTS SETTINGS MAKES EVERY ENGINE READY (owner, 2026-11-19: "system ka jo Text tu speech
+  output Mein jakar Ham Jab yah iji voice ko chalu karte hain use time per hi yah sari prakriya Ho Jaani chahie").
+- READ IN AOSP'S Settings, main, not assumed: TtsEnginePreferenceFragment's picking an engine runs updateDefaultEngine(),
+  which builds `new TextToSpeech(mContext, mUpdateListener, engine)` - that binds this service, so this process is running
+  - and only on that client's SUCCESS does onUpdateEngine() write Settings.Secure.TTS_DEFAULT_SYNTH. And SettingsProvider
+  notifies observers only when a value really changes (SettingsState.Setting.update: "Is something gonna change?" ->
+  false, no notify). So TTS_DEFAULT_SYNTH turning INTO this package is exactly "the user has just chosen Easy Voice", and
+  it reaches this observer while Settings' own client still holds the service. No clock.
+- AT THAT MOMENT EVERYTHING IS MADE READY: every engine's restore is handed back, every engine without a client is
+  restored through the system at once, and the engines are scanned again. When the choice itself started this process, the
+  startup walk is building every engine's client and startupScan runs when it ends, so the scan waits for that instead of
+  competing with it (the change is counted first, so that scan covers it).
+- A notifyChange THAT LEAVES THE VALUE AS IT WAS - recallScreenReader's own, or Settings writing the same engine again - is
+  not a choice and does nothing. Choosing another engine does nothing either.
+
 SERVICE SLICE BW (2026-12-28): EasyVoiceTtsService.kt, the "already done" flag. 1 comment block, 27 comment lines out, 4
 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the two defects in
 initIsoMaps' guard and why the map it tested is gone.
