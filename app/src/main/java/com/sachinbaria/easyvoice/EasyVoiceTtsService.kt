@@ -4485,13 +4485,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (isFlushed) { wrapper.stop(myGeneration); return }
             if (!accepted) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "the engine did not take the next chunk ahead -- it waits its turn"); cancelAhead(false) }
         }
-        // A THROW HERE MUST NOT KILL THE SPEAK THREAD (service audit C3, 2026-12-23). This runs on the speak
-        // HandlerThread's looper, and an uncaught exception there ends that thread for good: the first chunk
-        // speaks, the rest of the text never does, and only force-stopping the app brings it back -- "bolte
-        // bolte ruk jata hai, force stop karke phir chalta hai". The body makes real binder calls
-        // (boundEngineOf reads a field through reflection, tts.speak crosses the binder) with no guard of its
-        // own. handingAhead is cleared on the way out because a throw between setting it and publishing the
-        // chunk ahead leaves the parked synthesis thread waiting for a hand-over that never comes.
+        // A THROW HERE MUST NOT KILL THE SPEAK THREAD (service audit C3, 2026-12-23): an uncaught exception on the
+        // speak looper ends it for good, and handingAhead is cleared on the way out. CODE_NOTES, SLICE EM.
         fun queueNextAhead() {
             try { queueNextAheadUnguarded() } catch (ex: Throwable) {
                 synchronized(chunkQueue) { handingAhead = false }

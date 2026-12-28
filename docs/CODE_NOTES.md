@@ -2121,6 +2121,17 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EM (2026-12-28): EasyVoiceTtsService.kt, the record over queueNextAhead's guard. 1 comment block, 7
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+why the whole of queueNextAhead is wrapped, and what the catch has to undo.
+
+- A THROW HERE MUST NOT KILL THE SPEAK THREAD (service audit C3, 2026-12-23). This runs on the speak HandlerThread's
+  looper, and an uncaught exception there ends that thread for good: the first chunk speaks, the rest of the text never
+  does, and only force-stopping the app brings it back - "bolte bolte ruk jata hai, force stop karke phir chalta hai". The
+  body makes real binder calls (boundEngineOf reads a field through reflection, tts.speak crosses the binder) with no
+  guard of its own. handingAhead is cleared on the way out because a throw between setting it and publishing the chunk
+  ahead leaves the parked synthesis thread waiting for a hand-over that never comes.
+
 SERVICE SLICE EL (2026-12-28): EasyVoiceTtsService.kt, the record over the one line per utterance. 1 comment block, 7
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 what the per-utterance line says, and why it costs no call.
