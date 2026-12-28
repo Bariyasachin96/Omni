@@ -3849,15 +3849,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     if (id != expectedId) return
                     handOver(errorCode, "9")
                 }
-                // LOG ONLY. Do NOT release the wait here: it was tried twice (2026-09-03
-                // and 2026-09-17) and broke explore-by-touch both times - the second time
-                // because our own onStop queues the engine's stop and releases the wait, so
-                // the late stop lands on the NEXT utterance and the engine's onStop for it
-                // is not stale at all. The root cause is fixed in EngineWrapper.stop, which
-                // skips an order whose generation is spent; `parked=` still settles from a
-                // log whether anything is left to fix. The whole history, including the id
-                // that made the guard look right and AOSP's stopImpl that dispatches no
-                // onDone: CODE_NOTES, "the onStop wait".
+                // LOG ONLY. Do NOT release the wait here: tried twice (2026-09-03 and 2026-09-17) and it broke explore-by-touch both times.
+                // The history and the root cause in EngineWrapper.stop: CODE_NOTES, "the onStop wait".
                 override fun onStop(id: String, interrupted: Boolean) {
                     val parked = !isStopped && !isFlushed
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
