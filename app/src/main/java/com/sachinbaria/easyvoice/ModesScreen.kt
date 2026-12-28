@@ -164,8 +164,7 @@ private fun LabeledRadioGroup(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 RadioButton(selected = index == selectedIndex, onClick = null)
-                // bodyMedium in `primary` (PaletteTokens.Primary80 #D0BCFF, 12.32:1 on the black page) for an option label; the
-                // GROUP's title above keeps titleSmall in onSurfaceVariant, because it is a heading naming the group.
+                // An option label is bodyMedium in `primary` (12.32:1 on the black page); the group's title stays titleSmall, because it is a heading. CODE_NOTES, MODES SCREEN SLICE.
                 Text(
                     text = options[index],
                     style = MaterialTheme.typography.bodyMedium,
