@@ -4063,17 +4063,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // queue belongs to the next one, so a late caller must not pop it.
             if (myGeneration != synthesisGeneration) return
             if (isStopped || isFlushed) { answerDropped("stopped before a chunk could be taken"); return }
-            // THE STOP THAT LANDED BETWEEN UTTERANCES IS ANSWERED HERE, ONCE (2026-12-25), and this is the first moment it can
-            // be: the utterance has a callback, and a track can be opened for the probe at a rate that is real
-            // (probeTrackRate). start() is the one call that answers it - PlaybackSynthesisCallback has no getter for STOPPED,
-            // and once stop() has set it, start() returns errorCodeOnStop() before it makes an AudioTrack or queues an item
-            // (AOSP main and android-7.0.0_r1).
-            // Asked BEFORE any engine is handed this text, not at the first piece of sound: on an utterance whose sound plays
-            // on the engine's or the player's own track, our callback never receives a piece, so a probe deferred to the first
-            // piece would never run on exactly the paths where speaking a stopped utterance is the 2026-11-04 report. Asked
-            // outside syncLock, because opening a track can take a moment and onStop() must never wait on it; a stop arriving
-            // during the probe is caught by the commit below. hasStarted() means the callback was started while fresh - start()
-            // after stop() is refused - so an utterance whose callback has already started is this one, and is spoken.
+            // The stop between utterances is answered here, once, before any engine has the text. CODE_NOTES, SERVICE SLICE D.
             if (first && stoppedBeforeStart && callback != null) {
                 if (callback.hasFinished()) {
                     // A callback that is already finished cannot carry this utterance. Ended, not spoken, for the same reason the stopped
