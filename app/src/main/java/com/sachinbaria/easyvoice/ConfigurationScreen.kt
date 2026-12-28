@@ -39,9 +39,7 @@ import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-// A TAB IN MainActivity's PAGER, not its own screen any more. The Scaffold and the "Add language" button it used to
-// carry live in MainScreen, which owns the only Scaffold: Material puts a floating action button in the Scaffold, and
-// nesting a second one inside a pager page would fight the first for placement.
+// A TAB IN MainActivity's PAGER: the Scaffold and the Add language button live in MainScreen, which owns the only one. CODE_NOTES, CONFIGURATION SCREEN SLICE.
 // THE PER-APP SCREENS USE THIS SAME LIST (owner, 2026-11-10: "jaise abhi karte hain vaise hi"): the Per-app voice
 // tab lists the chosen apps with it, and an app's own screen its languages. Every parameter after onDisable is
 // theirs - statuses (the second line of each row), topContent (controls above the list, in a capped scrollable
