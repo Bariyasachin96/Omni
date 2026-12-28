@@ -1248,62 +1248,33 @@ object PiperVoices {
     // Cancel closes it), the same three failure kinds: a status, a body cut short, a file that does not check. Its
     // progress is the tail of the voice's own bar, because it is part of that download.
     private suspend fun fetchNakdimon(ctx: Context, voice: Voice) {
-        val key = voice.key
         val dest = Nakdimon.file(ctx)
         val dir = dest.parentFile ?: throw IOException("no folder for " + dest.name)
         dir.mkdirs()
-        val part = File(dir, dest.name + ".part")
-        val digest = MessageDigest.getInstance("SHA-256")
-        var received = 0L
         val total = voice.downloadSize
         val before = (total - Nakdimon.SIZE).coerceAtLeast(0L)
-        val conn = open(Nakdimon.URL)
-        connections[key] = conn
-        try {
-            kotlin.coroutines.coroutineContext.ensureActive()
-            answered(conn, Nakdimon.URL)
-            DigestInputStream(conn.inputStream, digest).use { input ->
-                part.outputStream().use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    var lastShown = 0L
-                    while (true) {
-                        kotlin.coroutines.coroutineContext.ensureActive()
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        received += read
-                        if (received - lastShown >= 256 * 1024) {
-                            lastShown = received
-                            downloadsFlow.update { it + (key to Progress(before + received, total)) }
-                        }
-                    }
-                }
-            }
-        } finally { connections.remove(key, conn); conn.disconnect() }
-        val hash = digest.digest().toByteString().hex()
-        if (received < Nakdimon.SIZE) {
-            part.delete()
-            throw ShortBodyException("nakdimon.onnx: the connection ended after " + received + " of " + Nakdimon.SIZE + " bytes")
-        }
-        if (received != Nakdimon.SIZE || !hash.equals(Nakdimon.SHA256, ignoreCase = true)) {
-            part.delete()
-            throw BadFileException("nakdimon.onnx: " + received + " bytes, SHA-256 " + hash)
-        }
-        try { okio.FileSystem.SYSTEM.atomicMove(part.toOkioPath(), dest.toOkioPath()) }
-        catch (ex: IOException) { part.delete(); throw IOException("could not save " + dest.name, ex) }
-        downloadsFlow.update { it + (key to Progress(before + received, total)) }
-        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "Nakdimon installed: " + received + " bytes, SHA-256 " + hash)
+        val received = fetchFile(voice.key, Nakdimon.URL, dest, Nakdimon.SIZE, Nakdimon.SHA256,
+            MessageDigest.getInstance("SHA-256"), before, total, dest.name)
+        // The hash in this line is the published one, which the check inside fetchFile has just proved the file carries.
+        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "Nakdimon installed: " + received + " bytes, SHA-256 " + Nakdimon.SHA256)
     }
 
-    // One file: fetched into "<name>.part", its size and hash checked against its source's, then renamed into place.
+    // One file of a voice: fetched into "<name>.part", its size and hash checked against its source's, then renamed
+    // into place.
     private suspend fun fetch(voice: Voice, info: FileInfo, dest: File, before: Long) {
-        val key = voice.key
-        val total = voice.downloadSize
+        fetchFile(voice.key, voice.url(info.path), dest, info.size, expectedHash(info), digestFor(info),
+            before, voice.downloadSize, info.path)
+    }
+
+    // ONE FETCH, WHICHEVER FILE IT IS (2026-12-28). A voice's config, its model and Nakdimon's frontend are the same
+    // operation: open, check the status, stream to "<name>.part" while the digest and the bar advance, stop when the
+    // job is cancelled, then rename into place only if the size and the hash are the published ones. That loop was
+    // written out twice, once for a voice's file and once for Nakdimon's; it is one function now, and Cancel reaches
+    // both through the same entry in `connections`.
+    private suspend fun fetchFile(key: String, url: String, dest: File, size: Long, expected: String,
+                                  digest: MessageDigest, before: Long, total: Long, label: String): Long {
         val part = File(dest.parentFile, dest.name + ".part")
-        val digest = digestFor(info)
-        val expected = expectedHash(info)
         var received = 0L
-        val url = voice.url(info.path)
         val conn = open(url)
         connections[key] = conn
         try {
@@ -1333,17 +1304,18 @@ object PiperVoices {
         // FEWER BYTES THAN PUBLISHED IS THE CONNECTION (2026-12-16): the body ended early, and "The downloaded file
         // was damaged" sent the user looking at the file instead of the connection. More bytes than published, or the
         // right size with the wrong hash, is a damaged file.
-        if (info.size >= 0 && received < info.size) {
+        if (size >= 0 && received < size) {
             part.delete()
-            throw ShortBodyException(info.path + ": the connection ended after " + received + " of " + info.size + " bytes")
+            throw ShortBodyException(label + ": the connection ended after " + received + " of " + size + " bytes")
         }
-        if ((info.size >= 0 && received != info.size) || (expected.isNotEmpty() && !hash.equals(expected, ignoreCase = true))) {
+        if ((size >= 0 && received != size) || (expected.isNotEmpty() && !hash.equals(expected, ignoreCase = true))) {
             part.delete()
-            throw BadFileException(info.path + ": " + received + " bytes, " + digest.algorithm + " " + hash)
+            throw BadFileException(label + ": " + received + " bytes, " + digest.algorithm + " " + hash)
         }
         try { okio.FileSystem.SYSTEM.atomicMove(part.toOkioPath(), dest.toOkioPath()) }
         catch (ex: IOException) { part.delete(); throw IOException("could not save " + dest.name, ex) }
         downloadsFlow.update { it + (key to Progress(before + received, total)) }
+        return received
     }
 
     // A file's hash, as its source publishes it: MD5 (the two catalogs), SHA-256 (a single voice's model) or git's
