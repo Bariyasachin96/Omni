@@ -3838,6 +3838,14 @@ full stop after an abbreviation does not end a sentence.
 - "Cased with no lowercase mapping", which is not the platform's LOWERCASE property: 550 differ. CODE_NOTES, "Unicode: the
   platform classes and our tables".
 
+SHAREDSENTENCES SLICE OY (2026-12-28): SharedSentences.kt, the record over a sign that says nothing there. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which
+letter is a letter beside a sign its own language does not use.
+
+- A letter beside one sign that says nothing there (tts_engine_core.cpp:2841): Bengali's ra as reph or ra-phala looks like
+  Assamese's, and Assamese text has it; Devanagari's candra e after aa is Hindi's other spelling of the candra o, not
+  Marathi's candra e.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

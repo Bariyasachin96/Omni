@@ -414,10 +414,7 @@ internal object SharedSentences {
         return !(prev.lastEnd == '.'.code && next.letters && smallLetter(next.first))
     }
 
-    // A letter beside one sign that says nothing there (tts_engine_core.cpp:2841):
-    // Bengali's ra as reph or ra-phala looks like Assamese's, and Assamese text
-    // has it; Devanagari's candra e after aa is Hindi's other spelling of the
-    // candra o, not Marathi's candra e.
+    // A letter beside a sign its own language does not use still counts. CODE_NOTES, SHAREDSENTENCES SLICE OY.
     private fun joinedNeutral(cp: Int, prev: Int, next: Int): Boolean {
         for ((letter, virama) in SharedTables.JOINED_NEUTRAL)
             if (cp == letter && (prev == virama || next == virama)) return true
