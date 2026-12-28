@@ -10472,3 +10472,13 @@ needs no Firebase start.
   use no FirebaseApp, and its analytics are guarded and off unless the message asks for them (MessagingAnalytics: "google.c.a.e"
   = "1", and BigQuery export, default off).
 - The sender sends neither, so nothing about a message is logged anywhere.
+
+ANNOUNCEMENTS SLICE PZ (2026-12-28): Announcements.kt, the record over the topic subscription. 1 comment block, 7 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - joining the topic once
+per installation.
+
+- THE TOPIC FOLLOWS THE INSTALLATION: TopicSubscriptionClient joins it at
+  fcmregistrations.googleapis.com/.../registrations/{installation id}/topicSubscriptions/announcements, so joining once per
+  installation is enough.
+- What was applied is kept (announcements_applied), and a new installation id clears it (AnnouncementService.onRegistered;
+  Firebase: a new id's "topic subscriptions aren't carried over").

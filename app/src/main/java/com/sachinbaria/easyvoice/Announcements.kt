@@ -27,13 +27,7 @@ import java.util.concurrent.Executors
 // The developer's message reaching a phone: the sender app, FCM, the topic, the service. CODE_NOTES, ANNOUNCEMENTS SLICE PW.
 // Nothing of Firebase runs at the process start, and what starts it instead. CODE_NOTES, ANNOUNCEMENTS SLICE PX.
 // An arriving message needs no Firebase start, and nothing about it is logged. CODE_NOTES, ANNOUNCEMENTS SLICE PY.
-// - THE TOPIC FOLLOWS THE INSTALLATION: TopicSubscriptionClient joins it at
-//   fcmregistrations.googleapis.com/.../registrations/{installation id}/
-//   topicSubscriptions/announcements, so joining once per installation is enough;
-//   what was applied is kept (announcements_applied), and a new installation id
-//   clears it (AnnouncementService.onRegistered; Firebase: a new id's "topic
-//   subscriptions aren't carried over").
-//
+// The topic follows the installation; a new installation id clears what was applied. CODE_NOTES, ANNOUNCEMENTS SLICE PZ.
 // WITHOUT app/google-services.json at build time nothing of this exists in the app's
 // behaviour: configured() is false, the switch is not drawn, nothing starts.
 object Announcements {
