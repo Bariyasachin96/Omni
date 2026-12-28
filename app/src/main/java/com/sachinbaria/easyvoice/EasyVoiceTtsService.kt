@@ -2501,13 +2501,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
 
     // ==========================================================================
-    //  DETECTION                   AutoTTS clsCLD2.d / clsCLD2.e / clsCLD2.f
-    //  detectLanguage is the windowed detect, forEachRun the per-span reader,
-    //  detectLanguageAggregate the most-text-wins fallback. They are hinted
-    //  DIFFERENTLY in the native half -- see docs/AUTOTTS_MAP.md.
+    //  DETECTION                   AutoTTS clsCLD2.d / clsCLD2.e / clsCLD2.f -- see docs/AUTOTTS_MAP.md
     // ==========================================================================
-    // ONE CROSSING DOES BOTH (owner, 2026-10-01): the windowed answer, and the fold and spans only when it is
-    // unknown. CODE_NOTES, SERVICE SLICE DS.
+    //  One crossing does both, the fold and spans only when the windowed answer is unknown: CODE_NOTES, SERVICE SLICE DS.
     private fun detectWindowThenAggregate(text: String, latinFallback: String, nonLatinFallback: String): String {
         if (text.isEmpty()) return detectLanguageAggregate(text)
         val quick = quickCharacterFlag
