@@ -208,10 +208,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         NotificationManagerCompat.from(this).createNotificationChannel(channel)
     }
     // A callback that never started must be ended with error(), not done(): see CODE_NOTES, "start()/finishCallback".
-    // NOT INLINE, AND THAT IS A LINT FACT RATHER THAN A STYLE ONE (2026-12-26): beginSection and endSection are in one
-    // try/finally here, but lint cannot see across an inline boundary and reported "may return early / may throw" on
-    // both call sites. NO VALUE, AND NO RETURN BETWEEN THE PAIR: lint's UnclosedTrace does not follow try/finally for
-    // a RETURN, so the helper returns Unit and the end stays unconditional in the finally.
+    // NOT INLINE, AND NO VALUE, AND NO RETURN BETWEEN THE PAIR (2026-12-26): lint cannot see across an inline boundary, and its
+    // UnclosedTrace does not follow try/finally for a return, so the helper returns Unit and the end stays unconditional in the finally.
     private fun traced(name: String, block: () -> Unit) {
         android.os.Trace.beginSection(name)
         try {
