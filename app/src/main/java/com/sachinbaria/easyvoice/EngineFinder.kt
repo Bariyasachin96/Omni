@@ -500,10 +500,7 @@ object EngineFinder {
     // function cleared on entry, and nothing outside EngineFinder ever read it.
     private fun getEngines(ctx: Context, seen: HashMap<String, EngineInfo>): List<EngineInfo> {
         val list = mutableListOf<EngineInfo>()
-        // THE ONE LABELLED QUERY (2026-12-24). refreshBuiltInEngine asks the same question
-        // without labels at process start, on the main thread, and the two are kept apart on
-        // purpose -- see the note there. This one runs on the scan's own thread, which is what
-        // makes the label loads affordable.
+        // The one labelled query, on the scan's own thread; the process-start one is without labels. CODE_NOTES, SERVICE SLICE LQ.
         for (engine in installedEngines(ctx)) {
             if (seen.containsKey(engine.pkg)) continue
             if (isSelfEngine(engine.pkg)) {
