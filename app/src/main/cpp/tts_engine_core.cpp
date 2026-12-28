@@ -3652,14 +3652,11 @@ static void registerNatives(JNIEnv* env){
         // answer binds nothing, and tools/verify/registernatives rightly fails on it. The bodies
         // stay exported below for the eight harnesses in tools/verify that link them by name -
         // that is what keeps the C++ core measurable until the removal retires both.
-        {const_cast<char*>("setReadingSettings"), const_cast<char*>("([Ljava/lang/String;[I)V"),
-         reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setReadingSettings)},
-        {const_cast<char*>("setIsoMap"), const_cast<char*>("([Ljava/lang/String;[Ljava/lang/String;)V"),
-         reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setIsoMap)},
-        {const_cast<char*>("setLanguageHints"), const_cast<char*>("([Ljava/lang/String;)V"),
-         reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setLanguageHints)},
-        {const_cast<char*>("setDetectSets"), const_cast<char*>("([Ljava/lang/String;[Ljava/lang/String;)V"),
-         reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setDetectSets)},
+        // THE FOUR SETTERS ARE NOT BOUND, AND THAT IS THE SAME SEAM AS THE THREE ABOVE (2026-12-28). The Kotlin
+        // class no longer declares them, and RegisterNatives binds a name to a method that exists - a row the
+        // compiled class cannot answer binds nothing, and tools/verify/registernatives rightly fails on it. The
+        // bodies stay exported below: tools/pgo/driver.cpp and the harnesses in tools/verify link them by name,
+        // which is what keeps the core measurable until step 5 deletes the file.
         {const_cast<char*>("nativeRewarmTables"), const_cast<char*>("()V"),
          reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_nativeRewarmTables)},
     };
