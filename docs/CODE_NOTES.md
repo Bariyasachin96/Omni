@@ -12326,3 +12326,14 @@ the one symbol swapped, and what is not ported yet.
   the voice makes nothing intelligible of it, and "Sveiki, kaip siandien sekasi?" came out as "Eveke, ..." on the host 2026-12-23.
 - Piper's Lithuanian phonemizer keeps eSpeak's phonemes and swaps THIS ONE SYMBOL back to s; with that, the same sentence
   transcribes back word for word. The rest of that frontend - the stress dictionary that moves the accent - is NOT here yet.
+
+PIPERENGINE SLICE ACT (2026-12-29): PiperEngine.kt, the record over how a streamed voice is scaled. 1 comment block, 9
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - the level, and why it cannot be Piper's own.
+
+- STREAMED SOUND'S LEVEL. Piper's own synthesize scales each sentence to its own loudest sample (piper1-gpl voice.py,
+  normalize_audio), which a stream CANNOT: a piece's end is not made when its start is played. libpiper plays the model's raw
+  sound, and that differs a lot between voices (raw peaks measured: hi_IN-rohan-medium about 0.8, en_US-kathleen-low about 0.2 - a
+  fifth as loud as Piper's own scaling).
+- So a streamed voice is scaled by the loudest raw sample it has made SO FAR, starting from its split check's: that is a sentence's
+  own peak for its loudest sentence, and nothing clips - a louder chunk raises it before it is scaled.

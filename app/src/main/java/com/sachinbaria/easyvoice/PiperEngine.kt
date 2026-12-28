@@ -1623,15 +1623,7 @@ object PiperEngine {
         }
     }
 
-    // STREAMED SOUND'S LEVEL. Piper's own synthesize scales each sentence to its
-    // own loudest sample (piper1-gpl voice.py, normalize_audio), which a stream
-    // cannot: a piece's end is not made when its start is played. libpiper
-    // plays the model's raw sound, and that differs a lot between voices (raw
-    // peaks measured: hi_IN-rohan-medium about 0.8, en_US-kathleen-low about
-    // 0.2 -- a fifth as loud as Piper's own scaling). So a streamed voice is
-    // scaled by the loudest raw sample it has made so far, starting from its
-    // split check's: that is a sentence's own peak for its loudest sentence, and
-    // nothing clips -- a louder chunk raises it before it is scaled.
+    // STREAMED SOUND'S LEVEL: Piper's own synthesize scales each sentence to its own loudest sample, which a stream cannot do because a piece's end is not made when its start is played; so a streamed voice is scaled by the loudest raw sample it has made so far, starting from its split check's, and nothing clips. CODE_NOTES, PIPERENGINE SLICE ACT.
     private fun level(voice: Loaded, sound: FloatArray): ShortArray {
         var peak = voice.peak
         for (x in sound) { val a = kotlin.math.abs(x); if (a > peak) peak = a }
