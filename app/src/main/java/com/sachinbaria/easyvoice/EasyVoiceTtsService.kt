@@ -1535,18 +1535,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             var wrapper: EngineWrapper? = null
             for (candidate in enginePool) { if (candidate.pkg.equals(normPkg, true)) { wrapper = candidate; break } }
             if (wrapper == null) {
-                // NOT BEFORE THE STARTUP WALK HAS BEGUN (2026-12-15). AOSP's own
-                // TextToSpeechService.onCreate ends with onLoadLanguage(the default
-                // locale), i.e. inside our super.onCreate(), before initAllEngines
-                // has built the pool. In a process whose language list is already
-                // loaded -- a screen opened first, or this service made again in a
-                // living process -- that load found no engine, and this added it
-                // with a restore. initAllEngines, a moment later, clears the pool:
-                // the restore's client then landed in a wrapper nothing held and
-                // was never shut down, not even by onDestroy -- one more client to
-                // the engine per service start, for the life of the process. The
-                // walk starts that engine itself. Found running the real service on
-                // the JVM with fake engines: 3 clients for 2 engines, one left open.
+                // NOT BEFORE THE STARTUP WALK HAS BEGUN (2026-12-15): AOSP's TextToSpeechService.onCreate ends with
+                // onLoadLanguage(the default locale) inside our super.onCreate(), before initAllEngines has built the pool, so a
+                // load there found no engine, added one with a restore, and initAllEngines then cleared the pool - one client per
+                // service start leaked for the life of the process. CODE_NOTES, SERVICE SLICE DI.
                 if (!initDone || initializingIndex < walkList.size) return
                 if (!EngineFinder.isTtsEngine(this, rawPkg)) return
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + " is configured but was not in the engine pool -- adding it")

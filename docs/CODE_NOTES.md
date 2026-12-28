@@ -2115,6 +2115,18 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DI (2026-12-28): EasyVoiceTtsService.kt, the record over the onLoadLanguage guard. 1 comment block, 12
+comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why
+onLoadLanguage does nothing until the startup walk has begun.
+
+- NOT BEFORE THE STARTUP WALK HAS BEGUN (2026-12-15). AOSP's own TextToSpeechService.onCreate ends with
+  onLoadLanguage(the default locale), i.e. inside our super.onCreate(), before initAllEngines has built the pool. In a
+  process whose language list is already loaded - a screen opened first, or this service made again in a living process -
+  that load found no engine, and this added it with a restore. initAllEngines, a moment later, clears the pool: the
+  restore's client then landed in a wrapper nothing held and was never shut down, not even by onDestroy - one more client
+  to the engine per service start, for the life of the process. The walk starts that engine itself. Found running the real
+  service on the JVM with fake engines: 3 clients for 2 engines, one left open.
+
 SERVICE SLICE DH (2026-12-28): EasyVoiceTtsService.kt, the record over EngineWrapper.release. 1 comment block, 12 comment
 lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what happens
 to a wrapper's stop thread when the wrapper leaves the pool.
