@@ -5,7 +5,7 @@ Database (owner, 2026-10-06: "Unicode ... bilkul purana hai ... latest likho").
 Reads tools/unicode/ucd/ (UCD 18.0.0, unicode.org/Public/18.0.0/ucd, emoji
 data from unicode.org/Public/emoji/18.0) and writes
 
-    app/src/main/cpp/unicode_tables.h
+    tools/unicode/data/unicode_tables.h
     app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt
 
 To move to a newer Unicode: put the new files in tools/unicode/ucd/, run this,
@@ -22,7 +22,7 @@ import os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 UCD = os.environ.get("UCD", os.path.join(HERE, "ucd"))
-OUT_H = os.path.join(ROOT, "app/src/main/cpp/unicode_tables.h")
+OUT_H = os.path.join(ROOT, "tools/unicode/data/unicode_tables.h")
 OUT_KT = os.path.join(ROOT, "app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt")
 
 def rows(fname):

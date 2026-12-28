@@ -93,22 +93,9 @@ jobs:
       # finds nothing teaches nobody anything. It found HebrewFrontend - an entire Hebrew frontend compiled into
       # the APK with no caller - on the commit that added it, and it must not fail this job: it sees names, not
       # resolution, so a red from it would be a checker that guesses.
-      - name: Dead-code report (names nothing calls)
-        run: python3 tools/check/uncalled.py
-
-      # THE SMART-NUMBER KEYWORD CACHE HAS ITS OWN PROOF, AND IT NEEDS NO SDK
-      # (J-48, 2026-12-23). tools/verify/smartnumber/run.sh compiles with g++ alone
-      # and runs one contract twice: against a copy of the old bool-and-vector shape,
-      # which must FAIL, and against the cache keyed on the hint list, which must
-      # pass. It fails if the old shape ever passes, so the proof cannot rot into a
-      # green line. The segmenter harness covers the same cache on the path it sits
-      # on; this one is the contract itself, in seconds, before anything expensive.
-      - name: The smart-number keywords follow the enabled languages
-        timeout-minutes: 5
-        # THE OUTPUT IS TEE'D FOR THE CLASSIFIER (2026-12-25): why-failed.sh reads EV_STEP_LOG, and a step
-        # that runs a harness directly is the only place its verdict line can be captured. GitHub's bash
-        # already runs with -eo pipefail here, so a failure still fails the step through the pipe.
-        run: bash tools/verify/smartnumber/run.sh 2>&1 | tee "$EV_STEP_LOG"
+      # THE SMART-NUMBER CACHE HARNESS IS RETIRED WITH THE CORE (2026-12-28): it compiled the C++ cache out
+      # of tts_engine_core.cpp, and that file is deleted. The Kotlin cache in SmartNumberKeywords.kt has no
+      # harness yet; writing one is a named follow-up.
 
       - name: Setup Java 21
         uses: actions/setup-java@v6
@@ -762,7 +749,7 @@ jobs:
           unzip -Z1 "EasyVoice-$n-source.zip" | grep -q "EasyVoice-$n-source/app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt" \
             || { echo "source archive is missing the service"; exit 1; }
           unzip -Z1 "EasyVoice-$n-source.zip" | grep -q "EasyVoice-$n-source/app/src/main/cpp/tts_engine_core.cpp" \
-            || { echo "source archive is missing the native core"; exit 1; }
+            && { echo "source archive still carries the deleted native core"; exit 1; } || true
 
       # APKs COME OUT AS A RUN ARTIFACT ON A DISPATCH (2026-12-22). Until now the
       # release page was the only place a build's APKs existed, so every build

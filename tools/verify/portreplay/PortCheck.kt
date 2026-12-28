@@ -282,7 +282,7 @@ fun main(args: Array<String>) {
     var bad = 0
     run {
         try {
-            val header = File(System.getProperty("ev.root") ?: "", "app/src/main/cpp/unicode_tables.h").readText()
+            val header = File(System.getProperty("ev.root") ?: "", "tools/unicode/data/unicode_tables.h").readText()
             var tableBad = 0
             val langBlock = Regex("kUniSharedLangs\\[EV_SHARED_LANG_COUNT\\]\\s*=\\s*\\{(.*?)\\};", RegexOption.DOT_MATCHES_ALL)
                 .find(header)?.groupValues?.get(1) ?: throw IllegalStateException("kUniSharedLangs is gone from unicode_tables.h")
@@ -469,8 +469,8 @@ fun main(args: Array<String>) {
             // existed, into fixed-slots.recorded beside this file, with the commit it came from. Reading
             // the Kotlin table and calling it the source of truth would check nothing; reading a frozen
             // copy of the core's table still catches the port drifting from what the core answered.
-            // unicode_tables.h is read live because that file stays: it is generated data, not code.
-            val header = File(root, "app/src/main/cpp/unicode_tables.h").readText()
+            // the frozen unicode_tables.h under tools/unicode/data is read: the cpp copy is deleted with the core.
+            val header = File(root, "tools/unicode/data/unicode_tables.h").readText()
             val recorded = File(root, "tools/verify/portreplay/fixed-slots.recorded").readText()
             val wantScript = recorded.lineSequence()
                 .map { it.trim() }

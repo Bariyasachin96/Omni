@@ -87,7 +87,10 @@ echo "5/5  write $OUT"
   echo "# do not edit. The .tsv is these rows' subject: T (a text) and C (one chunk) lines, header first."
   echo "arm	tree-core (the C++ core in this tree at the app commit below, the core the Kotlin port was written against)"
   echo "app-commit	$(git -C "$ROOT" rev-parse HEAD)"
-  echo "core	tts_engine_core.cpp	$(sha256sum "$CPP/tts_engine_core.cpp" | cut -d' ' -f1)"
+  # THE CORE IS GONE (2026-12-28): this row recorded the hash of the file the reference was made from. It is
+  # written only when the file is there, so a re-record against a tree without it does not print a hash of
+  # nothing.
+  [ -f "$CPP/tts_engine_core.cpp" ] && echo "core	tts_engine_core.cpp	$(sha256sum "$CPP/tts_engine_core.cpp" | cut -d' ' -f1)" || true
   echo "cld2-commit	$(git -C "$CPP/cld2_src" rev-parse HEAD)"
   echo "texts	$T"
   echo "chunks	$C"
