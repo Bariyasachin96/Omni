@@ -4278,10 +4278,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     if (isFlushed) { wrapper.stop(myGeneration); return@Runnable }
                     if (speakResult == 0) {
                         if (first) reportSynthesisWork(System.nanoTime() - workStart)
-                        // The engine has the chunk: everything until its last word is free time to load the next chunk's language and
-                        // hand it over with QUEUE_ADD, so it starts now. Posted, because the speak thread owns the prefetch slot and
-                        // the ahead chunk; and only when a chunk is waiting (owner, 2026-10-14), since both return at once on an
-                        // empty queue.
+                        // Free time to load the next chunk, posted to the speak thread. CODE_NOTES, SERVICE SLICE CR.
                         if (synchronized(chunkQueue) { chunkQueue.isNotEmpty() }) {
                             speakHandler.post { prefetchNextLanguage(); queueNextAheadRef() }
                         }
