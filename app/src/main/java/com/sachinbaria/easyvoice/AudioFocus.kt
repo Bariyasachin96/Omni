@@ -66,9 +66,7 @@ class AudioFocus(
             paused = false
             sound()?.end()
         }
-        // THE OUTPUT LEFT (headphones out, a Bluetooth speaker gone): ACTION_AUDIO_BECOMING_NOISY. A sample is an
-        // audition, not something to keep playing into a room that can now hear it, so it ENDS rather than pausing -
-        // there is nothing to resume into - and end() is the ending that also puts the screen's button back.
+        // THE OUTPUT LEFT (ACTION_AUDIO_BECOMING_NOISY): a sample ENDS rather than pausing - there is nothing to resume into. CODE_NOTES, "the focus this app takes".
         fun noisy() {
             paused = false
             sound()?.end()
