@@ -3217,9 +3217,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     }
                     chunks.add(TextChunk(spanChunk.text, resolved))
                 }
-                // Not after an interrupt: see preflightLanguage. A first chunk the
-                // app in front reads with its own voice is loaded by speakChunk
-                // (the forced load), as in the other branches.
+                // Not after an interrupt: see preflightLanguage. A first chunk the app in front reads with its own voice is loaded by speakChunk (the forced load), as in the other branches. CODE_NOTES, SERVICE SLICE AAW.
                 if (chunks.isNotEmpty() && !isStopped && !isFlushed && appVoiceForLang(iso3OfCode(chunks[0].lang)) == null) {
                     val firstLoad = onLoadLanguage(chunks[0].lang, "", "")
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "load " + firstLoad }
