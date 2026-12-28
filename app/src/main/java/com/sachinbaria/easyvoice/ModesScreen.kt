@@ -278,10 +278,7 @@ fun ModeSettingsScreen(mode: String) {
     }
 }
 
-// The two modes that are NEVER drawn as a row, and therefore never get a settings button either (owner, 2026-09-09):
-// "none" because the owner had it removed outright, "google" because AutoTTS's own radio is gone from its
-// layout. Both still EXIST in the store and in the service; only the UI refuses to show them. ONE list, read by
-// ModesScreen's row loop and by MainScreen's settings FAB, so the button cannot outlive the row it belongs to.
+// The two modes NEVER drawn as a row, and never given a settings button: "none" and "google" still exist in the store and the service, and ONE list is read by this screen's row loop and MainScreen's FAB. CODE_NOTES, MODES SCREEN SLICE.
 val HIDDEN_MODES = setOf("none", "google")
 // Each mode's key, its name and its description (res/values/strings.xml).
 val modeRowSpecs = listOf(
