@@ -5743,19 +5743,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val usm = ctx.getSystemService<android.app.usage.UsageStatsManager>()
                 if (usm == null) null else {
                     val end = System.currentTimeMillis()
-                    // THE WHOLE HISTORY, IN ORDER, EVERY TIME (J-24, 2026-12-23).
-                    // AOSP's UsageStatsService stores an event from its handler
-                    // with the time it HAPPENED, so an event can land in the store
-                    // after a read that already ran past its time. Re-reading the
-                    // whole retained history every time means such an event is in
-                    // the next read whatever its timestamp; a moving window is
-                    // exactly what used to walk past it.
-                    // DIAGNOSTIC, NOT A DECISION (J-24, 2026-12-23): how long this
-                    // read actually takes on the phone, in milliseconds. The number
-                    // cannot be worked out from here -- it is a binder call whose
-                    // cost is the events it returns and the service-side walk over
-                    // the store's retention -- so the owner's own phone is where it
-                    // is measured, and nothing below reads this value.
+                    // THE WHOLE HISTORY, IN ORDER, EVERY TIME (J-24, 2026-12-23): AOSP stores an event with the time it HAPPENED,
+                    // so one can land after a read that ran past its time, and re-reading the whole retained history puts it in the
+                    // next read whatever its timestamp. The millisecond figure beside it is a DIAGNOSTIC, not a decision, and
+                    // nothing below reads it: CODE_NOTES, SERVICE SLICE DG.
                     val readStarted = android.os.SystemClock.uptimeMillis()
                     var found: String? = lastResumedPackage(usm, 0L, end)
                     if (found == null) {

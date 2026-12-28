@@ -2115,6 +2115,18 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DG (2026-12-28): EasyVoiceTtsService.kt, the record over the foreground read's timing. 1 comment block, 13
+comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why
+the whole retained history is read every time, and what the timing next to it is for.
+
+- THE WHOLE HISTORY, IN ORDER, EVERY TIME (J-24, 2026-12-23). AOSP's UsageStatsService stores an event from its handler
+  with the time it HAPPENED, so an event can land in the store after a read that already ran past its time. Re-reading the
+  whole retained history every time means such an event is in the next read whatever its timestamp; a moving window is
+  exactly what used to walk past it.
+- DIAGNOSTIC, NOT A DECISION (J-24, 2026-12-23): how long this read actually takes on the phone, in milliseconds. The
+  number cannot be worked out from here - it is a binder call whose cost is the events it returns and the service-side
+  walk over the store's retention - so the owner's own phone is where it is measured, and nothing below reads this value.
+
 SERVICE SLICE DF (2026-12-28): EasyVoiceTtsService.kt, the record over the language-hint rebuild. 1 comment block, 14
 comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - who
 rebuilds the detector's two-letter hints, and from where.
