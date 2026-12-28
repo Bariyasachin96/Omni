@@ -5371,13 +5371,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // wrong expectedId so every callback is dropped by the id guard. CODE_NOTES, SERVICE SLICE DB.
         @Volatile @JvmField var chunkCounter = 0
         @Volatile @JvmField var utteranceId = ""
-        // ANDROID 17 AND ABOVE: THE FOREGROUND SERVICE IS THE DEFAULT (2026-12-24, the build the
-        // owner asked for). From API 37 the platform silences an app's own audio playback unless
-        // a foreground service of type mediaPlayback is up while the app is in the background,
-        // so "Show persistent notification" is ON there from the start rather than OFF; below 37
-        // nothing changes, because nothing there needs it and the switch is the owner's choice.
-        // One place answers the question, so the stored default, the field's own initial value
-        // and any later reader cannot disagree.
+        // ANDROID 17 AND ABOVE: THE FOREGROUND SERVICE IS THE DEFAULT (2026-12-24): API 37 silences an app's own
+        // playback without one, so the switch starts ON there. CODE_NOTES, SERVICE SLICE EW.
         @JvmStatic fun notificationDefaultOn(): Boolean = android.os.Build.VERSION.SDK_INT >= 37
         @Volatile @JvmField var showNotificationFlag = notificationDefaultOn()
         // THE REFUSAL, WHERE A SCREEN CAN READ IT (2026-12-24). foregroundRefused is per instance

@@ -2121,6 +2121,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EW (2026-12-28): EasyVoiceTtsService.kt, the record over notificationDefaultOn. 1 comment block, 7 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - on API 37
+and above the persistent notification starts ON, and one function answers that question.
+
+- ANDROID 17 AND ABOVE: THE FOREGROUND SERVICE IS THE DEFAULT (2026-12-24, the build the owner asked for). From API 37 the
+  platform silences an app's own audio playback unless a foreground service of type mediaPlayback is up while the app is in
+  the background, so "Show persistent notification" is ON there from the start rather than OFF; below 37 nothing changes,
+  because nothing there needs it and the switch is the owner's choice. One place answers the question, so the stored
+  default, the field's own initial value and any later reader cannot disagree.
+
 SERVICE SLICE EV (2026-12-28): EasyVoiceTtsService.kt, the record over startFromVisibleMoment. 1 comment block, 6
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the
 start made at a moment the platform counts, and that it adds to the others rather than replacing them.
