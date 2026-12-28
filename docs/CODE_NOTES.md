@@ -2121,6 +2121,16 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE FN (2026-12-28): EasyVoiceTtsService.kt, the record over onLiveClientFailed. 1 comment block, 8 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a live
+client that answers nothing to the scan is dead, and is handled like a refused speak.
+
+- THE SCAN FOUND OUR READY CLIENT NOT ANSWERING (EngineFinder, through the companion). It read getVoices() on the client
+  liveClient handed it and got nothing back, which a connected client never answers (an engine with no voices answers an
+  empty set). Same evidence as a refused speak, and the same handling: clientIsDead takes the client out of use and asks
+  for the engine's restore, which runs now if our binding sees the engine's process up and otherwise when that process
+  comes back. The scan's own answer restores nothing (owner, 2026-11-19; see easyVoiceChosen).
+
 SERVICE SLICE FM (2026-12-28): EasyVoiceTtsService.kt, the record over the release that is not undone. 1 comment block, 7
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the
 release stands, and the very next line must not restore the same instance.

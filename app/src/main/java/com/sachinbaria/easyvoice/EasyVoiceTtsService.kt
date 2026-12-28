@@ -1234,14 +1234,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "speakRefused: " + ex.toString())
         }
     }
-    // THE SCAN FOUND OUR READY CLIENT NOT ANSWERING (EngineFinder, through the
-    // companion). It read getVoices() on the client liveClient handed it and got
-    // nothing back, which a connected client never answers (an engine with no
-    // voices answers an empty set). Same evidence as a refused speak, and the
-    // same handling: clientIsDead takes the client out of use and asks for the
-    // engine's restore, which runs now if our binding sees the engine's process
-    // up and otherwise when that process comes back. The scan's own answer
-    // restores nothing (owner, 2026-11-19; see easyVoiceChosen).
+    // THE SCAN FOUND OUR READY CLIENT NOT ANSWERING: a connected client never answers nothing, so this is the same
+    // evidence as a refused speak. CODE_NOTES, SERVICE SLICE FN.
     private fun onLiveClientFailed(rawPkg: String, client: TextToSpeech) {
         onMainThread {
             try {
