@@ -1690,9 +1690,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val wantedPkg = walkList[myIndex]
             val boundPkg = if (status == TextToSpeech.SUCCESS) EngineFinder.boundEngineOf(initializingTts, wantedPkg) else wantedPkg
             if (status == TextToSpeech.SUCCESS && !isSameEnginePkg(boundPkg, wantedPkg)) {
-                // AOSP HANDED US SOMEBODY ELSE'S ENGINE AND CALLED IT SUCCESS.
-                // See EngineFinder.boundEngineOf for the two AOSP lines that make
-                // this reachable; what it costs is in the note above onInit.
+    // AOSP HANDED US SOMEBODY ELSE'S ENGINE AND CALLED IT SUCCESS: EngineFinder.boundEngineOf has the two AOSP lines that make it reachable, and what it costs is in the note above onInit. CODE_NOTES, SERVICE SLICE AAK.
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG,
                     "asked for " + wantedPkg + " and got a client bound to " + boundPkg + " -- refusing it")
                 try { initializingTts?.shutdown() } catch (_: Throwable) {}

@@ -11832,3 +11832,11 @@ comment. One behaviour - the set usedEnginePkgs answers with.
 
 - Normalised packages of the engines the language list routes to, plus the built-in engine in Google mode, plus the device
   language's engine - walk position 0, which buildEngineList puts first.
+
+SERVICE SLICE AAK (2026-12-29): EasyVoiceTtsService.kt, the record over the engine AOSP hands back and calls a success. 1
+comment block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed
+line was a comment. One behaviour - the error path taken when the bound engine is not the one asked for.
+
+- AOSP HANDED US SOMEBODY ELSE'S ENGINE AND CALLED IT SUCCESS. EngineFinder.boundEngineOf records the two AOSP lines that make
+  it reachable, and what it costs is in the note above onInit - this line is the log that says which of the two engines the
+  service is actually holding.
