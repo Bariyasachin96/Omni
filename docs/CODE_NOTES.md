@@ -11604,3 +11604,11 @@ words are made in this file.
   "Unresolved reference 'RuleBasedNumberFormat'" (App compiles 51272426208) while the host proof passed - kotlinc there compiled
   against ICU4J, where the class IS public.
 - The table below is tested in app/src/test/.../PinyinNumbersTest.kt.
+
+PINYIN SLICE YE (2026-12-29): Pinyin.kt, the record over the phrase dictionary. 1 comment block, 4 comment lines out, 1 in, no
+code line touched: stripped of comments the file is identical to 45d7edd. One behaviour - where a polyphone's reading comes from.
+
+- POLYPHONES COME FROM A PHRASE DICTIONARY, not from each character's first reading: 银行 is yin2-hang2, not yin2-xing2.
+- The asset piper/zh_phrases.tsv.gz is pypinyin's own phrase dictionary (MIT, 47,152 phrases, 488 KB gzipped). LONGEST PHRASE
+  FIRST is the contract, not a detail: the first match that fits is the reading, so a shorter entry must never win over a longer
+  one that also matches.

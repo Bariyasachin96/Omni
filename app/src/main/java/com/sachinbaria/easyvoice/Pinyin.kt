@@ -16,10 +16,7 @@ import net.sourceforge.pinyin4j.format.HanyuPinyinVCharType
 //
 //  WHAT THIS FILE IS, in the order a text goes through it:
 // NUMBERS ARE SPOKEN, not dropped: the words are made here, because RuleBasedNumberFormat is @hide in AOSP and ICU4J is 14.5 MB. CODE_NOTES, PINYIN SLICE YD.
-//   2. POLYPHONES COME FROM A PHRASE DICTIONARY, not from each character's first
-//      reading: 银行 is yin2-hang2, not yin2-xing2. The asset
-//      piper/zh_phrases.tsv.gz is pypinyin's own phrase dictionary (MIT, 47,152
-//      phrases, 488 KB gzipped), longest phrase first.
+// POLYPHONES COME FROM pypinyin's own phrase dictionary (piper/zh_phrases.tsv.gz), LONGEST PHRASE FIRST. CODE_NOTES, PINYIN SLICE YE.
 //   3. A CHARACTER THE DICTIONARY DOES NOT COVER gets its first reading from
 //      pinyin4j (BSD, 324 KB).
 //   4. LATIN LETTERS ARE NOT SPOKEN, deliberately and visibly: this voice has no
