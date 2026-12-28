@@ -1582,13 +1582,7 @@ object PiperEngine {
 
     // ----- the requests -----------------------------------------------------
 
-    // Loads a voice ahead of its first chunk (a language set up on it was asked
-    // for, or the service started), so the first word does not wait for the
-    // model. A PRELOAD STEPS ASIDE FOR SPEECH: the service starts with up to six
-    // of them queued on the synthesis thread, and a request that arrives
-    // meanwhile -- the screen reader's first word after a restart -- was queued
-    // behind every one (0.3 to 1.1 s each, measured above). A preload that finds
-    // a request waiting goes back to the end of the queue, behind it.
+    // Loads a voice ahead of its first chunk so the first word does not wait for the model - and A PRELOAD STEPS ASIDE FOR SPEECH: the service starts with up to six queued on the synthesis thread, and a request that arrives meanwhile was queued behind every one (0.3 to 1.1 s each), so a preload that finds a request waiting goes back to the end of the queue. CODE_NOTES, PIPERENGINE SLICE ADE.
     private val speaksWaiting = java.util.concurrent.atomic.AtomicInteger()
     // A VOICE THE ENGINE IS GOING TO SPEAK WITH IS LOADED AND HELD, NOT WARMED UP (owner, 2026-12-23: "warm wali
     // cheez theek nahi lag rahi ... seedha chal jaye ... memory ki dikkat nahi hai"). A cold first word measured 475

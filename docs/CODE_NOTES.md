@@ -12443,3 +12443,12 @@ One behaviour - telling two silences apart from outside.
   Hebrew at all: phonemes=0 with hebrewLetters=0 is a Latin word handed to a Hebrew voice, which this frontend drops as Piper drops
   it (a routing question, not a frontend fault); phonemes=0 with hebrewLetters>0 is the frontend or the model.
 - Debug, and the lambda is not run unless the log is on.
+
+PIPERENGINE SLICE ADE (2026-12-29): PiperEngine.kt, the record over a preload giving way to a request. 1 comment block, 7
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - where a preload goes when speech is waiting.
+
+- Loads a voice ahead of its first chunk (a language set up on it was asked for, or the service started), so the first word does
+  not wait for the model. A PRELOAD STEPS ASIDE FOR SPEECH: the service starts with up to six of them queued on the synthesis
+  thread, and a request that arrives meanwhile - the screen reader's first word after a restart - was queued behind every one (0.3
+  to 1.1 s each, measured above). A preload that finds a request waiting goes back to the end of the queue, behind it.
