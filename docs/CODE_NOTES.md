@@ -3706,6 +3706,15 @@ engines switch is loaded with every other setting.
   10 of 20 such restarts, 0 now.
 - AutoTTS reads it in its service only too, and carries the same hole.
 
+LANGSTORE SLICE OK (2026-12-28): LangStore.kt, the record over forgetting an app. 1 comment block, 3 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to the tip. One behaviour - what deleting an app's
+configuration removes.
+
+- An app and everything set up for it, gone: off the list, and every key it has - its language list and the voice of every
+  language it ever had, ticked now or not.
+- Matched by those exact shapes, so another app whose package merely starts the same way ("com.x" and "com.x_y") is
+  untouched.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

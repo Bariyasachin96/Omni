@@ -1025,9 +1025,7 @@ object LangStore {
             it.remove(booleanPreferencesKey(key + "_backup"))
         }
     }
-    // An app and everything set up for it, gone: off the list, and every key it has - its language list and the voice
-    // of every language it ever had, ticked now or not. Matched by those exact shapes, so another app whose package
-    // merely starts the same way ("com.x" and "com.x_y") is untouched.
+    // An app and everything set up for it, gone: its keys removed, matched by exact shape. CODE_NOTES, LANGSTORE SLICE OK.
     // THE SHAPES ARE A LIST, ONE LINE EACH (2026-12-23): the first one-voice-per-app design's six keys
     // (app_<pkg>_engine, _locale, _variant, _speed, _volume, _pitch) were retired on 2026-11-10 and are no longer
     // matched - nothing has written them since, and an install that still holds them keeps three unused strings rather
