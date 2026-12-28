@@ -2530,6 +2530,15 @@ per-utterance push is skipped when the core already holds the same sets.
   HashSet refilled in place whose iteration order may move. A push that throws is not remembered, so the next utterance
   tries again; pushLanguageSets (= s0) always sends, as AutoTTS's s0 does, and records what it sent.
 
+SERVICE SLICE IA (2026-12-28): EasyVoiceTtsService.kt, the record over wedged. 1 comment block, 5 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what the failed-build
+count now means, and what it no longer does.
+
+- `wedged` IS A DESCRIPTION NOW, NOT A REFUSAL (owner, 2026-12-24). Three clients that could not answer is evidence that
+  the engine is COLD, and cold is the one state where the rebuild has to keep being asked for, so it refuses nothing any
+  more (the guard that once read it is gone).
+- It is still counted, still logged, and cleared by a sound (onStart).
+
 SERVICE SLICE HZ (2026-12-28): EasyVoiceTtsService.kt, the record over the prefetch after a switch. 1 comment block, 7
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 why a prefetch is dropped when the retry has just loaded the language elsewhere.

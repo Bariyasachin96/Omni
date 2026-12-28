@@ -664,11 +664,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //                 move the failed engine to the back of the list). Counted from events, never from a clock.
         @Volatile var releaseWanted: Boolean = false
         @Volatile var failedBuilds: Int = 0
-        //                 `wedged` IS A DESCRIPTION NOW, NOT A REFUSAL (owner, 2026-12-24). Three clients that could
-        //                 not answer is evidence that the engine is COLD, and cold is the one state where the rebuild
-        //                 has to keep being asked for, so it no longer refuses anything (see
-        //                 the guard that once read it, since deleted). It is still counted, still logged, and cleared by a
-        //                 sound (onStart).
+        // `wedged` describes a cold engine; it refuses nothing. CODE_NOTES, SERVICE SLICE IA.
         @Volatile var wedged: Boolean = false
         // `answered` (the engine's last answer held as evidence) is gone: written at seven places, read at none.
         // What it meant and what replaced it: CODE_NOTES, SERVICE SLICE CG.
