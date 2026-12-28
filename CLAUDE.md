@@ -1,3 +1,38 @@
+# THE ENCODER OPENS FROM A PRE-OPTIMISED COPY, BIT-IDENTICAL AND 85-89 ms SOONER (2026-12-28) - NOT LANDED, WAITING ON A RUN
+
+The cold load is 92% ONNX Runtime opening the encoder (28.6 MB, 3,007 nodes): 70 ms reading the file, ~200 ms parsing
+and registering kernels, ~140 ms of graph optimisation at ALL_OPT. Two levers exist and only one of them is safe.
+
+**The one that changes how he sounds, and is therefore not taken:** the encoder at BASIC_OPT opens 55-78 ms sooner on
+every one of his five voices, and its latents differ - up to 6.9e-5 of peak - so after decoding every sample differs by
+rounding, worst 16 of 32767 on a one-word label and 1-6 on longer texts. That needs his ear. Written down in the entry
+above; do not ship it on a measurement's judgement.
+
+**The one that does not:** ONNX Runtime can serialise the graph it optimised (`setOptimizedModelFilePath` plus
+`session.save_model_format=ORT`) and open that file afterwards, skipping the optimisation pass. Measured on the real
+fp16 files from the catalogue, one thread, desktop x86_64: the encoder's session opens 257.2 -> 168.1 ms on
+en_US-amy-low and 262.7 -> 178.1 ms on hi_IN-rohan-medium, and **the latents are bit-identical** - max|d| = 0.000e+00
+over 10, 40 and 120 ids on both voices, nine encodings. Same graph, same kernels, same numbers; only the parse and the
+optimisation are gone.
+
+**What the patch does, on a branch cut from the tip and NOT applied:** `PiperVoices.encoderOrtFile` +
+`encoderOrtIsCurrent`/`markEncoderOrt` (the copy, and a stamp naming the runtime that wrote it, the shape `opensWith`
+already uses), `PiperEngine.writeEncoderOrt` (serialise to a `.part`, open it once from where it will live, move it
+into place with okio's atomicMove, stamp it; any failure deletes the part and leaves the voice on its `.onnx`),
+`sessionOptions`/`createSession` gaining an optional `optimizedModelPath`, `load()` opening the encoder from the copy
+when this runtime wrote one, `splitVoice` making it where the halves are made, and `prepare()` making it once in the
+background for a voice that was split before this existed. The `.onnx` is KEPT as the fallback, so the only states are
+"no copy" and "a copy this runtime has already opened"; a runtime bump makes the copy invisible rather than unreadable.
+
+**Why it is waiting.** It changes which file a voice speaks from, on the path where a mistake is a silent screen
+reader, and no device or emulator run has exercised it. The gates that did run on the branch, each unpiped with its
+exit code read: `tools/verify/pipersplitload` exit 0 (HARNESS VERDICT: PASS, 9 checks - it lifts the two-thread load
+verbatim, so the block the copy is chosen in is compiled and its failure cases still hold), `tools/verify/streamsched`
+200 exit 0 (ALL PASS), `tools/check/invariants.sh` exit 0, and `tools/verify/piper`'s gen.py + kotlinc exit 0.
+**What would let it land:** one `tts-latency.yml` dispatch on the branch - it builds the APKs, boots an API 34 x86_64
+emulator, runs TtsLatencyTest, and asserts every row spoke - with the cold row's `load` column compared against the
+same run without the patch.
+
 # JAPANESE'S PORTABLE HALF IS IN AND MATCHES PIPER ON REAL OPENJTALK LABELS (2026-12-27)
 
 `JapaneseFrontend.kt` is the part of Piper's `phonemize_japanese.py` that is code rather than a native library: the

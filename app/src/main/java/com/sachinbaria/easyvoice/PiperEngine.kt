@@ -264,7 +264,13 @@ object PiperEngine {
     //    have their own - the decoder's first chunk waited for the encoder's spinning threads (43 ms against 15).
     //    On a phone it also spends battery for nothing.
     // The owner's words, every figure and the file-versus-RAM test: CODE_NOTES, "ONNX Runtime's options".
-    private fun sessionOptions(threads: Int, keepWorkingMemory: Boolean = false): OrtSession.SessionOptions {
+    // THE RUNTIME THAT IS RUNNING, in the shape PiperVoices.opensWith already keys its answer by: an artefact one
+    // ONNX Runtime serialised is only read by the runtime that wrote it (see writeEncoderOrt).
+    private fun runtimeId(): String = environment().version + " " + BuildConfig.VERSION_CODE
+
+    // `optimizedModelPath`: ask ONNX Runtime to serialise the graph it optimised into that file (ORT's own format),
+    // which is what makes the next session open skip the optimisation pass. Nothing else about the session changes.
+    private fun sessionOptions(threads: Int, keepWorkingMemory: Boolean = false, optimizedModelPath: String? = null): OrtSession.SessionOptions {
         val options = OrtSession.SessionOptions()
         try {
             options.setIntraOpNumThreads(threads)
@@ -274,13 +280,17 @@ object PiperEngine {
             options.setMemoryPatternOptimization(false)
             options.addConfigEntry("session.intra_op.allow_spinning", "0")
             options.addConfigEntry("session.inter_op.allow_spinning", "0")
+            if (optimizedModelPath != null) {
+                options.setOptimizedModelFilePath(optimizedModelPath)
+                options.addConfigEntry("session.save_model_format", "ORT")
+            }
         } catch (ex: Throwable) { options.close(); throw ex }
         return options
     }
     private fun speakingThreads(): Int = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
 
-    private fun createSession(file: java.io.File, threads: Int, keepWorkingMemory: Boolean = false): OrtSession {
-        val options = sessionOptions(threads, keepWorkingMemory)
+    private fun createSession(file: java.io.File, threads: Int, keepWorkingMemory: Boolean = false, optimizedModelPath: String? = null): OrtSession {
+        val options = sessionOptions(threads, keepWorkingMemory, optimizedModelPath)
         try { return environment().createSession(file.absolutePath, options) } finally { options.close() }
     }
 
@@ -377,7 +387,9 @@ object PiperEngine {
             // overlaps, and the load costs the longer of the two instead of both. Nothing
             // about the sessions themselves changes: same files, same options, same
             // threads, and either failing closes the other and throws as before.
-            val encoderFile = PiperVoices.encoderFile(ctx, key)
+            // THE ENCODER FROM ITS PRE-OPTIMISED COPY WHEN THIS RUNTIME WROTE ONE (writeEncoderOrt): same graph, same
+            // sound (bit-identical latents), 85-89 ms less to open. A copy another runtime wrote, or none, is the .onnx.
+            val encoderFile = PiperVoices.encoderSessionFile(ctx, key, runtimeId())
             val decoderFile = PiperVoices.decoderFile(ctx, key)
             val enc = arrayOfNulls<OrtSession>(1)
             val dec = arrayOfNulls<OrtSession>(1)
@@ -432,6 +444,37 @@ object PiperEngine {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + key + (if (split != null) " (streamed)" else "") + " loaded in " + (android.os.SystemClock.uptimeMillis() - started) + " ms" }
         if (split == null) scheduleSplit(ctx, key, config)
         return made
+    }
+
+    // ----- the encoder's pre-optimised copy (ORT's own format) ----------------
+
+    // ONE OFF PER VOICE, ON THE SPLIT THREAD: serialise the encoder's optimised graph, prove the file opens from
+    // where it will live, and only then stamp it (PiperVoices.encoderOrtFile). A failure writes nothing, says why,
+    // and leaves the voice on its .onnx -- so the only states are "no copy" and "a copy this runtime has opened".
+    // The .onnx is KEPT: it is the fallback if a later runtime refuses the copy, and it costs nothing at speak time.
+    private fun writeEncoderOrt(ctx: Context, key: String): Boolean {
+        val source = PiperVoices.encoderFile(ctx, key)
+        val target = PiperVoices.encoderOrtFile(ctx, key)
+        val part = File(target.absolutePath + ".part")
+        if (!source.isFile) return false
+        val started = android.os.SystemClock.uptimeMillis()
+        return try {
+            part.delete()
+            createSession(source, 2, optimizedModelPath = part.absolutePath).close()
+            if (!part.isFile || part.length() == 0L) throw IOException("no .ort was written")
+            createSession(part, 2).close()
+            try { okio.FileSystem.SYSTEM.atomicMove(part.toOkioPath(), target.toOkioPath()) }
+            catch (ex: IOException) { part.delete(); throw IOException("could not move the .ort into place", ex) }
+            PiperVoices.markEncoderOrt(ctx, key, runtimeId())
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+                "piper " + key + ": encoder .ort written in " + (android.os.SystemClock.uptimeMillis() - started) +
+                    " ms, " + (target.length() / 1048576L) + " MB beside the " + (source.length() / 1048576L) + " MB .onnx")
+            true
+        } catch (ex: Throwable) {
+            part.delete()
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "piper " + key + ": no encoder .ort, reading the .onnx: " + ex.toString())
+            false
+        }
     }
 
     // ----- splitting a voice for streaming (PiperSplit) ----------------------
@@ -500,6 +543,9 @@ object PiperEngine {
             if (worst > tolerance) throw IllegalStateException("split sound differs by " + worst)
             PiperVoices.writeSplitInfo(ctx, key, PiperVoices.SplitInfo(peak, result.float16))
             model.delete()
+            // THE COPY IS MADE WHERE THE HALVES ARE MADE, on this thread, before the voice is ever spoken: a voice
+            // that has just been split is the one every later cold load pays for.
+            writeEncoderOrt(ctx, key)
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + key + " split for streaming in " + (android.os.SystemClock.uptimeMillis() - started) + " ms (largest difference " + worst + ")" }
             // A HELD VOICE STAYS HELD ACROSS ITS SPLIT (2026-12-23). Holding a voice that has
             // not been split yet holds the WHOLE model, and this step used to close it and
@@ -1885,7 +1931,12 @@ object PiperEngine {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper prepare " + key + ", eSpeak NG data: " + ex.toString())
             }
             try {
-                if (PiperVoices.splitInfo(ctx, key) != null || !PiperVoices.modelFile(ctx, key).isFile) return@post
+                if (PiperVoices.splitInfo(ctx, key) != null) {
+                    // A voice split before the pre-optimised copy existed: make it once, in the background.
+                    if (!PiperVoices.encoderOrtIsCurrent(ctx, key, runtimeId())) splitThread.post { writeEncoderOrt(ctx, key) }
+                    return@post
+                }
+                if (!PiperVoices.modelFile(ctx, key).isFile) return@post
                 // A voice whose split failed reads whole and is not split again;
                 // whether ONNX Runtime can open it at all is asked on the split
                 // thread (checkOpens).
