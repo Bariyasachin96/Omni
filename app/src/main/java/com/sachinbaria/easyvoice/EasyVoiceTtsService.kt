@@ -2964,29 +2964,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " -res " + result }
         return result
     }
-    // THE VOICE LIST, SPLIT ONCE (owner, 2026-10-01). loadVoice, loadVoiceDedicated,
-    // findEngineForLocale and switchToAlternative each walked voiceList -- every
-    // voice of every engine, hundreds -- calling split("#") on every entry, and
-    // findEngineForLocale walked it THREE times, building a Locale and its ISO
-    // codes for every entry each time. That ran on the main looper between two
-    // chunks. Each entry is now split once, and its Locale and ISO codes are
-    // worked out the first time something asks, for as long as the list lasts.
-    // A new list (persistVoiceList assigns one) or a grown one (loadVoiceList
-    // appends to the empty list it starts from) is parsed again. The answers are
-    // the ones split / parseVoiceNameAsLocale / localeIso3 / isO3Country give:
-    // tools/verify/voicelist/run.sh.
+    // THE VOICE LIST, SPLIT ONCE (owner, 2026-10-01): four callers each walked every voice of every engine and
+    // split it again, findEngineForLocale three times over, on the main looper between two chunks; each entry is
+    // split once now, parsed again only when the list is replaced or grows (CODE_NOTES: SERVICE SLICE AP).
     private inner class VoiceEntry(val raw: String) {
         val parts: List<String> = raw.split("#")
         val storedLocale: java.util.Locale? by lazy { parseVoiceNameAsLocale(parts[1]) }
         val storedIso3: String by lazy { storedLocale?.let { localeIso3(it) } ?: "" }
         val storedCountry: String by lazy { storedLocale?.let { try { it.cachedIso3Country() } catch (_: Exception) { "" } } ?: "" }
     }
-    // With the split list, two lookups made when it is parsed (owner, 2026-11-20:
-    // "jo bhi item mili hai sabhi fix kar do"): the first entry of an engine and
-    // locale, and the first entry of an engine. A load walked the whole list for
-    // them -- loadVoice for every load that was not "Do nothing!", which is every
-    // utterance of a *Default language, and loadVoiceDedicated likewise -- and the
-    // walk's answer is exactly the first entry in list order (tools/verify/voicelist).
+    // WITH THE SPLIT LIST, TWO LOOKUPS ARE MADE WHEN IT IS PARSED (owner, 2026-11-20): the first entry of an engine
+    // and locale, and the first entry of an engine, which is exactly what the walks used to return (SLICE AP).
     private class ParsedVoices(val source: ArrayList<String>, val entries: List<VoiceEntry>,
                                val firstOfPkgLocale: Map<Pair<String, String>, VoiceEntry>,
                                val firstOfPkg: Map<String, VoiceEntry>)
@@ -3008,14 +2996,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         return ParsedVoices(list, parsed, byPkgLocale, byPkg).also { parsedVoices = it }
     }
     private fun voiceEntries(): List<VoiceEntry> = parsedVoiceList().entries
-    // Answers cached by the string (owner, 2026-10-06): every language switch
-    // parsed the same few stored locale tags again -- a split and a new Locale
-    // each -- and loadVoiceDedicated parsed one per list entry. A Locale is
-    // immutable and compared by value, so handing back the same object is the
-    // same answer; NO_LOCALE stands in for null (a cache holds no null).
-    // Bounded like iso3OfCode's: androidx.collection's LruCache, which parses a
-    // missing tag itself (create) and keeps the 256 used most recently (owner,
-    // 2026-11-19: the library's cache, not a hand-written cap).
+    // ANSWERS CACHED BY THE STRING (owner, 2026-10-06): a Locale is immutable and compared by value, NO_LOCALE stands
+    // in for null, and androidx.collection's LruCache keeps the 256 most recent (owner, 2026-11-19).
     private fun parseVoiceNameAsLocale(voiceName: String?): java.util.Locale? {
         if (voiceName == null) return null
         val parsed = parsedLocales[voiceName] ?: return parseVoiceNameAsLocaleUncached(voiceName)

@@ -2130,6 +2130,27 @@ touched. It is the most load-bearing comment in the UI and it all moves here:
   derive the palette from the user's wallpaper - the opposite of a stated pitch-black theme - and it would also mean
   the accessibility job measured whatever the emulator's wallpaper produced instead of what the app ships.
 
+SERVICE SLICE AP (2026-12-28): EasyVoiceTtsService.kt, the voice list is parsed once. 3 comment blocks, 25 comment lines
+out, 5 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - how the engine
+voice list is read: split once, the two lookups taken at that moment, and the locale answers cached by their string.
+
+- THE VOICE LIST, SPLIT ONCE (owner, 2026-10-01). loadVoice, loadVoiceDedicated, findEngineForLocale and
+  switchToAlternative each walked voiceList - every voice of every engine, hundreds - calling split("#") on every entry,
+  and findEngineForLocale walked it THREE times, building a Locale and its ISO codes for every entry each time. That ran
+  on the main looper between two chunks. Each entry is now split once, and its Locale and ISO codes are worked out the
+  first time something asks, for as long as the list lasts. A new list (persistVoiceList assigns one) or a grown one
+  (loadVoiceList appends to the empty list it starts from) is parsed again. The answers are the ones split /
+  parseVoiceNameAsLocale / localeIso3 / isO3Country give: tools/verify/voicelist/run.sh.
+- WITH THE SPLIT LIST, TWO LOOKUPS ARE MADE WHEN IT IS PARSED (owner, 2026-11-20: "jo bhi item mili hai sabhi fix kar do"):
+  the first entry of an engine and locale, and the first entry of an engine. A load walked the whole list for them -
+  loadVoice for every load that was not "Do nothing!", which is every utterance of a *Default language, and
+  loadVoiceDedicated likewise - and the walk's answer is exactly the first entry in list order (tools/verify/voicelist).
+- ANSWERS CACHED BY THE STRING (owner, 2026-10-06): every language switch parsed the same few stored locale tags again - a
+  split and a new Locale each - and loadVoiceDedicated parsed one per list entry. A Locale is immutable and compared by
+  value, so handing back the same object is the same answer; NO_LOCALE stands in for null (a cache holds no null). Bounded
+  like iso3OfCode's: androidx.collection's LruCache, which parses a missing tag itself (create) and keeps the 256 used most
+  recently (owner, 2026-11-19: the library's cache, not a hand-written cap).
+
 NINETEENTH SLICE (2026-12-26): the second palette block in `ComposeTheme.kt`, 44 comment lines out, 11 in, no code
 line touched.
 - THE APP FOLLOWS THE PHONE AGAIN (owner, 2026-09-22): "jab ham system se light mode karte hain to app light mode mein
