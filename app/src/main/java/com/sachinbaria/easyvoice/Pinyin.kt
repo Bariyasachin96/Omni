@@ -11,12 +11,8 @@ import net.sourceforge.pinyin4j.format.HanyuPinyinToneType
 import net.sourceforge.pinyin4j.format.HanyuPinyinVCharType
 
 // ==========================================================================
-//  THE CHINESE PINYIN VOICES (phoneme_type "pinyin", 2026-12-23). zh_CN-chaowen
-//  and zh_CN-xiao_ya are not trained on eSpeak's IPA like the rest: each is
-//  trained on pinyin syllables split into initial, final and tone, every one a
-//  token in the voice's own phoneme_id_map ("zh", "ang", "3", ...), with a tone
-//  or a punctuation mark ending a group. Piper's own frontend for them is
-//  phonemize_chinese.py: g2pW for the readings, unicode-rbnf for numbers.
+// THE CHINESE PINYIN VOICES (phoneme_type "pinyin", 2026-12-23): zh_CN-chaowen and zh_CN-xiao_ya are trained on pinyin syllables - initial, final, tone - not on eSpeak's IPA.
+// Piper's own frontend is phonemize_chinese.py: g2pW for the readings, unicode-rbnf for numbers. CODE_NOTES, PINYIN SLICE YC.
 //
 //  WHAT THIS FILE IS, in the order a text goes through it:
 //   1. NUMBERS ARE SPOKEN, not dropped ("3" -> 三, "5%" -> 百分之五). The words

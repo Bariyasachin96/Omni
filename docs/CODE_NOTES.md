@@ -11584,3 +11584,12 @@ never an exception.
   it returns null itself, and the scan then starts from nothing, exactly as it did before the memory existed. A foreign, truncated or
   older file is therefore a first run, not a failure - and it must not throw, or the read would break instead of starting fresh.
 - The harness asserts the same thing (SCANMEMORY SLICE UT); this entry records why the caller needs it.
+
+PINYIN SLICE YC (2026-12-29): Pinyin.kt, the record over what the file is. 1 comment block, 7 comment lines out, 2 in, no code
+line touched: stripped of comments the file is identical to 45d7edd. One behaviour - which voices this frontend exists for.
+
+- THE CHINESE PINYIN VOICES (phoneme_type "pinyin", 2026-12-23): zh_CN-chaowen and zh_CN-xiao_ya are not trained on eSpeak's IPA
+  like the rest. Each is trained on pinyin syllables split into initial, final and tone, every one a token in the voice's own
+  phoneme_id_map ("zh", "ang", "3", ...), with a tone or a punctuation mark ending a group.
+- Piper's own frontend for them is phonemize_chinese.py: g2pW for the readings, unicode-rbnf for numbers. This file reproduces
+  that behaviour without the Python, in the four steps its banner used to list.
