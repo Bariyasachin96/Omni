@@ -12316,3 +12316,13 @@ behaviour - what the log line reports, and what it deliberately does not.
 - THE TWO HALVES OPENED TOGETHER, AND WHAT IT COST (owner, 2026-12-23): ONE number, measured here - the two sessions are opened on
   two threads and the line says how long the pair took. PER-HALF TIMES ARE NOT REPORTED because nothing times them: a number
   nobody measured is worse than no number.
+
+PIPERENGINE SLICE ACS (2026-12-29): PiperEngine.kt, the record over Lithuanian's one rule. 1 comment block, 9 comment lines
+out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour -
+the one symbol swapped, and what is not ported yet.
+
+- LITHUANIAN'S ONE RULE (piper_tts/phonemize_lithuanian.py, its step 1): eSpeak NG writes the hush-s that Lithuanian writes as a
+  plain s ("sveiki" -> the same word with that symbol), and the Lithuanian voices were trained on LIEPA, which has no such symbol:
+  the voice makes nothing intelligible of it, and "Sveiki, kaip siandien sekasi?" came out as "Eveke, ..." on the host 2026-12-23.
+- Piper's Lithuanian phonemizer keeps eSpeak's phonemes and swaps THIS ONE SYMBOL back to s; with that, the same sentence
+  transcribes back word for word. The rest of that frontend - the stress dictionary that moves the accent - is NOT here yet.

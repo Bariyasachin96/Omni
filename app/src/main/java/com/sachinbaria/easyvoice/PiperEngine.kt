@@ -1217,15 +1217,7 @@ object PiperEngine {
             val terminator = fields[1]
             var phonemes = languageFlag.replace(fields[0], "") + terminator
             if (terminator == "," || terminator == ":" || terminator == ";") phonemes += " "
-            // LITHUANIAN'S ONE RULE (piper_tts/phonemize_lithuanian.py, its step 1):
-            // eSpeak NG writes ʂ where Lithuanian writes a plain s ("sveiki" ->
-            // ʂvʲeˈɪkʲi), and the Lithuanian voices were trained on LIEPA, which has
-            // no ʂ: the voice makes nothing intelligible of it, and "Sveiki, kaip
-            // šiandien sekasi?" came out as "Eveke, ..." on the host 2026-12-23.
-            // Piper's Lithuanian phonemizer keeps eSpeak's phonemes and swaps this
-            // one symbol back to s; with that, the same sentence transcribes back
-            // word for word. The rest of that frontend -- the stress dictionary that
-            // moves the accent -- is not here yet.
+    // LITHUANIAN'S ONE RULE: eSpeak NG writes the hush-s Lithuanian does not have, so Piper's Lithuanian phonemizer keeps eSpeak's phonemes and swaps that one symbol back to s - with that the sentence transcribes back word for word; the rest of that frontend (the stress dictionary) is not here yet. CODE_NOTES, PIPERENGINE SLICE ACS.
             if (config.phonemeType == "lithuanian") phonemes = phonemes.replace('ʂ', 's')
             sentence.addAll(codePoints(Normalizer.normalize(phonemes, Normalizer.Form.NFD)))
             if (fields[2] == "1") {
