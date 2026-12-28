@@ -7,10 +7,30 @@ setters in the generated Check.kt so they keep their signatures and lose their b
 that receives the sets and forgets them looks like from the service's side - and the harness must
 then FAIL. If it still passes, it is not measuring the port at all.
 
+The bodies are matched by counting braces rather than by a regular expression: the recording body
+has a nested block (`if (langs != null) { ... }`), and a `[^{}]*` pattern silently matched nothing on
+the first version of this file - which the harness's own "changed nothing" guard caught, and which is
+the reason that guard exists.
+
     portdrop.py <generated Check.kt>      exit 0 when both setters were blanked, 1 otherwise
 """
-import re
 import sys
+
+SIGNATURES = ('fun setLanguageHints(', 'fun setDetectSets(')
+
+
+def blank_body(text, start):
+    """Replace the body of the function whose signature begins at `start` with `{}`."""
+    brace = text.index('{', start)
+    depth = 0
+    for i in range(brace, len(text)):
+        if text[i] == '{':
+            depth += 1
+        elif text[i] == '}':
+            depth -= 1
+            if depth == 0:
+                return text[:brace] + '{}' + text[i + 1:]
+    raise ValueError('unbalanced braces')
 
 
 def main():
@@ -20,17 +40,22 @@ def main():
     path = sys.argv[1]
     text = open(path, encoding='utf-8').read()
     try:
-        start = text.index('object EngineSettings {')
+        block_start = text.index('object EngineSettings {')
     except ValueError:
         print('portdrop: no EngineSettings object in the generated file', file=sys.stderr)
         return 1
-    end = text.index('\n}', start)
-    block = text[start:end]
-    new, count = re.subn(r'(fun set(?:LanguageHints|DetectSets)\([^)]*\))\s*\{[^{}]*\}', r'\1 {}', block, flags=re.S)
-    if count != 2:
-        print('portdrop: expected two port setters to blank, found ' + str(count), file=sys.stderr)
+    count = 0
+    for sig in SIGNATURES:
+        try:
+            at = text.index(sig, block_start)
+        except ValueError:
+            continue
+        text = blank_body(text, at)
+        count += 1
+    if count != len(SIGNATURES):
+        print('portdrop: expected ' + str(len(SIGNATURES)) + ' port setters to blank, found ' + str(count), file=sys.stderr)
         return 1
-    open(path, 'w', encoding='utf-8').write(text[:start] + new + text[end:])
+    open(path, 'w', encoding='utf-8').write(text)
     print('portdrop: blanked ' + str(count) + ' port setters')
     return 0
 
