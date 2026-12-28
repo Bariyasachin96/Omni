@@ -2106,6 +2106,19 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BF (2026-12-28): EasyVoiceTtsService.kt, the two notes at the top of restoreEngineMain. 2 comment blocks,
+5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+why this builds a client at all, and why nothing is waited for first.
+
+- Nothing moved. Both blocks are the notes on the rebuild and on going through the system, and their argument is already
+  in the SERVICE SLICE AA entry line for line: the release drops our client, the started service and our binding, and
+  then SOMETHING HAS TO ASK, because AOSP builds an engine for a TextToSpeech constructor and for nothing else - so
+  refusing the rebuild left his phone with a released engine and no replacement (his 1216 log: "not ready" at startup,
+  three refusals, zero constructions); nothing refuses it since 2026-12-27 and the bound on a cycle is the count at
+  FAILED_BUILDS_MAX, not a refusal. And the two waits that used to stand there were about our own keep-alive binding,
+  which is gone (2026-12-24), so what is left is the constructor's bind, which is the system's.
+- One line stays at the site, pointing at the AA entry.
+
 SERVICE SLICE BE (2026-12-28): EasyVoiceTtsService.kt, how a restore reaches the engine. 1 comment block, 29 comment
 lines out, 5 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why every
 client goes through the system's TTS manager rather than our own binding, and what restoreEngine's two flags mean.

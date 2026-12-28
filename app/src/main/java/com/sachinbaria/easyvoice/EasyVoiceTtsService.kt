@@ -2476,13 +2476,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     @Volatile private var destroyed = false
     private fun restoreEngineMain(pkg: String, why: String, viaSystem: Boolean = false, quiet: Boolean = false) {
         if (destroyed) return
-        // A NEW CLIENT IS NOT THE RELEASED CLIENT (2026-12-24, his 1216 log): the release drops our client, and then
-        // SOMETHING HAS TO ASK - AOSP builds an engine for a TextToSpeech constructor and nothing else, so the rebuild
-        // after a release is the other half of the cure. Nothing refuses it since 2026-12-27; the bound is
-        // FAILED_BUILDS_MAX (CODE_NOTES: SERVICE SLICE AA).
+        // A new client is not the released client, and it goes through the system (CODE_NOTES: SERVICE SLICE AA).
         val via = viaSystem
         try {
-            // EVERY CLIENT GOES THROUGH THE SYSTEM: the two waits here were about our own keep-alive binding, which is gone.
             val wrapper = wrapperFor(pkg)
             if (wrapper == null) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + pkg + ": not in the engine pool" }; return }
             if (wrapper.restoring) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): already being restored" }; return }
