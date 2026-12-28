@@ -223,14 +223,7 @@ object EngineFinder {
     // for one of them needs no second scan: this one will read it as it is now.
     private val scanPending: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     @JvmStatic fun runningScanWillRead(pkg: String): Boolean = scanRunning && scanPending.contains(pkg)
-    // WHAT A SCAN STILL OWES (owner, 2026-10-01: "scanning ... background aur
-    // foreground mein ... chhote mote gap"). Every change that needs the engines
-    // read again -- the process starting, a TTS engine installed, updated or
-    // removed -- takes the next number here; a scan covers every change numbered
-    // up to the value it saw when it started. So a scan is owed exactly while
-    // changeSeq > coveredSeq, whoever's scan it is (the main screen's or the
-    // service's). It starts at 1 with nothing covered: the process starting is
-    // the first change, and the first scan to finish in it covers that.
+    // A scan is owed while changeSeq > coveredSeq; it starts at 1 with nothing covered. CODE_NOTES, SERVICE SLICE LB.
     @JvmStatic val changeSeq = java.util.concurrent.atomic.AtomicLong(1)
     @Volatile @JvmStatic var coveredSeq = 0L
         private set

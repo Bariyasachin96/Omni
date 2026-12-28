@@ -2843,6 +2843,16 @@ and what the running flag means.
 - A scan is walking the engines, or has read them and its result waits to be applied (runScan's finalize). No scan starts
   while one is: scanIfOwed is asked again when it ends. Set when a scan starts, cleared when its result is applied.
 
+SERVICE SLICE LB (2026-12-28): EngineFinder.kt, the record over changeSeq and coveredSeq. 1 comment block, 8 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - how the app knows a
+scan is still owed.
+
+- WHAT A SCAN STILL OWES (owner, 2026-10-01: "scanning ... background aur foreground mein ... chhote mote gap"). Every change
+  that needs the engines read again - the process starting, a TTS engine installed, updated or removed - takes the next
+  number; a scan covers every change numbered up to the value it saw when it started.
+- So a scan is owed exactly while changeSeq > coveredSeq, whoever's scan it is (the main screen's or the service's). It
+  starts at 1 with nothing covered: the process starting is the first change, and the first scan to finish in it covers it.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.
