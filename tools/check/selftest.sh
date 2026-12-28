@@ -379,8 +379,11 @@ run "#57 the routing listener drops the first sound" "#57" \
     "sed -i '/override fun onAudioAvailable(id: String?, audio: ByteArray?) { route(id).onAudioAvailable(id, audio) }/d' $K/EasyVoiceTtsService.kt"
 run "#55 a download starts with no room check" "#55" \
     "sed -i 's/^                if (!roomFor(ctx, voice.downloadSize)) {$/                if (false) {/' $K/PiperVoices.kt"
+# AND THE BREAK DOES NOT NAME THE VARIABLE EITHER (2026-12-28). It matched `info.size` exactly and stopped applying
+# when the app renamed it to `size`, so the case printed NOT CAUGHT while the check was fine - the same shape as #40.
+# Any `if (... received < ...) {` is the comparison #55 asserts, so that is what this breaks.
 run "#55 a cut-short body said as damage" "#55" \
-    "sed -i 's/^        if (info.size >= 0 \&\& received < info.size) {$/        if (false) {/' $K/PiperVoices.kt"
+    "sed -i -E 's/^(\s*)if \([^)]*received < [^)]*\) \{/\1if (false) {/' $K/PiperVoices.kt"
 run "#55 the stored names keep the old phone language" "#55" \
     "sed -i 's/^            val again = shownIn != storedNamesIn$/            val again = false/' $K/LangStore.kt"
 run "#54 Cancel leaves the read blocked" "#54" \

@@ -1595,7 +1595,13 @@ printf '%s\n' "$fk" | hasp 'ex is HttpStatusException -> R.string.piper_failed_s
 n55=$(printf '%s\n' "$d55" | grep -n 'if (!online(ctx)) {' | head -1 | cut -d: -f1)
 m55=$(printf '%s\n' "$d55" | grep -n 'dir.mkdirs()' | head -1 | cut -d: -f1)
 { [ -n "$n55" ] && [ -n "$m55" ] && [ "$n55" -lt "$m55" ]; } || f55="$f55 no-network-answered-after-the-folder-is-made;"
-grep -q '^        if (info.size >= 0 && received < info.size) {$' $P55 || f55="$f55 a-cut-short-body-said-as-damage;"
+# THE COMPARISON AND THE THROW, NOT ONE SPELLED-OUT LINE (2026-12-28). This read `if (info.size >= 0 && received <
+# info.size) {` and went red on a tree whose app says `if (size >= 0 && received < size) {` and throws ShortBodyException
+# from it - the behaviour the check exists for, under a renamed variable. What #55 cares about is that a body that
+# ended early is compared against the published size and answered with ShortBodyException (which maps to "partway",
+# asserted above); it does not care what the size is called. Both halves are still required, so dropping either the
+# comparison or the throw is still a failure.
+{ grep -qE '^ +if \(.*received < .*\) \{$' $P55 && grep -q 'throw ShortBodyException(' $P55; } || f55="$f55 a-cut-short-body-said-as-damage;"
 grep -q 'if (appPkg == null && readingMode == "none") R.string.voices_none else R.string.voices_language_gone' $V55 || f55="$f55 voice-setup-misnames-a-missing-language;"
 grep -q '^            val again = shownIn != storedNamesIn$' $L55 || f55="$f55 stored-names-keep-the-old-phone-language;"
 [ -z "$f55" ] \
