@@ -19,19 +19,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 object EngineFinder {
     data class EngineInfo(val pkg: String, val name: String) { override fun toString() = name }
-    // NO PACKAGE NAME IS WRITTEN IN THIS APP (owner, 2026-09-24: "kisi bhi TTS ka
-    // package name likhane ki jarurat nahin ... package name change hote rahte
-    // hain ... pura system sahi uthao"). The table of forty engine packages that
-    // sat here (AutoTTS's c3.v) is gone: an engine is named by Android's own
-    // label for its TTS service, and a package that is not installed at all is
-    // named from the package itself (friendlyName). "Which engine is ours" and
-    // "which engine is the phone's built-in one" are asked of the system too --
-    // see isSelfEngine and builtInEngine below.
-    //
-    // The application context, for the two questions above that need the
-    // package manager from places that have no Context (LangStore.engineFor runs
-    // on binder threads). The APPLICATION context only -- never an Activity or
-    // the Service, which is what the 2026-09-10 appCtx leak held.
+    // No package name is written in this app (owner, 2026-09-24): the system names engines. CODE_NOTES, SERVICE SLICE KN.
+    // Application context only - never an Activity or the Service (2026-09-10 appCtx leak): CODE_NOTES, SERVICE SLICE KN.
     @Volatile private var appContext: Context? = null
     // ASKED ONCE, NOT ON EVERY SCREEN (owner, 2026-10-01). Every screen's
     // onCreate, the service's onCreate and loadMode all came through here, and

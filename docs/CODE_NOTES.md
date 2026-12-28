@@ -2717,6 +2717,19 @@ the engine's voice set is read to test a language.
   live client is the same answer from the same client until that client is replaced or its process dies, both of which
   clear refusedLocale.
 
+SERVICE SLICE KN (2026-12-28): EngineFinder.kt, the record over the package table. 1 comment block, 13 comment lines out,
+2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - how an engine is named,
+and which context the naming uses.
+
+- NO PACKAGE NAME IS WRITTEN IN THIS APP (owner, 2026-09-24: "kisi bhi TTS ka package name likhane ki jarurat nahin ...
+  package name change hote rahte hain ... pura system sahi uthao"). The table of forty engine packages that sat here
+  (AutoTTS's c3.v) is gone: an engine is named by Android's own label for its TTS service, and a package that is not
+  installed at all is named from the package itself (friendlyName). "Which engine is ours" and "which engine is the phone's
+  built-in one" are asked of the system too (isSelfEngine, builtInEngine).
+- THE APPLICATION CONTEXT, for the two questions that need the package manager from places that have no Context
+  (LangStore.engineFor runs on binder threads). The APPLICATION context only - never an Activity or the Service, which is
+  what the 2026-09-10 appCtx leak held.
+
 SERVICE SLICE JH (2026-12-28): EasyVoiceTtsService.kt, the record over appVoiceMemo. 1 comment block, 4 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - where the app's
 voice for a language is decided.
