@@ -144,8 +144,7 @@ class AudioFocus(
             AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
                 .setAudioAttributes(attributes)
                 .setOnAudioFocusChangeListener(change, main)
-                // CAN_DUCK is answered by the listener itself (a sample lowers its own volume, speech does not), so it
-                // is asked for rather than replaced by a pause the framework would have to undo for us.
+                // CAN_DUCK is answered by the listener itself (a sample lowers its own volume, speech does not), so the request asks for it rather than letting the framework pause. CODE_NOTES, "the focus this app takes".
                 .setWillPauseWhenDucked(false)
                 .build()
         ).also { modern = it }
