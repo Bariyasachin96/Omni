@@ -2398,6 +2398,16 @@ behaviour - why three native functions are no longer declared to the app.
 - The C++ bodies are still compiled, because eight harnesses in tools/verify link those three symbols by name - deleting
   them is its own change, with the retirement of those harnesses in it. Nothing below this line calls them.
 
+SERVICE SLICE HE (2026-12-28): EasyVoiceTtsService.kt, the record over enabledIso2. 1 comment block, 7 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why the enabled
+set is one HashSet for the life of the process.
+
+- c3.n.f: ONE HashSet FOR THE LIFE OF THE PROCESS, cleared and refilled by s0() rather than replaced. That is not a
+  detail - a HashMap's table never shrinks on clear(), so the iteration order of a later refill depends on how large the
+  set has ever been.
+- The order decides WHICH 64 codes survive nativeSetLanguageHints' cap when more than 64 languages are enabled; a fresh
+  HashSet each time would always iterate at the small table size and keep a different 64.
+
 SERVICE SLICE GV (2026-12-28): EasyVoiceTtsService.kt, the record over the lookup AutoTTS makes and throws away. 1
 comment block, 5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip.
 One behaviour - why no language is asked for here any more.

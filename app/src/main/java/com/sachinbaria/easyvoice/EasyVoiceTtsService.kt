@@ -4974,13 +4974,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " " + enabledSet.toString() }
             return enabledSet
         }
-        // c3.n.f: ONE HashSet for the life of the process, cleared and refilled
-        // by s0() rather than replaced. That is not a detail -- a HashMap's
-        // table never shrinks on clear(), so the iteration order of a later
-        // refill depends on how large the set has ever been, and the order is
-        // what decides WHICH 64 codes survive nativeSetLanguageHints' cap when
-        // more than 64 languages are enabled. A fresh HashSet each time would
-        // always iterate at the small table size and keep a different 64.
+        // One HashSet for the life of the process: its order picks the 64. CODE_NOTES, SERVICE SLICE HE.
         @JvmField val enabledIso2: HashSet<String> = HashSet()
         private fun refillEnabledIso2(logUnmapped: Boolean): HashSet<String> {
             val ordered = ArrayList<String>()
