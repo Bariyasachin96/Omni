@@ -24,10 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-// WHERE THE SCREEN IS IS CARRIED BY THE FRAMEWORK'S OWN SAVED STATE (2026-12-24): a plain field re-read from the
-// intent in onCreate put the screen back on the language it was OPENED on after every recreation - a rotate, a
-// fold, a resize, a font-size or theme change, a process death. Nothing declares android:configChanges, so
-// recreation is the ordinary case here.
+// Where the screen is comes from the framework's saved state, not the intent (owner, 2026-12-24). CODE_NOTES, VOICESETUP SLICE QZ.
 private const val SAVED_LANG_INDEX = "lang_index_now"
 class VoiceSetupActivity : EvActivity() {
     // THE TEST SENTENCE IS THIS APP'S OWN SOUND (2026-12-22, AudioFocus): it takes the audio while it is said, stops when
@@ -54,18 +51,12 @@ class VoiceSetupActivity : EvActivity() {
     // list and saving into the app's setup. Null: the language's own (main) voice, exactly as before.
     private var appPkg: String? = null
     private var appName = ""
-    // ASKING THE ENGINE FOR ITS OWN SAMPLE (owner, 2026-09-16): the whole reasoning is on EngineSample; what lives here is
-    // the one thing only an Activity can do, because ACTION_GET_SAMPLE_TEXT is an ACTIVITY action.
-    // `registerForActivityResult` has to run before the Activity is STARTED, so it is assigned in onCreate above
-    // setContent -- the documented place.
+    // The sample is asked for by this Activity only; the launcher is registered in onCreate, before STARTED. CODE_NOTES, VOICESETUP SLICE RA.
     private var sampleLauncher: ActivityResultLauncher<Intent>? = null
     private var pendingSampleKey: String? = null
     private var pendingSampleRetry: (() -> Unit)? = null
     private var pendingSampleLocale: java.util.Locale? = null
-    // THE TEST WAITS HERE, ON ITS OWN SCREEN (2026-12-11), not on the service's synthesis thread: that thread is the
-    // reader's too, and AOSP stops only the CALLER's own current item on a flush (stopForApp), so a Test waiting there
-    // held the reader's speech behind it - up to the engine's 30 s init watchdog. testClientReady is set by the test
-    // client's own init; pendingTest is the one Test kept, dropped by a new press.
+    // The Test waits on this screen, not the service's synthesis thread (2026-12-11). CODE_NOTES, VOICESETUP SLICE RB.
     private val testClientReady = MutableStateFlow(false)
     private var pendingTest: Job? = null
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,10 +91,7 @@ class VoiceSetupActivity : EvActivity() {
             val key = pendingSampleKey; pendingSampleKey = null
             val retry = pendingSampleRetry; pendingSampleRetry = null
             val locale = pendingSampleLocale; pendingSampleLocale = null
-            // getStringExtra unparcels the whole Bundle, and this one comes from ANOTHER app: a class this process cannot load
-            // is a BadParcelableException, and here it would land on the Test button.
-            // Only a LANG_AVAILABLE answer counts, as in Android's own Settings, and only a sentence in the language's own
-            // script (EngineSample.fitsLanguage) - an engine that did not recognise the language answered with its English one.
+            // Only LANG_AVAILABLE, and only a sentence in the language's own script, counts as a sample. CODE_NOTES, VOICESETUP SLICE RC.
             val offered = if (result.resultCode != android.speech.tts.TextToSpeech.LANG_AVAILABLE) null
                 else try { result.data?.getStringExtra(android.speech.tts.TextToSpeech.Engine.EXTRA_SAMPLE_TEXT) } catch (_: Throwable) { null }
             val text = offered?.takeIf { locale == null || EngineSample.fitsLanguage(it, locale) }
@@ -138,19 +126,13 @@ class VoiceSetupActivity : EvActivity() {
                     if (target >= 0 && target < total) {
                         // A Test still waiting for its engine belongs to the language being left: dropped, never said later.
                         pendingTest?.cancel(); pendingTest = null
-                        // MUST persist before switching. persistVoiceSetup writes this screen's rows - the language's own key with row 0 -
-                        // and reads LangStore.currentVoiceRows, which holds one language at a time: VoiceRows.load replaces it for the
-                        // language we are about to move to. Skip this and everything configured before the last Next is silently thrown
-                        // away.
+                        // Persist before switching: VoiceRows.load replaces the rows for the language being left. CODE_NOTES, VOICESETUP SLICE RD.
                         persistCurrent()
                         langIndex = target
                         applyTitle()
                     }
                 }
-                // A SWIPE MOVES TO THE NEXT OR PREVIOUS LANGUAGE (owner, 2026-10-29), the main screen's tab swipe exactly:
-                // Modifier.draggable adds no semantics, so TalkBack's two-finger swipe reaches it as ordinary touch, the drag is
-                // added up and acted on once when it ends, so one flick moves one language, at SWIPE_THRESHOLD (48dp,
-                // MainActivity). Leftwards is Next. The sliders and dropdowns take their own drags first.
+                // A swipe moves one language, acted on once at SWIPE_THRESHOLD; leftwards is Next (owner, 2026-10-29). CODE_NOTES, VOICESETUP SLICE RE.
                 val swipeThresholdPx = with(LocalDensity.current) { SWIPE_THRESHOLD.toPx() }
                 var dragTotal by remember { mutableFloatStateOf(0f) }
                 Box(
@@ -179,10 +161,7 @@ class VoiceSetupActivity : EvActivity() {
             }
         }
     }
-    // The resolver VoiceRows.speakTest asks: "" -> asked already, the engine had none; text -> the engine's own
-    // sentence; null -> gone to ask, and `retry` runs it again when the result lands. ActivityNotFoundException is
-    // caught because an engine need not declare the activity at all - AOSP's own Settings catches exactly this - and
-    // the empty string it caches means that engine is never asked again.
+    // engineSample's three answers: asked already, the engine's sentence, or gone to ask and `retry` lands it. CODE_NOTES, VOICESETUP SLICE RF.
     private fun engineSample(asked: String, locale: java.util.Locale, retry: () -> Unit): String? {
         // An in-app voice (Piper's): Piper's own test sentence for the language, shipped with the app (InAppVoices.sample);
         // there is no engine app to ask. For a language Piper has none for (Marathi, Urdu ...), the phone's built-in
@@ -275,15 +254,7 @@ class VoiceSetupActivity : EvActivity() {
         super.onSaveInstanceState(outState)
         outState.putInt(SAVED_LANG_INDEX, langIndex)
     }
-    // THE TEST CLIENT IS RELEASED HERE, AND THIS SCREEN IS OURS TO GET RIGHT. TextToSpeech binds to an engine and holds
-    // that binding until shutdown() is called; an Activity destroyed with a live client leaks the connection and the
-    // Context it was built with. Nothing declares android:configChanges, so every rotate, fold, resize and theme
-    // change destroys and recreates this screen - and the owner opens it once per language, so the leaks accumulate.
-    // WHY THIS IS NOT A RULE 5 VIOLATION: AutoTTS's NewSettingsActivity leaks its two clients the same way and
-    // MainActivity mirrors that and is deliberately LEFT alone, but this Activity has no AutoTTS counterpart - it
-    // exists only because the Voices tab became its own screen in the 2026-08-13 departure, and the client is ours.
-    // shutdown() on an already-dead client is harmless, and the field is cleared so a late speakTest cannot reach a
-    // shut-down engine.
+    // The test client is released here; ours to get right, and not a rule 5 violation. CODE_NOTES, VOICESETUP SLICE RG.
     override fun onDestroy() {
         pendingTest?.cancel(); pendingTest = null
         // The audio, before the client it was taken for (onStop has usually done this already).

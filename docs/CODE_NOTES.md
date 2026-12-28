@@ -10713,3 +10713,89 @@ why nothing is escaped.
   chunksSpansFlat answers for that same chunk.
 - One element per field, which is why nothing here is escaped or joined: the old packed string needed U+001D/U+001E/U+001F
   escaped inside the text, and an unescaped U+001E once cost the rest of the utterance.
+
+SPANNAMER SLICE QY (2026-12-28): SpanNamer.kt, the record over processDirectRecords. 1 comment block, 8 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - why `detect` is handed in
+rather than read.
+
+- `detect` IS A PARAMETER BECAUSE THE C++ READS IT FROM ITS OWN STATE. The core takes it from the reading settings
+  processDirect snapshots; this function has no process state to read, so the caller hands it over.
+- It is required rather than defaulted: with the flag wrong the array is the other shape - a record with no fold and no spans -
+  and a default would let a caller that forgot it produce that shape silently.
+- The dual path is this function with detect = false: buildMixChunks(isDual = true) makes the chunks, and the core writes no
+  extras for them either.
+
+VOICESETUP SLICE QZ (2026-12-28): VoiceSetupActivity.kt, the record over SAVED_LANG_INDEX. 1 comment block, 4 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - where the screen is is
+carried by the framework's own saved state.
+
+- WHERE THE SCREEN IS IS CARRIED BY THE FRAMEWORK'S OWN SAVED STATE (2026-12-24): a plain field re-read from the intent in
+  onCreate put the screen back on the language it was OPENED on after every recreation - a rotate, a fold, a resize, a
+  font-size or theme change, a process death. Nothing declares android:configChanges, so recreation is the ordinary case here.
+
+VOICESETUP SLICE RA (2026-12-28): VoiceSetupActivity.kt, the record over sampleLauncher. 1 comment block, 4 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - asking the engine for its own
+sample, and where the launcher is assigned.
+
+- ASKING THE ENGINE FOR ITS OWN SAMPLE (owner, 2026-09-16): the whole reasoning is on EngineSample; what lives here is the one
+  thing only an Activity can do, because ACTION_GET_SAMPLE_TEXT is an ACTIVITY action.
+- `registerForActivityResult` has to run before the Activity is STARTED, so it is assigned in onCreate above setContent - the
+  documented place.
+
+VOICESETUP SLICE RB (2026-12-28): VoiceSetupActivity.kt, the record over testClientReady/pendingTest. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - the test
+waits on its own screen.
+
+- THE TEST WAITS HERE, ON ITS OWN SCREEN (2026-12-11), not on the service's synthesis thread: that thread is the reader's too,
+  and AOSP stops only the CALLER's own current item on a flush (stopForApp), so a Test waiting there held the reader's speech
+  behind it - up to the engine's 30 s init watchdog.
+- testClientReady is set by the test client's own init; pendingTest is the one Test kept, dropped by a new press.
+
+VOICESETUP SLICE RC (2026-12-28): VoiceSetupActivity.kt, the record over the sample result. 1 comment block, 4 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - which sample answers
+count.
+
+- getStringExtra unparcels the whole Bundle, and this one comes from ANOTHER app: a class this process cannot load is a
+  BadParcelableException, and here it would land on the Test button.
+- Only a LANG_AVAILABLE answer counts, as in Android's own Settings, and only a sentence in the language's own script
+  (EngineSample.fitsLanguage) - an engine that did not recognise the language answered with its English one.
+
+VOICESETUP SLICE RD (2026-12-28): VoiceSetupActivity.kt, the record over persistCurrent() before a language switch. 1 comment
+block, 4 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour -
+persist before switching.
+
+- MUST persist before switching. persistVoiceSetup writes this screen's rows - the language's own key with row 0 - and reads
+  LangStore.currentVoiceRows, which holds one language at a time: VoiceRows.load replaces it for the language we are about to
+  move to. Skip this and everything configured before the last Next is silently thrown away.
+
+VOICESETUP SLICE RE (2026-12-28): VoiceSetupActivity.kt, the record over the swipe threshold. 1 comment block, 4 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - a swipe moves to the
+next or previous language.
+
+- A SWIPE MOVES TO THE NEXT OR PREVIOUS LANGUAGE (owner, 2026-10-29), the main screen's tab swipe exactly: Modifier.draggable
+  adds no semantics, so TalkBack's two-finger swipe reaches it as ordinary touch, the drag is added up and acted on once when it
+  ends, so one flick moves one language, at SWIPE_THRESHOLD (48dp, MainActivity). Leftwards is Next. The sliders and dropdowns
+  take their own drags first.
+
+VOICESETUP SLICE RF (2026-12-28): VoiceSetupActivity.kt, the record over engineSample. 1 comment block, 4 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - the three answers the sample
+resolver gives.
+
+- The resolver VoiceRows.speakTest asks: "" -> asked already, the engine had none; text -> the engine's own sentence; null ->
+  gone to ask, and `retry` runs it again when the result lands.
+- ActivityNotFoundException is caught because an engine need not declare the activity at all - AOSP's own Settings catches
+  exactly this - and the empty string it caches means that engine is never asked again.
+
+VOICESETUP SLICE RG (2026-12-28): VoiceSetupActivity.kt, the record over onDestroy. 1 comment block, 9 comment lines out, 1 in,
+no code line touched: stripped of comments the file is identical to e62fc67. One behaviour - the test client is released here,
+and why that is not a rule 5 violation.
+
+- THE TEST CLIENT IS RELEASED HERE, AND THIS SCREEN IS OURS TO GET RIGHT. TextToSpeech binds to an engine and holds that
+  binding until shutdown() is called; an Activity destroyed with a live client leaks the connection and the Context it was
+  built with. Nothing declares android:configChanges, so every rotate, fold, resize and theme change destroys and recreates this
+  screen - and the owner opens it once per language, so the leaks accumulate.
+- WHY THIS IS NOT A RULE 5 VIOLATION: AutoTTS's NewSettingsActivity leaks its two clients the same way and MainActivity mirrors
+  that and is deliberately LEFT alone, but this Activity has no AutoTTS counterpart - it exists only because the Voices tab
+  became its own screen in the 2026-08-13 departure, and the client is ours.
+- shutdown() on an already-dead client is harmless, and the field is cleared so a late speakTest cannot reach a shut-down
+  engine.

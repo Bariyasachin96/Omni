@@ -218,14 +218,7 @@ internal object SpanNamer {
     }
 
     // One element per field, so nothing is escaped or joined; the retired packed string needed the separators escaped. CODE_NOTES, SPANNAMER SLICE QX.
-    // `detect` IS A PARAMETER BECAUSE THE C++ READS IT FROM ITS OWN STATE. The
-    // core takes it from the reading settings processDirect snapshots; this
-    // function has no process state to read, so the caller hands it over. It is
-    // required rather than defaulted: with the flag wrong the array is the other
-    // shape -- a record with no fold and no spans -- and a default would let a
-    // caller that forgot it produce that shape silently. The dual path is this
-    // function with detect = false: buildMixChunks(isDual = true) makes the
-    // chunks, and the core writes no extras for them either.
+    // `detect` is handed in because the C++ reads it from its own state; required, never defaulted. CODE_NOTES, SPANNAMER SLICE QY.
     fun processDirectRecords(
         chunks: List<ChunkResult>,
         singleStops: Boolean,
