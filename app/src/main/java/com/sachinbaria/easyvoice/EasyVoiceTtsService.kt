@@ -2599,9 +2599,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun languageForDetectedRun(lang: String, latin: Boolean, latinFallback: String, nonLatinFallback: String): String {
         val byScript = if (latin) latinFallback else nonLatinFallback
         var resolved = IsoCodes.toIso3(lang) ?: byScript
-        // A language the app in front reads with its own voice is its own,
-        // whether or not the main setup has it (per-app voice). Empty -- the
-        // switch off, or no app setup -- and this is the line before it.
+    // A language the app in front reads with its own voice is its own, whether or not the main setup has it; empty - the switch off, or no app setup - and this is the line before it. CODE_NOTES, SERVICE SLICE GQ.
         if (appRoutesLanguage(resolved)) return resolved
         val enginePkg = LangStore.engineFor(iso3OfCode(resolved), modeInt)
         if (enginePkg.isEmpty() || enginePkg == "Disable") resolved = byScript
