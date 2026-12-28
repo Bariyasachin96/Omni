@@ -4178,10 +4178,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val current = currentListener ?: return
             val pair = synchronized(chunkQueue) { chunkQueue.firstOrNull() } ?: return
             val next = pair.second
-            // A chunk with an app's own voice goes ahead only when THAT voice is
-            // the load the prefetch made (prefetchAppVoice), as a language's chunk
-            // goes only when its language is; the checks of engineIndex below then
-            // hold for both.
+            // Ahead only on the prefetch's own app-voice load, as a language's chunk is. CODE_NOTES, SERVICE SLICE GX.
             val nextApp = appVoiceOf(next)
             if (nextApp != null && prefetchedApp !== next) return
             // The language onDone would load for it, by the same three branches.

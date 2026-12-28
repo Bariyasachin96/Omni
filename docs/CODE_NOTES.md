@@ -2347,6 +2347,13 @@ behaviour - why this branch releases the parked thread itself.
   to be released here too (releaseWaitWithoutSpeaking, before the error line). Its sibling branch, the auto/Google one
   just below, always did.
 
+SERVICE SLICE GX (2026-12-28): EasyVoiceTtsService.kt, the record over when an app-voice chunk may go ahead. 1 comment
+block, 4 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - the gate a chunk with an app's own voice passes before it is spoken ahead.
+
+- A CHUNK WITH AN APP'S OWN VOICE GOES AHEAD ONLY WHEN THAT VOICE IS THE LOAD THE PREFETCH MADE (prefetchAppVoice), as a
+  language's chunk goes only when its language is. The checks of engineIndex below then hold for both.
+
 SERVICE SLICE GV (2026-12-28): EasyVoiceTtsService.kt, the record over the lookup AutoTTS makes and throws away. 1
 comment block, 5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip.
 One behaviour - why no language is asked for here any more.
