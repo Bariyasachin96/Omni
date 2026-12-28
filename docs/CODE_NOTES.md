@@ -12200,3 +12200,16 @@ One behaviour - the load, and why its two halves go in parallel.
   throws as before.
 - THE ENCODER COMES FROM ITS PRE-OPTIMISED COPY WHEN THIS RUNTIME WROTE ONE (writeEncoderOrt): same graph, same sound
   (bit-identical latents), 85-89 ms less to open. A copy another runtime wrote, or none, is the .onnx.
+
+PIPERENGINE SLICE ACJ (2026-12-29): PiperEngine.kt, the record over the single fetch lock. 1 comment block, 11 comment lines
+out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour -
+why one fetch runs at a time, process-wide.
+
+- ONE FETCH AT A TIME, PROCESS-WIDE (2026-12-24). Two downloads of voices that share a language - and every language shares
+  English - write the same .part files and the same dictsource entries; two fetches of one path corrupt each other's .part and one
+  deletes the other's work in its finally. That used to be serialised only because the whole setup ran on eSpeak NG's single
+  thread, and this keeps exactly that order.
+- ONE LOCK, NOT ONE PER LANGUAGE: this is the ordering the app has always had, it cannot be coarser than the single thread was, and
+  a per-language map would have to be built with ConcurrentHashMap.computeIfAbsent (getOrPut is not atomic on a concurrent map) to
+  buy concurrency the app has never had and does not need. It is held across the fetch only: the compile is already serialised by
+  synthHandler (see awaitLanguage).

@@ -623,17 +623,7 @@ object PiperEngine {
 
     @Volatile private var catalogLoaded: Catalog? = null
 
-    // ONE FETCH AT A TIME, PROCESS-WIDE (2026-12-24). Two downloads of voices that share a
-    // language -- and every language shares English -- write the same .part files and the same
-    // dictsource entries; two fetches of one path corrupt each other's .part and one deletes
-    // the other's work in its finally. That used to be serialised only because the whole setup
-    // ran on eSpeak NG's single thread, and this keeps exactly that order.
-    //
-    // ONE lock, not one per language: this is the ordering the app has always had, it cannot
-    // be coarser than the single thread was, and a per-language map would have to be built with
-    // ConcurrentHashMap.computeIfAbsent (getOrPut is not atomic on a concurrent map) to buy
-    // concurrency the app has never had and does not need. It is held across the fetch only:
-    // the compile is already serialised by synthHandler (see awaitLanguage).
+    // ONE FETCH AT A TIME, PROCESS-WIDE: two downloads of voices that share a language write the same .part files and dictsource entries, and two fetches of one path corrupt each other's .part; one lock, not one per language, held across the fetch only. CODE_NOTES, PIPERENGINE SLICE ACJ.
     private val installLock = Mutex()
 
     private fun catalog(ctx: Context): Catalog {
