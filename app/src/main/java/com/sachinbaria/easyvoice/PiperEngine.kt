@@ -740,12 +740,7 @@ object PiperEngine {
         return null
     }
 
-    // The languages a voice needs: its own, and English beside it (SHARED_LANGUAGE). A voice
-    // names its eSpeak voice in its config ("espeak": {"voice": "en-us"}), and every voice
-    // the app lists names one eSpeak knows. A name it does not know falls back to English
-    // rather than failing the download: eSpeak itself falls back to its default voice for a
-    // name it cannot resolve, so that is what the voice did before this change, and it still
-    // speaks.
+    // The languages a voice needs: its own, and English beside it - a voice names its eSpeak voice in its config, and a name eSpeak does not know falls back to English rather than failing the download, because that is what the voice did before and it still speaks. CODE_NOTES, PIPERENGINE SLICE ADK.
     private fun languagesFor(cat: Catalog, espeakVoice: String): List<LanguageData>? {
         val named = espeakVoice.ifEmpty { SHARED_LANGUAGE }
         val one = cat.language(named) ?: cat.language(SHARED_LANGUAGE) ?: return null

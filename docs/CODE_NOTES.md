@@ -12503,3 +12503,12 @@ One behaviour - every way out of the message answers.
   escaping it takes the Piper synthesis thread down for the life of the process, and every Piper voice goes silent with nothing on
   screen. So the compile is caught to a value here - a CancellationException included - and the resume is in a finally, which is
   what makes "answers once" true of every way out of the message.
+
+PIPERENGINE SLICE ADK (2026-12-29): PiperEngine.kt, the record over the languages a voice needs. 1 comment block, 6 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - its own language and English, and what an unknown name does.
+
+- The languages a voice needs: ITS OWN, AND ENGLISH BESIDE IT (SHARED_LANGUAGE). A voice names its eSpeak voice in its config
+  ("espeak": {"voice": "en-us"}), and every voice the app lists names one eSpeak knows.
+- A NAME IT DOES NOT KNOW FALLS BACK TO ENGLISH RATHER THAN FAILING THE DOWNLOAD: eSpeak itself falls back to its default voice for
+  a name it cannot resolve, so that is what the voice did before this change, and it still speaks.
