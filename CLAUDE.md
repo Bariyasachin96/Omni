@@ -1,3 +1,27 @@
+# THE .ORT IS BIT-IDENTICAL AT EVERY LOAD-TIME OPTIMISATION LEVEL, AND THE DECODER HAS NO SECOND LEVER (2026-12-28)
+
+Two desktop measurements with the pinned jar (ort 1.32.0, x86_64, 2 threads, the app's own session options), made
+while the emulator run on the .ort writer was being arranged. Neither is a patch; both are recorded so the next person
+does not spend a run finding them.
+
+**1. The optimisation level at load no longer changes anything, once the graph is serialised.** The .ort is written by a
+session opened at ALL_OPT, so its graph is already optimised; opening that file at ALL, BASIC or NO_OPT gives
+bit-identical latents - max|d| = 0.000e+00 over 10, 40 and 120 ids, peak 17.0 to 19.6 - and opening it warm costs
+63 ms at ALL, 74 ms at BASIC, 77 ms at NO_OPT (medians of five). So BASIC_OPT, which needs the owner's ear on the
+`.onnx` because it changes the samples, is NOT a lever here: on the copy it changes nothing and is not faster. It is
+also the fallback if a device ever reports a slow .ort open, because it costs no sound.
+
+**2. The decoder is not worth a second copy.** Its `.onnx` is 4.0 MB and opens in 18 ms at ALL_OPT (14 ms at BASIC);
+serialised it is 6.7 MB and opens in 2 ms. Sixteen milliseconds for 6.7 MB more disk, against the encoder's 188 ms for
+57 MB - not a trade to make, and the split already opens both sessions on the same thread.
+
+**What the numbers say about the 57 MB.** A cold read of the file, page cache empty, cost 1,431 ms on this machine's
+storage against 94 ms for the same open with the file in cache; that is this sandbox's disk, not a phone's flash, and
+it is exactly what the device A/B already answers: on d147ba08 the copy present measured cold load 632.9 -> 444.1 ms
+INCLUDING reading the 57 MB. So the format's size is paid for and still wins by 188 ms there. If a run ever comes back
+with the copy present and no cold-load gain, the first thing to read is `encoderMs` against `loadMs` on the cold rows:
+that says whether `load()` took the copy at all.
+
 # THE JAPANESE VOICES: THE PLAN IS IN docs/JAPANESE-FRONTEND-PLAN.md (2026-12-28)
 
 Two voices are left that this app could speak and does not, and the plan for them is now written down
