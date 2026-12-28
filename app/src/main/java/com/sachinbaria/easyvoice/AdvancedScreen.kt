@@ -3,7 +3,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -171,15 +170,6 @@ fun AdvancedScreen(
     var keepAlive by remember { mutableStateOf(EasyVoiceTtsService.keepAliveFlag) }
     var phoneSpeaker by remember { mutableStateOf(EasyVoiceTtsService.phoneSpeakerFlag) }
     var showNotification by remember { mutableStateOf(EasyVoiceTtsService.showNotificationFlag) }
-    // The detector checks: the two native bindings and the family order cannot be proven on a build machine, so the
-    // app asks them itself.
-    var showDetectorChecks by remember { mutableStateOf(false) }
-    // THE SAME MAP THE CORE IS HANDED (initIsoMaps): a check that read a different map could pass while the detector
-    // used another.
-    val detectorIso3 = remember { IsoCodes.iso2Pairs().toMap() }
-    if (showDetectorChecks) {
-        DetectorChecksScreen(onDismiss = { showDetectorChecks = false }) { code -> detectorIso3[code] ?: code }
-    }
     var announcements by remember { mutableStateOf(EasyVoiceTtsService.announcementsFlag) }
     // THE SWITCH CANNOT READ ON WHILE THE CAPABILITY IS MISSING (J-45, 2026-12-23): the stored choice is kept, and what
     // is DRAWN is the choice AND the capability, re-read on every resume.
@@ -201,34 +191,6 @@ fun AdvancedScreen(
     var loggingEnabled by remember { mutableStateOf(EasyVoiceLogger.isLoggingEnabled()) }
     ResponsiveContent {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            // The content is the TRAILING LAMBDA: this material3 deprecates the headlineContent overload and warningsAsErrors
-            // turns that into a compile error. The row's name is the whole sentence, set once by clearAndSetSemantics at the
-            // tail, and the words are in strings.xml.
-            val detectorTitle = stringResource(R.string.detector_checks)
-            val detectorDetail = stringResource(R.string.detector_checks_description)
-            val detectorSpoken = stringResource(R.string.detector_checks_spoken)
-            ListItem(
-                colors = ListItemDefaults.colors(
-                    containerColor = Color.Transparent,
-                    contentColor = MaterialTheme.colorScheme.primary
-                ),
-                modifier = Modifier
-                    .clickable { showDetectorChecks = true }
-                    .clearAndSetSemantics {
-                        // The spoken form is its own string: a reader hears the two lines as one sentence, and a Text() literal cannot be
-                        // translated.
-                        contentDescription = detectorSpoken
-                    }
-            ) {
-                Column {
-                    Text(detectorTitle, style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        detectorDetail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
             // EVERY SECTION HEADER ON THIS SCREEN IS GONE (owner, 2026-09-17): eight of them, and heading navigation is how a
             // reader jumps a long list, so this is a real loss the owner chose. The first paragraph is a bare
             // SettingDescription because it belongs to the two switches below it, not to one of them.
