@@ -4087,13 +4087,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
                         return
                     }
-                    // A PROBE START IS FOR A PLAYBACK CLIENT ONLY, AND THAT IS PLUMBING RATHER THAN AN ANSWER (2026-12-27, run#78's
-                    // t0b). The probe below exists to answer a stop that landed between utterances: it opens a track that carries none
-                    // of our sound, so the client is told the stream began and the sentence is spoken on the engine's own track. On a
-                    // file client the same call writes a 44-byte WAV header into the client's file, and a started file callback that
-                    // later ends in done() is a VALID EMPTY WAV - run#78 measured exactly that: onStart=true, done=true, error null,
-                    // 44 bytes. It would also keep the direct sink off, because `direct` below requires hasStarted() == false: a file
-                    // client we CAN serve has to reach writeToCallback unstarted, which is what starts it at the right rate.
+                    // A probe start is plumbing for a playback client only: CODE_NOTES, SERVICE SLICE D.
                     if (!fileClient) {
                         val probe = try {
                             callback.start(probeTrackRate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1)
