@@ -101,8 +101,7 @@ class AudioFocus(
             stop()
         }
         override fun onStop() { ended() }
-        // The audio is gone for good, or the screen is leaving: the sentence ends
-        // here and is not said again.
+        // The audio is gone for good, or the screen is leaving: the sentence ends and is not said again. CODE_NOTES, "the focus this app takes".
         fun ended() {
             speaking = false
             cut = null
