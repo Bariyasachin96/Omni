@@ -5075,12 +5075,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "logStateNow: " + ex.toString())
             }
         }
-        // THE START THAT HAPPENS WHILE THE APP IS VISIBLE (owner, 2026-12-23, via main: "for foreground services there are
-        // already APIs ... use them"). While-in-use capability is conferred by starting the service while the app is on
-        // screen, and today every other start is a background one: from onCreate after TalkBack binds us, and from
-        // recallWhenBound. This is the same start made at a moment the platform counts, and it is ADDITIVE - nothing is
-        // removed, because the started state is what makes the system restart us after a kill. Whether it can be the only
-        // start is a measurement (open the app, leave it, kill it, see whether the service comes back), not an opinion.
+        // THE START THAT HAPPENS WHILE THE APP IS VISIBLE (owner, 2026-12-23, via main): the same start at a moment
+        // the platform counts, ADDITIVE - nothing is removed. CODE_NOTES, SERVICE SLICE EV.
         @JvmStatic fun startFromVisibleMoment(ctx: android.content.Context) {
             try {
                 val app = ctx.applicationContext

@@ -2121,6 +2121,17 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EV (2026-12-28): EasyVoiceTtsService.kt, the record over startFromVisibleMoment. 1 comment block, 6
+comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the
+start made at a moment the platform counts, and that it adds to the others rather than replacing them.
+
+- THE START THAT HAPPENS WHILE THE APP IS VISIBLE (owner, 2026-12-23, via main: "for foreground services there are already
+  APIs ... use them"). While-in-use capability is conferred by starting the service while the app is on screen, and today
+  every other start is a background one: from onCreate after TalkBack binds us, and from recallWhenBound. This is the same
+  start made at a moment the platform counts, and it is ADDITIVE - nothing is removed, because the started state is what
+  makes the system restart us after a kill. Whether it can be the only start is a measurement (open the app, leave it, kill
+  it, see whether the service comes back), not an opinion.
+
 SERVICE SLICE EU (2026-12-28): EasyVoiceTtsService.kt, the record over liveClientFor. 1 comment block, 8 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the scan reads a
 live engine through the client we already hold instead of binding a second one.
