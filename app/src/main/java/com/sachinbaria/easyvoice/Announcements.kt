@@ -156,16 +156,7 @@ object Announcements {
         // show() re-uses the channel definition rather than making a second one. CODE_NOTES, ANNOUNCEMENTS SLICE QD.
         ensureChannel(ctx)
         val link = data["link"]?.trim()?.takeIf { it.startsWith("https://") }
-        // THE TASK SURVIVES THE TAP (2026-12-24). CLEAR_TOP alone does not mean
-        // "reuse the running screen": the platform's own note on the flag says
-        // that when the designated activity's launch mode is "standard" -- and
-        // MainActivity declares no launchMode -- "it too is removed from the stack
-        // and a new instance is launched in its place to handle the incoming
-        // intent". So tapping an announcement while the user was in Voice setup,
-        // Languages or an app's configuration destroyed that stack and restarted
-        // Easy Voice at its root, losing the screen and the tab they were on.
-        // SINGLE_TOP is what makes CLEAR_TOP read as intended: everything above
-        // MainActivity is closed and the running instance is reused.
+        // A tap keeps the task: CLEAR_TOP with SINGLE_TOP, and why CLEAR_TOP alone lost the screen. CODE_NOTES, ANNOUNCEMENTS SLICE QE.
         val open = if (link != null) Intent(Intent.ACTION_VIEW, link.toUri())
             else Intent(ctx, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)

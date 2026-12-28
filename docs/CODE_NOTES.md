@@ -10518,3 +10518,15 @@ re-uses the definition instead of making a second one.
 - THE CHANNEL IS DEFINED ONCE, AND IT IS DEFINED EARLIER (2026-12-24): ensureChannel runs as the process starts, so the
   channel is in system Settings before the first announcement rather than after it.
 - This call is the same definition, not a second one.
+
+ANNOUNCEMENTS SLICE QE (2026-12-28): Announcements.kt, the record over the tap's intent flags. 1 comment block, 10 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - a tap keeps the
+task the user was in.
+
+- THE TASK SURVIVES THE TAP (2026-12-24). CLEAR_TOP alone does not mean "reuse the running screen": the platform's own note
+  on the flag says that when the designated activity's launch mode is "standard" - and MainActivity declares no launchMode -
+  "it too is removed from the stack and a new instance is launched in its place to handle the incoming intent". So tapping an
+  announcement while the user was in Voice setup, Languages or an app's configuration destroyed that stack and restarted Easy
+  Voice at its root, losing the screen and the tab they were on.
+- SINGLE_TOP is what makes CLEAR_TOP read as intended: everything above MainActivity is closed and the running instance is
+  reused.
