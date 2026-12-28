@@ -214,12 +214,7 @@ class AudioFocus(
 // stays audible, which is what a ducking request asks for.
 private const val DUCKED = 0.2f
 
-// THE ATTRIBUTES OF THE SPEECH THIS APP MAKES ITSELF: the same pair the service builds for its own playback
-// (EasyVoiceTtsService.accessibilitySpeech), so the Test sentence and a voice sample are routed exactly like the
-// screen reader's own speech - the phone speaker while Bluetooth carries media (PhoneSpeakerRoute), the wired
-// headset when one is plugged in, Bluetooth only when nothing else asks for a device. Media attributes would put
-// both on the MEDIA route instead. It also keeps the volume keys where the user left them: accessibility speech
-// follows STREAM_ACCESSIBILITY, the level they set for their screen reader, not STREAM_MUSIC.
+// The attributes of the speech this app makes itself: the same pair the service builds, so a Test sentence is routed like the reader's own speech. CODE_NOTES, "the focus this app takes".
 object AppSpeech {
     val accessibility: AudioAttributes by lazy {
         AudioAttributes.Builder()
