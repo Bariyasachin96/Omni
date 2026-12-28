@@ -3099,33 +3099,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         } catch (_: Throwable) {  }
         return detectLanguageAggregate(text)
     }
-    // THE "ALREADY DONE" FLAG USED TO BE SET BEFORE THE WORK, AND THE MAP IT
-    // TESTED WAS A PLAIN HashMap WRITTEN FROM TWO THREADS (2026-09-11).
-    //
-    //     if (isoToIso3.isNotEmpty()) return                 <- the flag
-    //     for (...) isoToIso3[iso2] = iso3                   <- sets the flag
-    //     try { setIsoMap(...) } catch (_: Throwable) {}     <- the actual work
-    //
-    // Two defects, and the first one is permanent. If setIsoMap threw -- an
-    // OutOfMemoryError out of the JNI reads guarded on 2026-09-10, or an
-    // UnsatisfiedLinkError -- the Kotlin map was already full, so the guard was
-    // satisfied and THE NATIVE SIDE KEPT AN EMPTY ISO MAP FOR THE LIFE OF THE
-    // PROCESS. Every toIso3() in the core then answers the code unchanged, so no
-    // detected language resolves to anything the engine list knows and the app
-    // reads everything in the fallback language, or nothing at all, until it is
-    // force-stopped. One transient failure, permanent damage.
-    //
-    // Second: initIsoMaps is called from onCreate on the main thread AND from
-    // every onSynthesizeText on the synthesis thread, and java.util.HashMap is
-    // not safe for concurrent writes -- two threads resizing one together is the
-    // classic livelock, which on this path is a spinning synthesis thread and a
-    // silent phone.
-    //
-    // Both go away by making the flag mean what it says and dropping the map,
-    // which had no other reader: it existed only to build the two arrays and to
-    // be its own "done" marker. The retry is free -- onSynthesizeText calls this
-    // once per utterance, so a transient failure is repaired by the next thing
-    // the user reads instead of lasting until a restart.
+    // THE "ALREADY DONE" FLAG USED TO BE SET BEFORE THE WORK, and the map it tested was a plain HashMap written
+    // from two threads (2026-09-11): a throw in setIsoMap left the Kotlin map full and the NATIVE side with an
+    // empty ISO map for the life of the process, and two threads resizing one HashMap is the classic livelock.
+    // The flag means what it says now and the map is gone; the retry is free. CODE_NOTES, SERVICE SLICE BW.
     private fun initIsoMaps() {
         if (isoMapPushed) return
         try {

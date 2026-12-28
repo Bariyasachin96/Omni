@@ -2106,6 +2106,25 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE BW (2026-12-28): EasyVoiceTtsService.kt, the "already done" flag. 1 comment block, 27 comment lines out, 4
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the two defects in
+initIsoMaps' guard and why the map it tested is gone.
+
+- THE "ALREADY DONE" FLAG USED TO BE SET BEFORE THE WORK, AND THE MAP IT TESTED WAS A PLAIN HashMap WRITTEN FROM TWO THREADS
+  (2026-09-11): `if (isoToIso3.isNotEmpty()) return` was the flag, the loop that filled isoToIso3 set it, and `try {
+  setIsoMap(...) } catch (_: Throwable) {}` was the actual work.
+- TWO DEFECTS, AND THE FIRST ONE IS PERMANENT. If setIsoMap threw - an OutOfMemoryError out of the JNI reads guarded on
+  2026-09-10, or an UnsatisfiedLinkError - the Kotlin map was already full, so the guard was satisfied and THE NATIVE SIDE
+  KEPT AN EMPTY ISO MAP FOR THE LIFE OF THE PROCESS. Every toIso3() in the core then answers the code unchanged, so no
+  detected language resolves to anything the engine list knows and the app reads everything in the fallback language, or
+  nothing at all, until it is force-stopped. One transient failure, permanent damage.
+- SECOND: initIsoMaps is called from onCreate on the main thread AND from every onSynthesizeText on the synthesis thread,
+  and java.util.HashMap is not safe for concurrent writes - two threads resizing one together is the classic livelock,
+  which on this path is a spinning synthesis thread and a silent phone.
+- BOTH GO AWAY by making the flag mean what it says and dropping the map, which had no other reader: it existed only to
+  build the two arrays and to be its own "done" marker. The retry is free - onSynthesizeText calls this once per
+  utterance, so a transient failure is repaired by the next thing the user reads instead of lasting until a restart.
+
 SERVICE SLICE BV (2026-12-28): EasyVoiceTtsService.kt, the stop pool. 1 comment block, 28 comment lines out, 4 in, no code
 line touched: stripped of comments the file is identical to the tip. One behaviour - the shape of stopExec and the three
 departures from AutoTTS's pool.
