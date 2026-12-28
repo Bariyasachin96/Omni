@@ -122,11 +122,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                             ) {
                                 Icon(painterResource(R.drawable.ic_more_vert), contentDescription = null)
                             }
-                            // NO `listItem` ON THESE TWO (owner, 2026-09-09). They used to carry CollectionItemInfo(0/1) with NOTHING publishing
-                            // the matching CollectionInfo - this menu's content is a bare Column, unlike the language dropdown in VoiceScreen,
-                            // which declares both - and the delegate writes an item index for a collection whose size it was never told, so a
-                            // reader was given a position out of nowhere on a two-line action menu. Removing the half-declaration is the fix;
-                            // do not "complete" it by adding a collectionInfo Column here - the owner asked for less position noise, not more.
+                            // NO listItem ON THESE TWO (owner, 2026-09-09): half a collection declaration gave a reader a position out of nowhere. Do not "complete" it. CODE_NOTES, CONFIGURATION SCREEN SLICE.
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                 // The click is the item's own; the name is the one thing added (INVARIANTS #7).
                                 val deleteName = stringResource(R.string.config_delete)
