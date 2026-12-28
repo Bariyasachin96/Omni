@@ -11,15 +11,8 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.getSystemService
 
 // ==========================================================================
-//  THE AUDIO FOCUS THIS APP TAKES FOR THE SOUND IT MAKES ITSELF (owner, 2026-12-22: a proper engine
-//  takes focus, ducks, stops when a call or another app takes the audio, and resumes afterwards).
-//  THE TTS PATH ASKS FOR NOTHING and the 2026-10-15 decision stands: the reader takes focus for the
-//  speech it asks for, so a request of ours would take the audio from the reader we speak for.
-//  THIS FILE IS FOR the two sounds that are this APP's own: the voice sample on "Download Piper voices"
-//  and the Test sentence. A focus LOSS is a MESSAGE, and an app that never asked never gets one.
-//  GAIN_TRANSIENT_MAY_DUCK: short sounds, and our own speech has to stay audible. GAIN -> full volume
-//  and a paused sound resumes; CAN_DUCK -> lower our volume; LOSS_TRANSIENT -> stop; LOSS -> end.
-//  The whole account: CODE_NOTES, "the focus this app takes".
+//  THE AUDIO FOCUS THIS APP TAKES FOR ITS OWN SOUNDS: the voice sample and the Test sentence.
+//  THE TTS PATH ASKS FOR NOTHING, deliberately - the reader takes focus for the speech it asks for. The whole account: CODE_NOTES, "the focus this app takes".
 // ==========================================================================
 class AudioFocus(
     context: Context,
