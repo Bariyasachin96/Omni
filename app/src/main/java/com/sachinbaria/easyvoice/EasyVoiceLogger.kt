@@ -11,11 +11,7 @@ import okio.utf8Size
 object EasyVoiceLogger {
     const val TAG = "EasyVoice"
     private const val MAX_LOG_BYTES = 2L * 1024L * 1024L
-    // THE TIMESTAMP IS THE PLATFORM'S OWN ICU (owner, 2026-11-06: "APK ki size aur kam"): java.time was API 26 and
-    // minSdk 24 carried core-library desugaring for it - a 175 KB dex of j$.time, 72 KB of the APK, for this one line.
-    // android.icu.text.SimpleDateFormat is ICU4J inside the framework since API 24, with the same pattern letters and
-    // ASCII digits under Locale.US. The zone is set per line because LocalDateTime.now() read it per call. Same text:
-    // tools/verify/logger compares the files. CODE_NOTES, "the logger's timestamp".
+    // THE TIMESTAMP IS THE PLATFORM'S OWN ICU (owner, 2026-11-06): java.time was API 26 and cost 72 KB of the APK; android.icu.text is in the framework since 24, with the same pattern letters and the same text. CODE_NOTES, "the logger's timestamp".
     private val timestampFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
     private var logFile: File? = null
     @PublishedApi @Volatile internal var loggingOn = false
