@@ -137,6 +137,11 @@ fun appLanguageLabel(iso3: String): String = "${appLanguageName(iso3)} ($iso3)"
 // NAMES AS A LIST, IN THE PHONE LANGUAGE'S OWN WAY (owner, 2026-11-20): "Hindi, Marathi and Nepali", in Hindi
 // "हिन्दी, मराठी और नेपाली" - android.icu's ListFormatter, which is what a screen reader then says. It is Android 8's
 // (API 26); below it the names are joined with commas, as before.
+// java.text.ListFormat WAS THE ONE THING THE PLATFORM AUDIT LEFT OPEN HERE (2026-12-28), and it is not on Android: the
+// platform's own java.text page lists the package's twenty classes and ListFormat is not one of them, and the API-35
+// diff for the package adds no class at all. It is a JDK 22 class that libcore never took, so the ICU formatter below
+// IS the platform's answer at every level this app installs on, and there is nothing hand-written here to replace.
+// CODE_NOTES, "ListFormat is not on Android".
 fun namesAsList(names: List<String>, locale: Locale): String =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) listFormat26(names, locale) else names.joinToString(", ")
 
