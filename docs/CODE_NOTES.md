@@ -4305,7 +4305,9 @@ THIRTY-SEVENTH SLICE (2026-12-26): the header of `PiperVoices.kt`, 33 comment li
   app's own id plus ".piper", a name and nothing more), and that is the point: no TextToSpeech client may ever be
   built for it - AOSP's initTts binds the DEFAULT engine, Easy Voice itself, when the one asked for is not installed -
   so it never enters the engine list, the engine pool or a scan's engine list, only the voice rows. The service speaks
-  it itself (PiperEngine).
+  it itself (PiperEngine). A REMOVED in-app engine's name is no package either - Supertonic went on 2026-11-26 and
+  Meta MMS on 2026-12-02 - so a language still set up on one waits for the scan to move it
+  (EngineFinder.repointUninstalled) rather than being dropped here.
 
 SERVICE SLICE AB (2026-12-28): EasyVoiceTtsService.kt, the old client is closed before the new one exists. 1 comment
 block, 8 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One

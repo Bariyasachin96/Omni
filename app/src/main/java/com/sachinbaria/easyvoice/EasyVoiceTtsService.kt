@@ -2764,15 +2764,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             for (pkg in LangStore.storedList(stored, "engine_", "end")) {
                 if (pkg != defaultEngine && !InAppVoices.isInApp(pkg)) rebuiltEngineList.add(pkg)
             }
-            // NEVER A CLIENT FOR AN IN-APP VOICE (2026-11-25). The phone language set
-            // up on a Piper voice made it the "default engine" here,
-            // and a TextToSpeech client for a name that is no installed engine binds
-            // the DEFAULT engine -- Easy Voice itself (AOSP initTts). Those voices
-            // are spoken in this process (PiperEngine); the engine
-            // list is the one source of clients. A removed in-app engine's name
-            // (Supertonic 2026-11-26, Meta MMS 2026-12-02) is no package either: a
-            // language still set up on one waits for the scan to move it
-            // (EngineFinder.repointUninstalled).
+            // NEVER A CLIENT FOR AN IN-APP VOICE (2026-11-25): AOSP's initTts would bind the default engine, which is us.
+            // CODE_NOTES, the PiperVoices entry; INVARIANTS, no TextToSpeech client is ever built for PiperVoices.ENGINE.
             if (defaultEngine.isNotEmpty() && !InAppVoices.isRemoved(defaultEngine) && defaultEngine != "Disable" && !InAppVoices.isInApp(defaultEngine)) {
                 rebuiltEngineList.add(0, defaultEngine)
             }
