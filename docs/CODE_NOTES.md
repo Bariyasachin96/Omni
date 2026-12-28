@@ -2832,6 +2832,17 @@ code line touched: stripped of comments the file is identical to the tip. One be
 - Kotlin's own joinToString and replaceFirstChar (2026-12-16; it was a StringBuilder loop of ours - the same names for
   1,000,000 inputs).
 
+SERVICE SLICE LA (2026-12-28): EngineFinder.kt, the record over the scan's state. 1 comment block, 10 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what belongs to one scan
+and what the running flag means.
+
+- THE SCAN'S STATE IS PER SCAN, NOT SHARED (owner, 2026-09-09: "double triple baar jab bhi application open karte hain to 2
+  3 4 5 6 7"): its index, failed lists, dedupe map and clients are runScan's own locals. Two scans used to run at once over
+  shared fields and supersede each other by a generation number; since 2026-11-19 only one ever runs (scanIfOwed), so
+  there is nothing left to supersede.
+- A scan is walking the engines, or has read them and its result waits to be applied (runScan's finalize). No scan starts
+  while one is: scanIfOwed is asked again when it ends. Set when a scan starts, cleared when its result is applied.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

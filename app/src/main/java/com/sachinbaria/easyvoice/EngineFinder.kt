@@ -216,16 +216,7 @@ object EngineFinder {
         val start = if (parts.size > 1 && parts[0].lowercase(Locale.getDefault()) in setOf("com", "org", "net", "io", "ru", "jp")) 1 else 0
         return parts.drop(start).filter { it.isNotEmpty() }.joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }.trim()
     }
-    // THE SCAN'S STATE IS PER SCAN, NOT SHARED (owner, 2026-09-09: "double
-    // triple baar jab bhi application open karte hain to 2 3 4 5 6 7"): its
-    // index, failed lists, dedupe map and clients are runScan's own locals. Two
-    // scans used to run at once over shared fields, and then superseded each
-    // other by a generation number; since 2026-11-19 only one ever runs
-    // (scanIfOwed), so there is nothing left to supersede it.
-    // A scan is walking the engines, or has read them and its result waits to be
-    // applied (see runScan's finalize). No scan starts while one is: scanIfOwed
-    // is asked again when it ends. Set when a scan starts, cleared when its
-    // result is applied.
+    // Per-scan state: runScan's own locals, and the running flag. CODE_NOTES, SERVICE SLICE LA.
     @Volatile @JvmStatic var scanRunning = false
         private set
     // The engines the running scan has NOT started reading yet. A package event
