@@ -85,10 +85,7 @@ class AudioFocus(
         private var last: String? = null
         private var cut: String? = null
         private var speaking = false
-        // Handed to the client (from the Test button, just before speak()). A new press also drops a sentence an
-        // interruption cut: the user asked for this one now. It counts as being said FROM HERE, not from the client's
-        // onStart: this app's own engine deliberately never starts the utterance's callback (see
-        // EasyVoiceTtsService.finishCallback), so onStart is not a signal that can be relied on - onDone is.
+        // Said FROM HERE, not from the client's onStart: our own engine never starts the utterance callback, so onDone is the signal. CODE_NOTES, "the focus this app takes".
         fun spoken(text: String) { last = text; cut = null; speaking = true }
         // The client's own progress: the sentence has begun (when an engine says
         // so), or is over.
