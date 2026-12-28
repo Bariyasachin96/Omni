@@ -1823,9 +1823,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // now (CODE_NOTES: SERVICE SLICE AF).
     private fun rearmRestore(wrapper: EngineWrapper, why: String, viaSystem: Boolean = false) {
         wrapper.needRetryUsed = false
-        // An event that says the engine can be reached again also unsays "its
-        // package is gone" (J-21): an install, a process that came back, Easy
-        // Voice being chosen in the settings.
+    // An event that says the engine can be reached again also unsays "its package is gone" (J-21): an install, a process that came back, Easy Voice being chosen in the settings. CODE_NOTES, SERVICE SLICE AAM.
         wrapper.notInstalled = false
         if (wrapper.restoring) { wrapper.restoreWanted = true; return }
         if (wrapper.state == -1) restoreEngine(wrapper.pkg, why, viaSystem)

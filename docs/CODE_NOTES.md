@@ -11840,3 +11840,10 @@ line was a comment. One behaviour - the error path taken when the bound engine i
 - AOSP HANDED US SOMEBODY ELSE'S ENGINE AND CALLED IT SUCCESS. EngineFinder.boundEngineOf records the two AOSP lines that make
   it reachable, and what it costs is in the note above onInit - this line is the log that says which of the two engines the
   service is actually holding.
+
+SERVICE SLICE AAM (2026-12-29): EasyVoiceTtsService.kt, the record over the event that brings an engine back. 1 comment
+block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - what clears notInstalled.
+
+- An event that says the engine can be reached again ALSO UNSAYS "its package is gone" (J-21): an install, a process that came
+  back, or Easy Voice being chosen in the settings. The flag is one-way until one of those arrives.
