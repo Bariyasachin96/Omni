@@ -2339,6 +2339,14 @@ One behaviour - why a failure is only acted on while its utterance is still the 
   sets flags every utterance shares: the new one ended at once, its text cut.
 - Its own callback is finished either way.
 
+SERVICE SLICE GV (2026-12-28): EasyVoiceTtsService.kt, the record over the lookup AutoTTS makes and throws away. 1
+comment block, 5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip.
+One behaviour - why no language is asked for here any more.
+
+- AutoTTS ASKS Q(lang) HERE AND DISCARDS THE ANSWER: it feeds only a fallback by segment type that cannot fire, every
+  chunk of these modes carrying a language and a type of -1. Its log lines were the one effect.
+- With the language index (2026-11-19) the lookup is not made at all.
+
 SERVICE SLICE GL (2026-12-28): EasyVoiceTtsService.kt, the record over findAppBackup. 1 comment block, 5 comment lines
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - which engine an
 app's backup TTS picks.

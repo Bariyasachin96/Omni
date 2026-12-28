@@ -4011,11 +4011,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             }
                         } else if (modeInt == 4 || modeInt == 5) {
                             val nextLang = next.iso3()
-                            // (AutoTTS asks Q(lang) here and discards the answer: it
-                            // feeds only a fallback by segment type that cannot fire,
-                            // every chunk of these modes carrying a language and a type
-                            // of -1. Its log lines were the one effect; with the
-                            // language index, 2026-11-19, the lookup is not made.)
+                            // AutoTTS's answer here was discarded, and with the language index it is not asked. CODE_NOTES, SERVICE SLICE GV.
                             val loadRes = loadOrPrefetched(nextLang)
                             if (loadRes == TextToSpeech.LANG_NOT_SUPPORTED || loadRes == TextToSpeech.LANG_MISSING_DATA) {
                                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Language " + nextLang + " is not supported. " + EasyVoiceLogger.shape(next.text))
