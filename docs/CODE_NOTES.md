@@ -12484,3 +12484,13 @@ behaviour - one attempt, never during speech, never retried.
   medians 64.9 / 130.5 / 185.7 against 444.1 and 47.6 / 83.4 / 116.3 - because every utterance re-posted an attempt that the next
   utterance then raced.
 - So: attempted ONCE, three seconds after a voice has spoken, re-posted while speech is waiting, never retried after a failure.
+
+PIPERENGINE SLICE ADI (2026-12-29): PiperEngine.kt, the record over where in the split the copy is written. 1 comment block, 6
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - the copy is written before the split is declared done.
+
+- THE COPY IS MADE WHERE THE HALVES ARE MADE, BEFORE split.json SAYS THE SPLIT IS DONE (2026-12-28). This is the quiet moment - a
+  download or a split, not an utterance - and writing it before the marker means the first utterance after a split cannot race it:
+  whatever waits for split.json (the latency harness does) waits for the copy too.
+- A voice split and never used can still take the copy from another voice; that is a download the owner asked for, and the
+  alternative was paying for the copy on the utterance path, which cost 1.6 s (run 52221535838).

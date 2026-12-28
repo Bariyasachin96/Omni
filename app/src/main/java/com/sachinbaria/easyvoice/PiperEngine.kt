@@ -500,12 +500,7 @@ object PiperEngine {
             var worst = 0f
             for (i in whole.indices) worst = maxOf(worst, kotlin.math.abs(whole[i] - atOnce[i]), kotlin.math.abs(atOnce[i] - inChunks[i]))
             if (worst > tolerance) throw IllegalStateException("split sound differs by " + worst)
-            // THE COPY IS MADE WHERE THE HALVES ARE MADE, BEFORE split.json SAYS THE SPLIT IS DONE (2026-12-28). This
-            // is the quiet moment - a download or a split, not an utterance - and writing it before the marker means
-            // the first utterance after a split cannot race it: whatever waits for split.json (the latency harness
-            // does) waits for the copy too. A voice split and never used can still take the copy from another voice;
-            // that is a download the owner asked for, and the alternative was paying for the copy on the utterance
-            // path, which cost 1.6 s (run 52221535838).
+            // THE COPY IS MADE WHERE THE HALVES ARE MADE, BEFORE split.json SAYS THE SPLIT IS DONE: the quiet moment is a download or a split, not an utterance, and writing it before the marker means the first utterance after a split cannot race it. A voice split and never used can still take the copy from another voice - the alternative was paying for the copy on the utterance path, which cost 1.6 s. CODE_NOTES, PIPERENGINE SLICE ADI.
             writeEncoderOrt(ctx, key)
             PiperVoices.writeSplitInfo(ctx, key, PiperVoices.SplitInfo(peak, result.float16))
             model.delete()
