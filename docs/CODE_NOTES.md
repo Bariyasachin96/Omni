@@ -2115,6 +2115,14 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE DJ (2026-12-28): EasyVoiceTtsService.kt, the record over answerDropped. 1 comment block, 12 comment lines
+out, 2 in, no code line touched: stripped of comments the file is identical to the tip. NOTHING MOVED - INVARIANTS #75 (A
+request that is dropped is answered, never left silent) already carries the whole argument: the five places t4e found on
+seven of twelve API levels (run 52095998379), the silence a client told nothing sits in, that what it is told is decided
+in finishCallback (done() with no error when the client itself stopped us, because AOSP has already sent onStop, and -3
+when the app dropped it), and that the framework has no "cancelled". The site keeps two lines: the rule, and the pointer to
+the invariant.
+
 SERVICE SLICE DI (2026-12-28): EasyVoiceTtsService.kt, the record over the onLoadLanguage guard. 1 comment block, 12
 comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - why
 onLoadLanguage does nothing until the startup walk has begun.

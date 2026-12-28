@@ -3885,18 +3885,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             finishCallback(callback, code)
         }
 
-        // A REQUEST THAT IS DROPPED IS STILL A REQUEST (2026-12-27, t4e on seven of twelve API levels). Five places on
-        // a request's path used to `return` on isStopped/isFlushed or on a failed commit without answering: the top of
-        // speakChunk, the in-app voice's branch and its commit, the engine's branch and its commit. A client that
-        // reached one of them got no onStart, no onDone and no onError, and this app's log said nothing at all for that
-        // request while its neighbours logged normally - it waited thirty seconds and was told nothing. Silence is the
-        // one answer this app may not give: a client told nothing cannot retry, fail over or fall back.
-        // WHAT IT IS TOLD IS WHAT HAPPENED, decided in finishCallback rather than here. If the client itself stopped
-        // us, AOSP has already called its onStop and finishCallback answers done() with no error - an error there
-        // would overwrite STOPPED and hand a reader an onError for the interrupt it asked for. If the app dropped the
-        // utterance, nothing was spoken for this client, and -3 is this app's existing answer for exactly that (the
-        // same code t0b documents for "the synthesis produced nothing for this client"). The framework has no
-        // "cancelled": AOSP's answer to a stop is onStop, which only the framework can send. INVARIANTS #75 pins it.
+        // A REQUEST THAT IS DROPPED IS STILL A REQUEST (2026-12-27, t4e): silence is the one answer this app may not
+        // give, and what the client is told is decided in finishCallback. INVARIANTS #75 has the five places, the run
+        // and the two answers.
         fun answerDropped(why: String) {
             // THE TWO CASES ARE NOT THE SAME CASE, and telling them apart is the point of this helper. A client that
             // ASKED to stop has already been told: AOSP's stop() dispatches onStop to it before this code runs. A
