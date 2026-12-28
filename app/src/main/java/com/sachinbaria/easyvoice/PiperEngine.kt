@@ -1690,14 +1690,7 @@ object PiperEngine {
     }
 
     // THE WHOLE ENABLED SET, IN THE LANGUAGE LIST'S ORDER, UP TO THE BUDGET.
-    //
-    // A HOLD IS POSTED, NOT DONE WHEN IT RETURNS (2026-12-23). It runs on the synthesis
-    // thread, so the caller learns nothing from the call itself -- and the producer trace
-    // learned it the hard way: the harness held a second voice, slept five seconds, and the
-    // utterance still read `loaded@325`, because the hold had not run yet and the request
-    // then waited behind it on that same thread. Sleeping is not a signal. `then` runs on the
-    // synthesis thread when the last voice is in (or has failed), so a caller that needs to
-    // know says so instead of guessing, and isHeld() answers it afterwards.
+    // A HOLD IS POSTED, NOT DONE WHEN IT RETURNS: it runs on the synthesis thread, so the caller learns nothing from the call itself - the harness held a second voice, slept five seconds, and the utterance still read `loaded@325` because the hold had not run yet. Sleeping is not a signal; `then` runs on the synthesis thread when the last voice is in, and isHeld() answers afterwards. CODE_NOTES, PIPERENGINE SLICE ACU.
     @JvmStatic @JvmOverloads fun holdAll(context: Context, keys: List<String>, then: (() -> Unit)? = null) {
         val ctx = context.applicationContext
         val wanted = LinkedHashSet(keys)

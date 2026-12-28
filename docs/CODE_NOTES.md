@@ -12360,3 +12360,13 @@ One behaviour - what is recorded, and that recording it costs the path nothing.
 - Every number is a nanoTime pair the engine ALREADY takes: nothing new is timed on the path, no flag chooses a different program,
   and a shipped build fills the record exactly as a measured one does. Read it after the utterance's end (TtsLatencyTest writes it
   into its report): it is the LAST request's.
+
+PIPERENGINE SLICE ACU (2026-12-29): PiperEngine.kt, the record over a hold that is posted rather than performed. 1 comment
+block, 8 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - how a caller learns that the hold happened.
+
+- A HOLD IS POSTED, NOT DONE WHEN IT RETURNS (2026-12-23). It runs on the synthesis thread, so the caller learns nothing from the
+  call itself - and the producer trace learned it the hard way: the harness held a second voice, slept five seconds, and the
+  utterance still read `loaded@325`, because the hold had not run yet and the request then waited behind it on that same thread.
+- SLEEPING IS NOT A SIGNAL. `then` runs on the synthesis thread when the last voice is in (or has failed), so a caller that needs
+  to know says so instead of guessing, and isHeld() answers it afterwards.
