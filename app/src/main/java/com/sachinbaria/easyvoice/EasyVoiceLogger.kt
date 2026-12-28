@@ -127,8 +127,7 @@ object EasyVoiceLogger {
     private const val SHARE_FILE = "easy_voice_share.log"
     // COPY TAKES THE NEWEST PART, AND SAYS SO (owner, 2026-12-25): the joined log can reach 8 MB, so Copy takes the last 512 KB - the newest lines - and says so in its first line. Share sends everything. CODE_NOTES, LOGGER SLICE.
     private const val COPY_CHARS = 512 * 1024
-    // The files a share or a copy sends, OLDEST FIRST - the rotated ones, then the current one - under the writer's own
-    // monitor so no rotation moves a file in the middle of the read. Null when there is nothing to send.
+    // The files a share or a copy sends, OLDEST FIRST, under the writer's own monitor so no rotation moves a file in the middle of the read. CODE_NOTES, LOGGER SLICE.
     @Synchronized private fun partsOldestFirst(): List<File>? {
         val file = logFile ?: return null
         val parent = file.parentFile ?: return null
