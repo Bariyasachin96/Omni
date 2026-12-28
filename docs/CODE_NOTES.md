@@ -11707,3 +11707,13 @@ word does not wait for its last.
 
 - A PIPER VOICE CUT IN TWO, SO ITS FIRST WORD DOES NOT WAIT FOR ITS LAST (owner, 2026-11-25: "swiping ke time per ... latency a
   raha hai"). The latency the owner hit is a long sentence: nothing plays until the whole sentence has been through the decoder.
+
+PIPERSPLIT SLICE ZI (2026-12-29): PiperSplit.kt, the record over where the cut comes from. 1 comment block, 10 comment lines out, 1
+in, no code line touched: stripped of comments the file is identical to c62a3a0. One behaviour - this is Piper's own split, ported.
+
+- Piper's own answer, read in OHF-Voice/piper1-gpl: docs/STREAMING.md ("for long sentences this means waiting several seconds for
+  the first sound, which is especially noticeable with screen readers") and split_voice_for_streaming.py, which cuts a voice model
+  at the tensor that feeds the decoder's first convolution (dec.conv_pre).
+- The two halves: the ENCODER (phoneme ids -> the latent "z", once per piece of text) and the DECODER ("z" -> sound, run on small
+  chunks of z), so libpiper can play the first chunk while it makes the next (PiperEngine).
+- That script needs Python's onnx package. This is the same cut made on the phone, on the model file's own bytes.

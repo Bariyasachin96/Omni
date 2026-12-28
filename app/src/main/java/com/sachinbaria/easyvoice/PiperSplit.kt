@@ -11,16 +11,7 @@ import okio.Path.Companion.toOkioPath
 // ==========================================================================
 // A PIPER VOICE CUT IN TWO, SO ITS FIRST WORD DOES NOT WAIT FOR ITS LAST (owner, 2026-11-25: "swiping ke time per ... latency a raha hai"). CODE_NOTES, PIPERSPLIT SLICE ZH.
 //
-//  Piper's own answer, read in OHF-Voice/piper1-gpl: docs/STREAMING.md ("for
-//  long sentences this means waiting several seconds for the first sound, which
-//  is especially noticeable with screen readers") and split_voice_for_streaming
-//  .py, which cuts a voice model at the tensor that feeds the decoder's first
-//  convolution (dec.conv_pre) into
-//    the ENCODER  phoneme ids -> the latent "z"   (once per piece of text), and
-//    the DECODER  "z" -> sound                   (run on small chunks of z),
-//  so libpiper can play the first chunk while it makes the next (PiperEngine).
-//  That script needs Python's onnx package. This is the same cut made on the
-//  phone, on the model file's own bytes (an ONNX model is a protobuf message):
+// This is PIPER'S OWN SPLIT, ported: split_voice_for_streaming.py cuts at dec.conv_pre into an encoder (phoneme ids -> "z") and a decoder ("z" -> sound). CODE_NOTES, PIPERSPLIT SLICE ZI.
 //   - the latent is the first input of the Conv that reads dec.conv_pre.weight
 //     (Piper's script looks for "conv_pre" in the node's NAME, which older
 //     exports do not have -- hi_IN-rohan-medium's is "Conv_5814"; its weight's
