@@ -41,10 +41,7 @@ object InAppVoices {
     @JvmStatic fun variantLabel(ctx: Context, pkg: String?, variant: String): String =
         if (isInApp(pkg)) PiperVoices.variantLabel(ctx, variant) else variant
 
-    // THE VOICE A LANGUAGE SET UP ON PIPER SPEAKS WITH: the engine, the voice's
-    // key (PiperEngine's), the speaker of a voice with several (-1 otherwise),
-    // and its name for the log. null: no Piper voice for the language is on the
-    // phone.
+    // THE VOICE A LANGUAGE SET UP ON PIPER SPEAKS WITH: the engine, the voice's key, the speaker (-1 when it has none) and its name for the log. null: no Piper voice for that language is on the phone. CODE_NOTES, IN-APP VOICES SLICE ZF.
     class Choice(val engine: String, val key: String, val speaker: Long, val label: String)
     @JvmStatic fun resolve(ctx: Context, pkg: String, locale: java.util.Locale, variant: String): Choice? {
         if (pkg != PiperVoices.ENGINE) return null

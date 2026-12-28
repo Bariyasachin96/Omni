@@ -11683,3 +11683,11 @@ voice folder may be deleted.
 - Then Piper's folders no voice will ever be read from (a download the process died in) are deleted, AFTER the take-back, which
   writes its voice.json last. That write is what makes the folder complete, so clearing before it would delete a voice the
   take-back had just rescued.
+
+IN-APP VOICES SLICE ZF (2026-12-29): InAppVoices.kt, the record over what a language set up on Piper resolves to. 1 comment block,
+4 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to f8a7440. One behaviour - the four
+things a Choice carries, and when it is null.
+
+- THE VOICE A LANGUAGE SET UP ON PIPER SPEAKS WITH: the engine, the voice's key (PiperEngine's), the speaker of a voice with
+  several (-1 otherwise), and its name for the log.
+- null means no Piper voice for that language is on the phone - a missing voice, not an error.
