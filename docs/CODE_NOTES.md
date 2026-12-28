@@ -2577,6 +2577,15 @@ who waits for the app's engine after a cold start, and who does not.
   (awaitEngineStarting).
 - The Test (bypassed) never waits here: Voice setup has already waited for its engine on its own screen (2026-12-11).
 
+SERVICE SLICE IF (2026-12-28): EasyVoiceTtsService.kt, the record over preloadInAppVoices. 1 comment block, 5 comment
+lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what is
+loaded at startup, and where the work runs.
+
+- THE PIPER VOICES THE LANGUAGE LIST USES, LOADED AS THE SERVICE STARTS (owner, 2026-11-25): a model takes a second or
+  two to load, and the first utterance after a reboot or a kill should not wait for it.
+- At most PiperEngine.KEEP_LOADED, the order the list has them in, on PiperEngine's own thread; the list is read here, the
+  voices on the phone off this thread.
+
 SERVICE SLICE HZ (2026-12-28): EasyVoiceTtsService.kt, the record over the prefetch after a switch. 1 comment block, 7
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 why a prefetch is dropped when the retry has just loaded the language elsewhere.

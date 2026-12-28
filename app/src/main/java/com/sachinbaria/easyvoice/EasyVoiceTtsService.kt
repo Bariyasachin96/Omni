@@ -4531,11 +4531,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // ==========================================================================
     //  SHUTDOWN
     // ==========================================================================
-    // THE PIPER VOICES THE LANGUAGE LIST USES, LOADED AS THE SERVICE STARTS
-    // (owner, 2026-11-25): a model takes a second or two to load, and the first
-    // utterance after a reboot or a kill should not wait for it. At most
-    // PiperEngine.KEEP_LOADED, the order the list has them in, on PiperEngine's
-    // own thread; the list is read here, the voices on the phone off this thread.
+    // The Piper voices the language list uses, loaded at startup (owner, 2026-11-25): at most KEEP_LOADED, in list order, on PiperEngine's own thread. CODE_NOTES, SERVICE SLICE IF.
     private fun preloadInAppVoices() {
         val wanted = ArrayList<Triple<String, java.util.Locale, String>>()
         synchronized(LangStore.languages) {
