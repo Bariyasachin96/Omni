@@ -2569,6 +2569,14 @@ behaviour - the commit the ahead chunk passes before it is heard.
   and speakingPkg names Piper, so an interrupt from here on stops it - and then it may be heard (startHeld).
 - Before a failure it held is handed over too: the hand-over looks at speakingPkg.
 
+SERVICE SLICE IE (2026-12-28): EasyVoiceTtsService.kt, the record over waiting for an app's engine. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+who waits for the app's engine after a cold start, and who does not.
+
+- After a cold start the app's engine may still be starting, as a language's may: it is waited for the same way
+  (awaitEngineStarting).
+- The Test (bypassed) never waits here: Voice setup has already waited for its engine on its own screen (2026-12-11).
+
 SERVICE SLICE HZ (2026-12-28): EasyVoiceTtsService.kt, the record over the prefetch after a switch. 1 comment block, 7
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 why a prefetch is dropped when the retry has just loaded the language elsewhere.

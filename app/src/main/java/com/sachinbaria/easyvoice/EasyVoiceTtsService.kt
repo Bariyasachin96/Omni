@@ -4270,10 +4270,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val appLoadedAhead = chunkAppVoice != null && prefetchedApp === chunk && prefetchedReady
             prefetchedApp = null
             if ((bypassed || chunkAppVoice != null) && (chunk.forcedEngine != null || chunk.forcedLocale != null) && !appLoadedAhead) {
-                // After a cold start the app's engine may still be starting, as a
-                // language's may: wait for it the same way (awaitEngineStarting).
-                // The Test (bypassed) never waits here: Voice setup has already
-                // waited for its engine on its own screen (2026-12-11).
+                // Waits for the app's engine as a language's is; the Test never waits. CODE_NOTES, SERVICE SLICE IE.
                 if (chunkAppVoice != null) awaitAppEngineStarting(chunk.forcedEngine ?: "")
                 val forcedLocale = parseVoiceNameAsLocale(chunk.forcedLocale ?: "") ?: localeOf("")
                 loadVoice(chunk.forcedEngine ?: "", forcedLocale, chunk.forcedVariant ?: "", false, exact = chunkAppVoice != null)
