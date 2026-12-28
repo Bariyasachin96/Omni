@@ -154,8 +154,10 @@ SERCP=""; SERARGS=""; SERFILE=""
 if lib_uses_piperjson "$WORK/Harness.kt"; then
   SERCP=$(lib_serialization_core):$(lib_serialization_json) || exit 1
   SERARGS="-Xplugin=$(lib_serialization_plugin)"
-  sed '/^package /d' "$APP/PiperJson.kt" > "$WORK/PiperJson.kt"
-  SERFILE="$WORK/PiperJson.kt"
+  # AND ITS PACKAGE LINE STAYS (2026-12-28). Harness.kt is generated with `package com.sachinbaria.easyvoice`, the app's
+  # own, so PiperConfigJson has to land in that package or the lift cannot see it - the opposite of SynthTrace above,
+  # and the opposite of piperfiles, whose generated file is in the default package and strips the line for that reason.
+  SERFILE="$APP/PiperJson.kt"
 fi
 "$CACHE/kotlinc/bin/kotlinc" -nowarn $SERARGS -cp "${EV_APP_CP:-}$ORT:$JSON:$OKIO${SERCP:+:$SERCP}" "$WORK/Harness.kt" "$APP/PiperSplit.kt" "$HERE/Main.kt" ${SERFILE:+"$SERFILE"} -d "$WORK/harness.jar" 2> "$WORK/kotlinc.log" ||
   { cat "$WORK/kotlinc.log"; exit 1; }
