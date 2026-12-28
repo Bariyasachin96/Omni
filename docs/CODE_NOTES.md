@@ -2121,6 +2121,18 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE EX (2026-12-28): EasyVoiceTtsService.kt, the record over feedPortSettings. 1 comment block, 8 comment
+lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the ported
+setters are fed in parallel and a failure there must not stop speech, and the helper sits at file scope.
+
+- THE KOTLIN STATE IS FED IN PARALLEL, AND A FAILURE THERE MUST NOT STOP SPEECH (2026-12-25). The native path is still the
+  one that answers in this commit, so anything thrown while feeding the ported setters would turn a working utterance into
+  a crash and gain nothing.
+- AT FILE SCOPE ON PURPOSE. It was first written inside the class, and three of the five call sites live in the companion
+  object, which cannot see an instance method: the app compile said so in as many words - "Unresolved reference
+  'feedPortSettings'" three times, at the three companion call sites, while the two in the class resolved. A helper both
+  halves of one file call belongs to neither of them.
+
 SERVICE SLICE EW (2026-12-28): EasyVoiceTtsService.kt, the record over notificationDefaultOn. 1 comment block, 7 comment
 lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - on API 37
 and above the persistent notification starts ON, and one function answers that question.

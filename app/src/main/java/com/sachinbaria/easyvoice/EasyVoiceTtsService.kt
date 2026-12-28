@@ -5550,14 +5550,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
 }
 
-// THE KOTLIN STATE IS FED IN PARALLEL, AND A FAILURE THERE MUST NOT STOP SPEECH (2026-12-25). The native path is
-// still the one that answers in this commit, so anything thrown while feeding the ported setters would turn a
-// working utterance into a crash and gain nothing.
-//
-// AT FILE SCOPE ON PURPOSE. It was first written inside the class, and three of the five call sites live in the
-// companion object, which cannot see an instance method: the app compile said so in as many words -
-// "Unresolved reference 'feedPortSettings'" three times, at the three companion call sites, while the two in the
-// class resolved. A helper both halves of one file call belongs to neither of them.
+// THE KOTLIN STATE IS FED IN PARALLEL AND A FAILURE THERE MUST NOT STOP SPEECH (2026-12-25), and the helper
+// is at FILE SCOPE because three of its call sites are in the companion. CODE_NOTES, SERVICE SLICE EX.
 private inline fun feedPortSettings(what: String, block: () -> Unit) {
     try { block() } catch (ex: Throwable) {
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, "EngineSettings " + what + " failed: " + ex.toString())
