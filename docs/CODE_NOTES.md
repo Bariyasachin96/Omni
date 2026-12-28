@@ -2106,6 +2106,25 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CB (2026-12-28): EasyVoiceTtsService.kt, the record above resumedQueryAnswered. 1 comment block, 24
+comment lines out, 4 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
+how the last app brought to the front is found, and why one query is enough once the filtered one has answered.
+
+- THE LAST APP BROUGHT TO THE FRONT in [begin, end). ACTIVITY_RESUMED is the current name of MOVE_TO_FOREGROUND (the same
+  value, 1; a constant the compiler copies in, so it is read on every Android). From Android 15 the system filters the
+  events itself (UsageEventsQuery with only that type): ten minutes of every event used to be sent across to us for every
+  utterance burst, and only these few are needed. If that query finds nothing - or a phone cannot answer it - the full
+  query runs as before, so the answer is never different from the old one (until the filtered query has answered on this
+  phone: below).
+- ONE QUERY, NOT TWO, ONCE THE FILTERED ONE HAS ANSWERED ON THIS PHONE (owner, 2026-11-19: per-app swipes "thoda time
+  lagata hai"). Staying in one app - every swipe but the first after a switch - the filtered query finds no resume, and
+  the full query ran after it every time: two binder calls into UsageStatsService before the first word. Read in AOSP
+  main: queryEvents and queryEventsWithFilter both reach queryEventsHelper -> queryEventsWithQueryFilters ->
+  UserUsageStatsService.queryEvents, with the same permission check, the same flags (instant apps, shortcuts, locus,
+  notifications) and the same events; the type filter only skips the other types. So on a phone where the filtered query
+  works, its "no resume" IS the full query's. It is trusted once it has found one resume (resumedQueryAnswered); until
+  then, and whenever it throws, the full query runs as before - a build that answers it wrongly keeps the old two queries.
+
 SERVICE SLICE CA (2026-12-28): EasyVoiceTtsService.kt, the record of the removed engine-gone fallback above
 findEngineForLocale. 1 comment block, 24 comment lines out, 4 in, no code line touched: stripped of comments the file is
 identical to the tip. One behaviour - what was removed there and why it must not come back.

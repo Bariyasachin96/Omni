@@ -6185,30 +6185,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             } catch (_: Throwable) { false }
         }
 
-        // THE LAST APP BROUGHT TO THE FRONT in [begin, end). ACTIVITY_RESUMED is
-        // the current name of MOVE_TO_FOREGROUND (the same value, 1; a constant
-        // the compiler copies in, so it is read on every Android). From Android
-        // 15 the system filters the events itself (UsageEventsQuery with only
-        // that type): ten minutes of every event used to be sent across to us
-        // for every utterance burst, and only these few are needed. If that
-        // query finds nothing -- or a phone cannot answer it -- the full query
-        // runs as before, so the answer is never different from the old one
-        // (until the filtered query has answered on this phone: below).
-        //
-        // ONE QUERY, NOT TWO, ONCE THE FILTERED ONE HAS ANSWERED ON THIS PHONE
-        // (owner, 2026-11-19: per-app swipes "thoda time lagata hai"). Staying in
-        // one app -- every swipe but the first after a switch -- the filtered
-        // query finds no resume, and the full query ran after it every time: two
-        // binder calls into UsageStatsService before the first word. Read in AOSP
-        // main: queryEvents and queryEventsWithFilter both reach
-        // queryEventsHelper -> queryEventsWithQueryFilters ->
-        // UserUsageStatsService.queryEvents, with the same permission check, the
-        // same flags (instant apps, shortcuts, locus, notifications) and the same
-        // events; the type filter only skips the other types. So on a phone where
-        // the filtered query works, its "no resume" IS the full query's. It is
-        // trusted once it has found one resume (resumedQueryAnswered); until then,
-        // and whenever it throws, the full query runs as before -- a build that
-        // answers it wrongly keeps the old two queries.
+        // THE LAST APP BROUGHT TO THE FRONT in [begin, end): ACTIVITY_RESUMED (MOVE_TO_FOREGROUND), filtered by the
+        // system from Android 15 with the full query as fallback, and one query rather than two once the filtered
+        // one has answered here (resumedQueryAnswered). The AOSP reading behind that and the owner's 2026-11-19
+        // swipe complaint are in CODE_NOTES, SERVICE SLICE CB.
         @Volatile private var resumedQueryAnswered = false
         private fun lastResumedPackage(usm: android.app.usage.UsageStatsManager, begin: Long, end: Long): String? {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) {
