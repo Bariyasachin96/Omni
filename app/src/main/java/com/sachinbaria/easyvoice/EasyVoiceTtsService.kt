@@ -2657,10 +2657,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         synchronized(this) {
             if (!voiceList.isEmpty()) return
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "LoadVoices" }
-            // The terminator is the empty value. "Use dedicated engines" stored
-            // beside it is read by LangStore.loadFlags (ensureSettings, above in
-            // loadAllSettings) in every process; reading it again here put the
-            // stored copy over a change still on its way to the file (2026-12-16).
+            // Loaded once per process with the other settings: not re-read here. CODE_NOTES, FIFTY-EIGHTH SLICE.
             val voices = LangStore.storedList(stored, "voice_", "")
             for (voice in voices) EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " -" + voice }
             voiceList.addAll(voices)
