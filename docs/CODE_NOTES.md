@@ -3734,6 +3734,17 @@ means nothing is written.
   list, so the next service start bound only the device language's engine and every other engine - Google on the owner's
   phone - was never bound again. persistVoiceList has always had this guard.
 
+LANGSTORE SLICE ON (2026-12-28): LangStore.kt, the record over the numbered-key reader. 1 comment block, 6 comment lines out,
+1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - one reader for a list
+stored as numbered keys.
+
+- ONE READER FOR A LIST STORED AS NUMBERED KEYS (2026-12-23). The engine list and the voice list are stored the way AutoTTS
+  stored them - engine_0..n-1 with engine_n = "end", voice_0..n-1 with voice_n = "" - and four places parsed that shape by
+  hand, each with its own stop rule and none with a bound.
+- This is the one parser: it stops on a missing key or on the terminator (an empty value stops it too), and it never reads
+  past `limit` entries, so a corrupt or hand-edited file cannot make a startup path loop. The stored shape itself does not
+  change: the keys are shared with every saved installation.
+
 SERVICE SLICE KW (2026-12-28): EngineFinder.kt, the record over Unavailable. 1 comment block, 13 comment lines out, 1 in, no
 code line touched: stripped of comments the file is identical to the tip. One behaviour - the mark on an engine the platform
 will not connect us to.

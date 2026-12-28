@@ -1066,12 +1066,7 @@ object LangStore {
         for (index in engines.indices) editor[stringPreferencesKey("engine_$index")] = engines[index]
         editor[stringPreferencesKey("engine_${engines.size}")] = "end"
     }
-    // ONE READER FOR A LIST STORED AS NUMBERED KEYS (2026-12-23). The engine list and the voice list are stored the way
-    // AutoTTS stored them - engine_0..n-1 with engine_n = "end", voice_0..n-1 with voice_n = "" - and four places
-    // parsed that shape by hand, each with its own stop rule and none with a bound.
-    // This is the one parser: it stops on a missing key or on the terminator (an empty value stops it too), and it
-    // never reads past `limit` entries, so a corrupt or hand-edited file cannot make a startup path loop. The stored
-    // shape itself does not change: the keys are shared with every saved installation.
+    // One reader for a list stored as numbered keys, with a bound. CODE_NOTES, LANGSTORE SLICE ON.
     @JvmStatic
     fun storedList(prefs: Preferences, prefix: String, terminator: String, limit: Int = 4096): ArrayList<String> {
         val out = ArrayList<String>()
