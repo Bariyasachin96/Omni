@@ -11811,3 +11811,10 @@ line was a comment. One behaviour - the comparison a stop order makes.
 - THE ORDER IS THIS INSTANCE'S SERIAL FIRST, THEN THE UTTERANCE'S GENERATION: the serial is above every earlier instance's,
   because a new instance starts its generations at 0 again, so the generation alone would rank a new instance's first utterance
   below an old instance's last.
+
+SERVICE SLICE AAG (2026-12-29): EasyVoiceTtsService.kt, the record over what `exact` asks for. 1 comment block, 3 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - the variant a load is given, and the one it must not be swapped for.
+
+- `exact` MEANS THE VARIANT IS THE ONE TO LOAD, AS ASKED: an app's own voice (and its Test) is never replaced by the main
+  setup's variant for the same engine and locale - see loadVoiceImpl.

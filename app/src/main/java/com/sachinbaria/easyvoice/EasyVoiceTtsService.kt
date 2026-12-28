@@ -783,9 +783,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun inAppWrapper(engine: String): EngineWrapper =
         synchronized(inAppWrappers) { inAppWrappers.getOrPut(engine) { EngineWrapper(engine).also { it.state = 2 } } }
 
-    // `exact`: the variant is the one to load, as asked -- an app's own voice
-    // (and its Test), never replaced by the main setup's variant for the same
-    // engine and locale (see loadVoiceImpl).
+    // `exact`: the variant is the one to load, as asked - an app's own voice and its Test are never replaced by the main setup's variant for the same engine and locale. CODE_NOTES, SERVICE SLICE AAG.
     private fun loadVoice(pkg: String, locale: java.util.Locale, variant: String, dedicated: Boolean, exact: Boolean = false) {
         val outer = insideLoadVoice.get() == true
         if (!outer) { voiceLoadFailed = false; voiceLoadLasting = false }
