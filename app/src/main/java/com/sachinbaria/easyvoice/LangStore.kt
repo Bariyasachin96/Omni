@@ -343,11 +343,7 @@ object LangStore {
     }
     @JvmStatic
     fun voiceEntryAt(modeInt: Int, position: Int): LangEntry? = voiceView(modeInt).getOrNull(position)
-    // THE LANGUAGE LIST, INDEXED IN MEMORY (owner, 2026-11-19: "Ram mein le jaane layak ... application ko aur fast"):
-    // every lookup walked the whole list under its monitor, several times per utterance. Now each is a map read, built
-    // under the same monitor the first time a lookup needs it after the list was replaced or a code, engine or
-    // disabled flag was written (listVersion, read BEFORE building). Every other field is read from the entry itself,
-    // so an edit is seen at once. tools/verify/langstore checks every lookup against the walk it replaced.
+    // The language list indexed in memory, rebuilt when listVersion moves. CODE_NOTES, LANGSTORE SLICE NW.
     private class Index(@JvmField val version: Long, @JvmField val byIso3: HashMap<String, ArrayList<LangEntry>>, @JvmField val firstAt: HashMap<String, Int>, @JvmField val byEngine: HashMap<String, ArrayList<LangEntry>>)
     // Guarded by `languages`, like the list it describes.
     private var index: Index? = null
