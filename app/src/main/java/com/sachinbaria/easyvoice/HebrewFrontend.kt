@@ -114,16 +114,7 @@ object HebrewFrontend {
     // Numbers are spelled before the model sees them, because Piper drops a digit. CODE_NOTES, HEBREWFRONTEND SLICE PQ.
     //
     // A Latin word is not transliterated: the caller's own eSpeak says it. CODE_NOTES, HEBREWFRONTEND SLICE PR.
-    // WHERE THE SCRIPT CHANGES, AND WHAT LEAVES THE HEBREW SIDE (2026-12-27). The Hebrew voice's frontend says
-    // Hebrew and nothing else -- Piper's own hebrew_to_ipa turns "שָׁלוֹם iPhone" into "ʃˈalom " -- so a Latin word
-    // inside a Hebrew utterance was not mispronounced, it was absent, and the sentence was read with a hole in it.
-    // This cuts the text where the script changes, so a run of Latin words can be handed to the caller's own eSpeak
-    // and its phonemes merged back in order (PiperEngine's Hebrew branch).
-    //
-    // WHAT LEAVES THE HEBREW SIDE IS A WORD AND ONLY A WORD: a run is the caller's business only if it holds a
-    // letter of its own. Spaces, commas, digits and a lone dash belong to the side they sit in, so "שלום, iPhone!"
-    // keeps its comma with the Hebrew and its exclamation with the Latin, and a text that is only digits stays on
-    // the Hebrew side, where HebrewNumbers spells it as the Hebrew word this voice was trained to say.
+    // The text is cut at a script change; only a run holding its own letter leaves the Hebrew side. CODE_NOTES, HEBREWFRONTEND SLICE PS.
     class Run(val hebrew: Boolean, val text: String)
 
     private fun isHebrew(cp: Int) = cp in 0x0590..0x05FF

@@ -10406,3 +10406,17 @@ word is not transliterated and no longer goes silent.
 - WHAT CHANGED ON 2026-12-27: dropping them is still what THIS call does, and it is no longer the end of the story, because a
   dropped word is a silent word. The four-argument overload cuts the text at the script change and hands each Latin run to the
   caller (eSpeak, in PiperEngine), which is the app's own English voice saying the word instead of nobody saying it.
+
+HEBREWFRONTEND SLICE PS (2026-12-28): HebrewFrontend.kt, the record over the script cut. 1 comment block, 10 comment lines
+out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - where the text is cut
+at a script change, and what leaves the Hebrew side.
+
+- WHERE THE SCRIPT CHANGES, AND WHAT LEAVES THE HEBREW SIDE (2026-12-27). The Hebrew voice's frontend says Hebrew and nothing
+  else - Piper's own hebrew_to_ipa turns "שָׁלוֹם iPhone" into "ʃˈalom " - so a Latin word inside a Hebrew utterance was not
+  mispronounced, it was absent, and the sentence was read with a hole in it. This cuts the text where the script changes, so
+  a run of Latin words can be handed to the caller's own eSpeak and its phonemes merged back in order (PiperEngine's Hebrew
+  branch).
+- WHAT LEAVES THE HEBREW SIDE IS A WORD AND ONLY A WORD: a run is the caller's business only if it holds a letter of its own.
+  Spaces, commas, digits and a lone dash belong to the side they sit in, so "שלום, iPhone!" keeps its comma with the Hebrew
+  and its exclamation with the Latin, and a text that is only digits stays on the Hebrew side, where HebrewNumbers spells it
+  as the Hebrew word this voice was trained to say.
