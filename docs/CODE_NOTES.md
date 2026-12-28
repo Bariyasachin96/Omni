@@ -2106,6 +2106,20 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE AU (2026-12-28): EasyVoiceTtsService.kt, which failures are lasting. 2 comment blocks, 4 comment lines
+out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - how
+failureIsLasting decides, and why an in-app chunk is not evidence.
+
+- AN IN-APP CHUNK THAT FAILED TO SYNTHESIZE OR PLAY IS NOT A LASTING FAILURE OF THE LANGUAGE'S SETTING. The in-app voice
+  is the app's own, not an engine that can be away, so a chunk it could not speak says nothing about the language's
+  engine. engineUpAndAnswering answers false for it, so a FAIL_SPEAK on an in-app voice moves the setting only through
+  engineGoneForGood - nothing of the voice left on the phone (InAppVoices.hasVoices). A FAIL_LOAD still goes through
+  voiceLoadLasting like any other engine.
+- THE ANSWERS THAT NEED NO CALL FIRST. failureIsLasting answers false for an empty package, and otherwise decides from the
+  kind: FAIL_LOAD takes voiceLoadLasting, FAIL_SPEAK takes engineUpAndAnswering, every other kind is false. Only when
+  that answer says "stay for now" is the package manager asked (engineGoneForGood, one binder call) - the one answer
+  that can turn a stay into gone for good. The || short-circuits, so an engine the kind already condemns is never asked.
+
 SERVICE SLICE AT (2026-12-28): EasyVoiceTtsService.kt, the alternative engine and its scan. 1 comment block, 24 comment
 lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what
 happens to a language whose engine stops working: the scan, its order, and when the setting moves.

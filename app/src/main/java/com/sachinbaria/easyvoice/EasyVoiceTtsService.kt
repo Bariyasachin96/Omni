@@ -3050,14 +3050,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (InAppVoices.isInApp(rawPkg)) (try { !InAppVoices.hasVoices(this, rawPkg) } catch (_: Throwable) { false })
         else rawPkg.isNotEmpty() && !EngineFinder.isTtsEngine(this, rawPkg, whenUnknown = true)
     private fun engineUpAndAnswering(rawPkg: String): Boolean {
-        // An in-app chunk that failed to synthesize or play is not a lasting
-        // failure of the language's setting.
+        // An in-app chunk that failed to synthesize or play is not a lasting failure (CODE_NOTES: SERVICE SLICE AU).
         if (InAppVoices.isInApp(rawPkg)) return false
         val wrapper = wrapperFor(rawPkg) ?: return false
         return wrapper.state == 2 && !wrapper.restoring && wrapper.tts != null
     }
-    // The answers that need no call first; the package manager (one binder call)
-    // only when they say "for now", which is the only case it can change.
+    // The answers that need no call first; the package manager only when they say "for now" (CODE_NOTES: AU).
     private fun failureIsLasting(rawPkg: String, kind: Int): Boolean {
         if (rawPkg.isEmpty()) return false
         val byKind = when (kind) {
