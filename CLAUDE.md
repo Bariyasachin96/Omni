@@ -20,6 +20,11 @@ file from its FINAL name after the move - the name `load()` will actually hand O
 The `.part.ort` is still deleted first and on every failure, so a killed process leaves at most one stale temp that the
 next attempt removes.
 
+**And the number reaches the run's log, not only its artifact:** `report.py` now prints the copy's size in bytes and
+the last attempt's note from the report JSON (`voice.encoderOrtBytes` / `voice.encoderOrtNote`, written by
+TtsLatencyTest), so `on-device.sh`'s own output says whether the copy existed on that device. A report written before
+the field existed prints "the report carries no copy size" rather than a 0 that would read as "no copy".
+
 **The note now names the step instead of only the exception** (`write` / `move` / `verify`, plus on success
 `written, 54 MB, loaded from its final name in N ms`), because a run that says only `failed, OrtException ...` costs an
 emulator run and buys nothing.

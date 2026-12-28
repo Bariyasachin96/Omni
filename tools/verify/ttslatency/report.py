@@ -33,7 +33,19 @@ def main(argv):
         return 2
 
     print("device   %s (sdk %s, %s)" % (d["model"], d["sdkInt"], "/".join(d["abis"])))
-    print("voice    %s (%d bytes)" % (r["voice"]["key"], r["voice"]["bytes"]))
+    v = r["voice"]
+    print("voice    %s (%d bytes)" % (v["key"], v["bytes"]))
+    # THE ENCODER'S PRE-OPTIMISED COPY, IN BYTES (0 = none), AND WHAT THE LAST ATTEMPT DECIDED. The field is in the
+    # report JSON (TtsLatencyTest writes it) and this line puts it in the run's own log, so the number that says
+    # whether the copy exists on the device is read from the run instead of being attributed to it afterwards. A
+    # report written before the field existed says so rather than printing a 0 that would mean "no copy".
+    if "encoderOrtBytes" in v:
+        print("encoder  %d bytes of pre-optimised copy%s"
+              % (v["encoderOrtBytes"], "" if v["encoderOrtBytes"] else " (none)"))
+    else:
+        print("encoder  the report carries no copy size (written before the field existed)")
+    if v.get("encoderOrtNote"):
+        print("note     %s" % v["encoderOrtNote"])
     print("engine   %s" % r["engine"])
     print("measured %s, %d rounds" % (r["measuredAt"], r["rounds"]))
     print()
