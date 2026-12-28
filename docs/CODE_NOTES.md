@@ -2121,6 +2121,15 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE FG (2026-12-28): EasyVoiceTtsService.kt, the record over voicePath. 1 comment block, 5 comment lines out,
+2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the log says which of
+three ways chose the client's voice.
+
+- WHICH OF THE THREE WAYS CHOSE THIS CLIENT'S VOICE, for the utterance log line: a recorded voice set by name, the engine's
+  own default name for the language (2026-12-23), or the language itself (setLanguage). A log then says at a glance whether
+  the name path carries the load, and the owner's -2 case shows as "by the engine's own default name" after the first
+  success instead of as a refusal.
+
 SERVICE SLICE FF (2026-12-28): EasyVoiceTtsService.kt, the record over probeTrackRate. 1 comment block, 8 comment lines
 out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the rate the
 late-stop probe opens its track at, and why it is not one of ours.

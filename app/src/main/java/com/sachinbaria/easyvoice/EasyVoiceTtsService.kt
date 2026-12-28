@@ -655,11 +655,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         var state: Int = 0
         var locale: java.util.Locale? = null
         var voiceName: String = ""
-        // WHICH OF THE THREE WAYS CHOSE THIS CLIENT'S VOICE, for the utterance log line: a recorded
-        // voice set by name, the engine's own default name for the language (2026-12-23), or the
-        // language itself (setLanguage). A log then says at a glance whether the name path carries the
-        // load, and the owner's -2 case shows as "by the engine's own default name" after the first
-        // success instead of as a refusal.
+        // WHICH OF THE THREE WAYS CHOSE THIS CLIENT'S VOICE, for the utterance log line: a recorded name, the engine's
+        // own default name, or setLanguage. CODE_NOTES, SERVICE SLICE FG.
         var voicePath: String = ""
         var localeSet: Boolean = false
         var listenerSet: Boolean = false
