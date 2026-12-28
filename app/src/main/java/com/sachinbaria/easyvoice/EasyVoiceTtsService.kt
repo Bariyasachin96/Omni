@@ -5090,11 +5090,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // it is on for, and the four substitutions it gates. CODE_NOTES, SERVICE SLICE EC.
         @Volatile @JvmField var backupLangs: Set<String> = emptySet()
         @JvmStatic fun backupFor(lang: String): Boolean = lang.isNotEmpty() && backupLangs.contains(lang)
-        // OFF, AS THE STORE LOADS IT AND AS THE OWNER ASKED (2026-12-24). This initializer said `true` while
-        // LangStore's loadFlags reads the key with `?: false`, so on a fresh install the app ran the CRUDER
-        // detection path - the detector's first answer, with no check that the language is one the user enabled -
-        // until a stored value arrived to correct it. The owner's instruction is written where the load is
-        // (LangStore: "arrives OFF ... do not restore it to true"); this field was the one place that disagreed.
+        // Off, matching the store's own default and the owner's instruction. CODE_NOTES, SERVICE SLICE IT.
         @Volatile @JvmField var disableAdvancedFlag = false
         @Volatile @JvmField var quickCharacterFlag = false
     }

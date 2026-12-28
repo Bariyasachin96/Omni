@@ -2689,6 +2689,16 @@ behaviour - what happens when the stop that ended the wait is this utterance's o
 - And with a line at INFO, which logcat carries and the log file carries, because the reason this took a whole evening to
   find is that the drop left no line a person could see.
 
+SERVICE SLICE IT (2026-12-28): EasyVoiceTtsService.kt, the record over disableAdvancedFlag's initializer. 1 comment
+block, 5 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One
+behaviour - why the advanced-detection switch starts OFF.
+
+- OFF, AS THE STORE LOADS IT AND AS THE OWNER ASKED (2026-12-24). This initializer said `true` while LangStore's loadFlags
+  reads the key with `?: false`, so on a fresh install the app ran the CRUDER detection path - the detector's first answer,
+  with no check that the language is one the user enabled - until a stored value arrived to correct it.
+- The owner's instruction is written where the load is (LangStore: "arrives OFF ... do not restore it to true"); this
+  field was the one place that disagreed.
+
 SERVICE SLICE IJ (2026-12-28): EasyVoiceTtsService.kt, the record over this utterance's identity. 1 comment block, 8
 comment lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour -
 where the identity is taken, and where a stop from before it is answered.
