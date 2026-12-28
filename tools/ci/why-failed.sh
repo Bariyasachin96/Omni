@@ -80,6 +80,23 @@ if pushlog | grep -q '^HARNESS VERDICT:'; then
   exit 0
 fi
 
+# A HARNESS THAT STOPPED BEFORE STATING ITS VERDICT (2026-12-28, run 52343848906). The registernatives step tees the
+# harness's output into $EV_STEP_LOG, and the harness prints "HARNESS VERDICT: ..." as its last line. On that run the
+# step log held the harness's own phase lines - "Piper bridge: 7 native methods declared, 7 registered, 0 problems" -
+# and no verdict at all, so the rule above found nothing to quote and this file answered UNCLASSIFIED. That names the
+# instrument rather than the cause: the harness ran, printed what it got through, and stopped before its own summary.
+# A harness that stops there stopped early, and its last lines are the only evidence there is, so say that and quote
+# them instead of guessing which phase threw.
+if [ -n "$STEPS" ] && [ -s "$STEPS" ] && ! grep -q '^HARNESS VERDICT:' "$STEPS" \
+   && grep -qE '^HARNESS CASES:|^Java_ symbols exported|^Piper bridge:|^IDENTICAL$|^FAILED$|problems' "$STEPS"; then
+  say "A HARNESS STOPPED BEFORE IT STATED A VERDICT. Its output is in $STEPS and there is no HARNESS VERDICT line in
+  it, so it did not reach the end of its own run. The last lines below are what it printed before it stopped; the
+  failure is in the phase that came after them. This is a red about the harness or about the tool it builds with, not
+  a figure about the app."
+  tail -20 "$STEPS"
+  exit 0
+fi
+
 if [ ! -s "$LOG" ]; then
   say "GRADLE NEVER RAN. The failure is BEFORE it -- a setup step, the shell that
   runs the emulator action's script, the SDK install, or the emulator itself.
