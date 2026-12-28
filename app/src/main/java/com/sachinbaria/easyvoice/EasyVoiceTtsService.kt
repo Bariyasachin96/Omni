@@ -1094,9 +1094,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 clientIsDead(wrapper, spokeWhy)
                 return
             }
-            // THE CLIENT ITSELF SAYS IT HAS NO CONNECTION: that is the witness, and the handler is told before the
-            // client is taken out of use, so the utterance it was holding is released now rather than at its next
-            // error callback.
+            // The client itself says it has no connection: that is the witness, and the handler is told before the client is taken out of use, so the utterance it was holding is released now rather than at its next error callback. CODE_NOTES, SERVICE SLICE O.
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + ": the client says it has no connection (" + why +
                 ") -- evidence: speak() returned an error and the client's own getVoices answered nothing")
             clientIsDead(wrapper, why + " and the engine does not answer", releaseUtterance = true)
