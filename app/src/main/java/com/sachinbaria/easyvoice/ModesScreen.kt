@@ -148,7 +148,7 @@ private fun LabeledRadioGroup(
         )
         for (index in options.indices) {
             Row(
-                // Role, selected state and click are `selectable`'s; the name is the one thing added, as on the mode rows.
+                // Role, selected state and click are `selectable`'s; only the name is added, as on the mode rows. CODE_NOTES, MODES SCREEN SLICE.
                 modifier = Modifier
                     .fillMaxWidth()
                     .selectable(
