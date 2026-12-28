@@ -5350,21 +5350,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "recallScreenReader: " + ex.toString())
             }
         }
-        // THE FOREGROUND SERVICE IS STARTED AGAIN WHENEVER ONE OF THE APP'S SCREENS SHOWS (owner, 2026-11-06), from
-        // EvActivity.onResume. Read in AOSP main, not assumed: from Android 15, for an app targeting 35+, startForeground()
-        // from the background is allowed only by the reasons getFgsAllowStart_new() combines - [no-binding] and
-        // [by-bindings], NOT [in-bind-service] - and TalkBack's TextToSpeech binds us THROUGH the system, so the binder is
-        // system_server and its REASON_SYSTEM_UID lands only in [in-bind-service]. So every cold start by TalkBack - reboot,
-        // update, a kill - had its foreground start refused unless battery optimization is off, which is exactly what the
-        // owner saw on 2026-09-17; on Android 12-14 the legacy logic counted [in-bind-service] and it worked there.
-        // A screen in front is the documented exemption (REASON_PROC_STATE_TOP): startService() -> onStartCommand ->
-        // startForeground() is allowed, and it also makes the service STARTED, which is what START_STICKY restarts. Nothing
-        // is sent when the service already runs in the foreground.
-        // THE UPDATE PATH - PackageFreezer's forceStop on install, TalkBack's three-failure failover to Google, and
-        // ACTION_MY_PACKAGE_REPLACED - and the platform limit that makes all of this necessary are in CODE_NOTES under the
-        // Android 17 entry, with the AOSP lines. The correction recorded there and repeated here: the update does NOT start
-        // this service (recallWhenBound starts nothing when no instance exists); what brings the process back is the
-        // reader's own connection, and the recall at the end of the startup walk is what tells it to look.
+        // THE FOREGROUND SERVICE IS STARTED AGAIN WHENEVER ONE OF THE APP'S SCREENS SHOWS (owner, 2026-11-06): why
+        // a background start is refused and a screen's is not is CODE_NOTES, "how a foreground start becomes legal",
+        // and the platform limit is the Android 17 entry. THE UPDATE PATH - and that an update does NOT start this
+        // service, the reader's connection brings the process back: CODE_NOTES, SERVICE SLICE CU.
         @JvmStatic fun afterAppUpdated(ctx: android.content.Context) {
             val app = ctx.applicationContext
             val default = try {

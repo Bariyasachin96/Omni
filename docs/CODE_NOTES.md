@@ -2109,6 +2109,20 @@ how the list is read: each entry split once, the two lookups taken at parse time
 - One line stays at each site, pointing at the AP entry: that the split is per list and repeats only when the list is
   replaced or grows, and that the two maps are the lookups the walks used to make.
 
+SERVICE SLICE CU (2026-12-28): EasyVoiceTtsService.kt, the record above afterAppUpdated. 1 comment block, 15 comment lines
+out, 3 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - what an update does
+to this service, and what brings it back.
+- THE UPDATE PATH, moved here because it was recorded nowhere: PackageFreezer's forceStop on install, TalkBack's
+  three-failure failover to Google, and ACTION_MY_PACKAGE_REPLACED. THE CORRECTION THAT MATTERS: the update does NOT start
+  this service - recallWhenBound starts nothing when no instance exists; what brings the process back is the reader's own
+  connection, and the recall at the end of the startup walk is what tells it to look.
+- The other half of the block was already recorded and nothing moved for it: how a foreground start becomes legal
+  (owner, 2026-11-06: the service is started again whenever one of the app's screens shows, from EvActivity.onResume) is
+  the "HOW A FOREGROUND START BECOMES LEGAL" bullet - the Android 15 getFgsAllowStart_new() reasons, [no-binding] and
+  [by-bindings] and not [in-bind-service], TalkBack binding us through the system so the binder is system_server, the
+  owner's 2026-09-17 report, REASON_PROC_STATE_TOP as the documented exemption and the START_STICKY consequence - and the
+  platform limit itself is the Android 17 entry.
+
 SERVICE SLICE CT (2026-12-28): EasyVoiceTtsService.kt, the record over onLowMemory. 1 comment block, 17 comment lines
 out, 3 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - when a loaded
 Piper voice is given back.
