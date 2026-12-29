@@ -299,12 +299,10 @@ object PiperVoices {
         }
     }
 
-    // Configured, not yet connected: the first call that needs the answer
-    // (responseCode, answered) connects.
-    // THE TWO TIMEOUTS ARE THIS APP'S OWN NUMBERS (J-42, 2026-12-23), not a platform default: a bound that turns a
-    // dead connection into a reported failure. 20 s is a handshake, which answers quickly or not at all; 30 s
+    // Configured, not yet connected: the first call that needs the answer (responseCode, answered) connects.
+    // THE TWO TIMEOUTS ARE THIS APP'S OWN NUMBERS (J-42, 2026-12-23), not a platform default: 20 s is a handshake, 30 s
     // survives a long silence on a mobile link carrying tens of megabytes, and every read checks cancellation per
-    // 64 KiB, so only a connection that has stopped is cut.
+    // 64 KiB, so only a connection that has stopped is cut. CODE_NOTES, PIPERVOICES SLICE AEF.
     private const val CONNECT_TIMEOUT_MS = 20_000
     private const val READ_TIMEOUT_MS = 30_000
     private fun open(url: String): HttpURLConnection {

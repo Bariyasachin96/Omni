@@ -12738,3 +12738,13 @@ was a comment. Two behaviours - what is fetched beside the voice, and why the He
   its phonemes never reach eSpeak - true, and no longer the whole story: a Latin word inside its text is said by eSpeak's
   English voice (PiperEngine.espeakRun), so English's data is what this voice needs, and Hebrew's dictionary is still the
   download that would change nothing.
+
+PIPERVOICES SLICE AEF (2026-12-29): PiperVoices.kt, the record over the connect and read timeouts. 1 comment block, 6
+comment lines out, 4 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - a dead connection becomes a reported failure, and no sooner.
+
+- Configured, not yet connected: the first call that needs the answer (responseCode, answered) connects.
+- THE TWO TIMEOUTS ARE THIS APP'S OWN NUMBERS (J-42, 2026-12-23), not a platform default: a bound that turns a dead connection
+  into a reported failure. 20 s is a handshake, which answers quickly or not at all; 30 s survives a long silence on a mobile
+  link carrying tens of megabytes, and every read checks cancellation per 64 KiB, so only a connection that has stopped is
+  cut.
