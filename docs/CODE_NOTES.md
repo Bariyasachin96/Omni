@@ -12553,3 +12553,14 @@ behaviour - every exit from the copy writer names itself, for the report.
   swallowed exception are one 0 in an artefact and one line in a logcat the harness does not capture.
 - So each exit names itself in `ortNote`, `lastOrtNote()` hands it to the report, and the next run says which one it was instead
   of leaving it to be guessed.
+
+PIPERENGINE SLICE ADP (2026-12-29): PiperEngine.kt, the record over runStoppable's contract. 1 comment block, 6 comment lines
+out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - what a run that can be stopped is given, and what giveBack needs.
+
+- A run that stop(order) - or cancel of its own request - can end: its RunOptions are where they find them, set, used and closed
+  under runLock.
+- `request` null: a run nothing stops, and it goes straight to session.run.
+- `giveBack`: the session's kept working memory goes back to the kernel when this run ends. Only a session made with
+  keepWorkingMemory has that arena, and ONNX Runtime REFUSES THE RUN otherwise - so giveBack is false for every session but a
+  split voice's decoder.

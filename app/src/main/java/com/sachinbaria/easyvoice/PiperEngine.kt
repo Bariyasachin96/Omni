@@ -1260,12 +1260,7 @@ object PiperEngine {
     private fun speakerTensor(config: Config, speaker: Long): OnnxTensor =
         OnnxTensor.createTensor(environment(), LongBuffer.wrap(longArrayOf(if (speaker in 0 until config.numSpeakers) speaker else config.defaultSpeaker)), longArrayOf(1))
 
-    // A run that stop(order) -- or cancel of its own request -- can end: its
-    // RunOptions are where they find them (set, used and closed under runLock).
-    // `request` null: a run nothing stops.
-    // `giveBack`: the session's kept working memory (its arena -- only a session
-    // made with keepWorkingMemory has one: ONNX Runtime refuses the run
-    // otherwise) goes back to the kernel when this run ends.
+    // A run that stop(order) - or cancel of its own request - can end: its RunOptions are where they find them (set, used and closed under runLock). `request` null is a run nothing stops; `giveBack` returns the kept working memory and needs a session made with keepWorkingMemory, because ONNX Runtime refuses the run otherwise. CODE_NOTES, PIPERENGINE SLICE ADP.
     private fun runStoppable(session: OrtSession, inputs: Map<String, OnnxTensor>, request: Request?, giveBack: Boolean = false): OrtSession.Result {
         if (request == null) return session.run(inputs)
         val run = OrtSession.RunOptions()
