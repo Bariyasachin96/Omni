@@ -12573,3 +12573,12 @@ behaviour - a source file that vanished between the fetch and the compile is ret
   and one retry, which is what a cold install would have done, and only a second one in the same attempt reaches the record.
 - It exists because a language's sources can be deleted by ANOTHER language's install between the moment its own fetch checked
   them and the moment its compile is handed them - which is the ENOENT that took four runs to name.
+
+PIPERENGINE SLICE ADR (2026-12-29): PiperEngine.kt, the record over the fetch log line. 1 comment block, 5 comment lines out,
+1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour -
+the line is a contract with the emulator harness, so it is not removable.
+
+- ONE LINE PER FILE ACTUALLY DOWNLOADED (2026-12-26), at INFO so logcat has it: a file already on the phone with the catalogue's
+  bytes never reaches here, so the presence of this line IS the fetch and its absence IS the proof that none happened.
+- The emulator harness stages a language's data before the test and then asserts this line appears zero times; a silent success
+  was the one thing that could not be told apart from a step that bought nothing.
