@@ -43,6 +43,14 @@
 #   added 2026-12-25  awaitlang, 9 s, green: the one re-fetch and one retry in PiperEngine.awaitLanguage, which
 #            espeakunpack could not lift (a suspend function that posts to eSpeak's Handler). It is on this list in
 #            the commit that adds it, for the reason the scanblob line below gives.
+#   held out 2026-12-29  route, AND THE REASON IS THAT IT HAS NEVER RUN: where a detected run is spoken, asserted
+#            against the rule the modes mean. It lifts one function, stubs its three inputs and sweeps 6 modes x 6
+#            enabled sets x 4 app sets x 3 fallback pairs x 12 languages x 2 scripts. It was written on a box with no
+#            kotlinc, so it has no measured runtime and this list does not take a harness without one - the rule at
+#            the top of this file is that the list grows only with a measured runtime written beside the entry, and a
+#            figure invented here would be the thing that rule exists to stop. It moves to PUSH_SET in the commit
+#            that carries its first CI run's number. Its breaks (EV_NEG=hindi|noapp|disable) mutate the routing
+#            decision and each must fail by name; they are not run on a push.
 #   added 2026-12-27  endsynth, 13 s at its default 1000 cases (200 rounds of each of its five), green: the answer
 #            before the release in endSynthesis, over a real FileChannel, and the tail's own answer to a stopped
 #            utterance. It is here in the commit that adds it for
@@ -232,7 +240,7 @@ export EV_APP_CP
 #            symbol). It fetches two voices from our own catalogue into tools/.cache, as hebrewlatin does.
 PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chars chunkiso3 cld2tables coldstart datespeak endsynth enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick hebrew hebrewlatin inappplayer invert isocache japanese keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch readymarker rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily scriptroute segmenter sender setters settingsread sortkeys speakpipe speechtext stopexec streamclock streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
-HELD_OUT="allscripts autottslog icuwords oldnewreplay registernatives ttslatency voicecatalogue"
+HELD_OUT="allscripts autottslog icuwords oldnewreplay registernatives route ttslatency voicecatalogue"
 # icuwords IS HELD OUT, NOT FORGOTTEN (2026-12-27, harness compile on 1521dd17). It was in no list at all, and it
 # also printed no HARNESS VERDICT line and had no EV_COMPILE_ONLY guard, so the gate built it, would have RUN it,
 # and the run job called it a set error. The guard is added above; the list entry says out loud what was true
