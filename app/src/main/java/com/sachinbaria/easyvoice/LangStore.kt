@@ -140,9 +140,7 @@ object LangStore {
     @JvmStatic
     fun markNotificationChosen(ctx: Context) =
         writeLater(ctx) { it[booleanPreferencesKey(NOTIFICATION_CHOSEN_KEY)] = true }
-    // The scan's result as ScanMemory writes it; WRITTEN ON THE QUEUE (owner, 2026-11-20): the whole scan as JSON
-    // (~49 KB for 550 voices) and its comparison with the last text saved were built on the main thread at every
-    // scan. `build` runs on the queue's own thread and answers the text to save, or null for "nothing changed".
+    // The scan's result as ScanMemory writes it, built on the queue's own thread; null means nothing changed. CODE_NOTES, LANGSTORE SLICE AEI.
     @JvmStatic
     fun saveScanMemory(ctx: Context, build: () -> String?) {
         if (refusedAfterFailedRead(ctx)) return

@@ -12765,3 +12765,11 @@ One behaviour - the field's life.
 
 - This process's read of the saved scan, the one a screen waits for when it opens before the read's apply has run
   (ensureLoaded). Set once per process by the preload; a screen that finds none starts it.
+
+LANGSTORE SLICE AEI (2026-12-29): LangStore.kt, the record over where the scan is built. 1 comment block, 3 comment lines out,
+1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - the scan's text is built on the queue's thread, never on the main one.
+
+- The scan's result as ScanMemory writes it; WRITTEN ON THE QUEUE (owner, 2026-11-20): the whole scan as JSON (~49 KB for 550
+  voices) and its comparison with the last text saved were built on the main thread at every scan. `build` runs on the queue's
+  own thread and answers the text to save, or null for "nothing changed".
