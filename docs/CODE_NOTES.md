@@ -12974,3 +12974,11 @@ One behaviour - a fired watchdog says what it cut short.
 
 - Which engine the walk is on, for the watchdog's own log line: a fired watchdog must say what it cut short, or it is a silent
   truncation (J-23, 2026-12-23).
+
+ENGINEFINDER SLICE AFK (2026-12-29): EngineFinder.kt, the record over a floor that says why it declined. 1 comment block, 3
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - a decline that cannot be mistaken for a dead scan.
+
+- WHY IT DECLINED, IN WORDS (owner via main, 2026-12-23). A floor that declines silently is indistinguishable from a scan that
+  never finished -- that is exactly how a correct rule (an engine signed with our key IS us) looked like a dead scan for a
+  whole afternoon.

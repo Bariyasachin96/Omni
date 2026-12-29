@@ -761,9 +761,7 @@ object EngineFinder {
                 val framework = frameworkEngines(ctx)
                 val defaultEngine = framework.defaultEngine
                 val named = defaultEngine ?: rawSetting
-                // WHY IT DECLINED, IN WORDS (owner via main, 2026-12-23). A floor that declines silently
-                // is indistinguishable from a scan that never finished -- that is exactly how a correct
-                // rule (an engine signed with our key IS us) looked like a dead scan for a whole afternoon.
+                // WHY IT DECLINED, IN WORDS: a floor that declines silently looks like a scan that never ran. CODE_NOTES, ENGINEFINDER SLICE AFK.
                 val declined = when {
                     named.isNullOrEmpty() -> "no engine is named at all"
                     isSelfEngine(named) -> "the engine named is THIS APP ITSELF (" + named + ", signed with this app's key)"
