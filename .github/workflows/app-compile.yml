@@ -119,6 +119,11 @@ jobs:
           # the build in a stack trace that names the accessor rather than the file that typed it. Each of those is
           # in its own --selftest, so a green here is a green that can go red.
           bash tools/check/annotate.sh manifest-gradle python3 tools/check/manifest-gradle.py
+          # THE STRINGS A SCREEN ASKS FOR ARE A COMPONENT KIND OF THEIR OWN (2026-12-29). A missing string is a compile
+          # error, but a call that passes the wrong NUMBER of arguments to a string with placeholders compiles, ships
+          # and throws MissingFormatArgumentException the moment that line runs. Nothing here checked that. It counts
+          # what it looked at, so a scan that finds no call sites fails instead of passing.
+          bash tools/check/annotate.sh string-format python3 tools/check/string-format.py
           python3 tools/check/xmlcheck.py
           bash tools/check/deprecated.sh
           bash tools/check/frozen-inputs.sh
