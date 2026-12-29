@@ -13003,3 +13003,24 @@ a silent engine keeps its bound, and the log says so.
 
 - A SILENT ENGINE IS THE ONE CASE THAT IS NOT AN ANSWER (J-22): it keeps the bound, and the bound now says so in the log
   instead of dropping the engine with no trace.
+
+## A CONTROL MUST BE BUILT FROM THE SHAPE PRODUCTION PRODUCES (2026-12-29)
+
+tools/check/native-exports.sh carries one assertion that only means something on an APK R8 has shrunk: the
+excluded datastore library must not be loaded by any dex, because R8 removes DataStore's SharedCounter. A debug
+build never runs R8, so the string is still in its dex, and the assertion failed a debug APK for being a debug
+APK - run 52457724012, the measure job's step, after every export check inside it had passed.
+
+The first fix was wrong in a way worth recording. It inferred the build type from the APK, by looking for a
+debuggable flag in a binary AndroidManifest.xml, and its selftest built the synthetic APKs out of plain-ASCII
+manifests - a shape production never produces, tested against a probe that would only ever see a UTF-16LE string
+pool. A control that tests a shape production does not produce is the same defect as a green that means nothing,
+one layer in.
+
+What the file does now: the caller declares the build type (build.yml says release, tts-measure.yml says debug,
+because each of them knows what it built), the manifest probe is evidence only and prints what it found on every
+run, a disagreement with the declaration is a warning rather than a gate, and the control writes its synthetic
+manifests as UTF-16LE so it is tested against the bytes it will actually see.
+
+THE SENTENCE, for whoever writes the next control anywhere in this tree: a control must be built from the shape
+production produces, not from the shape that is convenient to build.

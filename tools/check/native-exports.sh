@@ -176,7 +176,11 @@ datastore_selftest "$SELFTEST" || { echo "FAIL the datastore assertion cannot fa
 
 # THE MANIFEST, AS EVIDENCE, EVERY RUN (2026-12-29).
 said=$(manifest_debuggable "$apk")
-echo "manifest: debuggable $said; declared a $kind build (evidence only, the declaration is what decides)"
+evidence="manifest: debuggable $said; declared a $kind build (evidence only, the declaration is what decides)"
+echo "$evidence"
+# AND IN THE ANNOTATIONS (2026-12-29): a line that only exists in a log is a line nobody outside the runner reads,
+# which is the same reason the piper harness's verdict and the segmenter's case count became notices.
+echo "::notice::$evidence"
 if [ "$kind" = release ] && [ "$said" = present ]; then
   echo "::warning::the manifest is debuggable but this run declared a release build"
 elif [ "$kind" = debug ] && [ "$said" = absent ]; then
@@ -185,4 +189,8 @@ fi
 
 line=$(datastore_check "$apk" "$kind") || fail=1
 echo "$line"
+case $line in
+  FAIL*) echo "::error::$line" ;;
+  *) echo "::notice::$line" ;;
+esac
 exit $fail
