@@ -41,7 +41,10 @@ if NEG == "norequired": ens = ens.replace("built != inputs", "built.copy(require
 if NEG == "nolocale":   ens = ens.replace("built != inputs", "built.copy(displayLocale = inputs.displayLocale, defaultLocale = inputs.defaultLocale) != inputs")
 if NEG == "noscan":     ens = ens.replace("built.voices !== inputs.voices || built != inputs", "built.copy(voices = inputs.voices) != inputs")
 if NEG == "noflush":    ens = ens.replace("            persistLanguages(ctx)\n", "", 1)
-if NEG == "nopush":     ens = ens.replace("        EasyVoiceTtsService.pushLanguageSets()\n", "")
+# THE PUSH IS A CHANGE SIGNAL NOW (2026-12-29). 0059 removed the pushLanguageSets() call from ensureList, so this
+# negative's replace matched nothing and gen.py exited "negative nopush did not apply" - a control that cannot fail,
+# which is worse than a red. It removes whichever call tells the service the list changed.
+if NEG == "nopush":     ens = ens.replace('        EasyVoiceTtsService.languageStateChanged("the list was rebuilt")\n', "")
 if NEG in ("norequired", "nolocale", "noscan", "noflush", "nopush") and ens == block(n, "fun ensureList("):
     sys.exit("negative " + NEG + " did not apply")
 k = n.index("    private data class ListInputs("); inputs_cls = n[k:match(n, n.index("(", k), "(", ")") + 1]

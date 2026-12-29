@@ -25,6 +25,11 @@ object EasyVoiceTtsService {
     var numberSpecificLang = ""; var puncSpecificLang = ""; var emojiSpecificLang = ""
     var pushes = 0
     fun pushLanguageSets() { pushes++ }
+    // 0059 REPLACED THE PUSH WITH A CHANGE SIGNAL (2026-12-29). ensureList now calls languageStateChanged instead of
+    // pushLanguageSets, so the stub must have the member or the generated Check.kt does not compile - which is exactly
+    // what run 52542956848 reported (Check.kt:505:29: unresolved reference 'languageStateChanged'). Both count the same
+    // `pushes` figure, because the harness's subject is "the service was told", not which method told it.
+    fun languageStateChanged(why: String) { pushes++ }
 }
 object Harness {
     // putLanguages: what persistLanguages writes from the list in memory.
