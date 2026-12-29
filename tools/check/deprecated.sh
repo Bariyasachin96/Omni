@@ -20,7 +20,7 @@
 # every entry has to say why the deprecated call is the right one. The three
 # kinds that belong there, and nothing else:
 #   * an API whose replacement does not exist on the oldest Android this app
-#     installs on (minSdk 24), used BEHIND an SDK check with the current call;
+#     installs on (minSdk 26), used BEHIND an SDK check with the current call;
 #   * a method that is abstract AND deprecated, so it has to be implemented;
 #   * a framework class the tools/verify drivers stand in for.
 set -u

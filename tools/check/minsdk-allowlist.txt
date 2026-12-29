@@ -7,9 +7,6 @@
 
 MainActivity.kt:POST_NOTIFICATIONS                   # API 33, a String constant inlined; asked for only
                                                      # when NotificationManagerCompat says notifications are off
-EasyVoiceTtsService.kt:FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK  # API 29, a static final int the
-                                                     # compiler inlines, handed to ServiceCompat,
-                                                     # which only passes it on at 29+
 # Build.VERSION_CODES.* are static final ints the compiler inlines: the name is a
 # compile-time constant, so nothing is resolved at runtime on API 24. (The
 # service's VERSION_CODES.O went with its audio focus request, 2026-10-15.)

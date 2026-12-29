@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # THE OLDEST ANDROID THE APP INSTALLS ON IS THE ONE ITS NATIVE LIBRARIES MUST LOAD ON.
 #
-# minSdk is 24 (Android 7.0), and that number is not a preference: ONNX Runtime
-# 1.32.0's own aar declares minSdkVersion 24, firebase-messaging 26.0.3 declares
-# 24, and androidx.core 1.20.0, compose ui 1.13.1 and datastore-preferences 1.3.0
-# all declare 24 (read out of each artifact's own AndroidManifest.xml, 2026-12-22).
-# The manifest merger refuses to go below the highest of them, so 24 is the floor
-# and 24 is what the app declares. Everything above 24 in the JAVA half is already
-# checked twice -- lint's NewApi, and tools/check/minsdk-api.sh, which compiles the
-# app against android-24's own android.jar.
+# minSdk is 26 (Android 8.0), chosen by the owner on 2026-12-29 rather than forced
+# by a library: ONNX Runtime 1.32.0's own aar declares minSdkVersion 24,
+# firebase-messaging 26.0.3 declares 24, and androidx.core 1.20.0, compose ui
+# 1.13.1 and datastore-preferences 1.3.0 all declare 24 (read out of each
+# artifact's own AndroidManifest.xml, 2026-12-22), so 24 is the lowest the merger
+# would allow and 26 is the level the app chooses. Everything above 26 in the JAVA
+# half is checked twice -- lint's NewApi, and tools/check/minsdk-api.sh, which
+# compiles the app against android-26's own android.jar.
 #
 # THE NATIVE HALF HAD NOTHING, and that is the gap this closes. A .so linked for a
 # newer API level does not fail the build, does not fail lint, and does not fail

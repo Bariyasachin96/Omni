@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.compose.setContent
@@ -129,10 +128,6 @@ fun appLanguageLabel(iso3: String): String = "${appLanguageName(iso3)} ($iso3)"
 // IS the platform's answer at every level this app installs on, and there is nothing hand-written here to replace.
 // CODE_NOTES, "ListFormat is not on Android".
 fun namesAsList(names: List<String>, locale: Locale): String =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) listFormat26(names, locale) else names.joinToString(", ")
-
-@androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
-private fun listFormat26(names: List<String>, locale: Locale): String =
     android.icu.text.ListFormatter.getInstance(locale).format(names)
 
 // Usage access opens Easy Voice's own page, falling back to the list where that page is missing (owner, 2026-11-12). CODE_NOTES, PERAPP SLICE SQ.

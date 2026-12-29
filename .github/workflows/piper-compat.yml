@@ -1,12 +1,13 @@
 name: Piper on the oldest Android
 
-# THE ENGINE ON ANDROID 7.0, WHICH IS THE OLDEST IT INSTALLS ON (2026-12-22).
+# THE ENGINE ON ANDROID 8.0, WHICH IS THE OLDEST IT INSTALLS ON (2026-12-29).
 #
-# minSdk is 24 and 24 is the floor, not a preference: ONNX Runtime 1.32.0's aar,
-# firebase-messaging 26.0.3, androidx.core 1.20.0, compose ui 1.13.1 and
-# datastore-preferences 1.3.0 all declare minSdkVersion 24, and the manifest
-# merger refuses to go below the highest of them (docs/android-floor.md records
-# the table and how each number was read).
+# minSdk is 26 and the emulator below is the level it names, because a job that
+# installs the app on an older image fails at INSTALL_FAILED_OLDER_SDK, after the
+# native check and looking like a test failure. The libraries would still allow
+# 24 (ONNX Runtime 1.32.0, firebase-messaging 26.0.3, androidx.core 1.20.0,
+# compose ui 1.13.1 and datastore-preferences 1.3.0 all declare 24), so 26 is the
+# owner's choice: docs/android-floor.md records why, and what it deleted.
 #
 # Nothing proved the app RUNS there. Every emulator job in build.yml is API 34
 # x86_64, and the APK ships armeabi-v7a and arm64-v8a only, so those jobs never
@@ -21,11 +22,11 @@ name: Piper on the oldest Android
 #   2. checks every .so in that APK against minSdk and both page sizes
 #      (tools/check/native-compat.sh) -- no emulator needed, so it fails in
 #      seconds when it is the libraries that are wrong;
-#   3. runs EngineCompatTest on an API 24 emulator: the CLD2 core through its
+#   3. runs EngineCompatTest on an API 26 emulator: the CLD2 core through its
 #      real JNI entry points, the eSpeak NG bridge, and a real Piper voice
 #      downloaded from the catalogue, spoken end to end.
 #
-# An arm64 API 24 image would need full CPU emulation and take longer than the
+# An arm64 API 26 image would need full CPU emulation and take longer than the
 # whole build, which is why the host ABI is built for this job alone. Nothing
 # here publishes, tags or uploads anything.
 # A workflow_dispatch workflow is only listed in the Actions tab once it exists
@@ -45,7 +46,7 @@ permissions:
   contents: read
 
 jobs:
-  api24:
+  api26:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -76,7 +77,7 @@ jobs:
 
       # The emulator needs several GB of free disk and the hosted runner is
       # tight on it (build.yml's own note: runs 795 and 796 died with
-      # "Not enough space to create userdata partition"). An API 24 AVD is far
+      # "Not enough space to create userdata partition"). An API 26 AVD is far
       # smaller than the pixel_6 one, but reclaiming the same unused toolchains
       # costs nothing and keeps the two workflows honest about the same problem.
       - name: Free disk space for the emulator
@@ -129,12 +130,12 @@ jobs:
           bash tools/check/native-compat.sh app/build/outputs/apk/debug/app-debug.apk
           bash tools/check/native-compat.sh --selftest app/build/outputs/apk/debug/app-debug.apk
 
-      # 24 is the API of the throwaway emulator, and it is the app's own minSdk:
+      # 26 is the API of the throwaway emulator, and it is the app's own minSdk:
       # this is the oldest Android an Easy Voice install exists on.
-      - name: Run the engine on an API 24 emulator
+      - name: Run the engine on an API 26 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 24
+          api-level: 26
           target: google_apis
           arch: x86_64
           disable-animations: true

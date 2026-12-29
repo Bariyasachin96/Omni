@@ -39,11 +39,14 @@ android {
     buildToolsVersion = libs.versions.buildTools.get()
     defaultConfig {
         applicationId = "com.sachinbaria.easyvoice"
-        // minSdk STAYS 24. It is the oldest Android this app will install on,
-        // and raising it is the one number here that takes phones away -- at 37
-        // it would install on almost nothing. compileSdk and targetSdk are what
-        // "being on the latest API" actually means; minSdk is the opposite end.
-        minSdk = 24
+        // minSdk IS 26, ANDROID 8.0 (owner, 2026-12-29: "हम Android 8 के लिए कर देते हैं,
+        // फ्लोर हमारा Android 8 रहेगा" and "Android 7 के लिए जितना भी implementation किया था,
+        // वह सब हटा देना"). The libraries would still allow 24 -- ONNX Runtime, firebase-messaging,
+        // androidx.core, Compose and datastore all declare 24 -- so 26 is a choice, not a merger
+        // result, and it is the level where java.time, the modern audio focus request and the
+        // low-latency audio track are all in the framework rather than behind a guard or a
+        // desugared library. docs/android-floor.md records what that deleted.
+        minSdk = 26
         // 37 = Android 17. Checked against its behaviour changes before moving,
         // because targetSdk is an opt-in to all of them, and three could have
         // bitten this app:
@@ -80,7 +83,7 @@ android {
                 //
                 // Measured by compiling the exact source list CMakeLists names, with a
                 // base that already carries `--pack-dyn-relocs=android`, because clang's
-                // own driver adds that below API 28 (Linux.cpp:288) and minSdk is 24 --
+                // own driver adds that below API 28 (Linux.cpp:288) and minSdk is 26 --
                 // so the numbers below are what a real Android build actually gains:
                 //
                 //   no exceptions/rtti/unwind + inlines-hidden   -42,864   gz -17,419
@@ -289,8 +292,8 @@ android {
     // NO CORE-LIBRARY DESUGARING (owner, 2026-11-06: "APK ki size aur kam"). It
     // was on from 2026-10-07 for one thing, java.time in the logger, and cost a
     // whole 175 KB dex (72 KB of the APK). The logger uses the platform's ICU
-    // (API 24 = minSdk) now, and lint's NewApi (warningsAsErrors) fails the
-    // build if anything above API 24 is used without a guard.
+    // (API 24, below minSdk) now, and lint's NewApi (warningsAsErrors) fails the
+    // build if anything above API 26 is used without a guard.
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     // buildConfig: the About screen reads BuildConfig.VERSION_NAME instead of
     // asking PackageManager for the app's own version at run time.
@@ -564,7 +567,7 @@ dependencies {
     // The app-opening splash. From API 31 the platform shows one for every app
     // whether we ask or not, built from the launcher icon and windowBackground;
     // this library backports the same thing to API 23 and gives one theme that
-    // describes it on every level the app installs on (minSdk 24).
+    // describes it on every level the app installs on (minSdk 26).
     //
     // 1.2.0, the latest stable (owner, 2026-09-09: "sab kuchh latest version
     // hi hona chahie"). This REVERSES the note that stood here, which argued for
@@ -644,7 +647,7 @@ dependencies {
     // *.version files, not guessed from the graph -- compared with each
     // artifact's maven-metadata.xml. For every one of them the new release's
     // own Gradle module and AAR manifest were read before it went in:
-    //   * minSdk is 23 or lower for all of them (ours is 24);
+    //   * minSdk is 23 or lower for all of them (ours is 26);
     //   * nothing they require is newer than what the app already resolves
     //     (Compose runtime 1.11.x, lifecycle 2.9.x, coroutines 1.9.0, Kotlin
     //     stdlib 2.3.20 at most -- we are on 1.12.1 / 2.11.0 / 1.11.0 / 2.4.20);

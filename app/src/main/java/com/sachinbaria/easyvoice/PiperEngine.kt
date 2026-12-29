@@ -919,16 +919,14 @@ object PiperEngine {
     // ATOMIC_MOVE is rename(2), which is exactly the guarantee the reader needs -- the target's old bytes
     // are replaced whole or not at all, so a reader holding the name sees one side of it. REPLACE_EXISTING
     // is named as well as asked for: ATOMIC_MOVE is documented to ignore the other options, so replacing an
-    // existing marker is said outright rather than relied on. Files exists from API 26 and this app installs
-    // on 24 (minSdk), so below 26 the platform genuinely cannot be asked for the option and the fallback is
-    // File.renameTo -- the same rename(2), answering a boolean because it has no throw. Nothing else falls
-    // back: a move that fails is answered false, never replaced by a copy, because a copy onto the marker's
-    // name is the short marker this exists to keep out.
-    private fun publish(part: File, marker: File): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Files.move(part.toPath(), marker.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-            true
-        } else part.renameTo(marker)
+    // existing marker is said outright rather than relied on. Files is API 26 and minSdk is 26, so the
+    // File.renameTo fallback that stood here for Android 7 is gone: a move that fails throws, is answered
+    // false by the caller, and is never replaced by a copy, because a copy onto the marker's name is the
+    // short marker this exists to keep out.
+    private fun publish(part: File, marker: File): Boolean {
+        Files.move(part.toPath(), marker.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        return true
+    }
 
     // THE .part + RENAME IS LOAD-BEARING FOR MORE THAN A HALF-WRITTEN DOWNLOAD: since the fetch runs off eSpeak NG's thread, a language file is written while the synthesis thread may read that directory - the rename is what makes a reader see the old file or the new one and never a partial. And THE FILES A FAILED LANGUAGE MAY TAKE WITH IT are its own sources and their .part files, and nothing else: one definition, because two answers is how the directory-wide delete happened. CODE_NOTES, PIPERENGINE SLICE ACX.
     private fun deleteOwnSources(dir: File, one: LanguageData) {

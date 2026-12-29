@@ -107,10 +107,9 @@ lifted = lifted.replace("PiperNative.espeakReload()", "0")
 lifted = lifted.replace('PiperVoices.hexDigest(made, MessageDigest.getInstance("SHA-256"))', "sha256Of(made)")
 if "PiperVoices." in lifted:
     sys.exit("readymarker: a PiperVoices call is left in the lift - name it and replace it")
-# 3. THE API-LEVEL TEST. A JVM has java.nio.file, so the harness takes the branch the phone takes from API 26
-#    up, which is the branch the fix is about. The API 24/25 fallback is File.renameTo, the same rename(2), and
-#    this harness does not measure it; run.sh says so.
-lifted = lifted.replace("Build.VERSION.SDK_INT >= Build.VERSION_CODES.O", "true")
+# 3. NOTHING IS LEFT TO REPLACE HERE ANY MORE (2026-12-29): this used to force the API-level test to true, because
+#    publish() chose between java.nio.file and File.renameTo and a JVM only has the first. minSdk 26 deleted the
+#    fallback, so publish() is Files.move with no branch, and the lift runs exactly what the phone runs.
 
 # ---- the negative: the defect put back -------------------------------------
 if neg == "inplace":

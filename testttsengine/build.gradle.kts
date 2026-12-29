@@ -26,10 +26,10 @@ android {
     buildToolsVersion = libs.versions.buildTools.get()
     defaultConfig {
         applicationId = "com.sachinbaria.easyvoice.testonly.stubengine"
-        // 24, the app's own minSdk: the harness installs this beside the app on the
+        // 26, the app's own minSdk: the harness installs this beside the app on the
         // same emulator image, and an engine the app cannot bind on that image is no
         // use to it.
-        minSdk = 24
+        minSdk = 26
         targetSdk = 37
         versionCode = 1
         versionName = "1"

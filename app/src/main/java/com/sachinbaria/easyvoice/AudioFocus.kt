@@ -4,10 +4,8 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import androidx.annotation.RequiresApi
 import androidx.core.content.getSystemService
 
 // ==========================================================================
@@ -110,7 +108,9 @@ class AudioFocus(
     private val app: Context = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val change = AudioManager.OnAudioFocusChangeListener { c -> onFocusChange(c) }
-    // API 26 in its own class, so no AudioFocusRequest type is touched on Android 7 (the 2026-09-10 crash). CODE_NOTES, "the focus this app takes".
+    // The request object, built once and reused. It lived in its own class so that no AudioFocusRequest type was
+    // touched on Android 7; minSdk 26 means the type is always there, and the class stays because it holds the built
+    // request, not because it hides anything. CODE_NOTES, "the focus this app takes".
     private var modern: Modern? = null
     private var asked = false
     @Volatile private var held = false
@@ -122,7 +122,7 @@ class AudioFocus(
         if (held) return true
         val am = app.getSystemService<AudioManager>() ?: return false
         val granted = try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) request26(am) else requestLegacy(am)
+            request26(am)
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "audio focus: " + ex.toString())
             false
@@ -135,7 +135,6 @@ class AudioFocus(
         return granted
     }
 
-    @RequiresApi(Build.VERSION_CODES.O)
     private fun request26(am: AudioManager): Boolean {
         val made = modern ?: Modern(
             AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
@@ -148,12 +147,6 @@ class AudioFocus(
         return am.requestAudioFocus(made.request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
     }
 
-    // ITS STREAM IS STREAM_MUSIC, AND THAT IS NOT A SLIP: STREAM_ACCESSIBILITY is API 26, so on 24/25 the request is classified as media while the sound plays with the accessibility attributes. Do not "fix" it. CODE_NOTES, "the focus this app takes".
-    @Suppress("DEPRECATION")
-    private fun requestLegacy(am: AudioManager): Boolean =
-        am.requestAudioFocus(change, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) ==
-            AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-
     // Gives the audio back, and never left to the process: a request that outlives its sound keeps the next app's music ducked. CODE_NOTES, "the focus this app takes".
     fun abandon() {
         if (!asked) return
@@ -161,21 +154,16 @@ class AudioFocus(
         held = false
         val am = app.getSystemService<AudioManager>() ?: return
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) abandon26(am) else abandonLegacy(am)
+            abandon26(am)
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "audio focus: " + ex.toString())
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.O)
     private fun abandon26(am: AudioManager) {
         modern?.let { am.abandonAudioFocusRequest(it.request) }
     }
 
-    @Suppress("DEPRECATION")
-    private fun abandonLegacy(am: AudioManager) {
-        am.abandonAudioFocus(change)
-    }
 
     private fun onFocusChange(c: Int) {
         main.post {
@@ -195,8 +183,6 @@ class AudioFocus(
         }
     }
 
-    // API 26+ only (see the field's note).
-    @RequiresApi(Build.VERSION_CODES.O)
     private class Modern(val request: AudioFocusRequest)
 }
 

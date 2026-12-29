@@ -207,7 +207,14 @@ fun main(args: Array<String>) {
         j.eq("refused: abandon reaches the framework once", 1, am.abandons)
     }
 
-    // ----- 4. SCRIPTED: Android 7's legacy request --------------------------
+    // ----- 4. SCRIPTED: the legacy request is gone (minSdk 26, 2026-12-29) ---
+    // The app used to choose between AudioFocusRequest and the deprecated
+    // requestAudioFocus(listener, stream, gain) by SDK level, and this scenario
+    // used to assert the legacy branch. With the floor at 26 the modern request is
+    // the only one there is, so the same scenario now asserts the opposite: the
+    // legacy call is never made, even when the fake says it is running on API 24.
+    // That is what a missed guard would look like, and it is the assertion the
+    // floor change needs rather than a deleted scenario.
     run {
         val am = newManager()
         Build.VERSION.SDK_INT = 24
@@ -215,15 +222,15 @@ fun main(args: Array<String>) {
         val focus = AudioFocus(ctx, AppSpeech.accessibility, AudioFocus.Sample { s })
         s.isPlaying = true
         focus.request()
-        j.eq("legacy: one request", 1, am.requests)
-        j.eq("legacy: gain", AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK, am.lastGain)
-        j.eq("legacy: stream", AudioManager.STREAM_MUSIC, am.legacyStream)
-        // Its callback arrives on a binder thread: nothing happens until the main
-        // looper runs.
+        j.eq("no legacy: one request", 1, am.requests)
+        j.eq("no legacy: the stream request was never made", 0, am.legacyStream)
+        j.expect("no legacy: the attributes request was", am.lastAttributes != null)
+        // The modern request carries a Handler, so its callback still arrives on the
+        // main looper and nothing happens before it runs.
         am.otherApp(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-        j.expect("legacy: nothing before the main looper runs", s.pauses == 0)
+        j.expect("no legacy: nothing before the main looper runs", s.pauses == 0)
         Handler.drain()
-        j.expect("legacy: paused on the main thread", s.pauses == 1)
+        j.expect("no legacy: paused on the main thread", s.pauses == 1)
         Build.VERSION.SDK_INT = 33
     }
 

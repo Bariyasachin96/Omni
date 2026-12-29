@@ -325,7 +325,7 @@ class InAppPlayer(threadName: String,
             .setTransferMode(AudioTrack.MODE_STREAM)
         // ANDROID'S OWN LOW-LATENCY REQUEST (owner, 2026-12-22): PERFORMANCE_MODE_LOW_LATENCY is API 26, and the buffer
         // asked for above is what it may not exceed. 16-bit PCM mono is the only encoding a TTS callback can carry.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+        builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
         val made = builder.build()
         // bufferFrames takes maxOf(min / 2, floor), so only this line says which one the phone played - once per track, at
         // INFO, in the log he can send.

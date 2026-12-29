@@ -8,7 +8,6 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.storage.StorageManager
-import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
@@ -615,16 +614,17 @@ object PiperVoices {
     // it runs off the caller's thread because Cancel is a tap on the main one. ROOM FOR THE VOICE, ASKED BEFORE IT IS
     // FETCHED: a phone without the space used to download for minutes and then say "Check the internet connection",
     // the wrong advice. CODE_NOTES, PIPERVOICES SLICE AEC.
+    // THE GUESS IS GONE (2026-12-29, minSdk 26): the free-space reading existed for phones without
+    // allocateBytes, and it answered true when it could not read the disk either. With the floor at 26 the
+    // allocation call is always there, so the only remaining uncertainty is the call itself throwing (a phone
+    // with no StorageManager), and that still answers TRUE - the download is attempted and fails with its own
+    // message. Refusing on a guess is the worse outcome: it tells the reader there is no room when nobody
+    // measured the disk.
     private fun roomFor(ctx: Context, bytes: Long): Boolean {
         if (bytes <= 0L) return true
         val dir = root(ctx)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            try { return allocate26(ctx, dir, bytes) } catch (_: Exception) { }
-        }
-        val free = try { dir.usableSpace } catch (_: Exception) { 0L }
-        return free == 0L || free >= bytes
+        return try { allocate26(ctx, dir, bytes) } catch (_: Exception) { true }
     }
-    @RequiresApi(Build.VERSION_CODES.O)
     private fun allocate26(ctx: Context, dir: File, bytes: Long): Boolean {
         val storage = ctx.getSystemService<StorageManager>() ?: throw IOException("no StorageManager")
         val uuid = storage.getUuidForPath(dir)

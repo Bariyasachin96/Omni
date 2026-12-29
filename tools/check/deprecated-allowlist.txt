@@ -18,11 +18,9 @@
 # suppressed, so the compiler is satisfied and this check never sees them; the
 # annotation is the documented way to override a deprecated abstract method.
 
-# --- an API that does not exist on Android 7.0 (minSdk 24) -------------------
+# --- an API that does not exist on the oldest Android this app installs on ---
 
 app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt|1|localeOf(): Locale.of() is API 36; below it the deprecated three-argument constructor is the ONLY way to build a Locale from the ISO parts engines send (Locale.Builder rejects the three-letter country codes they use). Guarded by SDK_INT >= BAKLAVA, which takes the current call.
-
-app/src/main/java/com/sachinbaria/easyvoice/AudioFocus.kt|2|requestAudioFocus(listener, stream, gain) and abandonAudioFocus(listener) are deprecated in API 26 by AudioFocusRequest, which does not exist on API 24/25. The API 26+ path uses AudioFocusRequest; this is the fallback below it.
 
 # --- a method that is abstract AND deprecated --------------------------------
 

@@ -60,9 +60,9 @@
          rule the launcher mask uses, which is exactly what
          tools/icon/make_icons.py already inset the badge for: 68% of 240dp is
          163dp, so the badge lands on the visible circle instead of being
-         cropped. On API 24-25, which cannot parse mipmap-anydpi-v26, the same
-         reference resolves to the full-bleed legacy PNG, which is right there
-         too. There is no separate splash asset and there should not be one -
+         cropped. minSdk 26 means mipmap-anydpi-v26 is the only launcher icon any
+         supported phone resolves, so there is no legacy PNG behind it any more.
+         There is no separate splash asset and there should not be one -
          the splash IS the launcher icon.
 
          The background is ev_background, the same colour as windowBackground
