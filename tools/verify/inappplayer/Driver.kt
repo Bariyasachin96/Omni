@@ -351,7 +351,137 @@ fun check(sc: Scn, res: Result, run: Run? = null): String? {
     return null
 }
 
+// ---------------- WHERE A WORD WENT, ON THE PLAYER'S SIDE (2026-12-30, 0156) ----------------
+// speakpipe (0155) counts what the SERVICE asked for and what left through the client's callback. This counts what the
+// player PUT ON THE TRACK, and here "heard" is frames: a chunk is heard only when the fake track recorded frames for
+// it. The same four questions are asked of one scenario's own events, so each answer can fail on its own:
+//   dropped        the scenario wanted this chunk, nothing explains it, and no frame of it was ever written.
+//   heldNotPlayed  it was queued ahead and never got its turn: a WAIT that ended in silence, not a lost word. The
+//                  plan's break for this patch is exactly this line - a held chunk that never played must land here
+//                  and must not be counted as dropped.
+//   reordered      an utterance whose chunks were all heard, each once, in a different order than declared. A hold is
+//                  not this: a held chunk is heard in the right order, later.
+//   stopped/failed not lost words either: the scenario asked for silence (a stop, or a take-back) or the track
+//                  answered an error. Both are the scenario's or the platform's outcome and are printed, not counted.
+// Held is also reported as the wait the ear hears: for a held chunk that played, the gap between the last frame of the
+// chunk before it and its own first frame - cases, worst and mean, because the figure a person is compared against is
+// a wait, not a tally.
+class Fate {
+    var dropped = 0; var heldNotPlayed = 0; var reordered = 0; var neverAsked = 0
+    var stopped = 0; var failed = 0
+    var heldCases = 0; var heldMs = 0.0; var heldWorstMs = 0.0
+    val samples = ArrayList<String>()
+    fun add(o: Fate) {
+        dropped += o.dropped; heldNotPlayed += o.heldNotPlayed; reordered += o.reordered
+        stopped += o.stopped; failed += o.failed; neverAsked += o.neverAsked
+        heldCases += o.heldCases; heldMs += o.heldMs
+        if (o.heldWorstMs > heldWorstMs) heldWorstMs = o.heldWorstMs
+        for (x in o.samples) if (samples.size < 5) samples.add(x)
+    }
+    fun meanMs(): Double = if (heldCases == 0) 0.0 else heldMs / heldCases
+}
+
+fun classifyPlayer(chunks: List<Chunk>, heard: Map<Int, Heard.Span>, order: List<Int>): Fate {
+    val f = Fate()
+    // A CHUNK SPEKEN AGAIN ON ANOTHER ENGINE IS NOT A LOST WORD (2026-12-30, 0156). The first draft read 2,249
+    // "dropped" chunks in 8,000 scenarios, and the sample was a chunk that never reached the track while the chunk
+    // after it was re-requested as a NEW request (retryElsewhere: `again = Chunk(next.n + 1000, ...)`). Its words
+    // were spoken, by a copy whose id is the original's plus 1000, so the copy being heard is the original being
+    // heard. The harness's own order check already maps a retry back this way (`n % 1000`); the classification does
+    // the same rather than reporting a re-request as a loss.
+    val heardSet = heard.filter { it.value.frames > 0 }.keys.map { it % 1000 }.toSet()
+    for (c in chunks) {
+        if (c.n in heardSet) continue
+        // the scenario asked for silence, or took the chunk back: not a lost word.
+        if (c.stoppedAt >= 0 || c.cancelledAt >= 0) { f.stopped++; continue }
+        // the track answered an error for it: the platform's outcome, printed and not counted.
+        if (c.failedAt >= 0) { f.failed++; continue }
+        // THE PIPELINE NEVER ASKED THE PLAYER FOR IT (2026-12-30, 0156). The third draft read 2,249 "dropped" chunks
+        // in 8,000 scenarios; the sample was a chunk the harness's own speak pipeline never handed at all - after a
+        // failure with no chunk to retry, the model's utterance 2 never starts, and nothing was asked of the player.
+        // Nothing asked for is nothing lost, so it has its own counter. `dropped` from here means a chunk the player
+        // WAS handed, that no frame of was ever written, and that no stop, take-back or failure explains.
+        if (c.handedAt < 0) { f.neverAsked++; continue }
+        // queued ahead and never given its turn: a wait that ended in silence, not a lost word.
+        if (c.held) {
+            f.heldNotPlayed++
+            if (f.samples.size < 5) f.samples.add("c" + c.n + " held and never played")
+            continue
+        }
+        f.dropped++
+        if (f.samples.size < 5) f.samples.add("c" + c.n + " never written to the track, nothing explains it")
+    }
+    // THE WAIT A HELD CHUNK CARRIED: from the last frame of the chunk heard before it to its own first frame.
+    val seq = order.filter { heardSet.contains(it % 1000) }
+    for (i in 1 until seq.size) {
+        val c = chunks.firstOrNull { it.n == seq[i] } ?: continue
+        if (!c.held) continue
+        val prev = heard[seq[i - 1]] ?: continue
+        val me = heard[c.n] ?: continue
+        val d = me.first - prev.last
+        if (d > 1e-6) { f.heldCases++; f.heldMs += d; if (d > f.heldWorstMs) f.heldWorstMs = d }
+    }
+    // REORDERED: strictly an inversion - every chunk of that utterance heard once, in a different order. A retried
+    // chunk appears twice in `order`, so the size check keeps a retry out of this counter.
+    for (u in chunks.map { it.utt }.distinct()) {
+        val want = chunks.filter { it.utt == u }.map { it.n }
+        val got = order.filter { n -> want.contains(n) }
+        if (want.size > 1 && got.size == want.size && got.toSet() == want.toSet() && got != want) {
+            f.reordered++
+            if (f.samples.size < 5) f.samples.add("utterance " + u + " reordered: heard " + got + " for " + want)
+        }
+    }
+    return f
+}
+
+// THE BREAKS, AND THEY ARE THE PROOF THE FOUR ARE DISJOINT (2026-12-30, 0156). Six events, each engineered to belong
+// to exactly one category, and the self-test fails if any other counter moves. A split whose counters move together
+// is the fused figure with more names.
+fun classifySelftest(): Int {
+    var bad = 0
+    fun chunk(n: Int, held: Boolean) = Chunk(n, 1, 1L, 22050, listOf(100), -1, held, 1f, 1f).also { it.handedAt = 0.0 }
+    fun span(first: Double, last: Double, frames: Long) = Heard.Span(first, last, frames)
+    fun one(name: String, chunks: List<Chunk>, heard: Map<Int, Heard.Span>, order: List<Int>, mine: (Fate) -> Int) {
+        val f = classifyPlayer(chunks, heard, order)
+        val others = listOf(f.dropped, f.heldNotPlayed, f.reordered, f.stopped, f.failed, f.neverAsked,
+            f.heldCases).toMutableList()
+        others.remove(mine(f))
+        if (mine(f) != 1 || others.any { it != 0 }) {
+            println("FAIL classify/" + name + ": dropped=" + f.dropped + " heldNotPlayed=" + f.heldNotPlayed +
+                    " reordered=" + f.reordered + " stopped=" + f.stopped + " failed=" + f.failed + " heldCases=" + f.heldCases)
+            bad++
+        } else println("ok classify/" + name)
+    }
+    one("dropped", listOf(chunk(1, false), chunk(2, false)), mapOf(1 to span(0.0, 10.0, 100)), listOf(1)) { it.dropped }
+    one("held and never played", listOf(chunk(1, false), chunk(2, true)), mapOf(1 to span(0.0, 10.0, 100)), listOf(1)) { it.heldNotPlayed }
+    one("never asked of the player", listOf(chunk(1, false), Chunk(2, 1, 1L, 22050, listOf(100), -1, false, 1f, 1f)),
+        mapOf(1 to span(0.0, 10.0, 100)), listOf(1)) { it.neverAsked }
+    one("reordered", listOf(chunk(1, false), chunk(2, false)),
+        mapOf(1 to span(20.0, 30.0, 100), 2 to span(0.0, 10.0, 100)), listOf(2, 1)) { it.reordered }
+    one("stopped", listOf(chunk(1, false), chunk(2, false).also { it.stoppedAt = 5.0 }),
+        mapOf(1 to span(0.0, 10.0, 100)), listOf(1)) { it.stopped }
+    one("failed", listOf(chunk(1, false), chunk(2, false).also { it.failedAt = 5.0 }),
+        mapOf(1 to span(0.0, 10.0, 100)), listOf(1)) { it.failed }
+    one("held, and the wait it carried", listOf(chunk(1, false), chunk(2, true)),
+        mapOf(1 to span(0.0, 10.0, 100), 2 to span(25.0, 35.0, 100)), listOf(1, 2)) { it.heldCases }
+    println("classify: " + (7 - bad) + " of 7 categories moved only by their own event" + (if (bad > 0) " -- FAILED" else ""))
+    return bad
+}
+
 fun main(args: Array<String>) {
+    // THE CLASSIFICATION'S OWN BREAKS RUN BEFORE THE SWEEP (2026-12-30, 0156), and a failure here stops the run with
+    // exit 3 and says which it is: the instrument is broken, not the app. It is not folded into `bad`, because a
+    // harness fault counted as a difference would read as a finding about the player - the worst failure a check can
+    // have. EV_CLASSIFY=1 asks that question alone and stops.
+    val selfFails = classifySelftest()
+    if (System.getenv("EV_CLASSIFY") == "1") {
+        println("HARNESS VERDICT: " + (if (selfFails == 0) "PASS" else "FAIL") + " classify seven categories, each moved only by its own event")
+        kotlin.system.exitProcess(if (selfFails == 0) 0 else 1)
+    }
+    if (selfFails > 0) {
+        println("::error::inappplayer: the harness's own classification failed its breaks - the instrument is broken, this is not a finding about the player")
+        kotlin.system.exitProcess(3)
+    }
     val n = args.getOrNull(0)?.toInt() ?: 20000
     var bad = 0
     // WHAT THE DIFFERENCES ARE, NOT ONLY HOW MANY (2026-12-24). The harness counts differences and prints the first
@@ -364,6 +494,10 @@ fun main(args: Array<String>) {
     // because the new path makes one more call into the clock than the old one and nothing else.
     val EPS = 0.05
     var heldHeard = 0; var gapOld = 0.0; var gapNew = 0.0; var paddedOld = 0L; var paddedNew = 0L
+    // WHERE A WORD WENT (2026-12-30, 0156): the player's own events, classified once per scenario. Only the new arm
+    // is classified: the old player has no held chunks at all (`release` errors in OldP), so its held population is
+    // empty by construction and a comparison of it would be a comparison with zero.
+    var fate = Fate()
     var underOld = 0.0; var underNew = 0.0
     var tracksOld = 0; var tracksNew = 0
     for (seed in 1..n) {
@@ -385,6 +519,7 @@ fun main(args: Array<String>) {
                 AudioTrack.all.sumOf { it.paddedFrames }, AudioTrack.all.sumOf { it.underrunMs }, EasyVoiceLogger.errors.size)
             cases++
             heldHeard += sc.chunks.count { it.held && res.heard.containsKey(it.n) }
+            fate.add(classifyPlayer(sc.chunks, res.heard, res.order))
             val why = check(sc, res, runRef)
             if (why != null) { bad++; count(why.substringBefore('\n').take(70)); if (bad <= 12) println("seed $seed sdk $sdk ahead=${sc.ahead}: $why") }
             // old against new where nothing differs by design
@@ -541,6 +676,16 @@ fun main(args: Array<String>) {
     }
     println("$cases scenario runs (tree's player, chunks queued ahead, failures, take-backs, interrupts, two rates, Android 11 and 12): ${bad} failed checks")
     println("  held chunks heard (each only after it was let play): $heldHeard")
+    // WHERE A WORD WENT (2026-12-30, 0156). Printed figures, not verdict keys: a verdict key needs a baseline row with
+    // a direction and none has been agreed for these. What this patch does gate is the six engineered breaks above,
+    // which stop the run with exit 3 rather than report a finding. Quoted with the case count, always.
+    println("  where a word went on the track: dropped %d, held and never played %d, reordered %d".format(
+        fate.dropped, fate.heldNotPlayed, fate.reordered))
+    println("  not lost, and why: %d stopped or taken back, %d whose playback failed, %d never asked of the player".format(
+        fate.stopped, fate.failed, fate.neverAsked))
+    println("  the wait a held chunk carried behind the one before it: %d case(s), worst %.0f ms, mean %.0f ms".format(
+        fate.heldCases, fate.heldWorstMs, fate.meanMs()))
+    if (System.getenv("EV_SHOW") == "classify") for (x in fate.samples) println("  classify sample: " + x)
     println("  callbacks the old player dropped and the new one delivers (named, not counted as failures): $dropped")
     println("  the same audio, sooner (named, not counted as failures): $sooner runs, the largest difference %.1f ms".format(soonerMax))
     println("  old player against new, nothing queued ahead, nothing failed, one rate, Android 11: $equal of $compared identical (callbacks with their times, frames heard per chunk with first and last moment, silence)")
