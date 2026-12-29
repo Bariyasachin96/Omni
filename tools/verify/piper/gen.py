@@ -65,6 +65,12 @@ native = native.replace('System.loadLibrary("easyvoicepiper")', 'System.load(Sys
 
 pieces = [
     block(engine, r"^    private fun sessionOptions\("),
+    # THE APP'S OWN THREAD RULE, LIFTED, NOT RESTATED (2026-12-29). The harness used to speak on a literal
+    # sessionOptions(4) while the app speaks on speakingThreads() = availableProcessors().coerceIn(1, 4), so on a
+    # runner whose cores and quota disagree the harness tested a thread count the app would never use, and the
+    # streamed residual was decided by the machine. Lifting the function keeps one rule in the tree, in the app's
+    # own code, and gen.py stops with "not found" the day the app moves it.
+    line(engine, r"^    private fun speakingThreads\(\)"),
     # MATCHED ON THE DECLARATION, NOT ON ITS PARAMETER TYPE (2026-12-28). This read
     # `private class Config\(json: JSONObject` and stopped with "not found" the moment the app moved that class onto a
     # kotlinx model (`private class Config(json: PiperConfigJson)`), which took the whole piper harness red on
@@ -327,13 +333,13 @@ typealias Context = Any
         session.close()
         return out
     }
-    // With the app's own session options (sessionOptions, 4 threads): the
-    // decoder keeps its working memory and gives it back at the last chunk of
-    // the last piece, as PiperEngine.load and synthesize do (2026-12-02).
+    // With the app's own session options on the app's own thread count (sessionOptions(speakingThreads()), not
+    // the literal 4 this file used to pass): the decoder keeps its working memory and gives it back at the last
+    // chunk of the last piece, as PiperEngine.load and synthesize do (2026-12-02, threads 2026-12-29).
     fun streamedOf(encoder: String, decoder: String, float16: Boolean, configJson: String, text: String, chunkSizes: MutableList<Int>): List<FloatArray> {
         val config = Config(JSONObject(configJson))
-        val voice = Loaded("harness", config, null, environment().createSession(encoder, sessionOptions(4)),
-            environment().createSession(decoder, sessionOptions(4, keepWorkingMemory = true)), PiperVoices.SplitInfo(0f, float16), decoderKeepsMemory = true)
+        val voice = Loaded("harness", config, null, environment().createSession(encoder, sessionOptions(speakingThreads())),
+            environment().createSession(decoder, sessionOptions(speakingThreads(), keepWorkingMemory = true)), PiperVoices.SplitInfo(0f, float16), decoderKeepsMemory = true)
         val out = ArrayList<FloatArray>()
         val clock = StreamClock()
         val all = pieces(config, phonemize(Unit, config, text))
@@ -350,6 +356,10 @@ typealias Context = Any
         voice.close()
         return out
     }
+    // The thread count the app speaks on, for the two callers that have to know it: this file's own streamedOf
+    // (through speakingThreads, above) and Main.kt, which prints it and hands it to ref.py so the reference runs on
+    // the same count instead of on whatever ONNX Runtime picks for the machine (2026-12-29).
+    fun speakingThreadsOf(): Int = speakingThreads()
     // Chunks of one stream through one voice, as synthesize hands them on.
     fun levelOf(peak: Float, vararg chunks: FloatArray): List<ShortArray> {
         val voice = Loaded("harness", Config(JSONObject().put("audio", JSONObject().put("sample_rate", 22050))), null, null, null, PiperVoices.SplitInfo(peak, false))
@@ -382,4 +392,4 @@ if _n != 1:
 with open(out, "w", encoding="utf-8") as fh:
     fh.write(_text)
 
-print("gen.py: lifted PiperNative, sessionOptions, Config, Loaded, languageFlag, codePoints, mergeClusters, phonemize, ids, MAX_IDS, MAX_SENTENCE_IDS, pieces, splitLong, Tensors, inputsFor, speakerTensor, runStoppable, floatsOf, infer, STREAM_*, StreamClock, Latent, decodeRange, decodeChunk, streamPiece, level, Stages, phonemeType, Pinyin.GROUP_END (the pinyin and hebrew frontends themselves are not lifted)")
+print("gen.py: lifted PiperNative, sessionOptions, speakingThreads, Config, Loaded, languageFlag, codePoints, mergeClusters, phonemize, ids, MAX_IDS, MAX_SENTENCE_IDS, pieces, splitLong, Tensors, inputsFor, speakerTensor, runStoppable, floatsOf, infer, STREAM_*, StreamClock, Latent, decodeRange, decodeChunk, streamPiece, level, Stages, phonemeType, Pinyin.GROUP_END (the pinyin and hebrew frontends themselves are not lifted)")

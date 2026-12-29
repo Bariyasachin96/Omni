@@ -286,7 +286,15 @@ c["inference"]["noise_w"] = 0.0
 json.dump(c, open(sys.argv[2], "w"))
 PYEOF
   run_app split "$WORK/espeak" "$MODELS/$key.onnx" "$WORK/$key.json" "$WORK/audio.jsonl" "$WORK/split-$key"
-  "$PY" -I "$HERE/ref.py" split "$MODELS/$key.onnx" "$WORK/$key.json" "$WORK/audio.jsonl" "$WORK/split-$key" "$MAXIDS" "$MAXSENT"
+  # THE REFERENCE RUNS ON THE THREADS THE APP SPOKE ON (2026-12-29). The count is the app's own speakingThreads(),
+  # which the harness used for its sessions and wrote beside the latent. It is passed to ref.py rather than worked
+  # out again there, so there is one rule in the tree; and it is required, not defaulted: a section that compares
+  # two thread counts and calls the difference a code defect is worse than a section that does not run.
+  THREADS=$(cat "$WORK/split-$key/threads" 2>/dev/null || true)
+  case "$THREADS" in
+    ''|*[!0-9]*) echo "run.sh: the harness did not say how many intra-op threads it spoke on ($WORK/split-$key/threads); ref.py cannot be run on the same ones, so section 3's sound comparison would be two thread counts and not two decoders"; exit 1 ;;
+  esac
+  "$PY" -I "$HERE/ref.py" split "$MODELS/$key.onnx" "$WORK/$key.json" "$WORK/audio.jsonl" "$WORK/split-$key" "$MAXIDS" "$MAXSENT" "$THREADS"
 }
 rh() { echo "$BASE/$(echo "$1" | sed -E 's|^(([a-z]+)_[A-Z]+)-([^-]+)-(.+)$|\2/\1/\3/\4|')/$1.onnx${2:-}"; }
 co() { echo "$COLL/$(echo "$1" | sed -E 's|^(([a-z]+)_[A-Z]+)-([^-]+)-(.+)$|\2/\1/\3/\4|')/$1.onnx${2:-}"; }

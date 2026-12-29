@@ -67,13 +67,19 @@ fun main(args: Array<String>) {
         // than a fact: this line is what says which chunk sizes the comparison ran with (2026-12-29).
         println("streamed: ${texts.size} texts in ${sizes.size} chunks, chunk sizes ${sizes.distinct()}, " +
             "each text's first chunk ${firsts.distinct()} samples")
+        // THE THREADS GO IN THE SAME LINE, AND INTO A FILE REF.PY READS (2026-12-29). A number nobody prints is a
+        // claim: the reference has to run on the count the app speaks on, so the count this harness used is written
+        // down here, printed beside the plan, and handed to ref.py as its argument. It comes from the app's own
+        // speakingThreads(), lifted by gen.py, so there is one rule in the tree and this file does not restate it.
+        val threads = PiperEngine.speakingThreadsOf()
+        File(dir, "threads").writeText("$threads\n")
         // WHAT THIS LINE DOES NOT CERTIFY (2026-12-29). The chunk plan is pinned by gen.py, so this compares the
         // chunked decode path against Piper's own split at one fixed plan - it is not a verdict on the app's adaptive
         // chunk sizing (StreamClock.firstFrames/laterFrames and the heavy-decoder fallback), which depends on decode
         // speed and is measured on a device, not here. Said in the output rather than in a commit message, because a
         // green from this harness reads as "streaming is verified" to everyone who sees it.
         println("streamed: the chunk plan is PINNED, so this certifies the chunked decode path at that plan and NOT " +
-            "the app's adaptive chunk sizing")
+            "the app's adaptive chunk sizing; both sides ran on $threads intra-op threads (the app's speakingThreads())")
     }
 }
 

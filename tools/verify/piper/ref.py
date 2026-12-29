@@ -115,14 +115,52 @@ elif sys.argv[1] == "split":
     from split_voice_for_streaming import split_model
     model, config_path, texts_path, app = sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
     max_ids, max_sentence_ids = int(sys.argv[6]), int(sys.argv[7])
+    # THE THREADS COME FROM THE HARNESS, NOT FROM A RULE OF THIS FILE'S OWN (2026-12-29). The app speaks on
+    # PiperEngine.speakingThreads() = availableProcessors().coerceIn(1, 4); the harness runs that same code and
+    # writes the number it used, and run.sh passes it here. Working it out again in Python would be a second copy
+    # of the app's rule that can drift from the first (os.sched_getaffinity is not what the JVM answers under a
+    # cgroup quota), which is the whole failure this fixes. Required, with no default: a reference that quietly
+    # picks its own thread count is what made this comparison machine-dependent.
+    try:
+        threads = int(sys.argv[8])
+    except (IndexError, ValueError):
+        print("ref.py: split needs the harness's intra-op thread count as its 8th argument", file=sys.stderr)
+        sys.exit(2)
+    if threads < 1:
+        print("ref.py: split was given %r intra-op threads" % (sys.argv[8],), file=sys.stderr)
+        sys.exit(2)
     latent = open(app + "/latent").read().strip()
     encoder_p, decoder_p = split_model(onnx.load(model), latent)
     so = ort.SessionOptions()
     so.log_severity_level = 3
+    # THE SAME THREADS THE APP SPOKE ON, OR THIS COMPARES TWO RUNNERS AND NOT TWO DECODERS (2026-12-29).
+    # ONNX Runtime's kernels do not give the same float32 answer at different intra-op counts. Measured on
+    # hi_IN-rohan-medium, text 16 piece 1 (337 ids, 222464 samples), the whole model against itself with only the
+    # thread count changed:
+    #     1 vs 2 threads   bit-identical
+    #     1 vs 4 threads   at most 0.000566 at sample 142340; 5207 samples over 1e-5, 461 over 1e-4
+    #     1 vs 8 threads   at most 0.000717
+    # Text 16 is where the worst sample sits because it is the densest stream in the set, not because it is last:
+    # 337 ids for 52 characters, against about 1.6 ids per character for the paragraph texts, since eSpeak spells its
+    # Arabic-script words out in the Hindi voice, and the worst sample is 64% into the piece and not at a seam.
+    # 0.000566 at sample 142340 is exactly what the streamed-vs-whole line reported on run 52429316358, so that
+    # number was this session's thread count and not the app's arithmetic: the chunked decode and the split graphs
+    # add nothing measurable at that scale, and the run where the two counts happened to agree read 4.74e-06. The
+    # app's side of this comparison runs on speakingThreads(), so this side does too, and a runner with a different
+    # core count no longer changes the verdict.
+    so.intra_op_num_threads = threads
+    so.inter_op_num_threads = 1
     def session(m):
         return ort.InferenceSession(m if isinstance(m, str) else m.SerializeToString(), so, providers=["CPUExecutionProvider"])
     enc_p, dec_p = session(encoder_p), session(decoder_p)
     enc_o, dec_o = session(app + "/encoder.onnx"), session(app + "/decoder.onnx")
+    # THE WHOLE SIDE ON THE SAME OPTIONS AS EVERYTHING ELSE IN THIS SECTION (2026-12-29). It was
+    # voice.phoneme_ids_to_audio, whose session is the one PiperVoice.load builds with a bare SessionOptions() and
+    # which therefore ran on whatever thread count ONNX Runtime picks for the machine (see the note on `so` above).
+    # This runs the same model with the same feed under the app's thread count. It is the same computation, checked
+    # rather than assumed: the feed below is the one phoneme_ids_to_audio builds, and the two agreed to 0 over
+    # 222464 samples at 1 thread and again at 2.
+    whole_s = session(model)
     voice = PiperVoice.load(model, config_path=config_path)
     cfg = voice.config
     speaker = cfg.default_speaker_id if cfg.num_speakers > 1 else None
@@ -160,7 +198,7 @@ elif sys.argv[1] == "split":
                 dec_in_p["sid"] = dec_in_o["sid"] = feed["sid"]
             a_p, a_o = dec_p.run(None, dec_in_p)[0].reshape(-1), dec_o.run(None, dec_in_o)[0].reshape(-1)
             worst_a = max(worst_a, float(np.max(np.abs(a_p - a_o))))
-            whole = np.asarray(voice.phoneme_ids_to_audio(ids, syn), dtype=np.float32).reshape(-1)
+            whole = whole_s.run(None, feed)[0].reshape(-1).astype(np.float32)
             if len(whole) != len(streamed):
                 print("split: lengths differ", len(whole), len(streamed)); sys.exit(1)
             diff = np.abs(whole - streamed)
