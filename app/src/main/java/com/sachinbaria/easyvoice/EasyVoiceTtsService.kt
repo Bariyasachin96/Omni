@@ -2698,6 +2698,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (locale == null) "zxx" else localeIso3(locale)
     private fun nullableIso3Country(locale: java.util.Locale?): String =
         if (locale == null) "" else try { locale.cachedIso3Country() } catch (_: Exception) { "" }
+    // THE LANGUAGE THE CALLER ASKED FOR, as a Locale (2026-12-29): SynthesisRequest carries language, country and
+    // variant, and they are the platform's answer to "what is this utterance in". The phone's locale is only the
+    // fallback, for a caller that names nothing.
+    private fun requestLocaleOf(request: SynthesisRequest?): java.util.Locale {
+        val lang = request?.language ?: ""
+        if (lang.isEmpty()) return java.util.Locale.getDefault()
+        return try {
+            java.util.Locale(lang, request?.country ?: "", request?.variant ?: "")
+        } catch (_: Throwable) { java.util.Locale.getDefault() }
+    }
     private fun localeIso3(locale: java.util.Locale = java.util.Locale.getDefault()): String {
         return try {
             // The Chinese fold is IsoCodes.foldChinese's, once for the whole app (2026-12-25).
@@ -2855,10 +2865,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val smartNumber: Boolean, val smartNumberGroupSize: Int, val disableAdvanced: Boolean,
         val detect: Boolean, val singleStops: Boolean, val deviceLocale: java.util.Locale)
     private fun tellCoreReading(latin: String, nonLatin: String, mode: String, requestedLang: String,
-                                detect: Boolean, singleStops: Boolean) {
+                                detect: Boolean, singleStops: Boolean, deviceLocale: java.util.Locale) {
         val key = CoreReadingKey(latin, nonLatin, mode, numberSpecificLang, puncSpecificLang, emojiSpecificLang,
             requestedLang.ifEmpty { latin }, numberModeInt, punctuationModeInt, emojiModeInt, punctuationInFlowFlag,
-            smartNumberFlag, smartNumberGroupSize, disableAdvancedFlag, detect, singleStops, java.util.Locale.getDefault())
+            smartNumberFlag, smartNumberGroupSize, disableAdvancedFlag, detect, singleStops, deviceLocale)
         if (key == coreReading) return
         coreReading = null
         // The phone's own language against the non-Latin fallback, as AutoTTS's
@@ -3104,6 +3114,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 ", last balanced at " + stopsAtLastEndWhenThisBegan + ", interrupted gen " + stopGenerationWhenThisBegan +
                 "): this utterance is " + myGeneration)
         }
+        // THE CALLER'S LOCALE, NOT THE PHONE'S (2026-12-29). The reading key turns a "device locale" into neutralType,
+        // and it was the phone's own - a setting the reader never made for this utterance. The platform hands us the
+        // language the caller asked for in the request, which is the question that was actually being asked. The
+        // phone's locale stays as the fallback when the caller names none.
+        //
+        // WHAT IT COSTS (corrected 2026-12-29 against this code, not as first described): coreReading holds ONE key,
+        // the last one, and tellCoreReading returns early only when the new key equals it. So the rebuild is once per
+        // CHANGE of the caller's language, not once per language in use - nothing is kept per language. A steady
+        // language pays it once; a reader alternating two languages pays one feedPortSettings("setReadingSettings")
+        // per switch. It is not cached, and calling it cached is what made the first description wrong.
+        val readingLocale = requestLocaleOf(request)
         val readingMode = when (modeInt) { 1 -> "dual"; 2 -> "auto"; 3 -> "google"; 4 -> "mix"; 5 -> "multilingual"; else -> "none" }
         val isStripAudioAttr      = stripAudioAttrFlag
         // Forces our attributes only when the reader has not asked for that stream. CODE_NOTES, FIFTH SLICE.
@@ -3254,7 +3275,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val runLangMemo = RunLangMemo()
                 // The segmenter's settings, handed to the core only when they
                 // changed (tellCoreReading).
-                tellCoreReading(latinFallback, nonLatinFallback, "mix", requestedLang, detect = true, singleStops = quick)
+                tellCoreReading(latinFallback, nonLatinFallback, "mix", requestedLang, detect = true, singleStops = quick, readingLocale)
                 val joiner = ChunkJoiner(chunks)
                 for (spanChunk in localeChunks) {
                     if (isFlushed) break
@@ -3302,7 +3323,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val localeChunks = splitByLocaleSpans(rawCharSeq, rawText)
                 val quick = quickCharacterFlag
                 val runLangMemo = RunLangMemo()
-                tellCoreReading(latinFallback, nonLatinFallback, "mix", requestedLang, detect = true, singleStops = quick)
+                tellCoreReading(latinFallback, nonLatinFallback, "mix", requestedLang, detect = true, singleStops = quick, readingLocale)
                 val joiner = ChunkJoiner(chunks)
                 for (spanChunk in localeChunks) {
                     if (isFlushed) break
@@ -3345,7 +3366,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             "dual" -> {
                 run {
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Dual mode" }
-                    tellCoreReading(latinFallback, nonLatinFallback, "dual", requestedLang, detect = false, singleStops = false)
+                    tellCoreReading(latinFallback, nonLatinFallback, "dual", requestedLang, detect = false, singleStops = false, readingLocale)
                     val chunkOutput = PortDirect.records(trimmedText)
                     forEachRecord(chunkOutput) { at, n ->
                         if (n == 4) {

@@ -95,6 +95,7 @@ The table is the translation. Read a citation against the left column, then find
 | #80 | #80 | The engine says what it can do offline, the platform's way |
 | #81 | #81 | Whether we are in the foreground is asked, not remembered |
 | #82 | #82 | Which app is in front is asked of the caller before the usage history |
+| #83 | #83 | The reading key is built from the caller's language, not the phone's |
 
 Three checker labels have no entry in this document at all - the advanced-detection default, the baseline rows, and a
 language turned back on clearing both carriers. They are rules the gate enforces and this list does not describe, which
@@ -3478,3 +3479,23 @@ voice on an utterance: a wrong word, in the wrong language, read by the wrong vo
 
 **Gated by:** `tools/check/invariants.sh` #82. The mutation that proves it: call `foregroundAppPackage(this)` at the
 call site again and it fails by name.
+
+## 83. The reading key is built from the caller's language, not the phone's
+
+**Rule.** The locale that `tellCoreReading` turns into `neutralType` is the one the request carries
+(`SynthesisRequest.getLanguage()/getCountry()/getVariant()`), with `Locale.getDefault()` only as the fallback for a
+caller that names no language.
+
+**Why.** The key decided how a language is read from the phone's own locale - a setting the reader never made for this
+utterance. Reading a Hindi document on an English phone took the wrong neutral path, which the user hears as a wrong
+word in the language he is actually reading.
+
+**Gated by:** `tools/check/invariants.sh` #83 (every `tellCoreReading` call passes the request's locale, and
+`requestLocaleOf` exists). The mutation that proves it: drop `readingLocale` from a call and it fails by name.
+
+**Cost, as the code is (2026-12-29).** `coreReading` holds one key, the last one, and the rebuild happens when the
+caller's language CHANGES - not once per language in use, and not cached per language. A steady language pays it
+once; alternating languages pay one settings write per switch.
+
+**When two blocks append at the same anchor (2026-12-29).** Both survive, in numeric order - this is how #79 from
+0061 and #80 from 0062 merged, in the table row, the rule section and the checker, and the numbers gate agreed.

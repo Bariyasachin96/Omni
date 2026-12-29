@@ -2197,6 +2197,23 @@ grep -q 'if (!callerIsReader && callerPkg != null && callerPkg != packageName) r
   && ok "#82 which app is in front comes from the caller's uid first, and from the usage history only for a reader" \
   || bad "#82 the app in front is guessed when the platform could answer:$f82"
 
+# --- 83. the reading key is built from the caller's language, not the phone's (2026-12-29) ---
+# tellCoreReading's key carries a "device locale" that becomes neutralType, and it was java.util.Locale.getDefault() -
+# the phone's setting, not the one the caller asked for. SynthesisRequest carries language/country/variant, which is the
+# platform's answer to "what is this utterance in". The phone's locale stays as the fallback for a caller that names
+# nothing, and every call site passes the request's.
+#
+# The mutation that proves it: drop readingLocale from a tellCoreReading call and this fails by name.
+f83=""
+SV83=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+grep -q 'fun requestLocaleOf(request: SynthesisRequest?)' $SV83 || f83="$f83 the-callers-locale-is-never-read;"
+calls83=$(grep -c 'tellCoreReading(' $SV83)
+with83=$(grep -c 'tellCoreReading(.*readingLocale)' $SV83)
+[ "$calls83" -ge 4 ] && [ "$((calls83 - 1))" -eq "$with83" ] || f83="$f83 a-reading-key-is-built-from-the-phones-locale;"
+[ -z "$f83" ] \
+  && ok "#83 every reading key is built from the language the caller asked for, with the phone's as the fallback" \
+  || bad "#83 the reading key is built from the wrong locale:$f83"
+
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"
