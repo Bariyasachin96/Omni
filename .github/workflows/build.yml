@@ -195,6 +195,26 @@ jobs:
         # shape that let the reduced-runtime harness fail silently in ort-reduced-proof.yml).
         run: bash -o pipefail -c 'bash tools/verify/segmenter/run.sh 2>&1 | tee "$EV_STEP_LOG"'
 
+      # THE SIZING POLICY, MEASURED ON ITS OWN (2026-12-29). StreamClock decides how many latent frames the app
+      # asks for next: the first chunk's ladder, the keep-up shape, the heavy-decoder fallback. 0090 pinned the
+      # piper harness's chunk plan so that comparison stopped moving with the machine, which was right and which
+      # left the policy measured nowhere - and these are the numbers that decide how much audio a slow phone
+      # keeps ahead of the speaker. The harness calls the app's own StreamClock with injected time: no clock, no
+      # ONNX, no model, no emulator. It reuses the kotlinc this job has already bootstrapped, so it installs
+      # nothing. It measures the POLICY, not the sound, and it is not a substitute for the piper comparison.
+      - name: The sizing policy answers as its own code says
+        timeout-minutes: 10
+        run: bash tools/verify/streamclock/run.sh
+
+      # A GATE THAT HAS NEVER FAILED IS A GATE THAT MIGHT NOT BE RUNNING (2026-12-29). EV_NEG makes one
+      # assertion fail on purpose, and the harness then inverts its own verdict: it must report that failure as
+      # caught and exit 0. If it passes with EV_NEG set, it is not checking anything, and this step says so.
+      # NO PIPE ON EITHER LINE, deliberately: a tee'd run reports tee's status, which is how the segmenter gate
+      # above read green for its whole life.
+      - name: The sizing policy harness can fail
+        timeout-minutes: 10
+        run: EV_NEG=one bash tools/verify/streamclock/run.sh
+
       - name: Fetch eSpeak NG and build its data
         timeout-minutes: 15
         # The data is a stored zip compressed with xz (tools/ci/espeak.sh;
