@@ -97,6 +97,16 @@ cp "$HERE/Fakes.kt" "$HERE/Driver.kt" "$WORK/"
 # gen.py strips the same line from IsoCodes for the same reason.
 "$KOTLINC" -nowarn "$WORK/Fakes.kt" "$WORK/New.kt" "$WORK/Old.kt" "$WORK/Driver.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+# A LIFT THAT NAMES SOMETHING NOTHING PROVIDES IS A RED HERE, NOT AT RUN TIME (2026-12-30). liftcheck.py reads the
+# generated file and names a call that is a function in the app's own source but neither declared nor lifted - the shape
+# that broke restore and persist on 2026-12-30 (an app change inside a lifted function, with nothing lifting what it
+# calls). A report here is a failure; an empty answer is the pass. Proved on this harness both ways: silent on the lift as
+# it stands, and it names the probe when one is planted (0161's message carries both runs).
+set +e
+LC=$(python3 "$ROOT/tools/ci/liftcheck.py" --app "$ROOT/$SRC" "$HERE/Driver.kt" "$WORK/Fakes.kt" "$WORK/New.kt")
+lcrc=$?
+set -e
+if [ "$lcrc" -ne 0 ] || [ -n "$LC" ]; then echo "$LC"; echo "inappplayer: liftcheck - the lift names something nothing provides (see above)"; exit 1; fi
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 
