@@ -12748,3 +12748,13 @@ comment. One behaviour - a dead connection becomes a reported failure, and no so
   into a reported failure. 20 s is a handshake, which answers quickly or not at all; 30 s survives a long silence on a mobile
   link carrying tens of megabytes, and every read checks cancellation per 64 KiB, so only a connection that has stopped is
   cut.
+
+PIPERVOICES SLICE AEG (2026-12-29): PiperVoices.kt, the record over refreshInstalled. 1 comment block, 6 comment lines
+out, 4 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - a voice written outside the downloader is invisible until this is called.
+
+- A VOICE CAN BE WRITTEN OUTSIDE THE DOWNLOADER, AND THEN THIS LIST HAS TO BE TOLD (2026-12-27). installed() caches its answer
+  in a flow for the life of the process, and only the downloader, the delete path and adoptSherpaVoices refresh it - so a voice
+  written by any other route (the adopt path is the production example, a test that installs one by writing its files is the
+  other) stays invisible: rows() returns nothing and InAppVoices.hasVoices answers false, which makes the app refuse a language
+  it can speak. This is that refresh, public, and it changes nothing unless someone calls it.
