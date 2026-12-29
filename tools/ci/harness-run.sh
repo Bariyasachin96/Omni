@@ -215,7 +215,17 @@ export EV_APP_CP
 # HARNESS VERDICT line and a counted figure - which is the check that catches a harness landing with assertions
 # that never run. Do not "fix" the double run by moving the name to HELD_OUT: that keeps the exit code and loses
 # the verdict enforcement, which is the half that was missing.
-PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chars chunkiso3 cld2tables coldstart datespeak endsynth enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick hebrew hebrewlatin inappplayer invert isocache japanese keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter sender setters settingsread sortkeys speakpipe speechtext stopexec streamclock streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
+#   added 2026-12-29  readymarker, 12 s here, green: the eSpeak language marker as its two threads see it. ready()
+#            reads it from the fetch half on Dispatchers.IO while compileLanguage publishes it on eSpeak NG's
+#            thread, and the write was File.writeText - which truncates before it writes - so a read landing in
+#            that window saw a short or empty marker and fetched the language again. The harness drives the app's
+#            own ready(), writeReadyMarker(), publish() and compileLanguage() with a real reader thread against a
+#            real file: 208 looks at the marker's length, 160 of them while a write was in flight, and no short or
+#            empty one. EV_NEG=inplace puts File.writeText back and the same case goes red - 36681 short and
+#            22473 empty looks out of 59344, with the lengths it saw printed beside it - which is gate two's
+#            control. It is here in the commit that adds it, for the reason scanblob's line gives: a harness no
+#            list names is compiled and never run.
+PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chars chunkiso3 cld2tables coldstart datespeak endsynth enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick hebrew hebrewlatin inappplayer invert isocache japanese keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch readymarker rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter sender setters settingsread sortkeys speakpipe speechtext stopexec streamclock streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
 HELD_OUT="allscripts autottslog icuwords oldnewreplay registernatives ttslatency voicecatalogue"
 # icuwords IS HELD OUT, NOT FORGOTTEN (2026-12-27, harness compile on 1521dd17). It was in no list at all, and it

@@ -7,6 +7,7 @@ import ai.onnxruntime.OrtSession
 import android.content.Context
 import androidx.core.content.ContextCompat
 import android.media.AudioAttributes
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
@@ -20,6 +21,8 @@ import java.net.URL
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
 import java.nio.ShortBuffer
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.zip.ZipInputStream
@@ -870,14 +873,14 @@ object PiperEngine {
                 // THE SOURCES ARE NOT DELETED HERE (2026-12-26): see ensureLanguage, which deletes them once
                 // every language this voice needs has compiled.
             }
-            // THE MARKER HAS TWO THREADS ON IT SINCE 2026-12-24: ready() reads it from the fetch
-            // half, on Dispatchers.IO, while this writes it here, and File.writeText truncates
-            // before it writes. A read landing in that window sees a short or empty marker, says
-            // "not ready", and fetches the language again -- idempotent, so wrong in no way, but
-            // it is a read/write race the single thread used to make impossible. The fix, when it
-            // is worth taking, is .part + rename as fetch does for its own files; it is written
-            // down rather than done here because this line is also what #49's ordering check reads.
-            File(dir, "lang-" + one.code + ".ready").writeText(one.dictSha256)
+            // THE MARKER IS PUBLISHED, NOT WRITTEN IN PLACE (2026-12-29): ready() reads it from the fetch
+            // half, on Dispatchers.IO, while this writes it here, and File.writeText truncated before it
+            // wrote -- a read landing in that window saw a short or empty marker, said "not ready", and
+            // fetched the language again. writeReadyMarker puts the bytes in a .part file and moves it onto
+            // the marker's own name, so a reader sees the previous complete marker or the new one and never
+            // the middle, as fetch does for its own files. #49's ordering check reads THIS line, so the
+            // publish stays after the dictionary check above it.
+            writeReadyMarker(dir, one)
             return null
         } catch (ex: SetupReason) {
             // ONE LANGUAGE'S SOURCES, NOT EVERY LANGUAGE'S (2026-12-24): a refusal here used to empty the
@@ -893,6 +896,39 @@ object PiperEngine {
             return Setup(SetupFailure.ESPEAK_FAULT)
         }
     }
+
+    // THE MARKER, PUBLISHED IN ONE STEP (2026-12-29): two threads have this file -- ready() reads it from
+    // the fetch half on Dispatchers.IO, compileLanguage writes it on eSpeak NG's thread -- so the bytes go
+    // to a .part file and the marker's own name is given the finished file by a move. The name therefore
+    // holds the previous complete marker until the new one is whole, which is what fetch already does for
+    // its own files; a reader can no longer see a short marker and fetch the language a second time.
+    private fun writeReadyMarker(dir: File, one: LanguageData) {
+        val marker = File(dir, "lang-" + one.code + ".ready")
+        val part = File(dir, marker.name + ".part")
+        try {
+            part.writeText(one.dictSha256)
+            if (!publish(part, marker)) throw IOException("could not publish " + marker)
+        } finally {
+            // AFTER A MOVE THAT LANDED THIS DELETES NOTHING: the name went with the move. It is a write that
+            // failed and a move that was refused that leave a .part behind, and nothing reads a .part.
+            part.delete()
+        }
+    }
+
+    // THE MOVE IS THE PLATFORM'S, AND THERE IS NO SECOND WAY (2026-12-29): java.nio.file.Files.move with
+    // ATOMIC_MOVE is rename(2), which is exactly the guarantee the reader needs -- the target's old bytes
+    // are replaced whole or not at all, so a reader holding the name sees one side of it. REPLACE_EXISTING
+    // is named as well as asked for: ATOMIC_MOVE is documented to ignore the other options, so replacing an
+    // existing marker is said outright rather than relied on. Files exists from API 26 and this app installs
+    // on 24 (minSdk), so below 26 the platform genuinely cannot be asked for the option and the fallback is
+    // File.renameTo -- the same rename(2), answering a boolean because it has no throw. Nothing else falls
+    // back: a move that fails is answered false, never replaced by a copy, because a copy onto the marker's
+    // name is the short marker this exists to keep out.
+    private fun publish(part: File, marker: File): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Files.move(part.toPath(), marker.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            true
+        } else part.renameTo(marker)
 
     // THE .part + RENAME IS LOAD-BEARING FOR MORE THAN A HALF-WRITTEN DOWNLOAD: since the fetch runs off eSpeak NG's thread, a language file is written while the synthesis thread may read that directory - the rename is what makes a reader see the old file or the new one and never a partial. And THE FILES A FAILED LANGUAGE MAY TAKE WITH IT are its own sources and their .part files, and nothing else: one definition, because two answers is how the directory-wide delete happened. CODE_NOTES, PIPERENGINE SLICE ACX.
     private fun deleteOwnSources(dir: File, one: LanguageData) {

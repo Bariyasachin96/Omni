@@ -13057,3 +13057,43 @@ for a UTF-16LE string pool, so it passed every run while the assertion it guarde
 (run 52457724012's step 14, and 52460514702 again after the first fix). The control was green and the check was
 dead. That is why the control now writes its manifests as UTF-16LE, and why the sentence belongs here: a control
 must be built from the shape production produces, not from the shape that is convenient to build.
+
+## A COMMENT THAT SAID "IDEMPOTENT, SO HARMLESS" (2026-12-29)
+
+PiperEngine.kt carried this over the eSpeak language marker from 2026-12-24, the day the install split into a
+fetch half and a compile half:
+
+  A read landing in that window sees a short or empty marker, says "not ready", and fetches the language again
+  -- idempotent, so wrong in no way, but ... The fix, when it is worth taking, is .part + rename as fetch does
+  for its own files; it is written down rather than done here because this line is also what #49's ordering
+  check reads.
+
+Every clause of that is true and the sentence is the defect. ready() reads the marker from the fetch half on
+Dispatchers.IO while compileLanguage writes it on eSpeak NG's thread with File.writeText, which truncates before
+it writes, so a read in the window sees a short or empty marker and the language is fetched a second time. THE
+LESSON IS NOT ABOUT THIS FILE: a comment that says "idempotent, so harmless" is a claim nobody tested, and it is
+cheap to believe precisely because being wrong costs a redundant fetch instead of a corrupted file. Nothing goes
+red, nothing is lost, one language is downloaded twice. That is the kind of wrong that survives a year.
+
+THE RULE NOW: the marker is published, never written in place. writeReadyMarker puts the bytes in
+lang-<code>.ready.part and publish() moves it onto the marker's own name with Files.move(ATOMIC_MOVE), which is
+rename(2); below API 26 (minSdk 24) it is File.renameTo, the same syscall answering a boolean instead of
+throwing. A reader sees the previous complete marker or the new one and never the middle. A move that fails is
+thrown, never replaced by a copy -- a copy onto the marker's name is the short marker this removes.
+
+WHAT KEEPS IT TRUE: tools/verify/readymarker drives the app's own ready(), writeReadyMarker(), publish() and
+compileLanguage() against a real file with a real reader thread. Nine cases; 208 looks at the marker's length,
+160 of them while a write was in flight, and not one short or empty; the reader saw both markers across a
+replacement; ready() answered both ways across the change. Its control, EV_NEG=inplace, puts File.writeText back
+and the case goes red with 36,681 short and 22,473 empty looks out of 59,344, with the lengths it caught printed
+beside the count. The window is widened by the FIXTURE (a 4 MB marker instead of the app's 64-character sha),
+never by the code, and the harness header says what that does and does not prove.
+
+AND THE CHECKER: invariant #49's ordering check reads that same line, so the literal moved to
+writeReadyMarker(dir, one) and the assertion did not -- the publish still has to sit after the dictionary's own
+check. With the publish moved above it on purpose, invariants.sh answers
+"a-language-is-marked-ready-before-its-dictionary-is-checked".
+
+THE SENTENCE, for whoever writes the next comment in that shape: "idempotent, so harmless" is a claim about a
+race, and a race stays harmless only until the code around it changes. If the comment can already name the fix,
+the fix is cheap enough to write.

@@ -1379,7 +1379,11 @@ printf '%s\n' "$fl$cl" | tr -d '\n' | hasp 'sources.deleteRecursively()' \
   && f49="$f49 a-failure-still-deletes-every-language's-sources;"
 # The marker is written only after the dictionary has been checked, so a language
 # that did not finish is never taken for one that did.
-printf '%s\n' "$cl" | awk '/made\.length\(\) != one\.dictSize/ {a=NR} /\.ready.\)\.writeText/ {m=NR} END{exit !(a && m && a<m)}' \
+# THE LITERAL MOVED, THE ASSERTION DID NOT (2026-12-29): the marker stopped being written in place by
+# File.writeText -- which truncated a file a reader on Dispatchers.IO could be reading -- and became
+# writeReadyMarker, which writes a .part file and moves it onto the marker's name. The line this reads is
+# therefore the call, and it is still required to sit AFTER the dictionary's own check.
+printf '%s\n' "$cl" | awk '/made\.length\(\) != one\.dictSize/ {a=NR} /writeReadyMarker\(dir, one\)/ {m=NR} END{exit !(a && m && a<m)}' \
   || f49="$f49 a-language-is-marked-ready-before-its-dictionary-is-checked;"
 # A phone that already has the data keeps it: the setup never deletes the directory.
 ee=$(sed -n '/    private fun ensureEspeak(ctx: Context): Boolean {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
