@@ -215,7 +215,7 @@ export EV_APP_CP
 # HARNESS VERDICT line and a counted figure - which is the check that catches a harness landing with assertions
 # that never run. Do not "fix" the double run by moving the name to HELD_OUT: that keeps the exit code and loses
 # the verdict enforcement, which is the half that was missing.
-PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chars chunkiso3 cld2tables coldstart endsynth enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick hebrew hebrewlatin inappplayer invert isocache japanese keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter sender setters settingsread sortkeys speakpipe speechtext stopexec streamclock streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
+PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chars chunkiso3 cld2tables coldstart datespeak endsynth enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick hebrew hebrewlatin inappplayer invert isocache japanese keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter sender setters settingsread sortkeys speakpipe speechtext stopexec streamclock streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
 HELD_OUT="allscripts autottslog icuwords oldnewreplay registernatives ttslatency voicecatalogue"
 # icuwords IS HELD OUT, NOT FORGOTTEN (2026-12-27, harness compile on 1521dd17). It was in no list at all, and it
@@ -493,12 +493,16 @@ done
 # here", which left that green proving the harness passes and nothing about whether it can fail. Measured here:
 # releasefirst 9 s, tailmute 10 s.
 #
-# THE RELEASEFIRST COUNT MOVES BETWEEN RUNS, AND THAT IS THE RACE RATHER THAN FLAKINESS: over ten runs fails= was
-# 1936-1964 and wrong= 388-394, every one of them FAIL, because the close landing under an answer is a real race and
-# each run samples a different schedule. tailmute is exact - 600/1000/200, ten times out of ten. What this gate reads
-# is the VERDICT and never the count, so a moving count cannot drift the control green; for a run to pass, the harness
-# would have to catch none of a race it caught 388 times, which would mean the case had stopped running. SO IF A RUN
-# EVER COMES BACK PASS, that is a finding to report, not a flake to retry.
+# THE RELEASEFIRST COUNT MOVES BETWEEN RUNS, AND THAT IS THE RACE RATHER THAN FLAKINESS. OBSERVED, AND NOT A BOUND:
+# fails= read 1936-1964 and wrong= 388-394 over the ten runs measured at 11fa16f, 1992/404 on run 52464571512 at
+# 31f027d, and 1984/402 on run 52464715065 at d9335dd - every one of them FAIL, because the close landing under an
+# answer is a real race and each run samples a different schedule. DO NOT TURN THAT RANGE INTO A BOUND: the next two
+# runs sat outside the ten-run range with nothing changed, and a bound drawn around a sampled count is exceeded by the
+# next sample - which is how a control gets "fixed" by widening it until it can never go red. tailmute is exact -
+# 600/1000/200, every run so far. WHAT THIS GATE READS IS THE VERDICT AND NEVER THE COUNT, so a moving count cannot
+# drift the control green; for a run to pass, the harness would have to catch none of a race it caught 402 times,
+# which would mean the case had stopped running. SO IF A RUN EVER COMES BACK PASS, that is a finding to report, not a
+# flake to retry.
 NEGATIVES=${EV_HARNESS_NEGATIVES:-"langstore:portdrop langstore:noinvalidate langstore:noversion endsynth:releasefirst endsynth:tailmute"}
 for spec in $NEGATIVES; do
   nh=${spec%%:*}

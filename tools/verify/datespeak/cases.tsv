@@ -1,0 +1,190 @@
+# WHAT A WRITTEN DATE IS SPOKEN AS: locale<TAB>written<TAB>the text eSpeak NG is handed.
+# Column 3 is the ICU implementation's own output, captured 2026-12-29 before the java.time swap, and is the
+# expectation. A case that differs afterwards is a FINDING: the words a listener hears changed.
+# The locales are the ones where a month's WORD or the locale's default CALENDAR differs: Slavic, Baltic and
+# Greek (genitive month names), Thai (Buddhist), Japanese (imperial), Persian, Arabic (Hijri), Hebrew, and the
+# Indic set the owner's own language is in. The tail of the table is the dates that must NOT be rewritten
+# (31 February, 29 February in a common year, day 0, day 32, month 13, year 999) and the sentences the
+# rewrite has to survive inside.
+en-US	22/12/2026	22 December 2026
+en-US	2026-12-22	22 December 2026
+en-GB	22/12/2026	22 December 2026
+en-GB	2026-12-22	22 December 2026
+hi-IN	22/12/2026	22 दिसंबर 2026
+hi-IN	2026-12-22	22 दिसंबर 2026
+mr-IN	22/12/2026	22 डिसेंबर 2026
+mr-IN	2026-12-22	22 डिसेंबर 2026
+bn-IN	22/12/2026	22 ডিসেম্বর 2026
+bn-IN	2026-12-22	22 ডিসেম্বর 2026
+ta-IN	22/12/2026	22 டிசம்பர் 2026
+ta-IN	2026-12-22	22 டிசம்பர் 2026
+te-IN	22/12/2026	22 డిసెంబర్ 2026
+te-IN	2026-12-22	22 డిసెంబర్ 2026
+gu-IN	22/12/2026	22 ડિસેમ્બર 2026
+gu-IN	2026-12-22	22 ડિસેમ્બર 2026
+kn-IN	22/12/2026	22 ಡಿಸೆಂಬರ್ 2026
+kn-IN	2026-12-22	22 ಡಿಸೆಂಬರ್ 2026
+ml-IN	22/12/2026	22 ഡിസംബർ 2026
+ml-IN	2026-12-22	22 ഡിസംബർ 2026
+pa-IN	22/12/2026	22 ਦਸੰਬਰ 2026
+pa-IN	2026-12-22	22 ਦਸੰਬਰ 2026
+ur-PK	22/12/2026	22 دسمبر 2026
+ur-PK	2026-12-22	22 دسمبر 2026
+ne-NP	22/12/2026	22 डिसेम्बर 2026
+ne-NP	2026-12-22	22 डिसेम्बर 2026
+si-LK	22/12/2026	22 උඳුවප් 2026
+si-LK	2026-12-22	22 උඳුවප් 2026
+ru-RU	22/12/2026	22 декабря 2026
+ru-RU	2026-12-22	22 декабря 2026
+uk-UA	22/12/2026	22 грудня 2026
+uk-UA	2026-12-22	22 грудня 2026
+be-BY	22/12/2026	22 снежня 2026
+be-BY	2026-12-22	22 снежня 2026
+pl-PL	22/12/2026	22 grudnia 2026
+pl-PL	2026-12-22	22 grudnia 2026
+cs-CZ	22/12/2026	22 prosince 2026
+cs-CZ	2026-12-22	22 prosince 2026
+sk-SK	22/12/2026	22 decembra 2026
+sk-SK	2026-12-22	22 decembra 2026
+hr-HR	22/12/2026	22 prosinca 2026
+hr-HR	2026-12-22	22 prosinca 2026
+sr-RS	22/12/2026	22 децембар 2026
+sr-RS	2026-12-22	22 децембар 2026
+bs-BA	22/12/2026	22 decembar 2026
+bs-BA	2026-12-22	22 decembar 2026
+sl-SI	22/12/2026	22 december 2026
+sl-SI	2026-12-22	22 december 2026
+mk-MK	22/12/2026	22 декември 2026
+mk-MK	2026-12-22	22 декември 2026
+bg-BG	22/12/2026	22 декември 2026
+bg-BG	2026-12-22	22 декември 2026
+el-GR	22/12/2026	22 Δεκεμβρίου 2026
+el-GR	2026-12-22	22 Δεκεμβρίου 2026
+lt-LT	22/12/2026	22 gruodžio 2026
+lt-LT	2026-12-22	22 gruodžio 2026
+lv-LV	22/12/2026	22 decembris 2026
+lv-LV	2026-12-22	22 decembris 2026
+et-EE	22/12/2026	22 detsember 2026
+et-EE	2026-12-22	22 detsember 2026
+fi-FI	22/12/2026	22 joulukuuta 2026
+fi-FI	2026-12-22	22 joulukuuta 2026
+sv-SE	22/12/2026	22 december 2026
+sv-SE	2026-12-22	22 december 2026
+da-DK	22/12/2026	22 december 2026
+da-DK	2026-12-22	22 december 2026
+nb-NO	22/12/2026	22 desember 2026
+nb-NO	2026-12-22	22 desember 2026
+is-IS	22/12/2026	22 desember 2026
+is-IS	2026-12-22	22 desember 2026
+de-DE	22/12/2026	22 Dezember 2026
+de-DE	2026-12-22	22 Dezember 2026
+nl-NL	22/12/2026	22 december 2026
+nl-NL	2026-12-22	22 december 2026
+fr-FR	22/12/2026	22 décembre 2026
+fr-FR	2026-12-22	22 décembre 2026
+it-IT	22/12/2026	22 dicembre 2026
+it-IT	2026-12-22	22 dicembre 2026
+pt-BR	22/12/2026	22 dezembro 2026
+pt-BR	2026-12-22	22 dezembro 2026
+pt-PT	22/12/2026	22 dezembro 2026
+pt-PT	2026-12-22	22 dezembro 2026
+es-ES	22/12/2026	22 diciembre 2026
+es-ES	2026-12-22	22 diciembre 2026
+ca-ES	22/12/2026	22 de desembre 2026
+ca-ES	2026-12-22	22 de desembre 2026
+gl-ES	22/12/2026	22 decembro 2026
+gl-ES	2026-12-22	22 decembro 2026
+eu-ES	22/12/2026	22 abendua 2026
+eu-ES	2026-12-22	22 abendua 2026
+ro-RO	22/12/2026	22 decembrie 2026
+ro-RO	2026-12-22	22 decembrie 2026
+hu-HU	22/12/2026	22 december 2026
+hu-HU	2026-12-22	22 december 2026
+tr-TR	22/12/2026	22 Aralık 2026
+tr-TR	2026-12-22	22 Aralık 2026
+az-AZ	22/12/2026	22 dekabr 2026
+az-AZ	2026-12-22	22 dekabr 2026
+kk-KZ	22/12/2026	22 желтоқсан 2026
+kk-KZ	2026-12-22	22 желтоқсан 2026
+uz-UZ	22/12/2026	22 dekabr 2026
+uz-UZ	2026-12-22	22 dekabr 2026
+mn-MN	22/12/2026	22 арван хоёрдугаар сар 2026
+mn-MN	2026-12-22	22 арван хоёрдугаар сар 2026
+ka-GE	22/12/2026	22 დეკემბერი 2026
+ka-GE	2026-12-22	22 დეკემბერი 2026
+hy-AM	22/12/2026	22 դեկտեմբերի 2026
+hy-AM	2026-12-22	22 դեկտեմբերի 2026
+he-IL	22/12/2026	22 דצמבר 2026
+he-IL	2026-12-22	22 דצמבר 2026
+ar-EG	22/12/2026	22 ديسمبر 2026
+ar-EG	2026-12-22	22 ديسمبر 2026
+ar-SA	22/12/2026	22 ديسمبر 2026
+ar-SA	2026-12-22	22 ديسمبر 2026
+fa-IR	22/12/2026	22 دسامبر 2026
+fa-IR	2026-12-22	22 دسامبر 2026
+th-TH	22/12/2026	22 ธันวาคม 2026
+th-TH	2026-12-22	22 ธันวาคม 2026
+ja-JP	22/12/2026	22 12月 2026
+ja-JP	2026-12-22	22 12月 2026
+ko-KR	22/12/2026	22 12월 2026
+ko-KR	2026-12-22	22 12월 2026
+zh-CN	22/12/2026	22 十二月 2026
+zh-CN	2026-12-22	22 十二月 2026
+zh-TW	22/12/2026	22 12月 2026
+zh-TW	2026-12-22	22 12月 2026
+vi-VN	22/12/2026	22 tháng 12 2026
+vi-VN	2026-12-22	22 tháng 12 2026
+id-ID	22/12/2026	22 Desember 2026
+id-ID	2026-12-22	22 Desember 2026
+ms-MY	22/12/2026	22 Disember 2026
+ms-MY	2026-12-22	22 Disember 2026
+tl-PH	22/12/2026	22 Disyembre 2026
+tl-PH	2026-12-22	22 Disyembre 2026
+sw-KE	22/12/2026	22 Desemba 2026
+sw-KE	2026-12-22	22 Desemba 2026
+am-ET	22/12/2026	22 ዲሴምበር 2026
+am-ET	2026-12-22	22 ዲሴምበር 2026
+ha-NG	22/12/2026	22 Disamba 2026
+ha-NG	2026-12-22	22 Disamba 2026
+yo-NG	22/12/2026	22 Oṣù Ọ̀pẹ̀ 2026
+yo-NG	2026-12-22	22 Oṣù Ọ̀pẹ̀ 2026
+zu-ZA	22/12/2026	22 Disemba 2026
+zu-ZA	2026-12-22	22 Disemba 2026
+af-ZA	22/12/2026	22 Desember 2026
+af-ZA	2026-12-22	22 Desember 2026
+my-MM	22/12/2026	22 ဒီဇင်ဘာ 2026
+my-MM	2026-12-22	22 ဒီဇင်ဘာ 2026
+km-KH	22/12/2026	22 ធ្នូ 2026
+km-KH	2026-12-22	22 ធ្នូ 2026
+lo-LA	22/12/2026	22 ທັນວາ 2026
+lo-LA	2026-12-22	22 ທັນວາ 2026
+cy-GB	22/12/2026	22 Rhagfyr 2026
+cy-GB	2026-12-22	22 Rhagfyr 2026
+ga-IE	22/12/2026	22 Nollaig 2026
+ga-IE	2026-12-22	22 Nollaig 2026
+mt-MT	22/12/2026	22 Diċembru 2026
+mt-MT	2026-12-22	22 Diċembru 2026
+en-US	31/02/2026	31/02/2026
+en-US	29/02/2025	29/02/2025
+en-US	29/02/2024	29 February 2024
+en-US	00/01/2026	00/01/2026
+en-US	32/01/2026	32/01/2026
+en-US	01/13/2026	01/13/2026
+en-US	2026-02-31	2026-02-31
+en-US	2024-02-29	29 February 2024
+en-US	1/1/1000	1 January 1000
+en-US	1/1/999	1/1/999
+en-US	31/12/2026	31 December 2026
+en-US	1.2.2026	1 February 2026
+en-US	22-12-2026	22 December 2026
+hi-IN	31/02/2026	31/02/2026
+hi-IN	29/02/2025	29/02/2025
+hi-IN	29/02/2024	29 फ़रवरी 2024
+en-US	Meeting on 22/12/2026.	Meeting on 22 December 2026.
+en-US	Due 1/2/2026, then 3/4/2026	Due 1 February 2026, then 3 April 2026
+hi-IN	आज 22/12/2026 है	आज 22 दिसंबर 2026 है
+hi-IN	मीटिंग 2026-12-22 को है	मीटिंग 22 दिसंबर 2026 को है
+ru-RU	1/1/2026	1 января 2026
+ru-RU	1/5/2026	1 мая 2026
+pl-PL	1/5/2026	1 maja 2026
+cs-CZ	1/5/2026	1 května 2026
