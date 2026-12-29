@@ -169,7 +169,7 @@ jobs:
       # THE APP'S OWN JNI LIBRARIES, ON THIS ABI TOO (2026-12-29): the same rule build.yml holds them to, run
       # here because x86_64 is an ABI the release APK never carries and this is the only job that builds it.
       - name: The app's JNI libraries export only what the VM resolves by name
-        run: bash tools/check/native-exports.sh app/build/outputs/apk/debug/app-debug.apk
+        run: bash tools/check/native-exports.sh app/build/outputs/apk/debug/app-debug.apk debug
 
       # 34: the API every other emulator job in this repository uses, so the numbers sit beside the
       # latency work already measured at 34. The emulator keeps its audio: the label's timing is the

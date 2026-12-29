@@ -664,7 +664,9 @@ jobs:
       # exported 698 libc++ symbols, which kept dead code in every APK. Checked
       # BEFORE publishing so a regression cannot reach the Releases page.
       - name: Check native exports
-        run: bash tools/check/native-exports.sh "EasyVoice-${{ github.run_number }}.apk"
+        # THE BUILD TYPE IS THE CALLER'S TO SAY (2026-12-29): the check has one assertion that only means
+        # something on an APK R8 has shrunk, and this step builds the release, so it says so.
+        run: bash tools/check/native-exports.sh "EasyVoice-${{ github.run_number }}.apk" release
 
       # The ONNX Runtime each APK really carries, against the one this run was
       # given: a run that built the smaller one must not publish the official one.
