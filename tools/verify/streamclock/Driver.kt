@@ -138,9 +138,14 @@ fun main() {
     // than the maximum" is measured rather than argued from two cases.
     var worst = 0
     val beforeGrid = failures
-    for (spf in doubleArrayOf(0.0005, 0.002, 0.005, 0.008, 0.0093, 0.0116, 0.02, 0.05)) {
-        for (buffered in doubleArrayOf(-1.0, -0.2, 0.0, 0.05, 0.2, 0.5, 1.0, 3.0, 10.0)) {
-            for (remaining in intArrayOf(40, 100, 1000, 10000)) {
+    // The grid's shape lives in three arrays so the count in the verdict below is the grid's own count, not a
+    // number typed beside it that can drift from it (2026-12-29).
+    val SPFS = doubleArrayOf(0.0005, 0.002, 0.005, 0.008, 0.0093, 0.0116, 0.02, 0.05)
+    val BUFFEREDS = doubleArrayOf(-1.0, -0.2, 0.0, 0.05, 0.2, 0.5, 1.0, 3.0, 10.0)
+    val REMAININGS = intArrayOf(40, 100, 1000, 10000)
+    for (spf in SPFS) {
+        for (buffered in BUFFEREDS) {
+            for (remaining in REMAININGS) {
                 val got = later(spf, FS, buffered, 0.0, remaining)
                 worst++
                 if (got < STREAM_MIN_CHUNK_FRAMES || got > STREAM_MAX_CHUNK_FRAMES) {
@@ -173,5 +178,10 @@ fun main() {
         return
     }
     println(if (failures == 0) "$checks checks pass" else "$failures of $checks checks FAILED")
+    // THE VERDICT LINE (2026-12-29), last so the run job's tail is the verdict: a harness that exits 0 without one
+    // is a red named "no verdict" in tools/ci/harness-run.sh, and a green that cannot state a figure and a green
+    // that measured nothing read the same in an annotation. Every figure here is counted by this run.
+    println("HARNESS VERDICT: ${if (failures == 0) "PASS" else "FAIL"} streamclock " +
+        "combinations=$worst checks=$checks failures=$failures")
     if (failures != 0) kotlin.system.exitProcess(1)
 }

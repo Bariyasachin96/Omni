@@ -30,6 +30,10 @@ python3 -I "$HERE/gen.py" "$ROOT/app/src/main/java/com/sachinbaria/easyvoice" "$
   || { cat "$WORK/kotlinc.log"; fail "the harness did not compile"; }
 grep -vE "^(warning:|Picked up)" "$WORK/kotlinc.log" || true
 
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh). The gate builds every harness and runs
+# none, and it refuses to run at all if a harness does not honour this - which is how this one landed unwired.
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 JH=${JAVA_HOME:-}
 if [ -n "$JH" ] && [ -x "$JH/bin/java" ]; then JAVA=$JH/bin/java; else JAVA=java; fi
 # NO PIPE ON THIS LINE, DELIBERATELY (2026-12-29): a tee'd run reports tee's status, and that is how the
