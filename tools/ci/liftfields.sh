@@ -37,6 +37,7 @@ checked=0
 failed=0
 flagged=""
 unseen=""
+broken=""
 skipped=""
 for name in $harnesses; do
   gen="$ROOT/tools/verify/$name/gen.py"
@@ -68,6 +69,7 @@ for name in $harnesses; do
   case $? in
     0) ;;
     2) unseen="$unseen $name" ;;
+    3) broken="$broken $name" ;;   # the check itself failed: never a finding about the app, and never a pass
     *) if echo " $GATED " | grep -q " $name "; then
          failed=$((failed + 1))
        else
@@ -80,6 +82,10 @@ echo
 [ -n "$unseen" ] && echo "liftfields: NO LIFT FOUND in:$unseen -- the check cannot see what these lift, so it has"
 [ -n "$unseen" ] && echo "  measured nothing for them. That is a gap in the check, not a pass, and each one is a step."
 [ -n "$flagged" ] && echo "liftfields: flagged, not gated (each is a step of its own):$flagged"
+if [ -n "$broken" ]; then
+  echo "liftfields: THE CHECK ITSELF FAILED on:$broken -- not a finding about the app, and not a pass."
+  failed=$((failed + 1))
+fi
 echo "liftfields: gated: $GATED"
 if [ "$failed" -gt 0 ]; then
   echo "liftfields: $failed gated harness(es) flagged. A field the lift reads is not carried, or a stand-in has no"

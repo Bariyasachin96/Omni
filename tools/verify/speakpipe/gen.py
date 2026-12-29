@@ -1,3 +1,7 @@
+# LIFTFIELDS-SPANS: dualLoadLang, effectiveLangOf, callbackId
+# THE THREE THE LOOP ASKS FOR BY NAME, stated here because tools/ci/liftfields.py will not guess a name out of a
+# tuple: the loop calls them and they are lifted just above, so a field they read is a field this harness must
+# carry. A harness whose gen.py names its lift in a shape no check can read says so on a line like this one.
 # Lifts the REAL speaking machinery of EasyVoiceTtsService.kt -- the whole speak
 # loop of onSynthesizeTextImpl (from releaseWaitWithoutSpeaking to the first
 # speakChunk), the empty-text flush before it, onStop(), onEngineProcessGone,

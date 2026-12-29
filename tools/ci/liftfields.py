@@ -3,9 +3,9 @@
 
 The harnesses in tools/verify lift named code out of the app's sources: a function by name, or a region from one
 anchor line to another. Lifted code that reads a CLASS FIELD needs that field in the harness too, and the harnesses
-carry fields as a NAMED SET: a tuple in gen.py, or a line in the driver's template. A field the app adds is
-invisible to that set until someone adds it by hand, and the evening of 2026-12-29 spent three harnesses on exactly
-that (0070's own field, speakpipe's 0138, langstore's TextToSpeech shim).
+carry fields as a NAMED SET: a tuple in gen.py, a declaration line copied from the app, or a line in the driver's
+template. A field the app adds is invisible to that set until someone adds it by hand, and the evening of 2026-12-29
+spent three harnesses on exactly that (0070's own field, speakpipe's 0138, langstore's TextToSpeech shim).
 
 The failure that costs most is not the compile error. It is the tempting fix: drop the function that reads the new
 field from the lift's list, which makes the harness build again and measure less, with nothing in any log to say a
@@ -18,7 +18,12 @@ chose is a number the harness answers for the app, and it must say at the point 
 Usage:
   liftfields.py --harness NAME --app APP.kt [--app APP.kt] --gen GEN.py [--declares FILE] ...
 
-Exit 0 when every field a lifted body reads is carried or excused, and every stand-in is declared. Exit 1 otherwise.
+Exit codes, and the difference between them matters:
+  0  every field the lifted code reads is carried or excused, and every stand-in has its reason
+  1  a finding: a field the lift reads is not carried, a stand-in has no reason, or a declared span is stale
+  2  NO LIFT FOUND: this harness's gen.py names its lift in a shape this check does not read. A gap in the check,
+     printed with the reason and where the fix belongs, never counted as a pass
+  3  the check itself failed. Never a finding about the app, and never a pass.
 """
 import re
 import sys
@@ -31,10 +36,12 @@ KEYWORDS = {
     "out", "reified", "typealias", "package", "import", "where", "constructor", "enum", "annotation", "data",
 }
 
+# A CLASS-BODY FIELD: four spaces of indent inside the file's class, whatever modifiers and annotations come first.
 FIELD = re.compile(
     r"^    (?:(?:private|public|internal|protected|lateinit|const|override|open|final"
     r"|@\w+(?:\([^)]*\))?)\s+)*(var|val)\s+(\w+)", re.M)
-SIG = re.compile(r"(?:^|\s)(?:(?:private|public|internal|protected|override|open|suspend|inline)\s+)*fun\s+(\w+)\s*\(")
+SIG = re.compile(r"(?:^|\s)(?:(?:private|public|internal|protected|override|open|suspend|inline)\s+)*"
+                 r"fun\s+(\w+)\s*\(")
 FUN = re.compile(r"\bfun\s+(\w+)\s*\(")
 LOCAL = re.compile(r"\b(?:val|var)\s+(\w+)")
 PARAM = re.compile(r"\b(\w+)\s*:")
@@ -43,6 +50,7 @@ IDENT = re.compile(r"(?<![\w.$])([A-Za-z_]\w*)")
 LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)"')
 INDEX_START = re.compile(r'(\w+)\s*=\s*\w+\.index\("((?:[^"\\]|\\.)*)"\)')
 INDEX_END = re.compile(r'(\w+)\s*=\s*\w+\.index\("((?:[^"\\]|\\.)*)",\s*(\w+)\)')
+HELPER = r"(?:fun|function|lift|block|region|body)"
 
 
 def read(path):
@@ -116,37 +124,82 @@ def block_from(text, start):
 
 
 def lifted_names(gen_text):
-    """Every function name the harness's gen.py lifts by name. Over-inclusion is harmless: a name the app does not
-    declare is skipped."""
+    """Every function name this harness's gen.py lifts, in each shape the tree actually uses.
+
+    A harness that names its lift in none of these ways is reported with the reason (exit 2), not passed:
+      fun(t, "    private fun startCallback(")      a copy of the declaration line
+      fun(text, "hasEngineForLang")                 a bare name beside the source
+      fun("engineSettled")                          a single bare name
+      fun(n) for n in [ "a", "b" ]                  a list of names, possibly across lines
+      for extra in ("a", "b")                       names bound in a loop
+    """
     names = set()
     for lit in LITERAL.findall(gen_text):
         m = SIG.search(unescape(lit))
         if m:
             names.add(m.group(1))
-    # A HARNESS THAT NAMES THE FUNCTION IN A HELPER CALL (2026-12-29): approute lifts with `fun(text,
-    # "hasEngineForLang")` rather than a copy of the declaration line, so the name is a bare literal beside a call.
-    # Without this the check found no lift in such a harness at all - which it now reports as NO LIFT FOUND rather
-    # than a pass, and which is still nothing measured.
-    for m in re.finditer(r"\b(?:fun|lift|block|region|body)\s*\(\s*\w+\s*,\s*\"([A-Za-z_]\w*)\"", gen_text):
+    for m in re.finditer(r"\b" + HELPER + r"\s*\(\s*(?:\w+\s*,\s*)?\"([A-Za-z_]\w*)\"", gen_text):
         names.add(m.group(1))
-    for group in re.findall(r"for\s+\w+\s+in\s*\(([^)]*)\)", gen_text):
-        for part in group.split(","):
-            part = part.strip().strip('"').strip()
-            if re.fullmatch(r"[A-Za-z_]\w*", part):
-                names.add(part)
+    for m in re.finditer(r"\b" + HELPER + r"\s*\([^)]*\)\s*for\s+\w+\s+in\s*\[([^\]]*)\]", gen_text, re.S):
+        for lit in LITERAL.findall(m.group(1)):
+            if re.fullmatch(r"[A-Za-z_]\w*", lit):
+                names.add(lit)
+    # A BARE TUPLE OF NAMES IS NOT EVIDENCE OF A LIFT (2026-12-29). This took every `for x in ("a", "b")` in a
+    # gen.py, and coldstart's negative-control names came with it: it then reported walkPending(), which coldstart
+    # does not lift at all. A harness whose names live in a tuple states them with LIFTFIELDS-SPANS instead, which
+    # is one visible line rather than a guess.
     return names
+
+
+def declared_spans(gen_text):
+    """`# LIFTFIELDS-SPANS: a, b` -- a harness whose gen.py builds its lift in a shape this check cannot follow
+    states what it lifts here. The statement is verified against the app: a name the app no longer declares is a
+    finding, so a stale declaration cannot pass, and it is one visible line in the diff."""
+    out = set()
+    for m in re.finditer(r"LIFTFIELDS-SPANS:\s*(.*)", gen_text):
+        for part in re.split(r"[,\s]+", m.group(1).strip()):
+            if re.fullmatch(r"[A-Za-z_]\w*", part):
+                out.add(part)
+    return out
+
+
+def whole_file(gen_text):
+    """`# LIFTFIELDS-WHOLE-FILE: <why>` -- the harness compiles the app's own source rather than slicing it, so
+    every field it reads is carried by construction and there is nothing for this check to ask."""
+    m = re.search(r"LIFTFIELDS-WHOLE-FILE:\s*(.*)", gen_text)
+    return m.group(1).strip() if m else None
 
 
 def lifted_regions(gen_text, app_texts):
     """Every span of app source this harness lifts: a function lifted by name, and a region gen.py cuts with two
     `t.index(...)` calls. Both are read out of the harness's own code, so the check looks where the lift looks."""
     spans = []
-    for name in lifted_names(gen_text):
+    for name in lifted_names(gen_text) | declared_spans(gen_text):
         for path, text in app_texts:
             m = re.search(r"\bfun\s+" + re.escape(name) + r"\s*\(", blank_comments(text))
+            if not m:
+                # A DECLARED SPAN IS NOT ALWAYS A FUNCTION (2026-12-29): awaitlang lifts Setup, SetupFailure and
+                # SetupReason, which are classes, and a check that only knew `fun` called its own statement stale.
+                m2 = re.search(r"\b(?:class|object|interface|enum\s+class)\s+" + re.escape(name) + r"\b",
+                               blank_comments(text))
+                if m2:
+                    body = block_from(text, m2.start())
+                    spans.append((path, text, m2.start(), m2.start() + len(body)))
+                    break
+                continue
             if m:
-                body = block_from(text, m.start())
-                spans.append((path, text, m.start(), m.start() + len(body)))
+                # AN EXPRESSION-BODIED FUNCTION ENDS AT ITS OWN LINE (2026-12-29). block_from() hunts for the next
+                # `{`, and `private fun normPkg(pkg: String): String = pkg.replace(...)` has none: the span then ran
+                # on to the next function that did, hundreds of lines later, and the check reported fields read by
+                # walkPending() as if coldstart lifted it. A span that is not the lift is the same fault as a check
+                # that cannot fail, one layer down.
+                head_end = text.find("\n", m.start())
+                head = text[m.start():head_end if head_end > 0 else len(text)]
+                if "{" not in head and "=" in head:
+                    spans.append((path, text, m.start(), head_end if head_end > 0 else len(text)))
+                else:
+                    body = block_from(text, m.start())
+                    spans.append((path, text, m.start(), m.start() + len(body)))
                 break
     for var, lit in INDEX_START.findall(gen_text):
         for end_var, end_lit, ref in INDEX_END.findall(gen_text):
@@ -210,21 +263,17 @@ def enclosing_fun(text, pos):
 
 def carried_names(gen_text, declares):
     names = set()
-    # A FIELD CARRIED BY COPYING ITS DECLARATION LINE (2026-12-29). Most harnesses carry a field by naming it in a
-    # tuple and copying the app's line; voicelist and voicenow name the line itself (`line(n, "private val
-    # parsedLocales")`, `t.index("    private val writes = ...")`). Both are the app's own declaration carried into
-    # the lift, so both count, and a check that missed the second shape would fire on harnesses that are correct.
+    for group in re.findall(r"for\s+fld\s+in\s*\(([^)]*)\)", gen_text, re.S):
+        for part in group.split(","):
+            part = part.strip().strip('"').strip()
+            if re.fullmatch(r"[A-Za-z_]\w*", part):
+                names.add(part)
     # ... and in ANY shape the harness writes one: a declaration line copied from the app, a field inside a
     # multi-line template, or a field inside a one-line object built with string concatenation. All three are the
     # harness carrying the field, and a check that could not see them would fire on harnesses that are correct.
     for text in [gen_text] + [unescape(l) for l in LITERAL.findall(gen_text)]:
         for m in re.finditer(r"\b(?:var|val)\s+(\w+)", blank_comments(text)):
             names.add(m.group(1))
-    for group in re.findall(r"for\s+fld\s+in\s*\(([^)]*)\)", gen_text, re.S):
-        for part in group.split(","):
-            part = part.strip().strip('"').strip()
-            if re.fullmatch(r"[A-Za-z_]\w*", part):
-                names.add(part)
     for path in declares:
         text = blank_comments(read(path))
         # EVERY DECLARATION COUNTS, the rule liftcheck.py already uses: a field declared in the driver's template
@@ -254,7 +303,29 @@ def standins(gen_text):
     return found
 
 
-def main(argv):
+def unseen_reason(gen_text):
+    """Why this harness's lift could not be read, and where the fix belongs: in this check, or in its gen.py.
+
+    Two shapes, and they are different facts about a harness:
+      * it slices the app's file through a helper of its own, but names what it slices in a way this check does not
+        read (a variable, a list built elsewhere, a regex pattern) - the fix may be here or in that gen.py;
+      * it does not slice the file at all: it compiles the app's own source, so every field is carried by
+        construction and this check has nothing to ask - the harness should say so, and then it is not a gap.
+    """
+    for n, ln in enumerate(gen_text.split("\n"), 1):
+        m = re.match(r"\s*def\s+(fun|function|lift|block|region|body)\s*\(", ln)
+        if m:
+            return ("it slices the app's file through its own %s() (gen.py:%d) and names what it slices in a shape "
+                    "this check does not read: a variable, a list built elsewhere, or a regex pattern"
+                    % (m.group(1), n),
+                    "either tools/ci/liftfields.py (teach it that shape) or %s/gen.py, which can state it: "
+                    "# LIFTFIELDS-SPANS: a, b")
+    return ("it does not slice the app's file at all: it compiles the app's own source, so every field it reads is "
+            "carried by construction",
+            "%s/gen.py: say so with  # LIFTFIELDS-WHOLE-FILE: <why every field is carried>")
+
+
+def run(argv):
     harness = "?"
     apps, gen, declares = [], None, []
     i = 0
@@ -279,15 +350,26 @@ def main(argv):
 
     app_texts = [(p, read(p)) for p in apps]
     gen_text = read(gen)
+    harness_dir = gen.rsplit("/", 1)[0].rsplit("/", 1)[-1]
     fields = app_fields(app_texts)
     carry = carried_names(gen_text, declares)
     excuse = marked(gen_text, "LIFTFIELDS-EXEMPT")
     stand = standins(gen_text)
     stand_ok = marked(gen_text, "LIFTFIELDS-STANDIN")
-    harness_dir = gen.rsplit("/", 1)[0].rsplit("/", 1)[-1]
+    declared = declared_spans(gen_text)
+    spans = lifted_regions(gen_text, app_texts)
 
-    problems, reported, read_fields = [], set(), set()
-    for path, text, start, end in lifted_regions(gen_text, app_texts):
+    problems = []
+    DECL_OF = r"\b(?:fun|class|object|interface|enum\s+class|val|var)\s+"
+    for name in sorted(declared):
+        if not any(re.search(DECL_OF + re.escape(name) + r"\b", blank_comments(t)) for _, t in app_texts):
+            problems.append(
+                "  %s: gen.py says it lifts '%s' (LIFTFIELDS-SPANS) and no app file this harness reads declares it.\n"
+                "    Either the declaration is stale or the app moved the function: both are fixed in %s/gen.py."
+                % (harness, name, harness_dir))
+
+    reported, read_fields = set(), set()
+    for path, text, start, end in spans:
         for field, pos in read_names(text, start, end):
             if field not in fields:
                 continue
@@ -325,21 +407,31 @@ def main(argv):
             "    or take the value from the platform the way the app does, which needs no reason at all."
             % (harness, field, value, field, harness_dir))
 
-    spans = lifted_regions(gen_text, app_texts)
-    if not spans:
-        print("liftfields: %s -- NO LIFT FOUND. This harness's gen.py names no function and cuts no region this "
-              "check can see in %s, so it has measured nothing here. That is a gap in the check, not a pass."
-              % (harness, ", ".join(p.split("/")[-1] for p in apps)))
-        return 2
-
     if problems:
         print("liftfields: %s" % harness)
         print("\n".join(problems))
         return 1
+
+    if not spans:
+        why, fix = unseen_reason(gen_text)
+        if whole_file(gen_text):
+            why = whole_file(gen_text).split(". ")[0].strip().rstrip(".")
+            print("liftfields: %s whole file, by its own statement: %s." % (harness, why))
+            return 0
+        print("liftfields: %s -- NO LIFT FOUND: %s." % (harness, why))
+        print("    fix in %s" % (fix % harness_dir if "%s" in fix else fix))
+        return 2
+
     print("liftfields: %s clean (%d lifted span(s), %d field(s) read by lifted code, every one carried or excused, "
           "%d stand-in(s) declared)" % (harness, len(spans), len(read_fields), len(stand)))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    try:
+        sys.exit(run(sys.argv[1:]))
+    except SystemExit:
+        raise
+    except Exception as ex:  # noqa: BLE001 - a crash in this check is never a finding about the app
+        print("liftfields: the check itself failed on %s: %s: %s" % (" ".join(sys.argv[1:3]), type(ex).__name__, ex))
+        sys.exit(3)
