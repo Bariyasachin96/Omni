@@ -40,6 +40,14 @@
 # Needs: javac, kotlinc (tools/bootstrap.sh), python3. No network, no g++ since 2026-12-26.
 set -euo pipefail
 
+# EVERY WAY THIS HARNESS CAN STOP SAYS WHY, IN AN ANNOTATION (2026-12-29). It used to stop with a bare exit
+# code - a missing kotlinc, a failed ICU4J fetch, a compile error, an app source that is no longer there, a
+# case file that came out short - and the build job's only annotation was "Process completed with exit code
+# 1" with tools/ci/why-failed.sh saying UNCLASSIFIED. Run 52442042930 lost a 90-minute seed to exactly that:
+# a red that named nothing. fail() prints the reason as ::error and keeps the exit code the caller already
+# used, so nothing downstream changes except that the red now says what it was.
+fail() { echo "::error::$1"; echo "$1" >&2; exit "${2:-1}"; }
+
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-segmenter
@@ -48,12 +56,23 @@ rm -rf "$WORK"
 mkdir -p "$WORK/java"
 
 echo "1/4  generating cases"
-python3 "$HERE/gen_cases.py" > "$WORK/cases.tsv"
-echo "     $(wc -l < "$WORK/cases.tsv") cases"
+python3 "$HERE/gen_cases.py" > "$WORK/cases.tsv" || fail "the case generator failed, so there is nothing to compare"
+cases=$(wc -l < "$WORK/cases.tsv")
+# A SHORT FILE IS NOT A SMALLER TEST, IT IS A GREEN THAT MEASURED LESS (2026-12-29). The comparison below
+# says "IDENTICAL otherwise" for whatever it was given, so a generator that emitted a hundred cases would
+# pass as loudly as one that emitted two hundred thousand.
+[ "$cases" -ge 100000 ] || fail "only $cases cases were generated; this harness compares 200,000, so a run this short would pass while measuring almost nothing"
+echo "     $cases cases"
 
 echo "2/4  building the AutoTTS reference (javac)"
 cp "$HERE"/java/*.java "$WORK/java/"
-(cd "$WORK/java" && javac -encoding UTF-8 -nowarn *.java 2>&1 | grep -vE "^(Note:|Picked up)" || true)
+# A SWALLOWED javac IS THE SAME HOLE (2026-12-29). This was `javac ... | grep -v ... || true`: grep returns 1
+# when it filters everything out, so the `|| true` was there to stop a silent javac reading as a failure - and
+# it also stopped a REAL javac error from being one. The reference is built to a log and its exit code is the
+# verdict; the notes are filtered out of the log afterwards.
+(cd "$WORK/java" && javac -encoding UTF-8 -nowarn *.java > "$WORK/javac.log" 2>&1) \
+  || { cat "$WORK/javac.log"; fail "the AutoTTS reference did not compile (javac)"; }
+grep -vE "^(Note:|Picked up)" "$WORK/javac.log" || true
 
 echo "3/4  building our segmenter (kotlinc), from the app's own sources"
 # THE SOURCES ARE COPIED FIRST, so an EV_NEG can break one of them without touching the tree.
@@ -63,7 +82,7 @@ for f in UnicodeTables UnicodeData Spans MixChunker Segmenter DecisionSets Segme
          FancyFold Families FamiliesData Characters FixedSlots HintTables Cld2Bridge ScriptHints \
          Detectors Wtf8 SpanNamer SharedTables SharedSentences WindowedDetector Detection \
          FamilySelection EngineSettings CharactersData; do
-  cp "$APP/$f.kt" "$WORK/src/$f.kt"
+  cp "$APP/$f.kt" "$WORK/src/$f.kt" || fail "the app source $f.kt is not at $APP/$f.kt: this harness's list of files has gone stale against the app"
 done
 cp "$ROOT/tools/verify/androidstub/SuppressLint.kt" "$HERE/kotlin/Ours.kt" "$WORK/src/"
 # THE android.icu STAND-IN, for the app sources that call the platform (2026-12-26).
@@ -80,7 +99,7 @@ cp "$ROOT/tools/verify/androidstub/android/icu/lang/"*.kt "$WORK/src/"
 #   EV_NEG=nonative  times in a script's own digits are not cut out
 #   EV_NEG=widehour  a 3-digit "hour" counts as a time
 #   EV_NEG=norange   a range of times ("10:00 - 18:00") is not a time
-neg() { grep -qF "$1" "$WORK/src/MixChunker.kt" || { echo "EV_NEG=$EV_NEG: pattern not found in MixChunker.kt"; exit 2; }
+neg() { grep -qF "$1" "$WORK/src/MixChunker.kt" || fail "EV_NEG=$EV_NEG: its pattern is not in MixChunker.kt any more, so this negative would prove nothing" 2
         python3 - "$WORK/src/MixChunker.kt" "$1" "$2" <<'PYNEG'
 import sys
 p, old, new = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -98,14 +117,15 @@ case "${EV_NEG:-}" in
   nonative)  neg 'val clockLen = nativeClockLengthAt(fullText, i)' 'val clockLen = 0' ;;
   widehour)  neg 'if (hour < 1 || hour > 2 || p[0] >= end || text[p[0]] != '"'"':'"'"') return false' 'if (hour < 1 || hour > 3 || p[0] >= end || text[p[0]] != '"'"':'"'"') return false' ;;
   norange)   neg 'if (p[0] == separatorFrom || p[0] == end) return false' 'return false' ;;
-  *) echo "unknown EV_NEG=$EV_NEG"; exit 2 ;;
+  *) fail "unknown EV_NEG=$EV_NEG" 2 ;;
 esac
 JH=${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")}
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
-[ -x "$KOTLINC" ] || { echo "no kotlinc at $KOTLINC (tools/bootstrap.sh)"; exit 2; }
-. "$ROOT/tools/verify/libjar.sh"; ICU=$(lib_icu)
+[ -x "$KOTLINC" ] || fail "no kotlinc at $KOTLINC: tools/bootstrap.sh installs it, and this step runs before the step that calls it in build.yml" 2
+. "$ROOT/tools/verify/libjar.sh"
+ICU=$(lib_icu) || fail "lib_icu could not fetch ICU4J 79.1 (tools/verify/libjar.sh:lib_icu, repo1.maven.org), so our segmenter cannot be compiled"
 "$KOTLINC" -nowarn -jdk-home "$JH" -classpath "$ICU" -include-runtime -d "$WORK/ours.jar" "$WORK/src"/*.kt > "$WORK/kotlinc.log" 2>&1 \
-  || { cat "$WORK/kotlinc.log"; exit 1; }
+  || { cat "$WORK/kotlinc.log"; fail "our segmenter did not compile: the compiler's own error is in the log above"; }
 grep -vE "^(warning:|Picked up)" "$WORK/kotlinc.log" || true
 # THE C++ SIDE IS GONE WITH THE CORE (2026-12-26): kotlin/Ours.kt reads the same TSV and prints the
 # same line, compiled from the app's own sources above. cpp/diffmain.cpp is kept only as the record of
@@ -118,9 +138,12 @@ echo "4/4  running both"
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 
-java -cp "$WORK/java" Main < "$WORK/cases.tsv" 2>/dev/null | grep -v "^Picked up" > "$WORK/autotts-plain.out"
-java -Dev.clock -cp "$WORK/java" Main < "$WORK/cases.tsv" 2>/dev/null | grep -v "^Picked up" > "$WORK/autotts.out"
-"$JH/bin/java" -Dstdout.encoding=UTF-8 -cp "$WORK/ours.jar" OursKt < "$WORK/cases.tsv" > "$WORK/ours.out"
+java -cp "$WORK/java" Main < "$WORK/cases.tsv" 2>/dev/null | grep -v "^Picked up" > "$WORK/autotts-plain.out" \
+  || fail "the AutoTTS reference did not run (java -cp $WORK/java Main)"
+java -Dev.clock -cp "$WORK/java" Main < "$WORK/cases.tsv" 2>/dev/null | grep -v "^Picked up" > "$WORK/autotts.out" \
+  || fail "the AutoTTS reference did not run with -Dev.clock"
+"$JH/bin/java" -Dstdout.encoding=UTF-8 -cp "$WORK/ours.jar" OursKt < "$WORK/cases.tsv" > "$WORK/ours.out" \
+  || fail "our segmenter did not run ($JH/bin/java -cp ours.jar OursKt)"
 
 python3 - "$WORK/cases.tsv" "$WORK/autotts-plain.out" "$WORK/autotts.out" "$WORK/ours.out" <<'EOF'
 import sys
@@ -152,6 +175,11 @@ for case, autotts, ours in zip(cases, a, b):
 print('known difference (the pound sign, kUniCurrency): %d cases' % known)
 if unknown:
     print('DIFFERENCES: %d cases' % unknown)
+    print('::error::DIFFERENCES: %d of %d cases differ from AutoTTS and are not the known pound-sign case; the first five are above' % (unknown, n))
     sys.exit(1)
 print('IDENTICAL otherwise')
+# A GREEN SAYS HOW MUCH IT COMPARED (2026-12-29): the same reason the piper harness prints its own numbers
+# and the reduced-runtime job prints which threads it spoke on. A green whose evidence is only in a log is an
+# assertion, and this one has been read as "the segmenter matches" without anyone knowing what was compared.
+print('::notice::%d cases compared; %d differ from AutoTTS by design (the clock-time rule); %d known pound-sign cases; identical otherwise' % (n, byDesign, known))
 EOF
