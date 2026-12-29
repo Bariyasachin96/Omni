@@ -374,9 +374,7 @@ object EngineFinder {
             appScreensWatched = true
         } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "watching the app's screens failed: " + ex.toString()) }
     }
-    // An engine's voice data screen and the system's TTS settings are where
-    // voices are installed, so coming back from either is a change the next scan
-    // must see (no package event says so: voice data lives inside the engine).
+    // Coming back from an engine's voice data screen or the TTS settings is a change the next scan must see. CODE_NOTES, ENGINEFINDER SLICE AFI.
     @Volatile private var rescanOnReturn = false
     @JvmStatic fun rescanWhenBack() { rescanOnReturn = true }
     // Voice data installed: numbered like any change, one way in. CODE_NOTES, SERVICE SLICE LI.

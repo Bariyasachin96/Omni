@@ -12960,3 +12960,10 @@ comment. One behaviour - two filters, one receiver.
 
 - THE VOICE-DATA BROADCAST CARRIES NO DATA, and a filter with a data scheme matches only intents that have one, so it gets its
   own filter on the SAME receiver rather than a second receiver.
+
+ENGINEFINDER SLICE AFI (2026-12-29): EngineFinder.kt, the record over coming back from a voice data screen. 1 comment block,
+3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - a change made there is picked up, because no package event reports it.
+
+- An engine's voice data screen and the system's TTS settings are where voices are installed, so coming back from either is a
+  change the next scan must see (no package event says so: voice data lives inside the engine).
