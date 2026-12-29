@@ -99,6 +99,42 @@ def blank_comments(text):
     return "".join(out)
 
 
+def blank_code(text):
+    """Comments AND string literals become spaces, so an identifier scan sees only code. The word "last" inside a
+    log line is not a field, and the generated files are full of log lines."""
+    out = []
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == '"' or c == "'":
+            j = i + 1
+            while j < n:
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                if text[j] == c:
+                    break
+                j += 1
+            out.append(" " * (j - i + 1))
+            i = j + 1
+            continue
+        if text.startswith("//", i):
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            out.append(" " * (j - i))
+            i = j
+            continue
+        if text.startswith("/*", i):
+            j = text.find("*/", i)
+            j = n if j < 0 else j + 2
+            out.append(" " * (j - i))
+            i = j
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
 def block_from(text, start):
     """The brace-matched body that begins at or after `start`."""
     j = text.index("{", start)
@@ -327,7 +363,7 @@ def unseen_reason(gen_text):
 
 def run(argv):
     harness = "?"
-    apps, gen, declares = [], None, []
+    apps, gen, declares, generated = [], None, [], None
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -340,15 +376,81 @@ def run(argv):
         elif a == "--gen":
             gen = argv[i + 1]
             i += 2
+        elif a == "--generated":
+            generated = argv[i + 1]
+            i += 2
         elif a == "--declares":
             declares.append(argv[i + 1])
             i += 2
         else:
             sys.exit("liftfields: unknown argument %r" % a)
-    if not apps or not gen:
-        sys.exit("liftfields: --app and --gen are both required")
+    if not apps or (not gen and not generated):
+        sys.exit("liftfields: --app and one of --gen / --generated are required")
 
     app_texts = [(p, read(p)) for p in apps]
+
+    if generated:
+        # THE COMPILER'S OWN QUESTION, ASKED OF THE FILE THAT COMPILES (2026-12-29). Everything above infers what a
+        # harness lifts from the text of its gen.py, and a gen.py mentions far more names than it lifts: the first
+        # four harnesses this mode was compared against were all reported for fields read by functions they do not
+        # carry at all. The generated file is not an inference. Whatever it reads and does not declare is a field
+        # the harness is missing, and nothing else can be reported.
+        gtext = blank_code(read(generated))
+        fields = app_fields(app_texts)
+        declared_here = set(re.findall(r"\b(?:var|val)\s+(\w+)", gtext))
+        # THE HARNESS'S OTHER FILES DECLARE TOO (2026-12-29). A top-level property in Driver.kt is visible
+        # unqualified inside the generated object in the same package: endsynth's enginePool, stuckAfterSentence and
+        # recoverAfterSentence live there, and a check that read only the generated file called all three missing.
+        for path in declares:
+            declared_here |= set(re.findall(r"\b(?:var|val)\s+(\w+)", blank_comments(read(path))))
+        # AND A NAME DECLARED AS A PARAMETER OR A LOCAL ANYWHERE IN THE FILE IS NOT A FIELD (2026-12-29): scansched's
+        # `languages` is the parameter of resultApplied(ctx: Context, languages: Int), and `last` was the word "last"
+        # inside a string.
+        declared_here |= set(LOCAL.findall(gtext))
+        for m in re.finditer(r"\bfun\s+\w+\s*\(([^)]*)\)", gtext):
+            for part in m.group(1).split(","):
+                declared_here.add(part.strip().split(":")[0].strip())
+        # AN EXEMPTION IS READ WHERE THE READER IS (2026-12-29). It is a claim about the generated file, so the check
+        # takes it from the generated file's own text and from nowhere else: a gen.py that means it must emit the
+        # line into what it writes. That keeps the claim beside the code it is about, and it cannot be a note in a
+        # file the reader of the generated Kotlin never opens.
+        excused_here = marked(read(generated), "LIFTFIELDS-EXEMPT")
+        stand_here = marked(read(gen), "LIFTFIELDS-STANDIN") if gen else {}
+        problems, seen = [], set()
+        for m in IDENT.finditer(gtext):
+            name = m.group(1)
+            if name in KEYWORDS or name in declared_here or name in excused_here or name in seen:
+                continue
+            if name not in fields:
+                continue
+            seen.add(name)
+            fpath, fline, fdecl = fields[name]
+            problems.append(
+                "  %s: the generated file reads the service field '%s' and declares nothing of that name.\n"
+                "    the app declares it at %s:%d  (%s)\n"
+                "    this is the compiler's own question asked one step early: kotlinc would stop on it as an "
+                "unresolved reference.\n"
+                "    carry it as the app declares it in the harness's gen.py, or write "
+                "# LIFTFIELDS-EXEMPT: %s -- <why>."
+                % (harness, name, fpath.split("/")[-1], fline, fdecl, name))
+        for name in sorted(stand_here):
+            pass
+        if problems:
+            print("liftfields: %s (generated)" % harness)
+            print("\n".join(problems))
+            return 1
+        present = sum(1 for f in fields if re.search(r"\b" + re.escape(f) + r"\b", gtext))
+        if present == 0:
+            # NOT ONE OF THE APP CLASS'S FIELDS IS IN THIS FILE, so this file is not the lift: it is the old arm's
+            # dump, the harness's own driver, or a generation that stopped early. A clean verdict here would be a
+            # green about a file nothing was asked of - the fault this check exists for, one level down.
+            print("liftfields: %s -- NOT CHECKED: not one of the app class's %d field(s) appears in %s, so that file "
+                  "is not the lift." % (harness, len(fields), generated.split("/")[-1]))
+            return 2
+        print("liftfields: %s clean, read from the generated file: %d of the app class's field(s) appear in it, "
+              "every one of them declared there." % (harness, present))
+        return 0
+
     gen_text = read(gen)
     harness_dir = gen.rsplit("/", 1)[0].rsplit("/", 1)[-1]
     fields = app_fields(app_texts)
