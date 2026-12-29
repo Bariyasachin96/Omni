@@ -78,5 +78,6 @@ jobs:
       - name: the python package the catalogue harness needs
         run: python3 -m pip install --quiet -r tools/verify/voicecatalogue/requirements.txt
       - name: every entry against the repository, and the app's parser on the asset
-        # TEE'D FOR THE CLASSIFIER (2026-12-25): why-failed.sh reads EV_STEP_LOG.
-        run: bash tools/verify/voicecatalogue/run.sh 2>&1 | tee "$EV_STEP_LOG"
+        # TEE'D FOR THE CLASSIFIER (2026-12-25): why-failed.sh reads EV_STEP_LOG. pipefail because a tee'd run
+        # reports TEE's status otherwise, and a failing harness would read as a green step (2026-12-29).
+        run: bash -o pipefail -c 'bash tools/verify/voicecatalogue/run.sh 2>&1 | tee "$EV_STEP_LOG"'

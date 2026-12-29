@@ -90,12 +90,19 @@ jobs:
       # bridge for this machine, so the run below reuses all of it.
       - name: The reference run, on the official runtime
         timeout-minutes: 40
-        run: bash tools/verify/piper/run.sh 2>&1 | tee piper-official.log
+        # THE HARNESS'S EXIT STATUS MUST SURVIVE THE TEE (2026-12-29). A bare `run.sh | tee log` reports TEE's
+        # status, so a harness that failed reads as a green step and the failure only surfaces later, in whichever
+        # step consumes the log. That is exactly what happened on run 52417608585: the reduced harness failed, this
+        # workflow's Det-refusal step correctly refused to call the run a proof, and the step that ran the harness
+        # had already said success.
+        run: bash -o pipefail -c 'bash tools/verify/piper/run.sh 2>&1 | tee piper-official.log'
+
 
       - name: Build the reduced runtime for this machine and run the harness on it
         id: reduced
         timeout-minutes: 90
-        run: bash tools/verify/ortreduced/run.sh 2>&1 | tee ort-reduced.log
+        run: bash -o pipefail -c 'bash tools/verify/ortreduced/run.sh 2>&1 | tee ort-reduced.log'
+
 
       # THE PROOF THAT THE LIBRARY UNDER TEST IS THE REDUCED ONE. Det is an
       # operator the app never uses and the config does not keep, so a reduced
