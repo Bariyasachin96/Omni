@@ -706,9 +706,7 @@ object EngineFinder {
         // This scan's own watchdog, so finalize cancels exactly that one. A cell
         // rather than a val because finalizeScan is declared above it.
         val myTimeout = arrayOfNulls<Runnable>(1)
-        // Which engine the walk is on, for the watchdog's own log line: a fired
-        // watchdog must say what it cut short, or it is a silent truncation
-        // (J-23, 2026-12-23).
+        // Which engine the walk is on, for the watchdog's log line: a fired watchdog must say what it cut short. CODE_NOTES, ENGINEFINDER SLICE AFJ.
         var walkingPkg = ""
         // The walk waits for speech only once memory holds a scan result. CODE_NOTES, SERVICE SLICE MM.
         scanFlow.update { it.copy(progress = "") }

@@ -12967,3 +12967,10 @@ comment. One behaviour - a change made there is picked up, because no package ev
 
 - An engine's voice data screen and the system's TTS settings are where voices are installed, so coming back from either is a
   change the next scan must see (no package event says so: voice data lives inside the engine).
+
+ENGINEFINDER SLICE AFJ (2026-12-29): EngineFinder.kt, the record over the watchdog's log line. 1 comment block, 3 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - a fired watchdog says what it cut short.
+
+- Which engine the walk is on, for the watchdog's own log line: a fired watchdog must say what it cut short, or it is a silent
+  truncation (J-23, 2026-12-23).
