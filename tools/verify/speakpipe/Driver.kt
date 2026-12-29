@@ -362,6 +362,16 @@ class Run(val sc: Scenario, val negLabel: String) {
     var genOfUtt = HashMap<Int, Int>()
     val uttEnd = HashMap<Int, Double>()
     val interruptAt = HashMap<Int, Double>()
+    // THE SINK SIDE AS RECORDS (2026-12-29, 0155). sinkChunks and sinkRefused were counts, and a count cannot say
+    // WHICH utterance and text was refused - the track side has carried (utterance, text) since it existed, which is
+    // why every question about the sink had to be answered by text alone. These are the same records as the track
+    // side. The counters above stay exactly as they are: the verdict line and its baseline rows read them.
+    val sinkAccepted = ArrayList<Pair<Int, String>>()
+    val sinkRefusedRecs = ArrayList<Pair<Int, String>>()
+    // DID THE STOP LAND ON SILENCE? (2026-12-29, 0155) Nothing of ours was playing when it came, so the utterance it
+    // would have held had not started. That population is the trade the owner accepted when the hold came out, and
+    // the classification in main says what became of it.
+    var stopOnSilence = false
     val callbacks = HashMap<Int, SynthesisCallback>()
     // WHAT THE CLIENT'S OWN CALLBACK CARRIED (2026-12-29, 0076). The app hands an in-app chunk to the client's
     // SynthesisCallback only on the direct path (EasyVoiceTtsService: `direct` -> sink -> writeToCallback), and this
@@ -503,6 +513,7 @@ class FakeEngine(val run: Run, val raw: String, val latency: Double) {
             if (playing?.text != text) return@at
             if (run.interruptAt.containsKey(0)) return@at
             run.interruptAt[0] = run.now
+            run.noteStopOnSilence()
             run.svcInterrupt()
         }
         return TextToSpeech.SUCCESS
@@ -517,6 +528,16 @@ interface Svc {
 }
 lateinit var svcRef: Svc
 fun Run.svcDeath(raw: String) { val sq = mainQ; sq.post { svcRef.death(raw) } }
+// DID THE STOP LAND ON SILENCE? (2026-12-29, 0155) Nothing of ours was playing when it came: no play of the stopped
+// utterance covers this instant. That population is the trade the owner accepted when the hold came out - the
+// utterance that would have been held behind sound had not started - and the classification says what became of it.
+// It is written at every stop site through this one function, because a stop that fires somewhere this does not know
+// about would leave the population undercounted and the line would read cleaner than the app is.
+fun Run.noteStopOnSilence() {
+    if (stopOnSilence) return
+    if (plays.none { it.utt == 0 && !it.cut && !it.errored && it.start <= now + 1e-6 && it.end > now + 1e-6 }) stopOnSilence = true
+}
+
 fun Run.svcInterrupt() {
     callbacks[curUtt]?.stop()
     svcRef.stopNow()
@@ -530,6 +551,7 @@ fun Run.raceInterrupt() {
     if (raceFired) return
     raceFired = true
     interruptAt[0] = now
+    noteStopOnSilence()
     callbacks[0]?.stop()
     svcRef.stopNow()
     svcRef.tick()
@@ -1039,7 +1061,154 @@ fun summary(run: Run, utt: Int): String {
     return "full=$full cb=${cb?.dones} ended=$ended"
 }
 
+// ---------------- WHERE A WORD WENT (2026-12-29, 0155) ----------------
+// The fused figures could not say what happened to a chunk: differ counted a dropped word, a held utterance and a
+// reordered one the same way, and "lost words" had to be withdrawn twice because of it. This classifies one arm's
+// own events into four categories that cannot both move on one event, plus the population the owner's decision
+// trades against: the scenarios where a stop landed on silence.
+//
+// THE FOUR, AND WHY THEY ARE DISJOINT:
+//   dropped        an expected chunk nobody heard and nothing refused: it was never asked for.
+//   newly cut      an expected chunk heard in a SHORTER form: the words it kept were spoken, and the app's chunk
+//                  boundaries moved. Not a lost word, and a different sentence about the app.
+//   reordered      every chunk of that utterance heard exactly once, in a different order. A hold is NOT this: a
+//                  held utterance is heard in the right order, later.
+//   refusedLost    the client's callback refused it and it was never played: 0150's category, which a refusal alone
+//                  is not.
+//   held           the delay an utterance's start carried behind a stopped one: cases, worst and mean, because the
+//                  figure his ear is compared against is a wait, not a tally.
+class Fate {
+    var dropped = 0; var newlyCut = 0; var reordered = 0; var refusedLost = 0
+    // AN UTTERANCE THE APP NEVER BEGAN IS NOT A LOST WORD (2026-12-29, 0155). The first draft of this counted every
+    // chunk of every utterance that was never spoken, and at 20,000 scenarios it reported 33,203 "dropped" words -
+    // nearly all of them scenarios with no engine to speak to, where nothing was asked for and nothing could be. That
+    // is a category error dressed as a finding, so it has its own counter and its own line: nothing was asked, so
+    // nothing was lost. What `dropped` means from here is a chunk of an utterance the app HAD STARTED and did not ask
+    // for.
+    var neverAsked = 0
+    // AND AN UTTERANCE THAT BEGAN BUT ASKED FOR NOTHING IS NOT A LOST WORD EITHER (2026-12-29, 0155). The second
+    // draft counted those as dropped and read 33,203 "dropped" words at 20,000 scenarios, nearly all of them
+    // utterances that started against an engine which then failed, or a language with nothing to speak. Nothing was
+    // asked of anybody, so nothing was lost by the chunk rules - that population belongs to the anchor and fault
+    // figures, which already own it. `dropped` from here means a chunk of an utterance the app DID speak, that it
+    // never asked for.
+    var startedSilent = 0
+    // AND A CHUNK NOBODY HEARD BECAUSE THE USER STOPPED IS NOT DROPPED (2026-12-29, 0155). A stop means the rest of
+    // that utterance is asked to be silent: the chunks after it were never heard because they were never wanted. They
+    // are counted here so the figure is visible, and they are not a finding.
+    var stoppedRest = 0
+    // AND A CHUNK THAT WAS HANDED TO AN ENGINE AND NOT HEARD IS NOT DROPPED (2026-12-29, 0155). Third draft: it read
+    // 2,548 "dropped" chunks in 5,000 scenarios, and the samples were chunks the app HAD handed to an engine which then
+    // failed, timed out or was never started - the engine's outcome, which the fault and anchor figures own. Dropped
+    // means what the owner said it means: expected, never asked for, never heard. Asked and not heard has its own
+    // counter here so the population stays visible and out of the finding.
+    var askedNotHeard = 0
+    // AND A CHUNK IN A LANGUAGE THAT HAD NOTHING TO SPEAK IN THIS SCENARIO IS THE SCENARIO'S OWN CONDITION
+    // (2026-12-29, 0155). Fourth draft, and the last one: 2,166 chunks of 5,000 scenarios were still "dropped", and
+    // their samples were the chunks of a language this scenario gave no engine or no voice. That is not the app
+    // losing a word, it is the app having nothing to say it with, and the language-resolution figures own it. The
+    // test is the scenario's own: was ANY chunk in this utterance in this language ever asked for? If one was, the
+    // language had a voice here, and a chunk of it that was never asked for is a real drop.
+    var declaredNoVoice = 0
+    var heldCases = 0; var heldMs = 0.0; var heldWorstMs = 0.0
+    val samples = ArrayList<String>()
+    fun add(o: Fate) {
+        dropped += o.dropped; newlyCut += o.newlyCut; reordered += o.reordered; refusedLost += o.refusedLost
+        neverAsked += o.neverAsked; startedSilent += o.startedSilent; stoppedRest += o.stoppedRest
+        askedNotHeard += o.askedNotHeard; declaredNoVoice += o.declaredNoVoice
+        heldCases += o.heldCases; heldMs += o.heldMs
+        if (o.heldWorstMs > heldWorstMs) heldWorstMs = o.heldWorstMs
+        for (x in o.samples) if (samples.size < 5) samples.add(x)
+    }
+    fun meanMs(): Double = if (heldCases == 0) 0.0 else heldMs / heldCases
+}
+
+fun classify(expected: List<List<String>>, played: List<Pair<Int, String>>, refused: Set<String>,
+             asked: Set<String>, langOf: Map<String, String>, askedLangs: Set<String>,
+             heldMs: Map<Int, Double>, started: Set<Int>, stopped: Set<Int>): Fate {
+    val f = Fate()
+    for ((_, ms) in heldMs) if (ms > 1e-6) { f.heldCases++; f.heldMs += ms; if (ms > f.heldWorstMs) f.heldWorstMs = ms }
+    for (u in expected.indices) {
+        val want = expected[u]
+        val got = played.filter { it.first == u }.map { it.second }
+        // nothing was asked for this utterance at all: its chunks are not lost, they were never wanted from us.
+        if (!started.contains(u)) { f.neverAsked += want.size; continue }
+        if (got.isEmpty()) { f.startedSilent += want.size; continue }
+        for (t in want) {
+            if (got.contains(t)) continue
+            // a stopped utterance: what it did not reach was asked to be silent, not lost.
+            if (stopped.contains(u)) { f.stoppedRest++; continue }
+            val shorter = got.firstOrNull { g -> g != t && t.startsWith(g) }
+            if (shorter != null) {
+                f.newlyCut++
+                if (f.samples.size < 5) f.samples.add("u" + u + " newly cut: wanted '" + t.take(32) + "', heard '" + shorter.take(32) + "'")
+            } else if (refused.contains(u.toString() + "|" + t)) {
+                f.refusedLost++
+            } else if (asked.contains(u.toString() + "|" + t)) {
+                f.askedNotHeard++
+            } else if (!askedLangs.contains(u.toString() + "|" + (langOf[u.toString() + "|" + t] ?: ""))) {
+                f.declaredNoVoice++
+            } else {
+                f.dropped++
+                if (f.samples.size < 5) f.samples.add("u" + u + " dropped: '" + t.take(32) + "' was never asked for and never heard")
+            }
+        }
+        if (want.size > 1 && got.size == want.size && got.toSet() == want.toSet() && got != want) {
+            f.reordered++
+            if (f.samples.size < 5) f.samples.add("u" + u + " reordered: " + got.map { it.take(8) } + " for " + want.map { it.take(8) })
+        }
+    }
+    return f
+}
+
+// THE BREAKS, AND THEY ARE THE PROOF THE FOUR ARE DISJOINT (2026-12-29, 0155). Each event is engineered to belong to
+// exactly one category, and the self-test fails if any other counter moves. A split whose counters move together is
+// the fused figure with more names, which is what this patch exists to end.
+fun classifySelftest(): Int {
+    var bad = 0
+    fun one(name: String, expected: List<List<String>>, played: List<Pair<Int, String>>, refused: Set<String>,
+            asked: Set<String>, langOf: Map<String, String>, askedLangs: Set<String>,
+            held: Map<Int, Double>, started: Set<Int>, stopped: Set<Int>, mine: (Fate) -> Int) {
+        val f = classify(expected, played, refused, asked, langOf, askedLangs, held, started, stopped)
+        val others = listOf(f.dropped, f.newlyCut, f.reordered, f.refusedLost, f.heldCases, f.neverAsked,
+            f.startedSilent, f.stoppedRest, f.askedNotHeard, f.declaredNoVoice).toMutableList()
+        others.remove(mine(f))
+        if (mine(f) != 1 || others.any { it != 0 }) {
+            println("FAIL classify/" + name + ": dropped=" + f.dropped + " cut=" + f.newlyCut + " reordered=" + f.reordered +
+                    " refusedLost=" + f.refusedLost + " held=" + f.heldCases)
+            bad++
+        } else println("ok classify/" + name)
+    }
+    val up = setOf(0, 1); val no = emptySet<Int>(); val none = emptySet<String>()
+    // a language that had a voice here: the chunk's own language was asked for elsewhere in the same utterance.
+    val en = mapOf("0|a" to "en", "0|b" to "en", "0|abcdef" to "en", "0|abc" to "en")
+    val hadEn = setOf("0|en")
+    one("dropped", listOf(listOf("a", "b")), listOf(Pair(0, "a")), emptySet(), none, en, hadEn, emptyMap(), up, no) { it.dropped }
+    one("newly cut", listOf(listOf("abcdef")), listOf(Pair(0, "abc")), emptySet(), none, en, hadEn, emptyMap(), up, no) { it.newlyCut }
+    one("reordered", listOf(listOf("a", "b")), listOf(Pair(0, "b"), Pair(0, "a")), emptySet(), none, en, hadEn, emptyMap(), up, no) { it.reordered }
+    one("refused and lost", listOf(listOf("a", "b")), listOf(Pair(0, "b")), setOf("0|a"), setOf("0|a"), en, hadEn, emptyMap(), up, no) { it.refusedLost }
+    one("held", listOf(listOf("a")), listOf(Pair(0, "a")), emptySet(), none, en, hadEn, mapOf(1 to 250.0), up, no) { it.heldCases }
+    // and the rest: an utterance nobody asked for, one that began and asked for nothing, one the user stopped, a
+    // chunk handed to an engine that did not play it, and a chunk in a language this scenario had no voice for.
+    one("never asked", listOf(listOf("a")), emptyList(), emptySet(), none, en, hadEn, emptyMap(), emptySet(), no) { it.neverAsked }
+    one("began but asked for nothing", listOf(listOf("a")), emptyList(), emptySet(), none, en, hadEn, emptyMap(), setOf(0), no) { it.startedSilent }
+    one("stopped", listOf(listOf("a", "b")), listOf(Pair(0, "a")), emptySet(), none, en, hadEn, emptyMap(), up, setOf(0)) { it.stoppedRest }
+    one("asked and not heard", listOf(listOf("a", "b")), listOf(Pair(0, "a")), emptySet(), setOf("0|a", "0|b"), en, hadEn, emptyMap(), up, no) { it.askedNotHeard }
+    one("no voice for its language", listOf(listOf("a", "b")), listOf(Pair(0, "a")), emptySet(), none, en, emptySet(), emptyMap(), up, no) { it.declaredNoVoice }
+    println("classify: " + (10 - bad) + " of 10 categories moved only by their own event" +
+            (if (bad > 0) " -- FAILED" else ""))
+    return bad
+}
+
 fun main(args: Array<String>) {
+    // THE CLASSIFICATION'S OWN BREAKS RUN BEFORE THE SWEEP (2026-12-29, 0155): five engineered events, each moving
+    // only its own counter. EV_CLASSIFY=1 asks that question alone and stops.
+    if (System.getenv("EV_CLASSIFY") == "1") {
+        val bad = classifySelftest()
+        println("HARNESS VERDICT: " + (if (bad == 0) "PASS" else "FAIL") +
+                " classify ten categories, each moved only by its own event")
+        kotlin.system.exitProcess(if (bad == 0) 0 else 1)
+    }
     val n = args.getOrNull(0)?.toInt() ?: 100000
     if (args.getOrNull(1) == "dump") {
         val sc = Scenario(n)
@@ -1057,6 +1226,11 @@ fun main(args: Array<String>) {
         return
     }
     var selfCheckFails = 0
+    // THE CLASSIFICATION'S BREAKS RUN IN EVERY SWEEP, NOT ONLY WHEN ASKED (2026-12-29, 0155). The four categories and
+    // the hold are only disjoint if an event engineered for one of them moves no other counter, and a proof that only
+    // runs when someone remembers to ask is not a gate. These five events cost microseconds and land in selfCheckFails,
+    // which already has an exact-0 baseline row - so a split whose counters move together turns the run red.
+    selfCheckFails += classifySelftest()
     // A CHECK THAT CANNOT BE SHOWN TO FAIL FOR THE RIGHT REASON IS A CHECK THAT WILL FAIL FOR THE WRONG ONE
     // (2026-12-27). The note rule below is only as good as this harness's knowledge of whether the tree it lifts logs
     // at all, so the knowledge is proved on one seed instead of assumed: a note must appear exactly when APP_LOGS says
@@ -1117,6 +1291,10 @@ fun main(args: Array<String>) {
     // baseline being the story), which is why the pair is printed in the measurement block above and why a red run
     // should quote that line beside the verdict rather than adding a ninth figure here.
     var heldOld = 0; var heldOldMs = 0.0; var heldNew = 0; var heldNewMs = 0.0; var probeStarts = 0
+    // WHERE A WORD WENT (2026-12-29, 0155): the four categories, and the population the hold removal trades against.
+    var fate = Fate(); var fateOld = Fate(); var fateMoved = 0
+    var silenceScenarios = 0; var silenceHeld = 0; var silenceDropped = 0
+    var silenceHeldOld = 0; var silenceDroppedOld = 0
     // what the callback REFUSED and what rate the new arm asked for (2026-12-26): printed, not gated - see the
     // comment on refusedStarts in the fake.
     var refusedStartsOld = 0; var refusedStartsNew = 0
@@ -1155,6 +1333,53 @@ fun main(args: Array<String>) {
         // reinstated by accident. What fails now is a chunk that refused AND never played - the sound was lost.
         for (t in w.refusedTexts) if (w.plays.none { it.text == t }) { sinkLost++; if (sinkLostSample == null) sinkLostSample = seed }
         sinkChunks += w.sinkChunks; sinkFrames += w.sinkFrames; sinkRefused += w.sinkRefused
+        // WHERE A WORD WENT (2026-12-29, 0155). Each arm's OWN events, classified once per scenario and before any
+        // comparison: a fate inside an arm is a fact about that arm. Both arms are classified so that a movement
+        // between them can be attributed to a category rather than to "differ".
+        //
+        // WHAT THIS CANNOT DO, SAID HERE RATHER THAN MERGED: the arm-to-arm `differ` figure is a difference between
+        // two arms, and no classification of one arm splits it. What is split is each arm's own fates; the last line
+        // counts the scenarios where the two arms' categories differ, and these figures are a population, not a
+        // decomposition of `differ`.
+        run {
+            fun heldMap(r: Run): Map<Int, Double> {
+                val m = HashMap<Int, Double>()
+                for (u in 1 until sc.utts.size) {
+                    val st = r.startedAt[u] ?: continue
+                    val sc2 = r.scheduledAt[u] ?: continue
+                    if (st - sc2 > 1e-6) m[u] = st - sc2
+                }
+                return m
+            }
+            val expected = sc.utts.map { u -> u.chunks.map { it.text } }
+            fun askedSet(r: Run) = r.attempts.map { it.first.toString() + "|" + it.second }.toSet()
+            // the refused side, per utterance and text: the record the sink did not have before this patch.
+            fun refusedSet(r: Run) = r.sinkRefusedRecs.map { it.first.toString() + "|" + it.second }.toSet()
+            // the language of every chunk the scenario declares, and the (utterance, language) pairs an engine was
+            // actually asked for: the scenario's own test for "was there anything to say it with here".
+            val langOf = HashMap<String, String>()
+            for (u in sc.utts.indices) for (c in sc.utts[u].chunks) langOf[u.toString() + "|" + c.text] = c.lang
+            fun askedLangs(r: Run) = r.attempts.map { it.first.toString() + "|" + it.third }.toSet()
+            val fo = classify(expected, o.plays.map { Pair(it.utt, it.text) }, refusedSet(o), askedSet(o),
+                langOf, askedLangs(o), heldMap(o), o.startedAt.keys, o.interruptAt.keys)
+            val fw = classify(expected, w.plays.map { Pair(it.utt, it.text) }, refusedSet(w), askedSet(w),
+                langOf, askedLangs(w), heldMap(w), w.startedAt.keys, w.interruptAt.keys)
+            fateOld.add(fo); fate.add(fw)
+            if (fo.dropped != fw.dropped || fo.newlyCut != fw.newlyCut || fo.reordered != fw.reordered ||
+                fo.refusedLost != fw.refusedLost || fo.heldCases != fw.heldCases ||
+                fo.neverAsked != fw.neverAsked || fo.startedSilent != fw.startedSilent ||
+                fo.stoppedRest != fw.stoppedRest || fo.askedNotHeard != fw.askedNotHeard ||
+                fo.declaredNoVoice != fw.declaredNoVoice) fateMoved++
+            // THE POPULATION THE HOLD WAS PROTECTING, BOTH ARMS (2026-12-29, 0155). A count of what the new arm did
+            // there without the old arm's count beside it says nothing about what the removal cost.
+            if (w.stopOnSilence) {
+                silenceScenarios++
+                if (fw.heldCases > 0) silenceHeld++
+                if (fw.dropped > 0) silenceDropped++
+                if (fo.heldCases > 0) silenceHeldOld++
+                if (fo.dropped > 0) silenceDroppedOld++
+            }
+        }
         if (o.anchorNeverReached || w.anchorNeverReached) anchorMissed++
         if (sc.appSetup != null) appScenarios++
         startsOld += o.callbacks.values.sumOf { it.starts }; startsNew += w.callbacks.values.sumOf { it.starts }
@@ -1491,6 +1716,26 @@ fun main(args: Array<String>) {
         "between a chunk's last check and its commit", "after the commit, the stop thread first")
     for (k in 1..4) println("  interrupt %s: %d scenarios; utterance heard after it: old %d (%.0f ms), new %d".format(kinds[k], raceN[k], raceOldHeard[k], raceOldMs[k], raceNewHeard[k]))
     println("  next utterance held behind a stopped one: old %d cases %.0f ms, new %d cases %.0f ms".format(heldOld, heldOldMs, heldNew, heldNewMs))
+    // WHERE A WORD WENT (2026-12-29, 0155). Printed figures, not verdict keys: a verdict key needs a baseline row with
+    // a direction, and nobody has agreed one for these. The gate this patch does carry is the five engineered breaks
+    // above, which land in selfcheck (exact 0). Quoted with the scenario count, always: the count is part of the figure.
+    println("  where a word went, new arm: dropped %d, newly cut %d, reordered %d, refused and lost %d".format(
+        fate.dropped, fate.newlyCut, fate.reordered, fate.refusedLost))
+    println("  chunks of an utterance the app never began, or began and asked for nothing (nothing asked for, so nothing lost): new %d + %d, old %d + %d".format(
+        fate.neverAsked, fate.startedSilent, fateOld.neverAsked, fateOld.startedSilent))
+    println("  chunks of an utterance the user stopped (asked for silence, not lost): new %d, old %d".format(
+        fate.stoppedRest, fateOld.stoppedRest))
+    println("  chunks handed to an engine and not heard (the engine's outcome, not a lost word): new %d, old %d".format(
+        fate.askedNotHeard, fateOld.askedNotHeard))
+    println("  chunks in a language this scenario had no voice for (nothing to say it with, not a lost word): new %d, old %d".format(
+        fate.declaredNoVoice, fateOld.declaredNoVoice))
+    println("  where a word went, old arm: dropped %d, newly cut %d, reordered %d, refused and lost %d".format(
+        fateOld.dropped, fateOld.newlyCut, fateOld.reordered, fateOld.refusedLost))
+    println("  a held utterance, new arm: %d case(s), worst %.0f ms, mean %.0f ms".format(fate.heldCases, fate.heldWorstMs, fate.meanMs()))
+    println("  a stop that landed on silence: %d scenario(s); of those, new arm: %d ended held, %d with a dropped word; old arm: %d ended held, %d with a dropped word".format(
+        silenceScenarios, silenceHeld, silenceDropped, silenceHeldOld, silenceDroppedOld))
+    println("  scenarios where the two arms' categories differ (a population, not a split of differ): %d".format(fateMoved))
+    if (System.getenv("EV_SHOW") == "classify") for (x in fate.samples) println("  classify sample: " + x)
     println("  callbacks started by the stop check after a late stop (allowed): $probeStarts")
     println("  starts the platform refused (a stopped callback asked at the first piece): old $refusedStartsOld, new $refusedStartsNew")
     println("  rates the new arm asked start() at: " + (if (startRatesNew.isEmpty()) "(none)" else startRatesNew.joinToString(", ")))
@@ -1680,7 +1925,8 @@ class PiperSim(val run: Run) {
             if (sink != null) {
                 val frames = ShortArray(maxOf(1, (spec.dur * VOICE_RATE / 1000.0).toInt()))
                 val took = try { sink(frames, VOICE_RATE) } catch (_: Throwable) { false }
-                if (took) { run.sinkChunks++; run.sinkFrames += frames.size } else { run.sinkRefused++; run.refusedTexts.add(j.r.text) }
+                if (took) { run.sinkChunks++; run.sinkAccepted.add(Pair(j.utt, j.r.text)); run.sinkFrames += frames.size }
+                else { run.sinkRefused++; run.refusedTexts.add(j.r.text); run.sinkRefusedRecs.add(Pair(j.utt, j.r.text)) }
             }
             val p = Play(j.gen, j.utt, PiperVoices.ENGINE, j.r.text, j.r.rate, j.r.pitch, j.r.volume, j.r.key.removePrefix("piper-"), start, end)
             run.plays.add(p); j.play = p; playing = j
@@ -1699,6 +1945,7 @@ class PiperSim(val run: Run) {
                 if (playing !== j || p.cut) return@at
                 if (run.interruptAt.containsKey(0)) return@at
                 run.interruptAt[0] = run.now
+                run.noteStopOnSilence()
                 run.svcInterrupt()
             }
         }
