@@ -107,7 +107,7 @@ elif sys.argv[1] == "split":
     logging.disable(logging.WARNING)
     import numpy as np, onnx, onnxruntime as ort
     from piper import PiperVoice
-    from piper.config import SynthesisConfig
+    from piper.config import PiperConfig, SynthesisConfig
     from piper.phoneme_ids import phonemes_to_ids
     # Piper's own tool: piper1-gpl's src/piper/split_voice_for_streaming.py
     # (not in the piper-tts 1.8.0 release), fetched by run.sh beside the work.
@@ -161,8 +161,14 @@ elif sys.argv[1] == "split":
     # rather than assumed: the feed below is the one phoneme_ids_to_audio builds, and the two agreed to 0 over
     # 222464 samples at 1 thread and again at 2.
     whole_s = session(model)
-    voice = PiperVoice.load(model, config_path=config_path)
-    cfg = voice.config
+    # THE SESSION PIPERVOICE.LOAD BUILDS IS NOT USED IN THIS SECTION (2026-12-29). This branch reads the config and
+    # phonemizes, and the whole side now runs on whole_s, so loading the voice built a second full-model session that
+    # nothing ran: memory spent to read a JSON file, and on a 1.9 GB machine part of why this section cannot be run
+    # locally at all. PiperConfig.from_dict + PiperVoice(session=None) gives the same config and the same phonemes,
+    # checked rather than assumed: cfg equal, and phonemize identical sentence for sentence over all 16 texts of
+    # audio.jsonl on hi_IN-rohan-medium, and again on vi_VN-vivos-x_low (65 speakers).
+    cfg = PiperConfig.from_dict(json.load(open(config_path, encoding="utf-8")))
+    voice = PiperVoice(session=None, config=cfg)
     speaker = cfg.default_speaker_id if cfg.num_speakers > 1 else None
     syn = SynthesisConfig(speaker_id=speaker)
     data = open(app + "/streamed.bin", "rb").read()
