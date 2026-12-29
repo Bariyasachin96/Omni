@@ -355,6 +355,7 @@ class Run(val sc: Scenario, val negLabel: String) {
     fun at(t: Double, r: () -> Unit) { q.add(Ev(t, seq++, r)) }
     val config = HashMap(sc.config)
     val plays = ArrayList<Play>()
+    val refusedTexts = ArrayList<String>()
     val notes = ArrayList<String>()
     val engines = sc.engines.associateWith { FakeEngine(this, it, sc.latency[it]!!) }
     var curUtt = 0
@@ -1128,7 +1129,7 @@ fun main(args: Array<String>) {
     // tied to that moment comes sooner too
     var raceSooner = 0; var raceSoonerCuts = 0; var afterSooner = 0; var cutWhilePlaying = 0
     var newNotes = 0
-    var sinkScenarios = 0; var sinkChunks = 0; var sinkFrames = 0; var sinkRefused = 0
+    var sinkScenarios = 0; var sinkChunks = 0; var sinkFrames = 0; var sinkRefused = 0; var sinkLost = 0; var sinkLostSample: Int? = null
     var race3Skipped = 0
     for (seed in 1..n) {
         val sc = Scenario(seed)
@@ -1145,6 +1146,14 @@ fun main(args: Array<String>) {
         EasyVoiceLogger.loggingOn = true
         cases++
         if (w.sinkChunks > 0) sinkScenarios++
+        // A REFUSAL IS NOT A FAULT (2026-12-29, 0150). The old line here failed the run on ANY refused chunk. The
+        // platform's own answer says otherwise: writeToCallback stops at `cb.start(...) != SUCCESS`, which is the
+        // client's callback having been aborted - the app then declines to write into it, logs "this utterance is not
+        // spoken", and plays the chunk on Piper's own track. That is the app doing the right thing, and asserting on
+        // the refusal made speakpipe red for it (208 chunks in 200000 scenarios on 2026-12-29). The guess is recorded
+        // rather than deleted: sinkRefused > 0 is a guess that contradicted the platform's answer, and it must not be
+        // reinstated by accident. What fails now is a chunk that refused AND never played - the sound was lost.
+        for (t in w.refusedTexts) if (w.plays.none { it.text == t }) { sinkLost++; if (sinkLostSample == null) sinkLostSample = seed }
         sinkChunks += w.sinkChunks; sinkFrames += w.sinkFrames; sinkRefused += w.sinkRefused
         if (o.anchorNeverReached || w.anchorNeverReached) anchorMissed++
         if (sc.appSetup != null) appScenarios++
@@ -1514,9 +1523,12 @@ fun main(args: Array<String>) {
     // second is the blind spot itself coming back, which would otherwise read as a green with fewer measurements.
     val piperExpected = System.getenv("EV_PIPER") != "0"
     println("  in-app audio on the client's callback (new arm): " + sinkChunks + " chunk(s) in " + sinkScenarios +
-        " scenario(s), " + sinkFrames + " frame(s), " + sinkRefused + " refused")
-    val sinkFails = if (sinkRefused > 0) 1 else 0
-    if (sinkFails > 0) println("  IN-APP CALLBACK: FAIL - " + sinkRefused + " chunk(s) the app handed to the client's callback were refused")
+        " scenario(s), " + sinkFrames + " frame(s), " + sinkRefused + " refused, " + sinkLost + " of them never played")
+    val sinkFails = if (sinkLost > 0) 1 else 0
+    if (sinkFails > 0) {
+        println("  IN-APP CALLBACK: FAIL - " + sinkLost + " of " + sinkRefused + " refused chunk(s) never played on the player's track either, so the sound was lost (first: scenario " + sinkLostSample + ")")
+        println("::error::speakpipe: IN-APP CALLBACK FAIL - " + sinkLost + " of " + sinkRefused + " refused chunk(s) never played on the player's track either, so the sound was lost (first: scenario " + sinkLostSample + ")")
+    }
     // THE CLAUSE HAS TWO SIDES, AND BOTH ARE THINGS A PERSON HEARS (2026-12-29). At the app's own pitch the chunk
     // goes out on the client's callback and this run must see it. At a tuned pitch it must NOT: it goes to the
     // player's own track, which is the other thing the app does with the same chunk.
@@ -1668,7 +1680,7 @@ class PiperSim(val run: Run) {
             if (sink != null) {
                 val frames = ShortArray(maxOf(1, (spec.dur * VOICE_RATE / 1000.0).toInt()))
                 val took = try { sink(frames, VOICE_RATE) } catch (_: Throwable) { false }
-                if (took) { run.sinkChunks++; run.sinkFrames += frames.size } else run.sinkRefused++
+                if (took) { run.sinkChunks++; run.sinkFrames += frames.size } else { run.sinkRefused++; run.refusedTexts.add(j.r.text) }
             }
             val p = Play(j.gen, j.utt, PiperVoices.ENGINE, j.r.text, j.r.rate, j.r.pitch, j.r.volume, j.r.key.removePrefix("piper-"), start, end)
             run.plays.add(p); j.play = p; playing = j
