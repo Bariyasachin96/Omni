@@ -279,8 +279,15 @@ run "#32 keep a voice list per client again" "#32" \
     "perl -0pi -e 's/(\\n        \\@Volatile var refusedLasting: Boolean = false\\n)/\$1        \\@Volatile var voicesCache: MutableSet<android.speech.tts.Voice>? = null\\n/' $K/EasyVoiceTtsService.kt"
 run "#33 ask Locale's ISO3 getter on the speaking path again" "#33" \
     "sed -i 's/IsoCodes.foldChinese(loc.cachedIso3Language())/IsoCodes.foldChinese(loc.isO3Language)/' $K/EngineFinder.kt"
-run "#33 call processDirect without telling the core its settings" "#33" \
-    "perl -0pi -e 's/\\n *tellCoreReading\\(latinFallback, nonLatinFallback, \"dual\", requestedLang, detect = false, singleStops = false\\)//' $K/EasyVoiceTtsService.kt"
+# RE-PLANTED (2026-12-29, run 52564340998). This case removed the dual branch's tellCoreReading call by matching its
+# whole argument list, and that call gained a trailing readingLocale argument, so the break matched nothing and the
+# case reported THE BREAK CHANGED NOTHING while the rule was alive. It now matches the call's head and drops the whole
+# line whatever it is given, and it is named for what it breaks: processDirect has not existed since 26b349c5, and the
+# port's entry point is PortDirect.records. Proved against this tree: the rule prints "a PortDirect.records call with
+# no tellCoreReading of its own before it" with the break and nothing without it. The escapes are written the way the
+# line above writes them on purpose - \\ for what perl must see as an escape, \" for a quote bash must unescape.
+run "#33 call PortDirect.records without telling the core its settings" "#33" \
+    "perl -0pi -e 's/\\n *tellCoreReading\\(latinFallback, nonLatinFallback, \"dual\",[^\\n]*\\)//' $K/EasyVoiceTtsService.kt"
 run "#33 hand the core its settings from somewhere else" "#33" \
     "perl -0pi -e 's/(        try \\{ loadAllSettings\\(settings\\) \\})/        setReadingSettings(arrayOf(), intArrayOf())\\n\\1/' $K/EasyVoiceTtsService.kt"
 run "#17 Voice setup saves without loading" "#17" \
