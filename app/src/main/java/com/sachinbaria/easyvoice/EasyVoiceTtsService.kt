@@ -168,26 +168,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // So it is removed rather than left as a comment claiming a mechanism exists, and the rule is the one below: the
     // stop stops what is running, and whether it belonged to an utterance that had not started yet is not answerable
     // from here. That is a limitation written down where the next person looks, not a mechanism.
-    // WHAT THE LIMITATION COSTS, NAMED SO THE DELAY HAS A NAME (2026-12-29). The cost of the paragraph above is the
-    // HOLD: when a stop lands on silence and is attributed to the utterance before, the utterance about to start is
-    // spoken, its sound runs to the end, and the reader's next sentence queues behind it. That is the delay the owner
-    // hears as the first sentence still playing while the second never starts. It is this mechanism and not a queue of
-    // ours: AOSP's synthesis thread is blocked inside onSynthesizeText until we return, because playImpl calls it
-    // inline, so the next item cannot begin while that sound is still going.
-    //   The timeline, from speakpipe seed 32, mode 4, fallback true, the first held case in the corpus: the stop runs
-    //   with no speaking package and a last-stopped generation of 0; the first chunk then resets to its own generation
-    //   1 with the recorded stop generation still 0, so the comparison finds the stop older and the utterance is
-    //   SPOKEN. The harness records 1667 ms of audio still playing after its stop and the next utterance held 1051 ms
-    //   behind it. Over 200000 scenarios that population is 8149, and every one of them is this path.
-    //   IT STAYS BECAUSE THE DROP FIX STANDS ON THE SAME ATTRIBUTION. The generation comparison is what stops a word
-    //   being dropped when the reader swipes quickly. The platform offers no per-utterance answer inside the stop
-    //   callback, so a choice has to be made here, and the choice is recorded rather than assumed.
-    //   OPEN DECISION (2026-12-29), two shapes, one of which is his to name:
-    //     ONE, THE DROP FIX WINS AND THE STALE SOUND IS ACCEPTED AND NAMED. Cost: 8149 of 200000 scenarios hold, up to
-    //          6.5 seconds of extra wait in the worst case measured, and a sentence the reader cancelled may be heard.
-    //     TWO, THE HOLD WINS. Cost: the rapid-swipe drop returns - a word the reader asked for is lost - and the
-    //          harness differ rises with it, because the utterance it suppressed is one the old arm spoke.
-    //   His answer: ____________________ (recorded here when it comes; this line is the record, not a conversation).
     // stopsAtUtteranceStart is this utterance's own stop count, not stopsAtLastEnd: CODE_NOTES, SERVICE SLICE B.
     private var stopsAtUtteranceStart = 0L
     // ---- WHICH UTTERANCE A CALLBACK BELONGS TO: bumped once per onSynthesizeText and read by every callback that
