@@ -866,9 +866,7 @@ object EngineFinder {
             applyOrHold { publishScan() }
         }
         val globalTimeout = Runnable {
-            // WHAT IT CUT SHORT, before it finalises (J-23): the budget is derived
-            // now, so a fire here means the walk really did not finish, and the
-            // engine it was on is the one whose voices this scan will not have.
+            // WHAT IT CUT SHORT (J-23): a fire means the walk did not finish; this engine's voices are missing. CODE_NOTES, ENGINEFINDER SLICE AFM.
             EasyVoiceLogger.error(EasyVoiceLogger.TAG,
                 "Scan watchdog: the walk was cut with " + (if (walkingPkg.isEmpty()) "no engine in hand" else walkingPkg + " still unread") +
                     " (" + engines.size + " engines, budget " + ScanYield.budgetFor(engines.size) + " ms)")

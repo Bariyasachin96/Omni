@@ -12989,3 +12989,10 @@ behaviour - two different problems are told apart.
 
 - THE RICHER ANSWER, WHERE IT CHANGES WHAT A READER IS TOLD (2026-12-23): "not installed" and "installed but disabled" are
   different problems with different fixes, and the boolean could only say the first.
+
+ENGINEFINDER SLICE AFM (2026-12-29): EngineFinder.kt, the record over what the watchdog cut short. 1 comment block, 3 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - a fire means the walk did not finish, and the engine it was on is named.
+
+- WHAT IT CUT SHORT, before it finalises (J-23): the budget is derived now, so a fire here means the walk really did not
+  finish, and the engine it was on is the one whose voices this scan will not have.
