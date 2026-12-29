@@ -40,9 +40,11 @@ bash tools/bootstrap.sh --harness-tools
 # now fails this setup step loudly, for both jobs, instead of losing harnesses one at a time later.
 # The per-harness fetch stays as the fallback for a jar nobody listed here, and it retries.
 #
-# The two literal-URL jars, which do not go through tools/verify/libjar.sh:
+# The two literal-URL jars, which do not go through tools/verify/libjar.sh - they are fetched by URL here
+# because neither is a catalog key - so they get libjar's published-checksum check by calling into it.
 CACHE=$ROOT/tools/.cache
 mkdir -p "$CACHE"
+source "$ROOT/tools/verify/libjar.sh"
 # WHAT IS IN THE CACHE HAS TO OPEN (2026-12-25). A cached jar can come back truncated - a half-restored cache, a
 # fetch killed at the wrong moment - and `-s` cannot tell a truncated jar from a whole one: prefetch would skip the
 # request and the corruption would surface later as a compile error in a harness, which reads as the app being broken.
@@ -57,15 +59,35 @@ except Exception:
     sys.exit(1)
 PY
 }
+# AND IT IS THE PUBLISHED JAR, NOT JUST A JAR THAT OPENS (2026-12-29). "It opens as a zip" catches a truncated
+# file and nothing else: a jar built from another source, or restored from a cache entry that belonged to a
+# different artifact, opens perfectly. So the repository's published checksum is checked too, by the same
+# function tools/verify/libjar.sh uses for the jars that do go through it - and with the same rule: a cached
+# jar with the wrong bytes is replaced once, while a repository with nothing to check against fails, because
+# no amount of refetching turns that into an answer.
 prefetch() {  # prefetch <url> <file name in tools/.cache>
-  local url=$1 name=$2 tmp="$CACHE/$2.tmp.$$"
-  if [ -s "$CACHE/$name" ]; then
-    if jar_ok "$CACHE/$name"; then return 0; fi
-    echo "harness-inputs: $name is in the cache and does not open as a jar; fetching it again" >&2
-    rm -f "$CACHE/$name"
+  local url=$1 name=$2 f="$CACHE/$2" side="$CACHE/$2.checksum" tmp="$CACHE/$2.tmp.$$" rc
+  if [ -s "$f" ]; then
+    if jar_ok "$f"; then
+      _libjar_verify "$f" "$url" "$side" "$name" && return 0
+      rc=$?
+      [ "$rc" -eq 2 ] || return 1
+      echo "harness-inputs: $name is in the cache and is not the published jar; fetching it again" >&2
+    else
+      echo "harness-inputs: $name is in the cache and does not open as a jar; fetching it again" >&2
+    fi
+    rm -f "$f" "$side"
   fi
-  curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 600 -o "$tmp" "$url" \
-    && [ -s "$tmp" ] && jar_ok "$tmp" && mv -f "$tmp" "$CACHE/$name" && return 0
+  if curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 600 -o "$tmp" "$url" \
+    && [ -s "$tmp" ] && jar_ok "$tmp"; then
+    if _libjar_verify "$tmp" "$url" "$side" "$name"; then
+      mv -f "$tmp" "$f"
+      return 0
+    fi
+    rm -f "$tmp"
+    echo "harness-inputs: what $url served for $name is not the published artifact" >&2
+    return 1
+  fi
   rm -f "$tmp"
   echo "could not fetch $name from $url" >&2
   return 1
@@ -73,7 +95,6 @@ prefetch() {  # prefetch <url> <file name in tools/.cache>
 prefetch https://repo1.maven.org/maven2/com/ibm/icu/icu4j/79.1/icu4j-79.1.jar icu4j-79.1.jar
 prefetch https://repo1.maven.org/maven2/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar android-json-0.0.20131108.vaadin1.jar
 # And the ones the harnesses share through libjar.sh, at the versions gradle/libs.versions.toml declares.
-source "$ROOT/tools/verify/libjar.sh"
 lib_collection >/dev/null
 lib_okio >/dev/null
 lib_xz >/dev/null

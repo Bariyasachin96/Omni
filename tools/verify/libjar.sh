@@ -157,19 +157,26 @@ lib_uses_piperjson() { grep -qE 'piperJson|PiperConfigJson|PiperCatalogueEntry|P
 # ONE PLACE FOR THE VERSION: it is the release tools/ci/harness-inputs.sh prefetches
 # and namesearch already measures against, so the stand-in and the gate cannot drift
 # to two jars without this line changing.
-# NOT CHECKED AGAINST A PUBLISHED CHECKSUM YET (2026-12-29): this one has its own fetch below, so the
-# check libjar now does does not reach it. It is the last jar in this file that is trusted because it
-# arrived; extending it is the same two lines as libjar's.
+# CHECKED LIKE EVERY OTHER JAR HERE (2026-12-29). This one has its own fetch rather than going through
+# libjar - its version is not a catalog key - so it used to be the last jar in this file that was trusted
+# because it arrived. It now goes through the same two functions libjar uses: a cached jar that is not the
+# published one is replaced once and the fresh copy is checked before it is placed, and a repository with
+# nothing to check against still fails.
 lib_icu() {
-  local root f
+  local root f side url rc
   root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
   f="$root/tools/.cache/icu4j-79.1.jar"
+  side="$f.checksum"
+  url=https://repo1.maven.org/maven2/com/ibm/icu/icu4j/79.1/icu4j-79.1.jar
   mkdir -p "$root/tools/.cache"
-  if [ ! -s "$f" ]; then
-    curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 300 \
-      -o "$f.tmp.$$" https://repo1.maven.org/maven2/com/ibm/icu/icu4j/79.1/icu4j-79.1.jar \
-      && mv -f "$f.tmp.$$" "$f" || { rm -f "$f.tmp.$$"; echo "lib_icu: could not fetch ICU4J 79.1" >&2; return 1; }
+  if [ -s "$f" ]; then
+    _libjar_verify "$f" "$url" "$side" "icu4j 79.1" && { echo "$f"; return 0; }
+    rc=$?
+    [ "$rc" -eq 2 ] || return 1
+    echo "lib_icu: the cached ICU4J 79.1 is not the published jar; fetching it again and checking the fresh copy" >&2
+    rm -f "$f" "$side"
   fi
+  _libjar_fetch "$url" "$f" "$side" "icu4j 79.1" || return 1
   echo "$f"
 }
 
