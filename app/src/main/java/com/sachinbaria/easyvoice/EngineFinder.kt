@@ -243,9 +243,7 @@ object EngineFinder {
 
     // Only a change the running scan will not read is numbered. CODE_NOTES, SERVICE SLICE LD.
     @JvmStatic fun engineChanged(ctx: Context, pkg: String, why: String) {
-        // KNOWN GONE, not "not installed": a package manager that could not answer is not
-        // evidence the running scan covers this change, and reading it as covered would
-        // swallow an update silently (2026-12-24).
+        // KNOWN GONE, not "not installed": a package manager that could not answer is not evidence of coverage. CODE_NOTES, ENGINEFINDER SLICE AFA.
         if (scanRunning && (runningScanWillRead(pkg) || isKnownAbsent(ctx, pkg))) {
             return
         }

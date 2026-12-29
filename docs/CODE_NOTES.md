@@ -12903,3 +12903,10 @@ One behaviour - a diagnostic that cannot go stale.
 
 - SET BOTH WAYS (2026-12-23): the first version only ever set it to true, so one throw in a process made every later decline
   line claim the query had thrown. A diagnostic that goes stale is how this afternoon was spent.
+
+ENGINEFINDER SLICE AFA (2026-12-29): EngineFinder.kt, the record over "known gone". 1 comment block, 3 comment lines out, 1
+in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour -
+a package manager that could not answer is not evidence of anything.
+
+- KNOWN GONE, not "not installed": a package manager that could not answer is not evidence the running scan covers this
+  change, and reading it as covered would swallow an update silently (2026-12-24).
