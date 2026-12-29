@@ -14,8 +14,8 @@ when it was broken.
     tools/check/selftest.sh       # proves that checker actually fires
 
 `invariants.sh` also runs as part of `tools/check-all.sh`. The rules it cannot
-decide — #7, #9, #10, #11 and #13 — need judgement, and it says so rather than
-pretending.
+decide — #7, #9, #10, #11, #13 and #85 — need judgement, and it says so rather
+than pretending.
 
 ## Which number a citation means
 
@@ -800,6 +800,38 @@ death is itself the documented decision. (This rule first named
 `lastLoadedVoiceName` as that example; the field was removed from the code on
 2026-12-23, so the example is history rather than a live exception --
 `docs/jugaad.md` J-04 records it.)
+
+---
+
+## 85. Ask the platform first
+
+**Rule.** For anything we implement, the preference is the platform's answer, and the platform is the main priority.
+The owner, 2026-12-29, in his words: "आगे भी कुछ भी implement करेंगे तो preference हमारा platform से पूछना रहेगा.
+हमारी main priority platform है." In practice it takes three shapes:
+
+- the platform has an answer: use it;
+- the platform has an answer and we already answer differently: replace ours, and say in the change what moved and
+  what it changed for the person using the app;
+- the platform has no answer: keep the guess, and write next to it that it is a guess, and why it is the one we chose.
+
+**Why.** He judges the app by how it behaves on his phone, and he has concluded that the parts brought onto the
+platform are the parts that behave. This is not a style preference; it is his explanation of why the app works.
+
+**Check.** By reading, not by a checker. There is deliberately no grep for this rule: a gate that looks for the word
+"platform" in a comment would pass on a tree that guesses everywhere, and that green would mean nothing.
+
+**The limit, which is part of the rule.** Asking the platform is not always free. A platform answer can cost more than
+the cached one it replaces — 0065's rebuild is once per change of the caller's language, and 0066's record is a settings
+read where there used to be an attribute comparison — and he said the same thing himself: do not add latency to a thing
+that is working. So the rule is "ask, then measure", not "ask at any cost": ask first, and when the platform's answer
+is slower than what it replaces, measure it and say so, rather than skipping the question or paying for it silently.
+
+**What it looked like when it was broken.** 0064 answered "is the caller a screen reader" from the AudioAttributes the
+caller happened to send. A reader that sent none was read as "not a reader", which silently switched per-app voice off
+for that reader's utterances, with nothing visible and nothing logged; 0066 replaced the guess with the platform's own
+record (#84). The same evening two claims in this tree turned out bigger than their evidence — 0065's sentence about
+the reading cache, and 0062's "TalkBack reads this flag", which holds only for Google's own engine: TalkBack returns
+false for every other engine before it looks at any feature. Both were one question to the platform away.
 
 ---
 
