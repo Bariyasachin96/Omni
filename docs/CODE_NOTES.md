@@ -12689,3 +12689,13 @@ One behaviour - the receiver's life, and why there is one at all.
 - Registered at RUNTIME, not in the manifest: a manifest receiver would be created for the system's every download, in every
   process. A process killed mid-download needs no receiver - the next process start's reconcile reads the downloader's rows by
   URL and finishes the voice with no broadcast at all.
+
+PIPERVOICES SLICE AEB (2026-12-29): PiperVoices.kt, the record over deleteUnfinished. 1 comment block, 5 comment lines out,
+4 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - which folders go at service start, and why a downloading voice is safe from it.
+
+- FOLDERS NO VOICE WILL EVER BE READ FROM (2026-12-11), deleted as the service starts: a download the process died in, or a
+  folder a split was still writing into while the voice was deleted. Such a folder was listed nowhere - not on the Downloaded
+  voices list, so no Delete could reach it - and was never removed.
+- A voice being downloaded right now is never touched: the decision and the deletion are one step under filesLock, which a
+  download takes to register itself before its first file.

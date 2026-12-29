@@ -365,11 +365,10 @@ object PiperVoices {
         markerFile(ctx, key).isFile && configFile(ctx, key).isFile &&
             (modelFile(ctx, key).isFile || splitInfo(ctx, key) != null)
 
-    // FOLDERS NO VOICE WILL EVER BE READ FROM (2026-12-11), deleted as the service starts: a download the process
-    // died in, or a folder a split was still writing into while the voice was deleted. Such a folder was listed
-    // nowhere - not on the Downloaded voices list, so no Delete could reach it - and was never removed. A voice being
-    // downloaded right now is never touched: the decision and the deletion are one step under filesLock, which a
-    // download takes to register itself before its first file.
+    // FOLDERS NO VOICE WILL EVER BE READ FROM, deleted as the service starts: a download the process died in, or a
+    // folder a split was still writing into when the voice was deleted - listed nowhere, so no Delete could reach it.
+    // A voice downloading right now is never touched: decision and deletion are one step under filesLock, which a
+    // download takes to register itself before its first file. CODE_NOTES, PIPERVOICES SLICE AEB.
     @JvmStatic fun deleteUnfinished(ctx: Context) {
         val dirs = voicesDir(ctx).listFiles() ?: return
         for (dir in dirs) {
