@@ -45,12 +45,6 @@ internal object Families {
         return if (id == 0 && FAMILIES[0].isEmpty()) "" else FAMILIES[id]
     }
 
-    // The script families whose being enabled lets this code point answer.
-    fun gateOf(cp: Int): Int {
-        val r = rowOf(cp)
-        return if (r < 0) 0 else ROWS[r + 3]
-    }
-
     // Which gates an enabled-language set opens. Called once per decision, not
     // once per code point.
     fun gatesOf(enabled: Set<String>): Int {

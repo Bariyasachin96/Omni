@@ -69,14 +69,6 @@ internal object Segmenter {
     fun isJavaWhitespace(cp: Int): Boolean = Character.isWhitespace(cp)
     // Ours, not the platform's: they disagree on 660 characters (CODE_NOTES, "Unicode: the platform classes").
     fun isEmoji(cp: Int): Boolean = UnicodeData.inRanges(UnicodeData.emoji, cp)
-    // Platform first; our table where it says UNASSIGNED (CODE_NOTES, "Unicode: the platform classes").
-    fun isMark(cp: Int): Boolean {
-        val t = Character.getType(cp)
-        if (t == Character.UNASSIGNED.toInt()) return UnicodeData.inRanges(UnicodeData.mark, cp)
-        return t == Character.NON_SPACING_MARK.toInt() || t == Character.COMBINING_SPACING_MARK.toInt() ||
-            t == Character.ENCLOSING_MARK.toInt()
-    }
-
     fun isLatinBufferCp(cp: Int): Boolean =
         DecisionSets.latinBuffer(cp) || UnicodeData.inRanges(UnicodeData.latin, cp)
 

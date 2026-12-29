@@ -892,7 +892,7 @@ of what this file says.
 | `emoji` | `Segmenter.isEmoji` | decision - 660 characters differ from the platform property |
 | `bidiControl` | `MixChunker` | decision - the core's four ranges, not the UCD property |
 | `letter` | `Segmenter.isLetter`, UNASSIGNED only | restates `Character.isLetter` |
-| `mark` | `Segmenter.isMark`, UNASSIGNED only | restates `Character.getType` |
+| `mark` | `SharedSentences` (lettersOnly), UNASSIGNED only | restates `Character.getType` |
 | `digit` | `Segmenter.digitValue`, UNASSIGNED only | restates `Character.digit` |
 | `punctSpace` | `Segmenter.isPunctOrSpace`, UNASSIGNED only | restates `Character.getType` |
 | `lowerDelta` | `SharedSentences` | restates the core's lowercase delta |

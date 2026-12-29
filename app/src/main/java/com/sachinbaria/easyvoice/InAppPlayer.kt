@@ -393,7 +393,6 @@ class InAppPlayer(threadName: String,
     // A chunk starts on an idle track; false when it could not, its error already told.
     private fun begin(item: Item, rate: Int): Boolean {
         try {
-            val trackStart = nowNs()
             val t = trackFor(rate, item.attributes)
             synchronized(trackLock) {
                 if (dead(item)) return false
