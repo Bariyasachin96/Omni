@@ -307,7 +307,8 @@ object LangStore {
             persistLanguages(ctx, later = true)
         }
         // Told every time, as every rebuild told it: a language selected or disabled since changes the detector's
-        // hints, and they reach the native core only here (s0(), see pushLanguageSets). An unchanged set costs no call.
+        // hints, and they reach EngineSettings, which the port reads, only here (s0(), see pushLanguageSets). An
+        // unchanged set costs no call.
         EasyVoiceTtsService.pushLanguageSets()
     }
     // What the Voice configuration tab and Voice setup show, in list order; a row's index here is its `lang_index`. CODE_NOTES, LANGSTORE SLICE AER.

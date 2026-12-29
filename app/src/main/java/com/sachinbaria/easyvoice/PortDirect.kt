@@ -18,8 +18,9 @@ package com.sachinbaria.easyvoice
 // are the five lambdas that carried them. The seam stays because it is the one
 // place that names an entry point and the one place that logs which one answered.
 //
-// The C++ bodies are still compiled: harnesses in tools/verify link them by name, and the app names none of
-// them. Deleting them is its own change - docs/CODE_NOTES.md, "The ported detector".
+// The C++ bodies are gone (2026-12-28): tts_engine_core.cpp and the harnesses that linked it by name are
+// deleted or stand on this port now, and the two arrays the port still needs are frozen in tools/unicode/data.
+// The app names none of them, and nothing links them - docs/CODE_NOTES.md, "The ported detector".
 internal object PortDirect {
 
     private val answered = java.util.Collections.synchronizedSet(HashSet<String>())

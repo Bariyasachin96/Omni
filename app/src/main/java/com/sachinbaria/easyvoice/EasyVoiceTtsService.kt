@@ -4415,9 +4415,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // THE FOUR SETTERS ARE GONE FROM THIS CLASS (2026-12-28): setReadingSettings, setIsoMap, setLanguageHints and
         // setDetectSets published the app's settings into the core, and the core's copies were never read on the
         // device path - EngineSettings holds all four and the port reads all four. The call sites are gone with the
-        // declarations. THE C++ BODIES STAY: tools/pgo/driver.cpp and the harnesses in tools/verify (autottslog,
-        // devanagari, latency, evdirect.h, setters) link them by name, the same way they link processDirect, and
-        // they are retired with the file in step 5. CODE_NOTES, SERVICE SLICE HD.
+        // declarations. THE C++ BODIES WENT WITH THE FILE (2026-12-28): tts_engine_core.cpp and
+        // tools/pgo/driver.cpp are deleted, so the harnesses that linked them by name stand on the port now -
+        // autottslog compares PortDirect against a corpus recorded from the core, setters compiles the port with
+        // kotlinc, latency's recorder cannot run and is kept on purpose - and devanagari is retired. Step 5 is
+        // done, not pending. CODE_NOTES, SERVICE SLICE HD.
         // THE LAST NATIVE DECLARATION IS GONE TOO (2026-12-28). nativeRewarmTables asked the core's worker to
         // check that CLD2's tables were still in the page cache and read back what the kernel dropped. The core
         // is deleted, so the symbol does not exist; LibWarmup reads the library file at process start instead,
