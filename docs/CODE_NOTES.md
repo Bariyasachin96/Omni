@@ -13162,3 +13162,13 @@ the elements TalkBack flushes before any engine sees them (`setCurrentSpeechItem
 
 `EngineSpeakTest.burstOfFlushesPerEngine` reports the number per engine per cadence (`last_started`), and INVARIANTS
 #79 keeps the probe from coming back.
+
+**KNOWN LIMIT, WRITTEN DOWN BECAUSE IT HAPPENED (2026-12-29).** The first cut of the change above read
+`stoppingGeneration` where only a local of that name existed, inside `onStop`. The tree did not compile and every
+static gate in `tools/check` was green on it: `ktcheck` reads structure (braces, quotes), `ktimports` reads
+capitalised names that were never imported, `ktresolve` reads call sites for arity, named arguments and required
+parameters, `brace` reads braces. **None of them resolves an identifier's declaration**, and the type system is the
+compiler's, as ktresolve's own output says. So "a name that is spelled right but out of scope" is the one class of
+error where a green tree means nothing, and no regex closes it - the fix is the compile in the lane, plus the habit
+of grepping a new identifier for its declaration before cutting. INVARIANTS #79 now requires the declaration for this
+one record, which is a narrow guard, not a general one.

@@ -3431,7 +3431,9 @@ use something like TalkBack does. Then we should hand this whole thing to TalkBa
 client that the client has already answered, and an answer read wrongly, drops a word the reader asked for. That is
 the only drop this engine could construct for itself.
 
-**Gated by:** `tools/check/invariants.sh` #79 (no `probeTrackRate` in the service, and the generation comparison is
-present). The mutation that proves it: put the probe back and #79 fails by name. The behavioural half is
+**Gated by:** `tools/check/invariants.sh` #79 (no `probeTrackRate` in the service, the generation comparison is
+present, and `lastStoppedGeneration` is declared as a field rather than only read - the first cut of this change read
+a name that existed only as a local inside `onStop`, and every grep in the checker was green on a tree that did not
+compile). The mutation that proves it: put the probe back and #79 fails by name. The behavioural half is
 `EngineSpeakTest.burstOfFlushesPerEngine` (invariant-adjacent, run by the rig with `evBurst=1`), which reports
 `last_started` per engine per cadence.

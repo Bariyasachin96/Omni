@@ -2142,6 +2142,10 @@ f79=""
 SV79=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
 grep -q 'probeTrackRate' $SV79 && f79="$f79 the-late-stop-probe-is-back;"
 grep -q 'stopGenerationWhenThisBegan' $SV79 || f79="$f79 nothing-decides-the-stop-by-generation;"
+# THE RECORD MUST BE DECLARED, NOT ONLY READ (2026-12-29). The first cut of this change read a generation that existed
+# only as a local inside onStop, and every grep in this file was green on a tree that did not compile - a name can be
+# spelled the same and still not be in scope. A grep cannot resolve scope; it can at least require the declaration.
+grep -q 'private var lastStoppedGeneration' $SV79 || f79="$f79 the-generation-record-is-not-declared;"
 [ -z "$f79" ] \
   && ok "#79 a stop's owner is decided by the generation onStop recorded, and the client is never asked" \
   || bad "#79 the stop's owner is not decided by generation:$f79"

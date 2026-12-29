@@ -148,6 +148,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // both under syncLock: CODE_NOTES, SERVICE SLICE CX.
     private var stopsSeen = 0L
     private var stopsAtLastEnd = 0L
+    // THE GENERATION THE LAST STOP INTERRUPTED, so the next utterance can tell a late stop of the one before from its
+    // own (2026-12-29). onStop's own local of the same value is what it acts on; this is the record the next utterance
+    // reads, and it is written inside the same syncLock entry that increments stopsSeen.
+    @Volatile private var lastStoppedGeneration = -1
     // stopsAtUtteranceStart is this utterance's own stop count, not stopsAtLastEnd: CODE_NOTES, SERVICE SLICE B.
     private var stopsAtUtteranceStart = 0L
     // ---- WHICH UTTERANCE A CALLBACK BELONGS TO: bumped once per onSynthesizeText and read by every callback that
@@ -2363,6 +2367,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 isStopped = true; isFlushed = true
                 speakingNow = speakingPkg
                 stoppingGeneration = synthesisGeneration
+                lastStoppedGeneration = stoppingGeneration
                 piperAhead = piperAheadGeneration == stoppingGeneration
                 syncLock.notifyAll()
             }
@@ -3011,7 +3016,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         synchronized(syncLock) {
             myGeneration = ++synthesisGeneration
             stoppedBeforeStart = stopsSeen != stopsAtLastEnd
-            stopGenerationWhenThisBegan = stoppingGeneration
+            stopGenerationWhenThisBegan = lastStoppedGeneration
             stopsWhenThisBegan = stopsSeen
             stopsAtUtteranceStart = stopsSeen
             stopsAtLastEndWhenThisBegan = stopsAtLastEnd
