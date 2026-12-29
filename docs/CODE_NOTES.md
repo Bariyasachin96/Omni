@@ -12788,3 +12788,14 @@ what the counter tracks and how it is read.
 
 - Moves whenever the list is replaced or an entry's iso3, engine or disabled flag is written (LangEntry's setters). Only ever
   compared for equality, so a lost race between two writers still leaves it changed.
+
+PIPERVOICES ORPHAN REMOVED (2026-12-29): PiperVoices.kt, two comment lines deleted, no code line touched - stripped of
+comments the file is unchanged. Recorded here so the deletion is not an accident in the history.
+
+- What was removed, above `hebrewInstalled`:
+      // The voices on the phone changed: read them again, and put them in the language list.
+      // EngineFinder.inAppVoicesChanged
+- They are the old header of `changed()`, orphaned when a previous sweep replaced that function's header with the pointer now
+  at PIPERVOICES SLICE ADS. The evidence: the sentence describes exactly what `changed` does, the second line is the call
+  inside `changed` (EngineFinder.inAppVoicesChanged(ctx)), and the pair sat above `hebrewInstalled`, which they do not
+  describe. Deleted rather than rewritten: reconstructing the sentence would be inventing it.

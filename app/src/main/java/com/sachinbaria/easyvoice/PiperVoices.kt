@@ -1412,8 +1412,6 @@ object PiperVoices {
         if (adopted > 0) changed(ctx)
     }
 
-    // The voices on the phone changed: read them again, and put them in the language list.
-    // EngineFinder.inAppVoicesChanged
     // Whether a voice still on the phone needs Nakdimon: read from each installed voice's own config, which is where
     // the phoneme type lives (the entry's marker carries the catalogue's shape, not the config's).
     private fun hebrewInstalled(ctx: Context): Boolean {
