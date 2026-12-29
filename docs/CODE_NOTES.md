@@ -12939,3 +12939,10 @@ was a comment. One behaviour - the broadcast carries no package name, so it is a
 
 - THE ENGINE'S VOICES CHANGED: its own broadcast, with no package name in it. The service's half (every client's answer may
   have changed) is the same hand-over as below.
+
+ENGINEFINDER SLICE AFF (2026-12-29): EngineFinder.kt, the record over the two halves of a replacing update. 1 comment block, 3
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - a replacing package is answered once, on REPLACED.
+
+- The halves of an update (REMOVED and ADDED while replacing) are skipped; REPLACED follows them. A removed package is known
+  only by our own lists, since the system no longer resolves it.

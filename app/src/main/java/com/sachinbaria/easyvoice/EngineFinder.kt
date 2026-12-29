@@ -268,9 +268,7 @@ object EngineFinder {
                 // An engine installed, updated or turned on can change which one
                 // is the phone's built-in engine; ask again.
                 refreshBuiltInEngine(force = true)
-                // The halves of an update (REMOVED and ADDED while replacing) are
-                // skipped; REPLACED follows them. A removed package is known only
-                // by our own lists, since the system no longer resolves it.
+                // The halves of an update (REMOVED and ADDED while replacing) are skipped; REPLACED follows them. CODE_NOTES, ENGINEFINDER SLICE AFF.
                 val replacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
                 val isEngine = !isSelfEngine(changed) && when (intent.action) {
                     Intent.ACTION_PACKAGE_REMOVED -> !replacing &&
