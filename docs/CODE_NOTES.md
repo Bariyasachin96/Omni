@@ -12758,3 +12758,10 @@ behaviour - a voice written outside the downloader is invisible until this is ca
   written by any other route (the adopt path is the production example, a test that installs one by writing its files is the
   other) stays invisible: rows() returns nothing and InAppVoices.hasVoices answers false, which makes the app refuse a language
   it can speak. This is that refresh, public, and it changes nothing unless someone calls it.
+
+LANGSTORE SLICE AEH (2026-12-29): LangStore.kt, the record over the saved scan's per-process read. 1 comment block, 3 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - the field's life.
+
+- This process's read of the saved scan, the one a screen waits for when it opens before the read's apply has run
+  (ensureLoaded). Set once per process by the preload; a screen that finds none starts it.

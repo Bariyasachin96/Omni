@@ -121,9 +121,7 @@ object LangStore {
         // whatever importance it was first created with.
         preloads.launch { try { VoiceDownloadNotice.ensureChannel(app) } catch (_: Throwable) {} }
     }
-    // This process's read of the saved scan, the one a screen waits for when it
-    // opens before the read's apply has run (ensureLoaded). Set once per process
-    // by the preload; a screen that finds none starts it.
+    // This process's read of the saved scan, set once by the preload; a screen that finds none starts it. CODE_NOTES, LANGSTORE SLICE AEH.
     @Volatile private var preloaded: Deferred<EngineFinder.Restored?>? = null
     // The scan's move: copy first, remove from the settings file last. CODE_NOTES, LANGSTORE SLICE NU.
     @JvmStatic
