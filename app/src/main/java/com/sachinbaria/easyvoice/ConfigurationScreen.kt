@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
@@ -22,12 +24,17 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.graphics.Color
@@ -81,8 +88,37 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
             }
             // contentPadding keeps the last row clear of the floating button; the rows are KEYED BY WHAT THEY ARE (rowKeysOf), not by where they sit. CODE_NOTES, CONFIGURATION SCREEN SLICE.
             val rowKeys = remember(labels) { rowKeysOf(labels) }
+            // WHERE THE READER WAS, IN THREE PARTS (2026-12-29). Set a voice for the sixtieth of a hundred and thirty
+            // seven languages, press Back, come back: the list used to start at the top with nothing focused, because
+            // nothing remembered which row had it. The three parts are the ones a device needs, and each fails
+            // SILENTLY in its own way, which is why this waits for a device pass rather than a harness:
+            //   1. the KEY of the focused row is saved (rememberSaveable, so it survives the screen being disposed
+            //      and the activity being rebuilt - the row's position is not identity, which is why rowKeysOf exists);
+            //   2. on the way back, the list is SCROLLED to that key's index first, because requesting focus on a row
+            //      that is not composed does nothing at all;
+            //   3. and only then is focus requested on it. If the key is gone - the language was deleted while the
+            //      screen was away - focus goes to the list itself rather than to nowhere.
+            // THERE IS NO PLATFORM SHORTCUT, and that is written down rather than assumed: Modifier.focusRestorer()
+            // restores focus when a composable leaves and re-enters composition, which is navigation INSIDE one
+            // composition. This defect is after the screen is rebuilt, where the composition is new and there is
+            // nothing to restore from - so the state has to be saved by hand and put back by hand.
+            val listState = rememberLazyListState()
+            var focusedKey by rememberSaveable { mutableStateOf<String?>(null) }
+            val rowFocus = remember { HashMap<String, FocusRequester>() }
+            val listFocus = remember { FocusRequester() }
+            LaunchedEffect(rowKeys) {
+                val key = focusedKey ?: return@LaunchedEffect
+                val index = rowKeys.indexOf(key)
+                if (index < 0) {
+                    listFocus.requestFocus()
+                    return@LaunchedEffect
+                }
+                listState.scrollToItem(index)
+                rowFocus[key]?.requestFocus()
+            }
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                state = listState,
+                modifier = Modifier.fillMaxWidth().weight(1f).focusRequester(listFocus).focusable(),
                 contentPadding = PaddingValues(bottom = 88.dp)
             ) {
                 items(count = labels.size, key = { index -> rowKeys[index] }) { index ->
@@ -97,6 +133,8 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                     // Replaces the long press: a hidden gesture is a poor way to reach anything destructive. CODE_NOTES, CONFIGURATION SCREEN SLICE.
                     var menuOpen by remember { mutableStateOf(false) }
                     // TWO SIBLINGS, NOT A ROW WITH A BUTTON INSIDE IT (owner, 2026-09-30): the row clears its own children, and the IconButton stays its own focus stop. CODE_NOTES, CONFIGURATION SCREEN SLICE.
+                    val rowKey = rowKeys[index]
+                    val rowRequester = rowFocus.getOrPut(rowKey) { FocusRequester() }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ListItem(
                             supportingContent = { Text(status) },
@@ -107,7 +145,11 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                                 // MATERIAL3 1.5.0: the new ListItem merges AFTER the caller's modifier, so the clearing node stays FIRST here. CODE_NOTES, CONFIGURATION SCREEN SLICE.
                                 .semantics(mergeDescendants = true) {}
                                 .weight(1f)
+                                // The requester is BEFORE the clickable, because clickable is what makes this row a
+                                // focus stop; onFocusChanged records the key the moment the reader lands on it.
+                                .focusRequester(rowRequester)
                                 .clickable(onClickLabel = setUpLabel) { onLanguage(index) }
+                                .onFocusChanged { if (it.isFocused) focusedKey = rowKey }
                                 .clearAndSetSemantics {
                                     contentDescription = spokenRow
                                     collectionItemInfo = CollectionItemInfo(index, 1, 0, 1)
