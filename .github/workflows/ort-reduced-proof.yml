@@ -145,8 +145,37 @@ jobs:
           path: tools/.cache/ort-host
           key: ort-host-${{ hashFiles('gradle/libs.versions.toml', 'tools/ci/ort/ops.config', 'tools/verify/ortreduced/run.sh') }}
 
-      - name: Save the toolchain, eSpeak and the harness voices
+      # NOT ALWAYS, AND NOT ON THE JOB'S SUCCESS EITHER (2026-12-29). This save used to run even when the job had
+      # failed, so a run that died four minutes in - a cold cache, a fetch that stalled - wrote whatever it had built
+      # so far under the new key. The next run restored it as if it were a toolchain: no kotlinc, half an eSpeak tree,
+      # no voices, and a failure somewhere else entirely, naming something that had nothing to do with the first one.
+      # `if: success()` on the whole job is the wrong fix here: from now on every proof run fails at step 8 while the
+      # residual is over the limit, and the toolchain is COMPLETE by then - gating on the job would rebuild eSpeak, the
+      # voices and the bridge from nothing on every run to save one number. The reduced runtime's own save above stays
+      # `if: success()`, because that artifact genuinely is half-built when step 8 fails. So the condition is the
+      # contents, and it reports rather than fails: a completeness check that exits non-zero would turn a proof run
+      # that otherwise passed into a red because we decided not to cache today.
+      - name: The toolchain is complete enough to cache
         if: always()
+        id: toolchain-complete
+        run: |
+          set -uo pipefail
+          missing=""
+          for p in tools/.cache/kotlinc/bin/kotlinc tools/.cache/piper-venv tools/.cache/piper-host/libpiperhost.so \
+                   tools/.cache/piper-models app/src/main/cpp/espeak_src; do
+            [ -e "$p" ] || missing="$missing $p"
+          done
+          [ -n "$(ls -A tools/.cache/piper-models 2>/dev/null)" ] || missing="$missing tools/.cache/piper-models/*"
+          if [ -n "$missing" ]; then
+            echo "not caching the toolchain: missing$missing"
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "the toolchain is complete: kotlinc, piper-venv, the host bridge, the models and the eSpeak tree are all here"
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          fi
+          exit 0
+      - name: Save the toolchain, eSpeak and the harness voices
+        if: steps.toolchain-complete.outputs.complete == 'true'
         uses: actions/cache/save@v6
         with:
           path: |
