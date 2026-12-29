@@ -127,8 +127,9 @@ object PhoneSpeakerRoute {
     }
 
     // On one output media and the reader share a device by strategy order, and no request changes that. CODE_NOTES, PHONESPEAKER SLICE TB.
-    // The API-O floor is held by the annotation alone; a runtime check here could never be reached (2026-12-25). CODE_NOTES, PHONESPEAKER SLICE TC.
-    @RequiresApi(Build.VERSION_CODES.O)
+    // NO @RequiresApi HERE (2026-12-29): it held the API-O floor on its own because a runtime check could never be
+    // reached (2026-12-25), and minSdk 26 is that floor, so the annotation says nothing now and lint's ObsoleteSdkInt
+    // is right to call it.
     private fun mediaPlaying(am: AudioManager): Boolean = am.activePlaybackConfigurations.any {
         val usage = it.audioAttributes.usage
         usage == AudioAttributes.USAGE_MEDIA || usage == AudioAttributes.USAGE_GAME

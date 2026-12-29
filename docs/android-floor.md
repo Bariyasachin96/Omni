@@ -40,7 +40,8 @@ and each one would have dropped another Android release for nothing.
   7.1.1 and later already trust the chain, so at 26 the whole workaround goes — 2.5 KB of certificate
   and XML, and one less custom trust anchor.
 * The five legacy launcher icon densities (`mipmap-hdpi` through `mipmap-xxxhdpi`). With minSdk 26 the
-  adaptive icon in `mipmap-anydpi-v26` is the only one any supported phone resolves.
+  adaptive icon in `mipmap-anydpi` is the only one any supported phone resolves, which is why the folder lost
+  its `-v26` qualifier: at minSdk 26 it says nothing.
 
 ## The libraries, and why the floor cannot go lower than 24
 

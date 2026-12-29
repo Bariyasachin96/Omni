@@ -134,7 +134,12 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                     var menuOpen by remember { mutableStateOf(false) }
                     // TWO SIBLINGS, NOT A ROW WITH A BUTTON INSIDE IT (owner, 2026-09-30): the row clears its own children, and the IconButton stays its own focus stop. CODE_NOTES, CONFIGURATION SCREEN SLICE.
                     val rowKey = rowKeys[index]
-                    val rowRequester = rowFocus.getOrPut(rowKey) { FocusRequester() }
+                    // ONE REQUESTER PER ROW KEY, REMEMBERED (lint's RememberInComposition, 2026-12-29): FocusRequester()
+                    // is annotated @RememberInComposition, so building it inside getOrPut during composition is an
+                    // error even though the map hands the same instance back. remember(rowKey) is what says this
+                    // object is created once per key rather than on every recomposition; the map still keeps it alive
+                    // for a key the list has already seen.
+                    val rowRequester = remember(rowKey) { rowFocus.getOrPut(rowKey) { FocusRequester() } }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ListItem(
                             supportingContent = { Text(status) },
