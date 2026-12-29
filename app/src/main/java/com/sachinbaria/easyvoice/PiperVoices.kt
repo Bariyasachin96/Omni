@@ -848,13 +848,11 @@ object PiperVoices {
 
     // ----- completion (2026-12-24, build 1238) ------------------------------
 
-    // NOTHING OBSERVED COMPLETION. On build 1238 the downloader finished both files in three seconds and the app said
-    // nothing for twenty minutes. The app now listens while it has something to listen for: a receiver registered when
-    // a voice is enqueued (or when a pass finds one still running), filtered to this app's own download ids, and
-    // removed as soon as nothing of ours is in flight - a receiver that outlives what it waits for is a leak with a
-    // battery cost. Registered at RUNTIME, not in the manifest: a manifest receiver would be created for the system's
-    // every download, in every process. A process killed mid-download needs no receiver - the next process start's
-    // reconcile reads the downloader's rows by URL and finishes the voice with no broadcast at all.
+    // NOTHING OBSERVED COMPLETION: on build 1238 the downloader finished both files in three seconds and the app said
+    // nothing for twenty minutes. So a receiver is registered at RUNTIME while something of ours is in flight, filtered
+    // to this app's own download ids, and removed as soon as nothing is - a manifest receiver would be created for the
+    // system's every download, in every process; a process killed mid-download needs none, because the next start's
+    // reconcile reads the downloader's rows by URL. CODE_NOTES, PIPERVOICES SLICE AEA.
     private val waitingLock = Any()
     private val waiting = HashMap<String, MutableSet<Long>>()
     private var completionReceiver: BroadcastReceiver? = null

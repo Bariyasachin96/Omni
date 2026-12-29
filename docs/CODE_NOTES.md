@@ -12677,3 +12677,15 @@ behaviour - the screen says one sentence, the record says which of six things it
   something else, the build's manifest, eSpeak NG itself - and the screen is right to say the same thing about all of them.
 - This is the record for everything that is not a person: a test says which half failed instead of "could not be set up", and
   nothing is written to a log to get it (PiperEngine.SetupFailure).
+
+PIPERVOICES SLICE AEA (2026-12-29): PiperVoices.kt, the record over how completion is observed. 1 comment block, 7 comment
+lines out, 5 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - the receiver's life, and why there is one at all.
+
+- NOTHING OBSERVED COMPLETION. On build 1238 the downloader finished both files in three seconds and the app said nothing for
+  twenty minutes. The app now listens while it has something to listen for: a receiver registered when a voice is enqueued (or
+  when a pass finds one still running), filtered to this app's own download ids, and removed as soon as nothing of ours is in
+  flight - a receiver that outlives what it waits for is a leak with a battery cost.
+- Registered at RUNTIME, not in the manifest: a manifest receiver would be created for the system's every download, in every
+  process. A process killed mid-download needs no receiver - the next process start's reconcile reads the downloader's rows by
+  URL and finishes the voice with no broadcast at all.
