@@ -190,13 +190,15 @@ jobs:
       - name: the app against minSdk's own android.jar
         if: always()
         timeout-minutes: 15
-        # REPORT ONLY UNTIL THE ALLOWLIST IS REVIEWED (2026-12-29). The check now judges the tree for the first time and
-        # reports 13 lines above API 24, none of them reviewed: eleven are inlined compile-time constants that cannot
-        # throw on a device, two are import lines, and one is a real class reference. Which of those belong in the list is
-        # a decision for the owner, not for this job, so the check prints its verdict and says it does not gate rather
-        # than making the branch red over an unreviewed list. The flag is the check's own, not continue-on-error: a tree
-        # that does not compile still fails this step, and so does a check that could not run at all.
-        run: bash tools/check/minsdk-api.sh --report-only
+        # THE CHECK GATES NOW (2026-12-29). It ran --report-only while the allowlist was still in the old
+        # File.kt:Symbol shape and no row could match a line-carrying hit; 0058 re-reviewed it into that shape, and its
+        # ten rows match the ten hits this check reported one for one, so the flag comes off and a hit that is not on
+        # the list fails this job. The cost is accepted and worth writing down here: rows match file:line:symbol, so an
+        # edit above a listed line turns that row stale and its hit new, and this step goes red on a change that
+        # touched no guard. A noisy failure in place of a check nobody reads is the better trade, and the fix is to
+        # re-review the row rather than to silence the step. It is still not continue-on-error: a tree that does not
+        # compile fails this step, and so does a check that could not run at all.
+        run: bash tools/check/minsdk-api.sh
 
   # A HARNESS NOTHING RUNS IS INDISTINGUISHABLE FROM ONE THAT PASSES (2026-12-24). The job above proves every
   # harness still BUILDS; it says nothing about whether any of them is right. Three were in that state until

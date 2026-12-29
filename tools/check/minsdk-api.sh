@@ -318,14 +318,16 @@ if [ "${COMPILE1_FAILED:-0}" = 1 ]; then
   show_compiler_output "$WORK/err1.txt"
 fi
 if [ "${FAILED:-0}" = 1 ] || [ "${COMPILE1_FAILED:-0}" = 1 ]; then
-  # REPORT ONLY, AND THE CHECK SAYS SO ITSELF (2026-12-29). The allowlist has not been reviewed against the lines this
-  # check now keeps - it is still in the old File.kt:Symbol shape while the hits carry a line - so on a tree with
-  # unreviewed hits the verdict is printed in full and the run does not gate. This is deliberately NOT continue-on-error
-  # in the workflow: that would tolerate a tree that did not compile, and this does not. A first compile that failed
-  # still exits 1 here, because that is a fact about the tree rather than a decision about the allowlist.
+  # THE FLAG IS STILL HERE, BUT NOTHING PASSES IT (2026-12-29). --report-only existed for one reason: the allowlist
+  # was in the old File.kt:Symbol shape while every hit has carried a line since minsdk-guards.py, so no row could
+  # ever match and every hit read as unreviewed. 0058 re-reviewed the list into the line-carrying shape, so that
+  # reason is gone; harness-compile.yml - the only call site - no longer passes the flag and takes this verdict.
+  # The option stays for a caller that wants the verdict while it reviews a list, and it says in the log that it did
+  # not gate. This is deliberately NOT continue-on-error in the workflow: that would tolerate a tree that did not
+  # compile, and this does not. A first compile that failed still exits 1 here.
   if [ "${REPORT_ONLY:-0}" = 1 ] && [ "${COMPILE1_FAILED:-0}" = 0 ]; then
-    echo "  REPORT ONLY -- the allowlist has not been reviewed against these lines, so this run does not gate."
-    echo "  The list above is the verdict; nothing in it fails the job until that review is done."
+    echo "  REPORT ONLY -- --report-only was passed, so this run prints the verdict and does not gate."
+    echo "  The list above is the verdict; nothing in it fails the job while the flag is set."
     exit 0
   fi
   exit 1
