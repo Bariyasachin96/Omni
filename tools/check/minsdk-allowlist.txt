@@ -21,8 +21,9 @@
 # constants, which kotlinc inlines as literals: no field is looked up at run time,
 # so there is nothing on Android 7 to fail to resolve.
 AdvancedScreen.kt:397:TIRAMISU                      # the hit line IS the guard: `if (SDK_INT < TIRAMISU)` at 397; the message it holds back is at 398
-EasyVoiceTtsService.kt:2820:S                       # the hit line IS the guard: the early return in reportSynthesisWork at 2820; reportWork31 is called at 2821
+EasyVoiceTtsService.kt:2903:S                       # the hit line IS the guard: the early return in reportSynthesisWork at 2903; reportWork31 is called at 2904. RENUMBERED 2026-12-29 from 2820, which was right at d14a796: 4a0fd7c added 91 lines above it, the row stopped matching, and nothing said so until the check failed on the line it should have covered.
 EasyVoiceTtsService.kt:444:FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK  # static final int (29), inlined; handed to androidx ServiceCompat.startForeground, which forwards the type only on 29+; @SuppressLint("InlinedApi") on startForegroundIfPossible at 435
+EasyVoiceTtsService.kt:509:R                       # the hit line IS the guard: `if (SDK_INT < R || !isLoggingEnabled()) return` at 509; logRecentExits30, @RequiresApi(R), is called at 514. Added 2026-12-29: it has never been allowlisted, and the check has been red since the commit that introduced it.
 InAppPlayer.kt:487:S                                # the hit line IS the guard: `playFrames < capacity && SDK_INT < S` at 487; the silence fill is inside it
 MainActivity.kt:88:POST_NOTIFICATIONS               # static final String (33), inlined; asked only when NotificationManagerCompat.areNotificationsEnabled() is false at 84; @SuppressLint("InlinedApi") at 87
 MainActivity.kt:96:POST_NOTIFICATIONS               # the same constant, in the denial handler for the request launched at 89
