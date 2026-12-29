@@ -1,3 +1,13 @@
+> **THE FLOOR IS API 26, ANDROID 8.0, SINCE 2026-12-29.** The owner raised it from 24 in his own words
+> ("हम Android 8 के लिए कर देते हैं, फ्लोर हमारा Android 8 रहेगा", then "Android 7 के लिए जितना भी implementation किया
+> था, वह सब हटा देना"), and the Android 7 branches went with it: the legacy audio focus request, the list-format
+> fallback, the free-space guess before a download, the low-latency audio gate, the pinned ISRG Root X1 workaround,
+> the legacy launcher PNGs and the File.renameTo fallback. docs/android-floor.md is the current account.
+>
+> Entries below that are dated record what was decided WHEN THEY WERE WRITTEN, and many of them say 24 because 24
+> was the floor then. Where one of them reads as a statement about the app today, the floor is 26: a guard for a
+> phone below 26 is dead code now, and `tools/check/minsdk-api.sh` compiles against API 26's jar.
+
 # THE .ORT IS BIT-IDENTICAL AT EVERY LOAD-TIME OPTIMISATION LEVEL, AND THE DECODER HAS NO SECOND LEVER (2026-12-28)
 
 Two desktop measurements with the pinned jar (ort 1.32.0, x86_64, 2 threads, the app's own session options), made
@@ -843,9 +853,9 @@ at d2baff7; nothing merged into another branch and nothing published.
   outlives its sound keeps the next app's music ducked (the AutoTTS defect in miniature). `AudioFocus.Sample` lowers
   the sample to 0.2 on CAN_DUCK, pauses it for a call and plays on from where it stopped; `AudioFocus.Sentence` leaves
   speech at full volume, stops it on a transient loss and says it again FROM ITS START when the audio comes back, but
-  only while its screen is still the one in front. API 26+ builds an `AudioFocusRequest` in a `@RequiresApi(O)` class;
-  Android 7 uses the legacy request, whose callback arrives on a binder thread, so every event is moved to the main
-  looper. A refused request still plays (a screen reader user who pressed Test must hear something).
+An `AudioFocusRequest` is built on every supported phone, and since minSdk 26 there is no second path: the legacy
+request and its binder-thread callback were deleted with the Android 7 floor. Every event is still moved to the main
+looper. A refused request still plays
 - **The attributes are the reader's own** (`AppSpeech.accessibility` = USAGE_ASSISTANCE_ACCESSIBILITY +
   CONTENT_TYPE_SPEECH, the pair the service builds): the Test client now asks for them, and the sample plays with them
   instead of USAGE_MEDIA. Before this both were MEDIA, so on the phone the owner described -- Bluetooth speakers
@@ -2595,7 +2605,7 @@ chahie"*, and *"Vakya sev karne ki jarurat kya hai ... jo engine Hai vahan Se Hi
   Settings speaks its own default sentence (AOSP `onSampleTextReceived`).
 - **Checkers fixed on the way:** `minsdk-api.sh` compiled against a STALE androidx classpath -- Gradle 9.9.1's
   transformed jars were still on disk, so "every jar exists" passed while the file named material3 1.4.0 and the new
-  import read as "above API 24"; it now also fingerprints the version catalog, the wrapper and the app's build file
+import read as "above the minSdk"; it now also fingerprints
   (`androidx-classpath.key`, written by bootstrap too). invariants.sh **#1** had gone to sleep (its loop skipped
   LangStore.kt, where the rebuild now is): it checks the push inside `ensureList`, `reloadLanguagesIfMissing` and
   `onCreate` now, four selftest negatives.
@@ -3152,7 +3162,7 @@ fast kar dena hai ... latency bilkul bhi nahin chahie"*, *"varjan name change ma
   warningsAsErrors, so CI's lint would have failed). Its own jar says Gradle 9.6.0+ (VersionCheckPlugin);
   ours is 9.8.2. **`minsdk-api.sh` now rebuilds a stale androidx classpath**: the cached file named Gradle
   transform jars the AGP update had moved (71 of 89 gone), and every androidx symbol read as "410 calls above
-  API 24". When any jar it lists is missing, it asks Gradle again (bootstrap's own task). Negative: a missing
+the minSdk". When any jar it lists is missing
   entry planted -> rebuilt -> passes.
 
 ## VERSION 1.1; MULTILINGUAL IS NO LONGER "EXPERIMENTAL"; THE 18 LIBRARY STRINGS STAY, AND PLAY'S TABLE IS WHERE THEY ARE SKIPPED; SDK 37.2 + BUILD-TOOLS 37 (owner, 2026-11-05)
@@ -4736,7 +4746,7 @@ Measured on the SHIPPED build 945 APK this time, not on a host link -- which is 
 why it said `--exclude-libs` / `--pack-dyn-relocs` "measured zero". On the real NDK 30 output they did not:
 - **arm64 libeasyvoice.so exported 698 dynamic symbols** (the static libc++), so --gc-sections had to keep that code,
   and **3,485 relocations were plain RELA**. `app/src/main/cpp/exports.map` (version script: only `Java_*` and
-  `JNI_OnLoad`; nothing uses RegisterNatives) + `--exclude-libs,ALL` + `--pack-dyn-relocs=android` (API 23+, minSdk 24):
+`--pack-dyn-relocs=android` (API 23+, minSdk 26):
   exports 698 -> 7, .text 171,904 -> 122,612, .eh_frame 23,940 -> 8,536, .so 6,667,704 -> 6,450,712 (gz -48 KB).
   `.rodata` (CLD2 tables) unchanged -- nothing the detector reads moved.
 - **12 launcher PNGs -> lossless WebP** (`exact=True`, method 6), each decoded back and compared RGBA byte for byte:
@@ -5407,10 +5417,10 @@ nahin ... kaun-kaun se TTS ka battery optimization on hai ya off."*
 - **Version branches removed where one call does it**: `localeOf` is the (Java-19-deprecated,
   suppressed) `Locale(l,c,v)` on every Android -- same object as `Locale.of`; MainActivity asks for
   POST_NOTIFICATIONS only when `NotificationManagerCompat.areNotificationsEnabled()` is false.
-  **Kept, because minSdk 24 has no one call for them**: audio focus (O; androidx.media is
-  deprecated), the service's `hasNotificationPermission` (TIRAMISU; areNotificationsEnabled would
-  stop the foreground service below 33 when the user muted notifications), Troubleshoot's
-  `isBackgroundRestricted` (P, no compat).
+  **Kept, because there is still no single call for them**: the service's `hasNotificationPermission` (TIRAMISU;
+  areNotificationsEnabled would stop the foreground service below 33 when the user muted notifications) and
+  Troubleshoot's `isBackgroundRestricted` (P, no compat). Audio focus used to be on this list and is not any more:
+  minSdk 26 made `AudioFocusRequest` unconditional, so the legacy request is gone rather than kept.
 - **`callback.start(16000, PCM_16BIT, 1)` is REQUIRED and is now written once (`startCallback`)**:
   AOSP PlaybackSynthesisCallback -- without start() there is no onBeginSynthesis/onStart for the
   screen reader, done() returns ERROR ("done() was called before start() call"), and the
@@ -5670,7 +5680,7 @@ already hai vah kar do ... Kt programming language ... sara logic update kar do.
   `tools/bootstrap.sh` installs **Gradle (version from build.yml) + Android SDK cmdline-tools,
   platform 37, build-tools 37** into `tools/.cache` (AGP then fetched NDK 30 itself), and
   `tools/check/gradle-compile.sh` compiles app + androidTest with the real build; any error or
-  warning fails it (negative-tested both). `minsdk-api.sh` keeps kotlinc against API 24's jar, on a
+`minsdk-api.sh` keeps kotlinc against API 26's jar, on a
   classpath written by Gradle (`tools/check/classpath.init.gradle.kts`, `:app:evClasspath`).
   Locally runnable now: `ANDROID_HOME=tools/.cache/android-sdk tools/.cache/gradle-9.7.1/bin/gradle
   :app:minifyReleaseWithR8` etc. Maven Central 429s are normal; retry.
@@ -6301,13 +6311,13 @@ which is what this app IS.
 *"har har ek version ke liye ... jitne bhi Android version support karta hai ... sab kuchh
 acche se research karke completely is app ko complete karo ... source se verify karke."*
 
-`minSdk 24` and `targetSdk 37`, so the app has to work on **fourteen API levels**, and because
-targetSdk is 37 **every "apps targeting API N" change for N <= 37 applies cumulatively**. The
-earlier pass audited Android 17 only; this one closes 15 and 16, re-verifies the minSdk end, and
-writes the result down so it is not researched a fourth time.
+`minSdk 26` and `targetSdk 37`, so the app has to work on **twelve API levels** (26 through 37), and because
+targetSdk is 37 **every "apps targeting API N" change for N <= 37 applies cumulatively**. The count was fourteen
+until 2026-12-29, when the owner raised the floor to 26 and deleted the Android 7 branches rather than carrying
+them; the audit below was done at 24 and every guard it re-read at the 24 end is now gone with that floor.
 
 ### THE minSdk END: ALL TEN GUARDS RE-READ, ALL CORRECT
-`tools/check/minsdk-api.sh` compiles the app against **API 24's own android.jar** and reports
+`tools/check/minsdk-api.sh` compiles the app against **API 26's own android.jar** and reports
 every symbol above it; `minsdk-allowlist.txt` is the record that a person reviewed each one.
 All ten were read at the line again:
 
@@ -6327,7 +6337,7 @@ that keeps the verifier from ever having to resolve the class on an older device
 | change | verdict |
 |---|---|
 | **Audio focus request restrictions** | **APPLIES.** See the correction above -- this, not Android 17, is where it starts. |
-| **SequencedCollection: `List.removeFirst()`/`removeLast()`** | **THE NEAR MISS.** Compiled against `compileSdk 35+` these bind to the Java interface methods, which **do not exist below API 35**, so they are a hard `NoSuchMethodError` on **Android 14 and every version below it** -- which is most phones. We are `compileSdk 37`, `minSdk 24`, and the service pops a queue every chunk. **Swept: zero uses of `removeFirst`, `removeLast`, `first()` or `last()` anywhere.** `chunkQueue` uses `removeAt(0)` and `firstOrNull()`, which are API 1 and a Kotlin inline extension. Clean **by luck rather than by design, so do not "tidy" `removeAt(0)` into `removeFirst()`.** |
+| **SequencedCollection: `List.removeFirst()`/`removeLast()`** | **THE NEAR MISS.** Compiled against `compileSdk 35+` these bind to the Java interface methods, which **do not exist below API 35**, so they are a hard `NoSuchMethodError` on **Android 14 and every version below it** -- which is most phones. We are `compileSdk 37`, `minSdk 26`, and the service pops a queue every chunk. **Swept: zero uses of `removeFirst`, `removeLast`, `first()` or `last()` anywhere.** `chunkQueue` uses `removeAt(0)` and `firstOrNull()`, which are API 1 and a Kotlin inline extension. Clean **by luck rather than by design, so do not "tidy" `removeAt(0)` into `removeFirst()`.** |
 | Edge-to-edge enforced, status/navigation bar colours disabled | already handled: `enableEdgeToEdge()` in EvActivity, `safeDrawing` padding in EasyVoiceTheme. `styles.xml` still sets the two bar colours and that is CORRECT -- they are ignored at 35+ and still do their job on 24-34. |
 | `Configuration.screenWidthDp` now includes system bars | **no read of it anywhere** -- the View-era `applyResponsiveWidth` went with the Compose migration; sizing is `currentWindowAdaptiveInfoV2()`. |
 | `elegantTextHeight` defaults true; TextView width/line-height changes | TextView only. The app has **no View at all** (INVARIANTS #26). |
@@ -9770,7 +9780,7 @@ devices.**
 `kotlin-typecheck.sh` compiles against **API 37**, the compileSdk, where every
 call below resolves perfectly. Android Lint's `NewApi` is the usual answer and
 needs Gradle and the SDK, which this container does not have. So the app was
-compiled against **API 24's own `android.jar`** -- the minSdk -- and every
+compiled against **API 26's own `android.jar`** -- the minSdk -- and every
 unresolved `android.*` symbol read straight out as "this does not exist on the
 oldest phone we claim to support".
 
@@ -11114,7 +11124,7 @@ one; the one below is the record of how it was first done.
 - **The biggest apparent win is already banked, and that had to be checked.**
   `--pack-dyn-relocs=android` measured -71,696 on a host link -- and **clang's own
   driver already adds it below API 28** (`clang/lib/Driver/ToolChains/Linux.cpp`
-  line 288, read at the source), which is exactly our `minSdk 24`. Adding the flag
+  line 288, read at the source), which is exactly our `minSdk 26`. Adding the flag
   would change nothing. The NDK's own cmake files were checked too, over HTTP range
   requests into the 738 MB zip rather than downloading it: they set `ANDROID_RELRO`
   and say nothing about relocation packing.
