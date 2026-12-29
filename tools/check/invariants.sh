@@ -2181,6 +2181,22 @@ printf '%s\n' "$fg81" | grep -q 'foregroundStarted' || f81="$f81 the-pre-29-path
   && ok "#81 whether the service is in the foreground is asked of the system on 29+, and the flag still answers below" \
   || bad "#81 the foreground state is not asked of the platform:$f81"
 
+# --- 82. which app is in front is asked of the caller before the usage history (2026-12-29) ---
+# Per-app voice needs to know which app is in front. It used to be read out of UsageStats every utterance - the whole
+# retained history, for every caller. SynthesisRequest.getCallerUid() (API 24) answers it exactly whenever the caller
+# is not a screen reader, because then the caller IS the app in front; only a reader's caller (the reader itself) has
+# to be looked past, and there UsageStats is the only public answer there is.
+#
+# The mutation that proves it: call foregroundAppPackage(this) at the call site again and this fails by name.
+f82=""
+SV82=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+grep -q 'fun callerPackageOf(request: SynthesisRequest?)' $SV82 || f82="$f82 the-caller-is-never-asked;"
+grep -q 'appInFrontForVoice(callerPkg, callerIsReader)' $SV82 || f82="$f82 the-app-in-front-ignores-the-caller;"
+grep -q 'if (!callerIsReader && callerPkg != null && callerPkg != packageName) return callerPkg' $SV82 || f82="$f82 the-caller-does-not-win-when-it-is-not-a-reader;"
+[ -z "$f82" ] \
+  && ok "#82 which app is in front comes from the caller's uid first, and from the usage history only for a reader" \
+  || bad "#82 the app in front is guessed when the platform could answer:$f82"
+
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"

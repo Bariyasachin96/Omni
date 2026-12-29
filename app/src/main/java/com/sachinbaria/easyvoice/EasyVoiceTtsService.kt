@@ -391,6 +391,22 @@ class EasyVoiceTtsService : TextToSpeechService() {
             else params.getInt(TextToSpeech.Engine.KEY_PARAM_STREAM, TextToSpeech.Engine.DEFAULT_STREAM)
         return AudioAttributes.Builder().setLegacyStreamType(stream).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     }
+    // WHO IS ASKING (2026-12-29): SynthesisRequest.getCallerUid() is API 24 - this app's floor - and it is the
+    // platform's own answer to "which app asked for this utterance". Null when the request carries no uid or the uid
+    // has no package: never a guess.
+    private fun callerPackageOf(request: SynthesisRequest?): String? {
+        val uid = try { request?.callerUid ?: -1 } catch (_: Throwable) { -1 }
+        if (uid < 0) return null
+        return try { packageManager.getPackagesForUid(uid)?.firstOrNull() } catch (_: Throwable) { null }
+    }
+    // WHICH APP IS IN FRONT, ASKED WHERE IT CAN BE (2026-12-29). A caller that is not a screen reader IS the app in
+    // front, and its uid answers exactly: no usage-history read, nothing stale. A screen reader's caller is the reader
+    // itself, so the app in front still has to be discovered, and UsageStats is the only public answer there is. The
+    // reader test is the attributes the request carries, which is the signal this file already trusted.
+    private fun appInFrontForVoice(callerPkg: String?, callerIsReader: Boolean): String? {
+        if (!callerIsReader && callerPkg != null && callerPkg != packageName) return callerPkg
+        return foregroundAppPackage(this)
+    }
     private fun readerAsksAccessibility(params: android.os.Bundle?): Boolean = try {
         params != null && androidx.core.os.BundleCompat.getParcelable(params, "audioAttributes", AudioAttributes::class.java)
             ?.usage == AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
@@ -3100,9 +3116,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         var requestedLang = request?.language ?: ""
         val bypassPrefix = trimmedText.length >= 11 && trimmedText.substring(0, 11) == "[EasyVoice:"
     // PER-APP VOICE (owner, 2026-11-10): the app in front and the languages set up for it there, resolved once per utterance; the switch off, no Usage Access, the Test button's own text, or an app with nothing set up leave it null, and then nothing below differs from the path without the feature - no query runs either. CODE_NOTES, SERVICE SLICE ABZ.
+        // THE CALLER FIRST, THE USAGE HISTORY ONLY FOR A READER (2026-12-29): the uid the platform hands us answers
+        // "which app asked" exactly, and only a screen reader's caller has to be looked past.
+        val callerPkg = callerPackageOf(request)
+        val callerIsReader = readerAsksAccessibility(requestParams)
         val appSetup: LangStore.AppSetup? =
             if (!bypassPrefix && perAppVoiceFlag && perAppSetups.isNotEmpty() && hasUsageAccess(this))
-                foregroundAppPackage(this)?.let { perAppSetups[it] }?.takeIf { it.langs.isNotEmpty() }
+                appInFrontForVoice(callerPkg, callerIsReader)?.let { perAppSetups[it] }?.takeIf { it.langs.isNotEmpty() }
             else null
         // One decision per language, so the first load and the forcing cannot disagree. CODE_NOTES, SERVICE SLICE JH.
         val appVoiceMemo = HashMap<String, LangStore.AppLangVoice?>()

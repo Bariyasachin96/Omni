@@ -94,6 +94,7 @@ The table is the translation. Read a citation against the left column, then find
 | #79 | #79 | Whose stop it was is decided by generation, never by asking the client |
 | #80 | #80 | The engine says what it can do offline, the platform's way |
 | #81 | #81 | Whether we are in the foreground is asked, not remembered |
+| #82 | #82 | Which app is in front is asked of the caller before the usage history |
 
 Three checker labels have no entry in this document at all - the advanced-detection default, the baseline rows, and a
 language turned back on clearing both carriers. They are rules the gate enforces and this list does not describe, which
@@ -3464,3 +3465,16 @@ notification that never appears and a service that is then killed, which he hear
 
 **Gated by:** `tools/check/invariants.sh` #81. The mutation that proves it: make `isForegroundActive()` return
 `foregroundStarted` again and it fails by name.
+
+## 82. Which app is in front is asked of the caller before the usage history
+
+**Rule.** Per-app voice resolves the app in front from `SynthesisRequest.getCallerUid()` (API 24) whenever the caller is
+not a screen reader - then the caller IS the app in front - and falls back to the UsageStats read only for a reader's
+caller, which is the reader itself.
+
+**Why.** The usage read is the whole retained history, per utterance, and it is a guess at something the platform
+hands us directly for most of the traffic. The user's cost when the guess is wrong is the wrong app's language and
+voice on an utterance: a wrong word, in the wrong language, read by the wrong voice.
+
+**Gated by:** `tools/check/invariants.sh` #82. The mutation that proves it: call `foregroundAppPackage(this)` at the
+call site again and it fails by name.
