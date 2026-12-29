@@ -839,6 +839,16 @@ under both names, which doubles the voice list in every picker. So the override 
 the code. Asking the platform and then deciding against it is the rule working, as long as the reason is written where
 the next person looks.
 
+**The third shape - the platform has no answer we can reach.** `onStop` and the stop that lands on silence (2026-12-29,
+0070). The stop signal is the platform's and `onStop` is where it arrives. The platform's early answer for an utterance
+that has not started yet is the `SynthesisCallback` the framework hands us: `SynthesisSpeechItem.stopImpl()` calls
+`stop()` on that item's own callback, and `PlaybackSynthesisCallback.start()` then answers `errorCodeOnStop()`. The only
+way to read that answer before speaking is `start()`, and `start()` requires a sample rate. We do not state a rate: the
+rate belongs to the engine or the voice we route to and never to us, which is why this service routes instead of
+synthesising, so a rate here would be a number invented to satisfy a signature. So the platform cannot be asked, the
+bookkeeping is ours, and the comment beside the flag says what it is a guess at. A limitation written down where the
+next person looks is the third shape working; the same limitation left implicit is how 0064 happened.
+
 **What it looked like when it was broken.** 0064 answered "is the caller a screen reader" from the AudioAttributes the
 caller happened to send. A reader that sent none was read as "not a reader", which silently switched per-app voice off
 for that reader's utterances, with nothing visible and nothing logged; 0066 replaced the guess with the platform's own
