@@ -811,8 +811,10 @@ object LangStore {
     fun setAnnouncementsInstallation(ctx: Context, id: String) = write(ctx) { it[stringPreferencesKey(ANNOUNCEMENTS_INSTALLATION_KEY)] = id }
     @JvmStatic
     fun loadFlags(ctx: Context, settings: Preferences) {
+        // The strip switch is still read and still written (2026-12-30): it is the one switch that survived, because
+        // on some OEM phones the accessibility stream is not ours to take. force_accessibility_stream is no longer
+        // read - OFF is the force now - and a stored value for it stays in DataStore with nothing to read it.
         EasyVoiceTtsService.stripAudioAttrFlag = (settings[booleanPreferencesKey("strip_audio_attr")] ?: false)
-        EasyVoiceTtsService.forceAccessibilityFlag = (settings[booleanPreferencesKey("force_accessibility_stream")] ?: false)
         EasyVoiceTtsService.keepAliveFlag = (settings[booleanPreferencesKey("keep_alive_mode")] ?: false)
         EasyVoiceTtsService.phoneSpeakerFlag = (settings[booleanPreferencesKey("speech_on_phone_speaker")] ?: false)
         EasyVoiceTtsService.backupLangs = backupLanguagesIn(settings)
@@ -1095,8 +1097,9 @@ object LangStore {
         editor[booleanPreferencesKey("locale_spans")] = EasyVoiceTtsService.localeSpansFlag
     }
     private fun putFlags(editor: MutablePreferences) {
+        // The one switch that survived (2026-12-30): it is still saved and still read, so a user who turned it on for
+        // an OEM phone keeps it across a restart.
         editor[booleanPreferencesKey("strip_audio_attr")] = EasyVoiceTtsService.stripAudioAttrFlag
-        editor[booleanPreferencesKey("force_accessibility_stream")] = EasyVoiceTtsService.forceAccessibilityFlag
         editor[booleanPreferencesKey("keep_alive_mode")] = EasyVoiceTtsService.keepAliveFlag
         editor[booleanPreferencesKey("speech_on_phone_speaker")] = EasyVoiceTtsService.phoneSpeakerFlag
         editor[stringPreferencesKey(BACKUP_KEY)] = EasyVoiceTtsService.backupLangs.sorted().joinToString(",")

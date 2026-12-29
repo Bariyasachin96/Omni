@@ -404,6 +404,22 @@ class EasyVoiceTtsService : TextToSpeechService() {
         finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS, spoken = true)
         synchronized(syncLock) { endedByEngine = callback; isStopped = true; syncLock.notifyAll() }
     }
+    // THE SWITCH IS APPLIED WHERE THE PAIR ALREADY LIVES: ON THE CLIENT (owner, 2026-12-30, through main: "nothing about
+    // the track; keep the switch as it is; nothing extra on the utterance, no unnecessary machinery"). The request carries
+    // nothing of ours in either state - it only has the caller's own keys removed - so an utterance is never reconfigured
+    // by us. What changes with the switch is which pair the client is given: the platform's accessibility pair, or the
+    // platform's media pair. REPLACING is a call the platform has; clearing is the one it does not, and we never need to
+    // clear because there is always a pair to put there. One field says which pair this client was last given, so a
+    // switch that has not changed costs no call at all - and nothing has to be repaired when it has.
+    private fun applyAudioAttributes(wrapper: EngineWrapper, client: TextToSpeech?) {
+        if (wrapper.audioAttrFor == stripAudioAttrFlag) return
+        val pair = if (stripAudioAttrFlag) mediaSpeech else accessibilitySpeech
+        try {
+            client?.setAudioAttributes(pair)
+            wrapper.audioAttrFor = stripAudioAttrFlag
+            wrapper.audioAttrSet = !stripAudioAttrFlag
+        } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.toString()) }
+    }
     private fun unlockSynthesis(n: String) {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "unlockSynthesis #" + n }
         synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
@@ -416,17 +432,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     // The bundle key is @hide: "audioAttributes" on the request, merged in by the
     // reader's own client. See docs/CODE_NOTES.md, "The speech service".
-    private fun inAppAttributes(force: Boolean, strip: Boolean): AudioAttributes {
-        if (force) return accessibilitySpeech
-        val params = requestParams
-        if (!strip && params != null) {
-            val asked = try { androidx.core.os.BundleCompat.getParcelable(params, "audioAttributes", AudioAttributes::class.java) } catch (_: Throwable) { null }
-            if (asked != null) return AudioAttributes.Builder().setUsage(asked.usage).setContentType(asked.contentType).build()
-        }
-        val stream = if (strip || params == null) TextToSpeech.Engine.DEFAULT_STREAM
-            else params.getInt(TextToSpeech.Engine.KEY_PARAM_STREAM, TextToSpeech.Engine.DEFAULT_STREAM)
-        return AudioAttributes.Builder().setLegacyStreamType(stream).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+    // THE OTHER ROUTE, NAMED EXPLICITLY (owner, 2026-12-30, through main: "if the switch is on then absolutely media, if
+    // it is off then accessibility, just that much"). USAGE_MEDIA is the platform's own constant, not a number of ours and
+    // not "whatever the engine happens to default to" - the switch asks for media, so media is what is asked for.
+    private val mediaSpeech: AudioAttributes by lazy {
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
     }
+    // ONE ANSWER, EVERY PATH, ONE SWITCH (2026-12-30, his decision): the in-app player and the platform engines get the
+    // accessibility attributes unless the one surviving switch takes them off. There is no third answer.
+    private fun inAppAttributes(): AudioAttributes = if (stripAudioAttrFlag) mediaSpeech else accessibilitySpeech
     // WHO IS ASKING (2026-12-29): SynthesisRequest.getCallerUid() is API 24 - this app's floor - and it is the
     // platform's own answer to "which app asked for this utterance". Null when the request carries no uid or the uid
     // has no package: never a guess.
@@ -491,10 +508,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
         } catch (_: Throwable) { null }
     }
-    private fun readerAsksAccessibility(params: android.os.Bundle?): Boolean = try {
-        params != null && androidx.core.os.BundleCompat.getParcelable(params, "audioAttributes", AudioAttributes::class.java)
-            ?.usage == AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
-    } catch (_: Throwable) { false }
     // THE NOTIFICATION IS A DOOR, NOT A BADGE (2026-12-24): tapping it reaches the app and promotes it out of
     // App Standby; no setForegroundServiceBehavior. CODE_NOTES, "the notification is a door".
     private fun buildNotification(): Notification {
@@ -718,6 +731,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // True while the client in `tts` carries our USAGE_ASSISTANCE_ACCESSIBILITY
         // attributes. Cleared wherever `tts` is replaced (RestoreInitListener).
         var audioAttrSet: Boolean = false
+        // WHICH PAIR THIS CLIENT WAS LAST GIVEN (2026-12-30): null = none yet, false = the accessibility pair,
+        // true = the media pair. It is what makes a switch that has not changed cost no call at all, and it is cleared
+        // wherever `tts` is replaced, beside audioAttrSet.
+        var audioAttrFor: Boolean? = null
         // ONE RESTORE PER EPISODE (owner, 2026-09-23) -- read restoreEngine and
         // docs/CODE_NOTES.md before changing any of these.
         //   restoring     a restore of THIS engine is in flight
@@ -1816,7 +1833,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 wrapper.tts = null; wrapper.forgetClientState(); wrapper.state = -1
                 afterStartupFailure(wrapper, "its first start came back bound to " + boundPkg)
             } else if (status == TextToSpeech.SUCCESS) {
-                if (forceAccessibilityFlag) { try { initializingTts?.setAudioAttributes(accessibilitySpeech); wrapper.audioAttrSet = true } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.toString()) } }
+                applyAudioAttributes(wrapper, initializingTts)
                 wrapper.tts = initializingTts; wrapper.forgetClientState(); wrapper.state = 2
             } else {
                 wrapper.tts = initializingTts; wrapper.forgetClientState(); wrapper.state = -1
@@ -2012,7 +2029,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "res " + status }
                 // DELIBERATE DEPARTURE (owner, 2026-09-03): a new client carries none of the old attributes, and AutoTTS
                 // never clears k0.h here, which left the force-accessibility switch dead after a restore (SLICE AK).
-                wrapper.audioAttrSet = false
+                wrapper.audioAttrSet = false; wrapper.audioAttrFor = null
                 val restoredPkg = if (status == TextToSpeech.SUCCESS) EngineFinder.boundEngineOf(initializingTts, wrapper.rawPkg) else wrapper.rawPkg
                 if (status == TextToSpeech.SUCCESS && !isSameEnginePkg(restoredPkg, wrapper.rawPkg)) {
                     // THE AOSP FALLBACK: the public constructor passes useFallback = true, so a missing engine binds Easy Voice
@@ -2024,7 +2041,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     wrapper.state = -1
                     failure = "it came back bound to " + restoredPkg
                 } else if (status == TextToSpeech.SUCCESS) {
-                    if (forceAccessibilityFlag) { try { initializingTts?.setAudioAttributes(accessibilitySpeech); wrapper.audioAttrSet = true } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.toString()) } }
+                    applyAudioAttributes(wrapper, initializingTts)
                     wrapper.tts = initializingTts; wrapper.forgetClientState()
                     wrapper.state = 2
                     wrapper.voiceName = ""
@@ -3236,16 +3253,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // per switch. It is not cached, and calling it cached is what made the first description wrong.
         val readingLocale = requestLocaleOf(request)
         val readingMode = when (modeInt) { 1 -> "dual"; 2 -> "auto"; 3 -> "google"; 4 -> "mix"; 5 -> "multilingual"; else -> "none" }
-        val isStripAudioAttr      = stripAudioAttrFlag
         // Forces our attributes only when the reader has not asked for that stream. CODE_NOTES, FIFTH SLICE.
         // WHO IS ASKING, ONCE (2026-12-29): the platform's own record of the enabled accessibility services, asked
         // one time. Null (unreadable, or a shape we do not recognise) is never read as "not a reader" - that answer
         // is what switches per-app voice off silently - and appInFrontForVoice takes the reader's path on null.
         val callerPkg = callerPackageOf(request)
         val callerReaderRecord = callerIsEnabledReader(callerPkg)
-        // The forcing question is about the attributes themselves, so it keeps the attribute inference exactly as it
-        // was: this change may not alter which stream any caller's speech goes out on.
-        val isForceAccessibility  = forceAccessibilityFlag && (isStripAudioAttr || !readerAsksAccessibility(requestParams))
         val fallbacks = fallbacksFor(readingMode)
         val latinFallback = fallbacks.latin
         val nonLatinFallback = fallbacks.nonLatin
@@ -3867,17 +3880,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
             params.remove("pitch"); params.remove("rate")
             params.remove("language"); params.remove("country")
             params.remove("variant"); params.remove("voiceName"); params.remove(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID)
-            // "Force to use audio accessibility stream" DID NOT WORK when the caller supplied its own attributes: speak() merges mParams
-            // as the base, so TalkBack's overwrote ours and the switch was a no-op. Forcing means removing the caller's too, which is why
-            // this line is shared with strip: CODE_NOTES, "the accessibility stream".
-            if (isStripAudioAttr || isForceAccessibility) { params.remove(TextToSpeech.Engine.KEY_PARAM_STREAM); params.remove("audioAttributes") }
-            // ...and turning the switch back OFF has to undo it, which is NOT free: setAudioAttributes writes into the
-            // client's mParams and nothing takes it back out, so the key is overwritten with what AOSP itself would have
-            // built. DELIBERATE DEPARTURE (owner request, 2026-09-03); the AOSP reading and the exact values are in
-            // CODE_NOTES, SERVICE SLICE CE.
-            if (!isForceAccessibility && wrapper.audioAttrSet && !params.containsKey("audioAttributes")) {
-                try { params.putParcelable("audioAttributes", AudioAttributes.Builder().setLegacyStreamType(params.getInt(TextToSpeech.Engine.KEY_PARAM_STREAM, TextToSpeech.Engine.DEFAULT_STREAM)).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()) } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.toString()) }
-            }
+            // NOTHING OF OURS GOES ON THE UTTERANCE (owner, 2026-12-30, through main: "nothing extra on the utterance").
+            // speak() merges the per-call params over the engine client's own mParams, so removing the caller's keys is
+            // what keeps the client's pair in charge: what a caller set can never override the route the user chose, and
+            // there is nothing of ours to restore afterwards - which is why the restore branch is gone rather than kept
+            // in case. The route itself is on the client, applied by applyAudioAttributes, and it is the same on every
+            // utterance: this is why an utterance is never reconfigured between words.
+            //   IT APPLIES TO EVERY CLIENT, NOT ONLY TO READERS. A navigation app or any other app that uses Easy Voice
+            // as its engine gets the route the user chose too. That is the cost of the rule and it is written here so
+            // nobody has to reconstruct it.
+            params.remove(TextToSpeech.Engine.KEY_PARAM_STREAM)
+            params.remove("audioAttributes")
             if (finalVolume != 0f) { params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, finalVolume) }
             return params
         }
@@ -4073,7 +4086,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             queued.listener = listener
             val request = PiperEngine.Request(voice.key, chunk.text,
                 sysRate * (voiceParams[0] / 100.0f), sysPitch * (voiceParams[1] / 100.0f), requestVolume * (voiceParams[2] / 100.0f),
-                inAppAttributes(isForceAccessibility, isStripAudioAttr), orderOf(myGeneration), expectedId, listener, voice.speaker,
+                inAppAttributes(), orderOf(myGeneration), expectedId, listener, voice.speaker,
                 held = true)
             queued.piperRequest = request
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "speak 2: " + EasyVoiceLogger.shape(chunk.text) }
@@ -4161,9 +4174,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             })
             val params = buildParams(wrapper, finalVolume)
             wrapper.listenerSet = true
-            if (isForceAccessibility && !wrapper.audioAttrSet) {
-                try { tts.setAudioAttributes(accessibilitySpeech); wrapper.audioAttrSet = true } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.toString()) }
-            }
+            applyAudioAttributes(wrapper, tts)
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "speak 2: " + EasyVoiceLogger.shape(chunk.text) }
             synchronized(chunkQueue) { ahead.set(queued); handingAhead = false }
             // Before the commit the chunk is taken back; after it the stop is caught twice. CODE_NOTES, SERVICE SLICE GY.
@@ -4310,7 +4321,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val ownRate = sysRate * (ownParams[0] / 100.0f)
                 val ownPitch = sysPitch * (ownParams[1] / 100.0f)
                 val ownVolume = requestVolume * (ownParams[2] / 100.0f)
-                val ownAttributes = inAppAttributes(isForceAccessibility, isStripAudioAttr)
+                val ownAttributes = inAppAttributes()
                 // THE SOUND GOES STRAIGHT OUT OF THE SERVICE (owner, 2026-12-22), on the conditions in CODE_NOTES:
                 // SERVICE SLICE E - one stream at one rate, so only when nothing else will be spoken in this utterance.
                 val voiceGain = (ownParams[2] / 100.0f).coerceIn(0f, 1f)
@@ -4400,9 +4411,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val params = buildParams(wrapper, finalVolume)
             if (isStopped || isFlushed) { answerDropped("stopped before the engine was handed the chunk"); return }
             wrapper.listenerSet = true
-            if (isForceAccessibility && !wrapper.audioAttrSet) {
-                try { tts.setAudioAttributes(accessibilitySpeech); wrapper.audioAttrSet = true } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.toString()) }
-            }
+            applyAudioAttributes(wrapper, tts)
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
                 (if (first) "speak 1" else "speak 2") + ": " + EasyVoiceLogger.shape(chunkText) +
                     " id=" + expectedId + " engine=" + pkg
@@ -4997,6 +5006,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile @JvmField var announcementsFlag = true
         @Volatile @JvmField var localeSpansFlag = false
         // Per-app voice is a pure override; the map is replaced whole, never changed in place. CODE_NOTES, SERVICE SLICE IG.
+        // THE ONE SWITCH THAT SURVIVES (owner, 2026-12-30): ON removes the accessibility attributes from every request,
+        // so the engine's own default applies and the speech leaves the accessibility stream. OFF is the default and
+        // it is not a decision anybody makes - the attributes are put on. The force switch that used to sit beside it
+        // is gone: OFF is now the force.
+        @Volatile @JvmField var stripAudioAttrFlag = false
         @Volatile @JvmField var perAppVoiceFlag = false
         @Volatile @JvmField var perAppSetups: Map<String, LangStore.AppSetup> = emptyMap()
 
@@ -5106,8 +5120,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             } catch (_: Throwable) { null }
             return pkg
         }
-        @Volatile @JvmField var stripAudioAttrFlag = false
-        @Volatile @JvmField var forceAccessibilityFlag = false
         @JvmField var numberModeInt = 0
         @JvmField var punctuationModeInt = 0
         @JvmField var emojiModeInt = 0

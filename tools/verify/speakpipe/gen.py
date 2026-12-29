@@ -101,6 +101,11 @@ def lift(path, cls):
     # writeToCallback is where the sound actually reaches the callback (2026-12-23):
     # the loop calls it, and it is the function whose 100% branch the volume change
     # touched, so the lift has to carry it.
+    # THE SWITCH APPLIED TO THE CLIENT (2026-12-30, 0157): the new tree's one helper, lifted because the speak path calls
+    # it and the call must be the app's own, not a stand-in that answers for it. The old arm has no such function and its
+    # region does not call one, so this is guarded the same way writeToCallback is.
+    if "    private fun applyAudioAttributes(" in t:
+        funs.insert(0, fun(t, "    private fun applyAudioAttributes("))
     if "    private fun writeToCallback(" in t:
         funs.append(fun(t, "    private fun writeToCallback("))
     # THE TWO HELPERS THE LOOP NOW CALLS (2026-12-23): the speaking path stopped
@@ -172,10 +177,29 @@ def lift(path, cls):
     # THE PROBE'S OWN TRACK RATE (2026-12-25): the app reads it from AudioManager, which this model does not have,
     # and the number cannot change anything it measures -- the fake SynthesisCallback answers start() on STOPPED
     # alone, as AOSP does -- so the lifted loop is given the field with a constant body instead of the platform read.
+    # THE ATTRIBUTES THE APP HANDS EVERY PATH (2026-12-30, 0157). The harness used to stand in for this object with a
+    # blank one, which is why it could not see a change of usage or content type: the stand-in answered for the app. It
+    # is lifted instead, as the app declares it, so the values the check reads are the app's own and a change in the app
+    # reaches them. The declaration is one lazy builder in both trees, so the same shape is copied for both arms.
+    m = re.search(r"(?m)^    private val accessibilitySpeech: AudioAttributes by lazy \{.*?\n    \}\n", t, re.S)
+    if not m: sys.exit("accessibilitySpeech not found in " + path)
+    members = members + "\n" + m.group(0).replace("    private val", "    val", 1)
+    # THE MEDIA PAIR, THE SWITCH'S ON POSITION (2026-12-30, 0157): the in-app path is handed this one when the switch is
+    # on, so the lift has to carry it the same way it carries the accessibility object.
+    m = re.search(r"(?m)^    private val mediaSpeech: AudioAttributes by lazy \{.*?\n    \}\n", t, re.S)
+    if m: members = members + "\n" + m.group(0).replace("    private val", "    val", 1)
+    # THE IN-APP PATH'S OWN ANSWER (2026-12-30, 0157). This is the second stand-in the same break found: the driver
+    # answered inAppAttributes() with the accessibility object, so a change to what the in-app path hands its engine
+    # moved nothing in the harness - measured, not guessed: the break to USAGE_MEDIA left attrWrong at 0. When the app
+    # declares the no-argument form, the lift copies it and the driver's stand-in is dropped (see svc()). The OLD tree's
+    # three-branch form still needs the stand-in: it reads requestParams through BundleCompat, which this model has no
+    # equivalent for, and it is not the arm under test.
+    m = re.search(r"(?m)^    private fun inAppAttributes\(\): AudioAttributes = [^\n]*\n", t)
+    if m: members = members + "\n    // copied as the app declares it, so the in-app path's answer is the app's:\n" + m.group(0)
     if "probeTrackRate" in region:
         members = members + "\n    val probeTrackRate = 16000\n"
     body = prelude + "\n        //REST//\n" + region
-    for s, r in [("android.os.Bundle", "Bundle"), ("android.speech.tts.Voice", "Voice"),
+    for s, r in [("android.os.Bundle", "Bundle"), ("android.speech.tts.Voice", "Voice"), ("android.media.AudioManager", "AudioManager"),
                  ("android.util.Log.w", "FakeLog.w"), ("android.media.AudioFormat.ENCODING_PCM_16BIT", "2"),
                  ("java.util.Locale", "Locale")]:
         body = body.replace(s, r); members = members.replace(s, r)
@@ -315,8 +339,10 @@ elif NEG:
 if NEG and (nm, nb) == before: sys.exit("EV_NEG " + NEG + " changed nothing")
 REST = """        val bypassed = false
         val workStart = 0L
-        val isForceAccessibility = forceAccessibilityFlag
-        val isStripAudioAttr = stripAudioAttrFlag
+        // THE OLD ARM'S SWITCH (2026-12-30): these two are read by OldSvc's empty-text flush, which still has the
+        // force/strip decision in it. Emitted for the OLD class only: the new service reads neither, and a lift that
+        // declared them for the new arm would describe a mechanism the real service no longer has.
+        //OLDFLAGS-REST//
         val chunks = plan.chunks.map { TextChunk(it.text, it.lang, typeCode = it.type) }
         // An app in front (2026-11-19): its languages' chunks carry the app's
         // engine, locale and variant, and are spoken with its voice -- what
@@ -345,7 +371,17 @@ src = source(driver)
 a = src.index("// ---- SVC TEMPLATE BEGIN ----"); b = src.index("// ---- SVC TEMPLATE END ----") + len("// ---- SVC TEMPLATE END ----")
 tmpl = src[a:b]; src = src[:a] + src[b:]
 def svc(name, members, body, end_fn):
-    return tmpl.replace("XSvc", name).replace("//MEMBERS//", members).replace("//BODY//", body.replace("        //REST//\n", REST)).replace("ENDCB(", end_fn + "(")
+    t = tmpl.replace("XSvc", name).replace("//MEMBERS//", members).replace("//BODY//", body.replace("        //REST//\n", REST)).replace("ENDCB(", end_fn + "(")
+    # THE OLD ARM'S FLAGS, EMITTED FOR THE OLD CLASS ONLY (2026-12-30): the new service has neither the force field nor
+    # the locals, so a lift that declared them for both arms would be describing a mechanism that is not in the tree.
+    is_old = (name == "OldSvc")
+    t = t.replace("    //OLDFLAGS-MEMBERS//", "    val forceAccessibilityFlag = false" if is_old else "")
+    t = t.replace("        //OLDFLAGS-REST//", ("        val isForceAccessibility = forceAccessibilityFlag\n        val isStripAudioAttr = stripAudioAttrFlag" if is_old else ""))
+    # the stand-in goes when the lift carried the app's own no-argument inAppAttributes (2026-12-30, 0157): two of them
+    # in one class would not compile, and keeping the stand-in is what made the in-app path's attributes unobservable.
+    if "private fun inAppAttributes(): AudioAttributes =" in members:
+        t = t.replace("    fun inAppAttributes(): AudioAttributes = accessibilitySpeech\n", "")
+    return t
 src = src.replace("//SERVICES//", svc("OldSvc", om, ob, oend) + "\n" + svc("NewSvc", nm, nb, nend))
 # WHETHER THE TREE THIS HARNESS LIFTS LOGS AT ALL (2026-12-27). The driver asserts that the new arm writes no notes
 # when the app has no logger, and must not assert it when the app has one - the mistake that cost two days and 88,661

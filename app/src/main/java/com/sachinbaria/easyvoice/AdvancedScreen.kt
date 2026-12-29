@@ -165,8 +165,6 @@ fun AdvancedScreen(
     LaunchedEffect(refreshKey) {
         punctuationModeIsSpecific = EasyVoiceTtsService.punctuationModeInt == 3
     }
-    var stripAudioAttr by remember { mutableStateOf(EasyVoiceTtsService.stripAudioAttrFlag) }
-    var forceAccessibility by remember { mutableStateOf(EasyVoiceTtsService.forceAccessibilityFlag) }
     var keepAlive by remember { mutableStateOf(EasyVoiceTtsService.keepAliveFlag) }
     var phoneSpeaker by remember { mutableStateOf(EasyVoiceTtsService.phoneSpeakerFlag) }
     var showNotification by remember { mutableStateOf(EasyVoiceTtsService.showNotificationFlag) }
@@ -183,6 +181,7 @@ fun AdvancedScreen(
     // notification is drawn, not whether the service runs. A refused start is published as a flow, so the switch is
     // honest the moment it latches.
     val foregroundRefused by EasyVoiceTtsService.foregroundRefusedState.collectAsStateWithLifecycle()
+    var stripAudioAttr by remember { mutableStateOf(EasyVoiceTtsService.stripAudioAttrFlag) }
     var disableAdvanced by remember { mutableStateOf(EasyVoiceTtsService.disableAdvancedFlag) }
     var quickCharacter by remember { mutableStateOf(EasyVoiceTtsService.quickCharacterFlag) }
     var punctuationInFlow by remember { mutableStateOf(EasyVoiceTtsService.punctuationInFlowFlag) }
@@ -191,20 +190,18 @@ fun AdvancedScreen(
     var loggingEnabled by remember { mutableStateOf(EasyVoiceLogger.isLoggingEnabled()) }
     ResponsiveContent {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            // EVERY SECTION HEADER ON THIS SCREEN IS GONE (owner, 2026-09-17): eight of them, and heading navigation is how a
-            // reader jumps a long list, so this is a real loss the owner chose. The first paragraph is a bare
-            // SettingDescription because it belongs to the two switches below it, not to one of them.
+            // ONE SWITCH LEFT, AND IT IS THE ONE THAT EARNS ITS PLACE (owner, 2026-12-30, through main). Turning it on
+            // takes the speech off the accessibility audio stream, which on some OEM phones is the difference between
+            // hearing anything and hearing nothing. The force switch that used to sit beside it is gone: with this off
+            // the accessibility attributes are put on every request, so there is nothing left for a force to force.
+            // THE SECTION HEADERS STAY GONE (owner, 2026-09-17): eight of them, and heading navigation is how a reader
+            // jumps a long list, so that loss stands.
             SettingDescription(stringResource(R.string.audio_stream_note))
             SettingOption(
                 stringResource(R.string.strip_audio_attributes),
                 stringResource(R.string.strip_audio_attributes_description),
                 stripAudioAttr
             ) { picked -> stripAudioAttr = picked; EasyVoiceTtsService.stripAudioAttrFlag = picked }
-            SettingOption(
-                stringResource(R.string.force_accessibility_stream),
-                stringResource(R.string.force_accessibility_stream_description),
-                forceAccessibility
-            ) { picked -> forceAccessibility = picked; EasyVoiceTtsService.forceAccessibilityFlag = picked }
             SettingOption(
                 stringResource(R.string.keep_alive),
                 stringResource(R.string.keep_alive_description),

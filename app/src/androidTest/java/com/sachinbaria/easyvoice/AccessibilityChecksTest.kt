@@ -166,8 +166,9 @@ class AccessibilityChecksTest {
         // "Add language" button. Tests that need another mode set it themselves.
         EasyVoiceTtsService.modeInt = 4
         EasyVoiceTtsService.dedicatedEnginesFlag = false
+        // The strip switch is seeded off, which is the default the accessibility attributes are put on with (2026-12-30).
+        // The force switch is gone: OFF is the force now, so there is no flag to seed for it.
         EasyVoiceTtsService.stripAudioAttrFlag = false
-        EasyVoiceTtsService.forceAccessibilityFlag = false
         EasyVoiceTtsService.keepAliveFlag = false
         EasyVoiceTtsService.backupLangs = emptySet()
         EasyVoiceTtsService.showNotificationFlag = false
@@ -892,8 +893,10 @@ class AccessibilityChecksTest {
     // seeded run only ever showed the unchecked half.
     @Test
     fun advancedTabEverythingOn() {
+        // The strip switch is still rendered and is turned on here (2026-12-30). The force switch is gone, so this test
+        // renders ONE fewer switch than it did - a real loss of rendered coverage on the Advanced tab, named rather than
+        // left to be discovered as a smaller screen.
         EasyVoiceTtsService.stripAudioAttrFlag = true
-        EasyVoiceTtsService.forceAccessibilityFlag = true
         EasyVoiceTtsService.keepAliveFlag = true
         EasyVoiceTtsService.showNotificationFlag = true
         EasyVoiceTtsService.disableAdvancedFlag = true

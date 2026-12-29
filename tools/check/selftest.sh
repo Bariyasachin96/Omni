@@ -301,6 +301,21 @@ run "#33 ask Locale's ISO3 getter on the speaking path again" "#33" \
 # line above writes them on purpose - \\ for what perl must see as an escape, \" for a quote bash must unescape.
 run "#33 call PortDirect.records without telling the core its settings" "#33" \
     "perl -0pi -e 's/\\n *tellCoreReading\\(latinFallback, nonLatinFallback, \"dual\",[^\\n]*\\)//' $K/EasyVoiceTtsService.kt"
+#84 the route the one switch decides, broken by name (2026-12-30: none of these clauses had a case before this commit,
+# and the first case written for them matched no line at all - it reported THE BREAK CHANGED NOTHING, which is what a
+# sleeping rule looks like. Run, not assumed.)
+run "#84 the ON position stops asking for media" "#84" \
+    "perl -0pi -e 's/val pair = if \\(stripAudioAttrFlag\\) mediaSpeech else accessibilitySpeech/val pair = if (stripAudioAttrFlag) accessibilitySpeech else accessibilitySpeech/' $K/EasyVoiceTtsService.kt"
+run "#84 hand-roll the media usage instead of naming the platform constant" "#84" \
+    "perl -0pi -e 's/setUsage\\(AudioAttributes\\.USAGE_MEDIA\\)/setUsage(1)/' $K/EasyVoiceTtsService.kt"
+run "#84 put our attributes back on the utterance" "#84" \
+    "perl -0pi -e 's/val params = android\\.os\\.Bundle\\(requestParams \\?: android\\.os\\.Bundle\\(\\)\\)/val params = android.os.Bundle(requestParams ?: android.os.Bundle()); params.putParcelable(\\x22audioAttributes\\x22, accessibilitySpeech)/' $K/EasyVoiceTtsService.kt"
+run "#84 stop removing the attributes a caller set" "#84" \
+    "perl -0pi -e 's/\\n\\s*params\\.remove\\([^\\n]*audioAttributes[^\\n]*\\)//' $K/EasyVoiceTtsService.kt"
+run "#84 apply a fixed pair instead of the route the switch decides" "#84" \
+    "perl -0pi -e 's/client\\?\\.setAudioAttributes\\(pair\\)/client?.setAudioAttributes(accessibilitySpeech)/' $K/EasyVoiceTtsService.kt"
+run "#84 let the force switch come back" "#84" \
+    "perl -0pi -e 's/    private fun inAppAttributes\\(\\): AudioAttributes = if/    private fun forceBack() = forceAccessibilityFlag\\n    private fun inAppAttributes(): AudioAttributes = if/' $K/EasyVoiceTtsService.kt"
 run "#33 hand the core its settings from somewhere else" "#33" \
     "perl -0pi -e 's/(        try \\{ loadAllSettings\\(settings\\) \\})/        setReadingSettings(arrayOf(), intArrayOf())\\n\\1/' $K/EasyVoiceTtsService.kt"
 run "#17 Voice setup saves without loading" "#17" \

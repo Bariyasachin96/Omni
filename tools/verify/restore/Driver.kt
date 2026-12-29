@@ -102,7 +102,6 @@ class Svc {
     val mainHandler = FakeHandler()
     val applicationContext = Any()
     val packageName = "com.sachinbaria.easyvoice"
-    var forceAccessibilityFlag = false
     val accessibilitySpeech: Any? = null
     var speakingPkg: String? = null
     @Volatile var speakingPkgField: String? = null

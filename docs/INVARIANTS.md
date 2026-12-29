@@ -1132,10 +1132,11 @@ belong to it. There are four assignment sites — both init listeners, both
 restore branches.
 
 **`audioAttrSet` is the deliberate exception, and the ORDER is why.** Both
-listeners set it to `true` — inside the `forceAccessibilityFlag` branch, on the
-new client — immediately *before* they assign `tts` and call
+listeners set it to `true` — unconditionally since 2026-12-30, when the force
+switch went and the accessibility attributes became the answer on every path —
+on the new client, immediately *before* they assign `tts` and call
 `forgetClientState()`. Clearing it in there would therefore undo the value just
-written and make the force switch dead on that engine, which is the exact bug
+written and make the attributes dead on that engine, which is the exact bug
 that clearing it was added to fix. It is reset at both listeners instead, and
 `RestoreInitListener` sets it `false` before the status branch so the failure
 path is covered too.

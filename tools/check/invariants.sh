@@ -2230,6 +2230,10 @@ with83=$(grep -c 'tellCoreReading(.*readingLocale)' $SV83)
 #
 # The mutations that prove it, each failing by name: deleting the declaration, passing the attributes instead of the
 # record, flipping the branch to "!= true", or moving the forcing decision onto the record.
+# Since 2026-12-30 the same group holds the pair rule, and its mutations are named the same way: inverting the switch,
+# dropping the put of our attributes, dropping the removal of the caller's, handing the legacy stream key a value that
+# is not the accessibility one, replacing a platform constant with a number, or letting the force switch come back.
+# Each has its own case in selftest.sh.
 f84=""
 SV84=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
 grep -q 'private fun callerIsEnabledReader(callerPkg: String?): Boolean?' $SV84 || f84="$f84 the-reader-is-not-asked-of-the-platform;"
@@ -2237,7 +2241,28 @@ grep -q 'Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES' $SV84 || f84="$f84 the-
 grep -q 'appInFrontForVoice(callerPkg, callerReaderRecord)' $SV84 || f84="$f84 the-attributes-are-used-instead-of-the-record;"
 grep -q 'if (callerIsReader == false && callerPkg != null && callerPkg != packageName) return callerPkg' $SV84 || f84="$f84 an-unreadable-record-is-read-as-not-a-reader;"
 grep -q 'list.isNullOrEmpty() -> null' $SV84 || f84="$f84 an-empty-list-is-read-as-not-a-reader;"
-grep -q 'forceAccessibilityFlag && (isStripAudioAttr || !readerAsksAccessibility(requestParams))' $SV84 || f84="$f84 the-forcing-decision-moved-off-the-attributes;"
+# THE ROUTE, DECIDED BY ONE SWITCH AND APPLIED WHERE THE PAIR LIVES (2026-12-30, owner through main: "if the switch is on
+# then absolutely media, if it is off then accessibility, just that much", and "nothing extra on the utterance"). The
+# utterance carries nothing of ours in either state; the client is given the platform's pair for the state the switch is
+# in, and replacing it is a call the platform has. BOTH DIRECTIONS ARE CHECKED, because a switch whose ON position does
+# not reach media is a switch that lies, and this group had NO case for any of it until the same commit.
+grep -q 'private fun applyAudioAttributes(wrapper: EngineWrapper, client: TextToSpeech?)' $SV84 || f84="$f84 the-switch-is-not-applied-to-the-client;"
+grep -q 'val pair = if (stripAudioAttrFlag) mediaSpeech else accessibilitySpeech' $SV84 || f84="$f84 the-on-position-does-not-ask-for-media;"
+grep -q 'if (wrapper.audioAttrFor == stripAudioAttrFlag) return' $SV84 || f84="$f84 the-client-is-told-again-on-every-utterance;"
+grep -q 'client?.setAudioAttributes(pair)' $SV84 || f84="$f84 the-route-is-not-what-is-applied;"
+grep -q 'setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)' $SV84 || f84="$f84 the-usage-is-not-the-platforms-constant;"
+grep -q 'setUsage(AudioAttributes.USAGE_MEDIA)' $SV84 || f84="$f84 the-media-route-is-not-named;"
+grep -q 'setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)' $SV84 || f84="$f84 the-content-type-is-not-the-platforms-constant;"
+grep -q 'params.remove("audioAttributes")' $SV84 || f84="$f84 the-callers-attributes-are-not-removed;"
+# the utterance itself must stay clean
+grep -q 'params.putParcelable("audioAttributes"' $SV84 && f84="$f84 the-attributes-are-back-on-the-utterance;"
+grep -q 'params.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM' $SV84 && f84="$f84 the-stream-key-is-back-on-the-utterance;"
+# and the force switch stays gone
+grep -q 'forceAccessibilityFlag' $SV84 && f84="$f84 the-force-switch-is-back;"
+# THE SWITCH IS APPLIED TO THE CLIENT, ONCE (2026-12-30, his decision through main: "everything through the platform,
+# nothing of ours in between", and "once per engine client"). A client told again on every utterance is the per-utterance
+# reconfigure this rule exists to prevent, so the guard is checked rather than assumed.
+grep -q 'private fun applyAudioAttributes(wrapper: EngineWrapper, client: TextToSpeech?)' $SV84 || f84="$f84 the-switch-is-not-applied-to-the-client;"
 # The match is on strings from two sources, and must stay that way: resolving an entry through PackageManager would put
 # package visibility (Android 11+) between us and the answer, and a name in the enabled list is not guaranteed
 # resolvable. Only the body of the predicate is checked, because callerPackageOf legitimately turns a uid into a
@@ -2248,7 +2273,7 @@ printf '%s' "$BODY84" | grep -Eq 'packageManager|resolveService|getPackageInfo|P
 grep -Eq 'android\.view\.[A-Za-z]|import android\.view\.' $SV84 && f84="$f84 an-android-view-reference-came-back;"
 [ -z "$f84" ] \
   && ok "#84 a reader is identified by the platform's record; an unreadable record is never 'not a reader'" \
-  || bad "#84 the reader is guessed from the attributes:$f84"
+  || bad "#84 the reader is guessed from the attributes, or the route the one switch decides is not the platform's:$f84"
 
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13, #85"

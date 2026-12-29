@@ -33,19 +33,29 @@ class Bundle(other: Bundle? = null) {
     fun containsKey(k: String) = m.containsKey(k)
     fun getInt(k: String, d: Int) = (m[k] as? Int) ?: d
     fun putParcelable(k: String, v: Any?) { m[k] = v }
+    fun putInt(k: String, v: Int) { m[k] = v }
     fun putFloat(k: String, v: Float) { m[k] = v }
     fun getFloat(k: String, d: Float) = (m[k] as? Float) ?: d
     fun getString(k: String) = m[k] as? String
 }
-class AudioAttributes {
+// THE ATTRIBUTES CARRY THEIR OWN ANSWER (2026-12-30, 0157). This fake used to swallow both: the builder took the
+// usage and the content type and build() handed back a blank object, so a harness could not see either change and a
+// check that the accessibility stream is on every path would have been a comment. The values are kept now, and what
+// fills them is the APP's own declaration - gen.py lifts `accessibilitySpeech` out of the service rather than this
+// file standing in for it, so a change in the app reaches the numbers below.
+class AudioAttributes(val usage: Int = 0, val contentType: Int = 0, val legacyStream: Int = 0) {
     class Builder {
-        fun setUsage(u: Int) = this
-        fun setContentType(c: Int) = this
-        fun setLegacyStreamType(s: Int) = this
-        fun build() = AudioAttributes()
+        private var usage = 0; private var contentType = 0; private var legacyStream = 0
+        fun setUsage(u: Int): Builder { usage = u; return this }
+        fun setContentType(c: Int): Builder { contentType = c; return this }
+        fun setLegacyStreamType(s: Int): Builder { legacyStream = s; return this }
+        fun build() = AudioAttributes(usage, contentType, legacyStream)
     }
-    companion object { const val USAGE_ASSISTANCE_ACCESSIBILITY = 11; const val CONTENT_TYPE_SPEECH = 1 }
+    companion object { const val USAGE_ASSISTANCE_ACCESSIBILITY = 11; const val USAGE_MEDIA = 1; const val CONTENT_TYPE_SPEECH = 1 }
 }
+// The one thing the app names from AudioManager (AOSP: STREAM_ACCESSIBILITY = 10). Named here, not typed into the
+// service: the app says AudioManager.STREAM_ACCESSIBILITY and gen.py maps the class onto this object.
+object AudioManager { const val STREAM_ACCESSIBILITY = 10 }
 class Voice(val name: String, val locale: Locale)
 object FakeLog { fun w(t: String, m: String, e: Throwable?) {} }
 class SynthesisRequest(val charSequenceText: CharSequence, val params: Bundle?) {
@@ -134,7 +144,11 @@ class TextToSpeech(val engine: FakeEngine) {
     fun setSpeechRate(r: Float): Int { rate = r; return SUCCESS }
     fun setPitch(p: Float): Int { pitch = p; return SUCCESS }
     fun setOnUtteranceProgressListener(l: UtteranceProgressListener?): Int { listener = l; return SUCCESS }
-    fun setAudioAttributes(a: AudioAttributes): Int = SUCCESS
+    // WHAT THIS CLIENT WAS TOLD (2026-12-30, 0157): the switch is applied to the client, so the client is where it can
+    // be seen. The last value and the number of calls, because "told once" is part of the rule as much as "told what".
+    var attrsTold: AudioAttributes? = null
+    var attrsCalls = 0
+    fun setAudioAttributes(a: AudioAttributes): Int { attrsTold = a; attrsCalls++; return SUCCESS }
     fun speak(text: CharSequence, mode: Int, params: Bundle?, id: String?): Int = engine.speak(this, text.toString(), mode, params, id)
     fun stop(): Int = engine.stop()
     fun shutdown() {}
@@ -203,7 +217,10 @@ class UttSpec(val chunks: List<ChunkSpec>, val firstLoad: String, val firstParam
     val empty get() = chunks.isEmpty()
 }
 class Fault(val immediate: Boolean, val at: Double, val code: Int)
-class Scenario(val seed: Int) {
+// stripAttr is the one surviving switch (2026-12-30, 0157): the sweep runs with it OFF, which is the default the app
+// ships and the setting every figure in this harness is measured at. The ON direction is run by the self-check below,
+// because a switch whose ON position does nothing would otherwise never be measured and would read as a pass.
+class Scenario(val seed: Int, val stripAttr: Boolean = false) {
     val r = java.util.Random(seed.toLong())
     val engines = listOf("com.a.tts", "com.b_x.tts", "com.c-y.tts")
     val latency = engines.associateWith { listOf(15.0, 60.0, 150.0, 400.0)[r.nextInt(4)] }
@@ -398,6 +415,43 @@ class Run(val sc: Scenario, val negLabel: String) {
     // so it is sent anyway; this flag says why, so the timing change stays visible without reading as silence.
     var anchorNeverReached = false
     var speakPosts = 0   // speak-thread wake-ups (each post wakes that thread)
+    // THE ACCESSIBILITY STREAM ON EVERY PATH (2026-12-30, 0157). The owner's rule is that the attributes are the
+    // answer on every path and not only for readers, so what is checked is what each path ACTUALLY CARRIED, per path
+    // and by name, not that the app still has a switch somewhere. A wrong value here is red at any number.
+    var attrWrong = 0
+    var attrFirst: String? = null
+    val attrPaths = HashMap<String, Int>()
+    // THE CLIENT HALF (2026-12-30, 0157): the switch is applied where the pair already lives, so this is where it is
+    // seen. Off: the platform's accessibility pair. On: the platform's MEDIA pair, explicitly - not "whatever the engine
+    // defaults to", which is what the owner ruled out in those words.
+    fun attrClient(told: AudioAttributes?, stripOn: Boolean) {
+        val want = if (stripOn) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
+        val ok = told != null && told.usage == want && told.contentType == AudioAttributes.CONTENT_TYPE_SPEECH
+        if (!ok) {
+            attrWrong++
+            if (attrFirst == null) attrFirst = "client was told usage=" + (told?.usage ?: -1) + " contentType=" + (told?.contentType ?: -1) +
+                " with the switch " + (if (stripOn) "on (media expected)" else "off (accessibility expected)")
+        }
+    }
+    fun attrCheck(path: String, a: AudioAttributes?, stream: Int?, stripOn: Boolean = false) {
+        attrPaths[path] = (attrPaths[path] ?: 0) + 1
+        // BOTH DIRECTIONS (2026-12-30, 0157). OFF: the platform's own accessibility attributes and stream on every
+        // path. ON: nothing of ours on the request at all, and the in-app player must not claim accessibility either.
+        // The ON direction is not "no check": a switch that leaves the attributes on is exactly the failure this pair
+        // exists to catch, and it is what a reader on an OEM phone would hear as silence.
+        // THE UTTERANCE CARRIES NOTHING OF OURS, IN EITHER STATE (2026-12-30, 0157): the request only has the caller's
+        // own keys removed. The route lives on the client. The in-app player is the exception and not one: it is our own
+        // request object, not a platform utterance, and it is handed the same pair the client is given.
+        val ok = if (path.startsWith("in-app")) {
+            val want = if (stripOn) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
+            a != null && a.usage == want && a.contentType == AudioAttributes.CONTENT_TYPE_SPEECH
+        } else a == null && stream == -1
+        if (!ok) {
+            attrWrong++
+            if (attrFirst == null) attrFirst = path + " carried usage=" + (a?.usage ?: -1) + " contentType=" + (a?.contentType ?: -1) +
+                (if (stream == null) "" else " stream=" + stream)
+        }
+    }
     val attempts = ArrayList<Triple<Int, String, String>>()   // every chunk handed to an engine: utterance, text, language loaded
     var failure: String? = null
     var steps = 0
@@ -447,6 +501,12 @@ class FakeEngine(val run: Run, val raw: String, val latency: Double) {
     }
     fun stop(): Int { if (dead) return TextToSpeech.ERROR; flush(); return TextToSpeech.SUCCESS }
     fun speak(client: TextToSpeech, text: String, mode: Int, params: Bundle?, id: String?): Int {
+        // THE PLATFORM PATH, CHECKED FIRST (2026-12-30, 0157): both queue sites funnel through here, so this is the one
+        // place the request the platform receives can be read, and the mode names which site built it.
+        run.attrClient(client.attrsTold, run.sc.stripAttr)
+        run.attrCheck(if (mode == TextToSpeech.QUEUE_FLUSH) "platform-flush" else "platform-add",
+            params?.m?.get("audioAttributes") as? AudioAttributes,
+            params?.getInt(TextToSpeech.Engine.KEY_PARAM_STREAM, -1), run.sc.stripAttr)
         if (dead) return TextToSpeech.ERROR
         if (run.sc.raceKind == 4 && run.curUtt == 0 && text == run.sc.raceAnchor && !run.raceFired) {
             run.stopFirst = true
@@ -608,9 +668,16 @@ class XSvc(val run: Run) : Svc {
     val puncSpecificLang = "eng"
     val emojiSpecificLang = "eng"
     val engineFallbackFlag = run.sc.fallback
-    val forceAccessibilityFlag = false
-    val stripAudioAttrFlag = false
-    val accessibilitySpeech = AudioAttributes()
+    // THE OLD ARM'S SWITCH ONLY (2026-12-30). The lift does not carry OldSvc's companion, so the flag the OLD build reads
+    // has to exist or the old arm does not compile (proved by removing it: "unresolved reference 'forceAccessibilityFlag'"
+    // at the old prelude). It is emitted for the OLD class only - gen.py substitutes this marker per arm - because the
+    // new service has no such field, and a lift that declared it for the new arm would declare a mechanism the real
+    // service no longer has.
+    //OLDFLAGS-MEMBERS//
+    // THE APP'S OWN SWITCH, DRIVEN BY THE SCENARIO (2026-12-30, 0157): it used to be a constant false here, so the ON
+    // direction could not be run by anything. The default stays false, so every existing case and every figure above is
+    // unchanged; the self-check asks for true explicitly.
+    val stripAudioAttrFlag = run.sc.stripAttr
     // The inbuilt voices (Piper, 2026-11-25). Since 2026-12-08 some languages of
     // half the scenarios are set up on Piper (Scenario.piperLangs): the fake
     // load below chooses its voice as loadInApp does, and PiperSim plays it on
@@ -1269,6 +1336,7 @@ fun main(args: Array<String>) {
     var glitch = 0; var glitchMs = 0.0; var hangOld = 0; var hangNew = 0; var cutLaterNew = 0; var cutLaterOld = 0
     var wrongOld = 0; var wrongNew = 0; var fixedWrong = 0; var afterFix = 0
     var startsOld = 0; var startsNew = 0
+    var attrWrong = 0; var attrFirst: String? = null; val attrPathRuns = HashMap<String, Int>()
     var postsOld = 0L; var postsNew = 0L
     var queuedUsed = 0; var oldLeakHarm = 0; var stopWindow = 0; var stopWindowMs = 0.0; var maxLonger = 0.0; var idleN = 0; var idleOld = 0.0; var idleNew = 0.0
     // the windows of the speak path (2026-11-04), per kind 1..4
@@ -1383,6 +1451,9 @@ fun main(args: Array<String>) {
         if (o.anchorNeverReached || w.anchorNeverReached) anchorMissed++
         if (sc.appSetup != null) appScenarios++
         startsOld += o.callbacks.values.sumOf { it.starts }; startsNew += w.callbacks.values.sumOf { it.starts }
+        attrWrong += w.attrWrong
+        if (attrFirst == null && w.attrFirst != null) attrFirst = "seed " + seed + ": " + w.attrFirst
+        for ((k, v) in w.attrPaths) attrPathRuns[k] = (attrPathRuns[k] ?: 0) + v
         refusedStartsOld += o.callbacks.values.sumOf { it.refusedStarts }
         refusedStartsNew += w.callbacks.values.sumOf { it.refusedStarts }
         for (c in w.callbacks.values) if (c.lastStartRate != 0) startRatesNew.add(c.lastStartRate)
@@ -1791,15 +1862,45 @@ fun main(args: Array<String>) {
         println("  IN-APP CALLBACK, tuned pitch " + APP_PITCH + "%: " + sinkChunks + " chunk(s) on the client's callback in " + sinkScenarios + " scenario(s)")
         if (sinkChunks > 0) println("  IN-APP CALLBACK: FAIL - a tuned pitch must send the chunk to the player's own track, and " + sinkChunks + " went to the client's callback")
     }
+    // WHAT EACH PATH CARRIED (2026-12-30, 0157). Three paths, named, with how many requests each one made, so a path
+    // that stopped being exercised reads as zero here instead of reading as a pass.
+    println("  attributes on the request, by path: " + (if (attrPathRuns.isEmpty()) "(none)" else
+        attrPathRuns.entries.sortedBy { it.key }.joinToString("; ") { it.key + " " + it.value + " request(s)" }))
+    if (attrWrong > 0) {
+        println("  ACCESSIBILITY ATTRIBUTES: FAIL - " + attrWrong + " request(s) did not carry USAGE_ASSISTANCE_ACCESSIBILITY / CONTENT_TYPE_SPEECH / STREAM_ACCESSIBILITY; first: " + attrFirst)
+        // THE ANNOTATION (2026-12-30, 0157): the verdict line carries the count, and this line is what a reader sees
+        // without opening the log.
+        println("::error::speakpipe: ACCESSIBILITY ATTRIBUTES FAIL - " + attrWrong + " request(s) did not carry the accessibility stream; first: " + attrFirst)
+    }
+    // THE SWITCH'S OTHER DIRECTION (2026-12-30, 0157). Three scenarios with it ON, new arm only, and every platform
+    // request must carry nothing of ours while the in-app player must not claim accessibility. Without this the ON
+    // position is measured nowhere: the sweep runs it OFF because that is what ships.
+    var stripOnFirst: String? = null
+    fun stripOnCases(): Int {
+        var fails = 0
+        for (seed in 1..3) {
+            val r = runOne(Scenario(seed, stripAttr = true), true)
+            if (r.attrPaths.isEmpty() || r.attrWrong > 0) {
+                fails++
+                val why = r.attrFirst ?: "no request was made at all, so nothing was measured"
+                if (stripOnFirst == null) stripOnFirst = "seed " + seed + ": " + why
+                if (fails == 1) println("STRIP-ON FAIL seed " + seed + ": " + why)
+            }
+        }
+        return fails
+    }
+    val stripOnFails = stripOnCases()
+    println("  with the switch ON (3 scenarios, new arm): " + (if (stripOnFails == 0) "the client was told the platform's media pair, no request carried our key, and the in-app player was handed media" else "" + stripOnFails + " scenario(s) were not on the media route"))
+    if (stripOnFails > 0) println("::error::speakpipe: STRIP SWITCH FAIL - with the switch ON, " + stripOnFails + " scenario(s) were not on the media route; first: " + (stripOnFirst ?: ""))
     val emptyPoolFails = emptyPoolCases()
     val red = emptyPoolFails > 0 || differ > 0 || wrongNew > 0 || hangNew > hangOld || newLonger > 0 || startsLater > 0 ||
               selfCheckFails > 0 || budgetFails > 0 ||
               cutLaterNew > 0 || startsNew > 0 || heldNew > 0 || raceNewHeard.sum() > 0 || endedEarlyNew > 0 ||
-              sinkFails > 0 || sinkBlind > 0
+              sinkFails > 0 || sinkBlind > 0 || attrWrong > 0 || stripOnFails > 0
     println("seam portSeam records=" + PortDirect.portRecords + " windowed=" + PortDirect.portWindowed + " fold=" + PortDirect.portFold)
     println("HARNESS VERDICT: " + (if (red) "FAIL" else "PASS") + " speakpipe emptyPoolFails=$emptyPoolFails differ=$differ wrongNew=$wrongNew " +
             "newLonger=$newLonger startsLater=$startsLater startsNew=$startsNew heldNew=$heldNew " +
-            "endedEarlyNew=$endedEarlyNew anchorMissed=$anchorMissed selfcheck=$selfCheckFails discardedUndeclared=$undeclared")
+            "endedEarlyNew=$endedEarlyNew anchorMissed=$anchorMissed selfcheck=$selfCheckFails discardedUndeclared=$undeclared attrWrong=$attrWrong stripOnFails=$stripOnFails")
     if (red) kotlin.system.exitProcess(1)
 }
 
@@ -1832,7 +1933,13 @@ object PiperEngine {
         @Volatile var cancelled = false
     }
     lateinit var sim: PiperSim
-    fun speak(ctx: Any?, request: Request) { sim.speak(request) }
+    fun speak(ctx: Any?, request: Request) {
+        // THE IN-APP PATH (2026-12-30, 0157): the attributes travel on the request, and there is no stream key here --
+        // the in-app engine is not given one -- so what is checked is the usage and the content type, the two the app's
+        // one declaration names. `held` says which of the two in-app sites built it.
+        sim.run.attrCheck(if (request.released) "in-app" else "in-app-held", request.attributes, null, sim.run.sc.stripAttr)
+        sim.speak(request)
+    }
     fun stop(order: Long) { sim.stop(order) }
     fun startHeld(request: Request) { request.released = true; sim.poke() }
     fun cancel(request: Request) { request.cancelled = true; sim.drop(request) }

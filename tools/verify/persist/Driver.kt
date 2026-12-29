@@ -35,7 +35,9 @@ object EasyVoiceTtsService {
     var numberModeInt = 0; var punctuationModeInt = 1; var emojiModeInt = 2
     var numberSpecificLang = "eng"; var puncSpecificLang = "hin"; var emojiSpecificLang = "guj"
     var modeInt = 4; var localeSpansFlag = false
-    var stripAudioAttrFlag = false; var forceAccessibilityFlag = true; var keepAliveFlag = false; var engineFallbackFlag = true
+    // the strip switch survives (2026-12-30); the force switch it sat beside is gone
+    var stripAudioAttrFlag = false
+    var keepAliveFlag = false; var engineFallbackFlag = true
     var phoneSpeakerFlag = true
     var backupLangs: Set<String> = setOf("hin", "eng")
     var showNotificationFlag = false; var disableAdvancedFlag = false; var quickCharacterFlag = true; var punctuationInFlowFlag = true
