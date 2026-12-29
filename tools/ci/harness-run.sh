@@ -341,6 +341,13 @@ known_state() {
   [ "$name" = "$h" ] || { MOVED="it names itself $name, not $h"; return 1; }
   figs=${rest#* }
   [ "$figs" != "$rest" ] || { MOVED="its verdict states no figures"; return 1; }
+  # A RUN MUST NOT HIDE A RED IT FOUND (2026-12-29, 0151). This loop used to return on the FIRST figure that was out of
+  # bounds, so a verdict with two of them named one: on run 52576090480 speakpipe was over on differ 8796/650 AND on
+  # newLonger 9008/8990, and the annotation named differ only - the second reason was in the log and nowhere a reader
+  # looks. Every bound violation is collected now and the sentence carries all of them. The structural cases above
+  # (no baseline, not a number, a row with no direction) still return at once: continuing past those would be
+  # reporting on a comparison that cannot be made. A single offender reads exactly as it did before.
+  local moved=""
   for kv in $figs; do
     f=${kv%%=*}; v=${kv#*=}
     case "$v" in ''|*[!0-9]*) MOVED="$f is not a number ($v)"; return 1 ;; esac
@@ -352,12 +359,13 @@ known_state() {
     # with a sentence, because a default is how the one-way reading got in.
     dir=${row%%$'\t'*}; b=${row##*$'\t'}
     case "$dir" in
-      up)    [ "$v" -le "$b" ] || { MOVED="$f is $v, above its baseline $b, and this is a quality figure that may only fall"; return 1; } ;;
-      down)  [ "$v" -ge "$b" ] || { MOVED="$f is $v, below its baseline $b, and this is a coverage figure that may not fall"; return 1; } ;;
-      exact) [ "$v" -eq "$b" ] || { MOVED="$f is $v, and its row is exactly $b"; return 1; } ;;
+      up)    [ "$v" -le "$b" ] || moved="${moved:+$moved; }$f is $v, above its baseline $b, and this is a quality figure that may only fall" ;;
+      down)  [ "$v" -ge "$b" ] || moved="${moved:+$moved; }$f is $v, below its baseline $b, and this is a coverage figure that may not fall" ;;
+      exact) [ "$v" -eq "$b" ] || moved="${moved:+$moved; }$f is $v, and its row is exactly $b" ;;
       *)     MOVED="$f's row states no direction ('$dir'), so nothing about it can be read"; return 1 ;;
     esac
   done
+  [ -z "$moved" ] || { MOVED="$moved"; return 1; }
   return 0
 }
 # THE LIST IS PART OF THE RECORD (2026-12-24). A green run that does not say what it ran is a green that could
