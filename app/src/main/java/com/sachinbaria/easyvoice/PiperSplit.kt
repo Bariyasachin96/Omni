@@ -15,6 +15,13 @@ import okio.Path.Companion.toOkioPath
 // THE CUT IS MADE ON THE MODEL'S OWN BYTES. THE LATENT IS FOUND BY THE WEIGHT, NOT THE NODE NAME: Piper's script looks for "conv_pre" in the name, which older exports do not have (hi_IN-rohan-medium's is "Conv_5814"). CODE_NOTES, PIPERSPLIT SLICE ZJ.
 // Anything the splitter does not expect THROWS and the voice keeps reading whole; PiperEngine.splitVoice checks every split against the whole model, and tools/verify/piper against Piper's own script. CODE_NOTES, PIPERSPLIT SLICE ZK.
 // ==========================================================================
+// WHY THIS PARSER IS HAND-WRITTEN, AND WHAT HOLDS IT (measured 2026-12-29).
+//
+// A generated ONNX reader on protobuf-javalite is 92,160 bytes of dex against this file's 16,632 (R8 release, min-api 24), and it needs 256 MB of heap for the largest voice in the catalogue where this file needs 12 MB. The split runs on a background thread while the phone may be speaking, so that heap is a cost the speaker hears; on a small-heap minSdk-24 phone it is the difference between a voice that streams and one that never does.
+// IT ALSO CANNOT KEEP THE PROMISE THIS FILE MAKES: THE HALVES ARE THE ORIGINAL'S BYTES. Every field is copied as a range of the file and only the fields this file decodes are written again, so nothing it does not decode can change. A generated reader parses into objects and writes them back, and that is not the same file: hi_IN-rohan-medium comes back 261 bytes shorter, the zeros the exporter wrote explicitly, which proto3 drops on write.
+// WHAT HOLDS IT: the 13 tests in PiperSplitTest, each of which THROWS rather than guesses; Piper's own split_voice_for_streaming on seven voices of every shape (tools/verify/piper); and PiperEngine.splitVoice's whole-against-split check on the phone, which runs before the whole model is deleted.
+// THE FIELDS IT DOES NOT DECODE RIDE THROUGH AS RAW BYTES, which is why real models carrying TensorProto.raw_data (9), GraphProto.value_info (13, about 2,700 a model) and NodeProto.doc_string (6) still split.
+// ==========================================================================
 object PiperSplit {
     class Result(val latent: String, val channels: Long, val float16: Boolean)
 
