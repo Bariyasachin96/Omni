@@ -1,100 +1,91 @@
 # Every android.* symbol the app uses that does not exist at minSdk, with the
 # guard that makes it safe. Reviewed by hand -- a compiler cannot tell a guarded
 # call from an unguarded one, so this file is the record that someone looked.
-# Format: <File.kt>:<Symbol>
+# Format: <File.kt>:<LINE>:<Symbol>, the shape minsdk-api prints a hit in and the
+# shape minsdk-guards.py hands back for every hit it cannot read a guard for.
 #
 # Reviewed 2026-09-10, when this check was written and found two real crashes.
+# Re-reviewed line by line 2026-12-29, when the hits began carrying a line: every
+# row below was rewritten from <File.kt>:<Symbol> to match, and the rows that
+# were already covered by a guard the filter reads are retired in the block at the
+# bottom. A line number is only as true as the source under it: an edit above a
+# row shifts it, the checker then prints that row as stale, and the fix is to read
+# the source again, not to re-type the number.
+#
+# THE TEN HITS THAT ARE NOT GUARDED CALLS (2026-12-29). None of these needs a new
+# guard and none is a crash on a device we support. Five are the guard itself: the
+# hit line is the SDK_INT comparison, and the call that comparison protects sits
+# inside its branch or after its return -- minsdk-guards.py reads `>=`, `>` and
+# `==` on the hit line, so a `<` comparison, which is the guard, reads as a hit
+# with no guard. The other five are `static final int` / `static final String`
+# constants, which kotlinc inlines as literals: no field is looked up at run time,
+# so there is nothing on Android 7 to fail to resolve.
+AdvancedScreen.kt:397:TIRAMISU                      # the hit line IS the guard: `if (SDK_INT < TIRAMISU)` at 397; the message it holds back is at 398
+EasyVoiceTtsService.kt:2820:S                       # the hit line IS the guard: the early return in reportSynthesisWork at 2820; reportWork31 is called at 2821
+EasyVoiceTtsService.kt:444:FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK  # static final int (29), inlined; handed to androidx ServiceCompat.startForeground, which forwards the type only on 29+; @SuppressLint("InlinedApi") on startForegroundIfPossible at 435
+InAppPlayer.kt:487:S                                # the hit line IS the guard: `playFrames < capacity && SDK_INT < S` at 487; the silence fill is inside it
+MainActivity.kt:88:POST_NOTIFICATIONS               # static final String (33), inlined; asked only when NotificationManagerCompat.areNotificationsEnabled() is false at 84; @SuppressLint("InlinedApi") at 87
+MainActivity.kt:96:POST_NOTIFICATIONS               # the same constant, in the denial handler for the request launched at 89
+MainActivity.kt:167:POST_NOTIFICATIONS              # the same constant, behind the same areNotificationsEnabled() check at 165
+PhoneSpeakerRoute.kt:222:TYPE_BLE_HEADSET           # static final int (31), inlined; one arm of the `when` in deviceName() at 213, which turns a device type into words
+PhoneSpeakerRoute.kt:222:TYPE_BLE_SPEAKER           # the other half of that same arm
+PhoneSpeakerRoute.kt:47:TIRAMISU                    # the hit line IS the guard: `if (SDK_INT < TIRAMISU) return` at the top of sync(); sync33 is @RequiresApi(TIRAMISU) and is called at 48
 
-MainActivity.kt:POST_NOTIFICATIONS                   # API 33, a String constant inlined; asked for only
-                                                     # when NotificationManagerCompat says notifications are off
+# ---------------------------------------------------------------------------
+# RETIRED 2026-12-29: rows in the old <File.kt>:<Symbol> shape. Every one named a
+# call that minsdk-guards.py now reads the guard for itself -- an @RequiresApi on
+# the function or the class, an SDK_INT >= comparison on the call's own line or on
+# the `if (` it continues, or an early return above it -- so none of them can match
+# a hit any more and the checker prints them as stale. They are kept here as the
+# review record, not as allowlist rows. If one of these symbols comes back as a
+# hit, the guard filter has stopped seeing something it used to see: read the
+# source before re-adding the row.
+#
 # Build.VERSION_CODES.* are static final ints the compiler inlines: the name is a
 # compile-time constant, so nothing is resolved at runtime on API 24. (The
 # service's VERSION_CODES.O went with its audio focus request, 2026-10-15.)
 # ADPF hint session (API 31): createHintSession31 / reportWork31 are
 # @RequiresApi(S) methods, entered only behind SDK_INT >= S in
 # boostSynthesisThread / reportSynthesisWork.
-EasyVoiceTtsService.kt:PerformanceHintManager
-EasyVoiceTtsService.kt:S
-EasyVoiceTtsService.kt:createHintSession
-EasyVoiceTtsService.kt:reportActualWorkDuration
-IsoCodes.kt:of                                       # Locale.of (Java 19, Android API 36), called
-                                                     # only behind SDK_INT >= BAKLAVA in localeOf
-IsoCodes.kt:BAKLAVA                                  # API 36's VERSION_CODES name, a compile-time
-                                                     # constant: nothing is resolved at runtime on API 24
-EasyVoiceTtsService.kt:ACTIVITY_RESUMED              # API 29's name for MOVE_TO_FOREGROUND, the same
-                                                     # static final int 1, inlined by the compiler
-EasyVoiceTtsService.kt:UsageEventsQuery              # API 35, only in queryResumed35 (@RequiresApi),
-                                                     # called behind SDK_INT >= VANILLA_ICE_CREAM
-EasyVoiceTtsService.kt:VANILLA_ICE_CREAM             # API 35's VERSION_CODES name, a compile-time constant
-PerAppScreens.kt:ResolveInfoFlags                    # API 33, only in queryActivities33 (@RequiresApi),
-                                                     # called behind SDK_INT >= TIRAMISU
-PerAppScreens.kt:ApplicationInfoFlags                # API 33, only in applicationInfo33 (@RequiresApi),
-                                                     # called behind SDK_INT >= TIRAMISU
-PerAppScreens.kt:TIRAMISU                            # API 33's VERSION_CODES name, a compile-time constant
-PerAppScreens.kt:ListFormatter                       # API 26, only in listFormat26 (@RequiresApi),
-                                                     # called behind SDK_INT >= O in namesAsList
-PerAppScreens.kt:O                                   # API 26's VERSION_CODES name, a compile-time constant
-# The screen reader's voice on the phone (2026-11-21, PhoneSpeakerRoute):
-# VERSION_CODES.TIRAMISU / UPSIDE_DOWN_CAKE are inlined ints; the switch is drawn
-# only behind SDK_INT >= TIRAMISU, sync() returns below it, and sync33 (the
+#   EasyVoiceTtsService.kt:PerformanceHintManager, :S, :createHintSession,
+#   :reportActualWorkDuration, :ACTIVITY_RESUMED, :UsageEventsQuery,
+#   :VANILLA_ICE_CREAM
+# Locale.of (Java 19, Android API 36), called only behind SDK_INT >= BAKLAVA in
+# localeOf; BAKLAVA is a compile-time constant.
+#   IsoCodes.kt:of, :BAKLAVA
+# API 33/35 query types, each in a @RequiresApi method called behind its SDK_INT
+# check; TIRAMISU and O are compile-time constants.
+#   PerAppScreens.kt:ResolveInfoFlags, :ApplicationInfoFlags, :TIRAMISU,
+#   :ListFormatter, :O
+# The screen reader's voice on the phone (2026-11-21): the switch is drawn only
+# behind SDK_INT >= TIRAMISU, sync() returns below it, and sync33 (the
 # communication-device calls, API 31, and the `it` of their lambda) is a
-# @RequiresApi(TIRAMISU) method entered only from there, as are the TYPE_BLE_*
-# ints (inlined by the compiler).
-AdvancedScreen.kt:TIRAMISU
-PhoneSpeakerRoute.kt:TIRAMISU
-PhoneSpeakerRoute.kt:UPSIDE_DOWN_CAKE
-PhoneSpeakerRoute.kt:TYPE_BLE_BROADCAST
-PhoneSpeakerRoute.kt:TYPE_BLE_HEADSET
-PhoneSpeakerRoute.kt:TYPE_BLE_SPEAKER
-PhoneSpeakerRoute.kt:availableCommunicationDevices
-PhoneSpeakerRoute.kt:clearCommunicationDevice
-PhoneSpeakerRoute.kt:setCommunicationDevice
-PhoneSpeakerRoute.kt:it
+# @RequiresApi(TIRAMISU) method entered only from there. The TYPE_BLE_* and
+# VERSION_CODES names are compile-time constants; the two BLE ints are the rows
+# above, because they are read in deviceName(), which is not behind sync33.
+#   PhoneSpeakerRoute.kt:UPSIDE_DOWN_CAKE, :TYPE_BLE_BROADCAST,
+#   :availableCommunicationDevices, :clearCommunicationDevice,
+#   :setCommunicationDevice, :it, :AudioPlaybackCallback,
+#   :AudioPlaybackConfiguration, :OnCommunicationDeviceChangedListener,
+#   :OnModeChangedListener, :activePlaybackConfigurations,
+#   :addOnCommunicationDeviceChangedListener, :addOnModeChangedListener,
+#   :audioAttributes, :communicationDevice, :registerAudioPlaybackCallback,
+#   :removeOnCommunicationDeviceChangedListener, :removeOnModeChangedListener,
+#   :type, :unregisterAudioPlaybackCallback
 # The Piper player's start threshold (API 31, 2026-12-08): startThreshold31 is a
 # @RequiresApi(S) method, entered only behind SDK_INT >= S in begin and finish;
 # below it a short chunk is filled out with silence as before.
-InAppPlayer.kt:S
-InAppPlayer.kt:setStartThresholdInFrames
-# The phone-speaker request made again when another app's request hides it
-# (2026-12-10): the communication-device and mode listeners (API 31), the
-# playback callback and configurations (API 26), the device Android uses for
-# communication (API 31) -- all in
-# PhoneSpeakerRoute's @RequiresApi(TIRAMISU) members (recheck, inVoiceSession,
-# voicePlayer, voiceRecording, Watch33), reached only through sync33 behind
-# SDK_INT >= TIRAMISU: the switch is not even shown below Android 13.
-PhoneSpeakerRoute.kt:AudioPlaybackCallback
-PhoneSpeakerRoute.kt:AudioPlaybackConfiguration
-PhoneSpeakerRoute.kt:OnCommunicationDeviceChangedListener
-PhoneSpeakerRoute.kt:OnModeChangedListener
-PhoneSpeakerRoute.kt:activePlaybackConfigurations
-PhoneSpeakerRoute.kt:addOnCommunicationDeviceChangedListener
-PhoneSpeakerRoute.kt:addOnModeChangedListener
-PhoneSpeakerRoute.kt:audioAttributes
-PhoneSpeakerRoute.kt:communicationDevice
-PhoneSpeakerRoute.kt:registerAudioPlaybackCallback
-PhoneSpeakerRoute.kt:removeOnCommunicationDeviceChangedListener
-PhoneSpeakerRoute.kt:removeOnModeChangedListener
-PhoneSpeakerRoute.kt:type
-PhoneSpeakerRoute.kt:unregisterAudioPlaybackCallback
-PiperVoices.kt:getUuidForPath                        # API 26, only in allocate26 (@RequiresApi),
-                                                     # called behind SDK_INT >= O in roomFor
-PiperVoices.kt:getAllocatableBytes                   # API 26, only in allocate26
-PiperVoices.kt:allocateBytes                         # API 26, only in allocate26
-PiperVoices.kt:O                                     # API 26's VERSION_CODES name, a compile-time constant
-
+#   InAppPlayer.kt:setStartThresholdInFrames
+# Storage queries (API 26), only in allocate26 (@RequiresApi), called behind
+# SDK_INT >= O in roomFor; O is a compile-time constant.
+#   PiperVoices.kt:getUuidForPath, :getAllocatableBytes, :allocateBytes, :O
 # Announcements.show (2026-12-16): the notification permission is checked only
-# behind SDK_INT >= TIRAMISU; both names are compile-time constants (a String and
-# an int) the compiler inlines, so nothing above API 24 is resolved at run time.
-Announcements.kt:POST_NOTIFICATIONS
-Announcements.kt:TIRAMISU
+# behind SDK_INT >= TIRAMISU; both names are compile-time constants.
+#   Announcements.kt:POST_NOTIFICATIONS, :TIRAMISU
 # Audio focus for the app's OWN sound (2026-12-22): AudioFocusRequest and its
-# methods are API 26, and every one of them is reached only through
-# SDK_INT >= O -- request26 / abandon26 are @RequiresApi(O) and the request is
-# built inside them, so Android 7 never resolves the type (the 2026-09-10 crash
-# was this class, built bare in onCreate). O is a compile-time constant.
-AudioFocus.kt:AudioFocusRequest
-AudioFocus.kt:O
-AudioFocus.kt:abandonAudioFocusRequest
-AudioFocus.kt:requestAudioFocus
-AudioFocus.kt:setOnAudioFocusChangeListener
-AudioFocus.kt:setWillPauseWhenDucked
+# methods are API 26, and every one is reached only through SDK_INT >= O --
+# request26 / abandon26 are @RequiresApi(O) and the request is built inside them,
+# so Android 7 never resolves the type (the 2026-09-10 crash was this class,
+# built bare in onCreate).
+#   AudioFocus.kt:AudioFocusRequest, :O, :abandonAudioFocusRequest,
+#   :requestAudioFocus, :setOnAudioFocusChangeListener, :setWillPauseWhenDucked
