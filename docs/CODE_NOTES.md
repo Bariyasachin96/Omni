@@ -12813,3 +12813,11 @@ name a row shows, and that no voice's name changed because of it.
 
 - The name a language's row shows: the display name of its two-letter code when it has one, else the voice's own. For a voice
   that already uses the two-letter code (every Google voice) this is exactly the name it had.
+
+LANGSTORE SLICE AEO (2026-12-29): LangStore.kt, the record over answering with nothing loaded. 1 comment block, 3 comment lines
+out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - a process that loaded no list answers from the file instead of saying "none".
+
+- ANSWERED FROM THE FILE WHEN NOTHING IS LOADED YET (2026-11-21, for CheckVoiceData): Android's TTS settings, or any app, may
+  ask which languages Easy Voice speaks in a process where neither the service nor a screen has loaded the list - and it was
+  told "none". The file is read, not loaded.

@@ -645,9 +645,7 @@ object LangStore {
     // Android (onGetVoices, CheckVoiceData). It took an engine filter and could build "Name (code)" labels; no caller
     // passed either (owner, 2026-11-20: nothing unused kept).
     @JvmStatic
-    // ANSWERED FROM THE FILE WHEN NOTHING IS LOADED YET (2026-11-21, for CheckVoiceData): Android's TTS settings, or
-    // any app, may ask which languages Easy Voice speaks in a process where neither the service nor a screen has loaded
-    // the list - and it was told "none". The file is read, not loaded.
+    // ANSWERED FROM THE FILE WHEN NOTHING IS LOADED YET, for CheckVoiceData: the file is read, not loaded. CODE_NOTES, LANGSTORE SLICE AEO.
     fun availableLanguagesOrStored(ctx: Context): ArrayList<String> {
         val loadedNow = synchronized(languages) { languages.isNotEmpty() }
         if (loadedNow) return availableLanguages()
