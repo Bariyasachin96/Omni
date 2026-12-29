@@ -12953,3 +12953,10 @@ was a comment. One behaviour - one receiver answers both halves.
 
 - THE SERVICE'S HALF OF THE SAME BROADCAST (the restore it gives back), through the running instance. It used to be a second
   receiver registered for these same four actions.
+
+ENGINEFINDER SLICE AFH (2026-12-29): EngineFinder.kt, the record over the voice-data broadcast's filter. 1 comment block, 3
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - two filters, one receiver.
+
+- THE VOICE-DATA BROADCAST CARRIES NO DATA, and a filter with a data scheme matches only intents that have one, so it gets its
+  own filter on the SAME receiver rather than a second receiver.

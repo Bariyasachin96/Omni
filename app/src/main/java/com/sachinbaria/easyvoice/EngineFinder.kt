@@ -298,9 +298,7 @@ object EngineFinder {
                 filter.addAction(Intent.ACTION_PACKAGE_REMOVED)
                 filter.addDataScheme("package")
                 ContextCompat.registerReceiver(ctx, packageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-                // THE VOICE-DATA BROADCAST CARRIES NO DATA, and a filter with a data scheme
-                // matches only intents that have one, so it gets its own filter on the SAME
-                // receiver rather than a second receiver.
+                // THE VOICE-DATA BROADCAST CARRIES NO DATA, so it gets its own filter on the SAME receiver. CODE_NOTES, ENGINEFINDER SLICE AFH.
                 ContextCompat.registerReceiver(ctx, packageReceiver,
                     IntentFilter(android.speech.tts.TextToSpeech.Engine.ACTION_TTS_DATA_INSTALLED),
                     ContextCompat.RECEIVER_NOT_EXPORTED)
