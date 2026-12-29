@@ -12781,3 +12781,10 @@ the refusal is right, and it is no longer silent.
 - A WRITE THAT WILL NOT HAPPEN IS SAID OUT LOUD, ONCE (2026-12-24): the refusal is right - a process that could not read the
   settings file must not overwrite it - but it was silent, so the change was heard to take and was gone after a restart. Once
   per process, because every later tap is refused for the same reason.
+
+LANGSTORE SLICE AEK (2026-12-29): LangStore.kt, the record over the change counter. 1 comment block, 3 comment lines out, 1
+in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour -
+what the counter tracks and how it is read.
+
+- Moves whenever the list is replaced or an entry's iso3, engine or disabled flag is written (LangEntry's setters). Only ever
+  compared for equality, so a lost race between two writers still leaves it changed.

@@ -268,9 +268,7 @@ object LangStore {
         }
         return true
     }
-    // Moves whenever the list is replaced or an entry's iso3, engine or
-    // disabled flag is written (LangEntry's setters). Only ever compared for
-    // equality, so a lost race between two writers still leaves it changed.
+    // Moves when the list is replaced or an entry is written; only compared for equality; a lost race still counts. CODE_NOTES, LANGSTORE SLICE AEK.
     @JvmField val listVersion = java.util.concurrent.atomic.AtomicLong()
     // THE LANGUAGE LIST IS BUILT WHEN WHAT IT IS BUILT FROM CHANGES, NOT PER SCREEN (owner, 2026-11-20): one list in
     // memory, filtered by the screens that show fewer, rebuilt only when an input changes (CODE_NOTES, "the list is
