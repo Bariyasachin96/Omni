@@ -148,7 +148,10 @@ elif sys.argv[1] == "split":
     # add nothing measurable at that scale, and the run where the two counts happened to agree read 4.74e-06. The
     # app's side of this comparison runs on speakingThreads(), so this side does too, and a runner with a different
     # core count no longer changes the verdict. What the episode was, in one line: this comparison was measuring two
-    # thread counts and calling the difference a code defect.
+    # thread counts and calling the difference a code defect. The field evidence is better than the bench: commit
+    # a1511bd ran this section twice on the same tree, attempt 1 read 0.000566 and attempt 2 read inside the limit,
+    # with nothing between them but the runner - one commit, two runners, two answers. A measurement whose answer
+    # depends on the machine is worse than no measurement, because it looks like evidence.
     so.intra_op_num_threads = threads
     so.inter_op_num_threads = 1
     def session(m):
@@ -216,8 +219,16 @@ elif sys.argv[1] == "split":
             pieces_n += 1; samples += len(whole)
     where = (f"; worst at text {worst_s_at[0]} piece {worst_s_at[1]} sample {worst_s_at[2]} of {worst_s_at[3]}, "
              f"{over_1e5} sample(s) over 1e-5" if worst_s_at else "")
-    print(f"split vs Piper's own: {pieces_n} pieces; latent differs by at most {worst_z:.3g}, decoder sound by {worst_a:.3g}; "
-          f"streamed vs whole model: {samples} samples, at most {worst_s:.3g}{where}")
+    verdict = (f"split vs Piper's own: {pieces_n} pieces; latent differs by at most {worst_z:.3g}, decoder sound by {worst_a:.3g}; "
+               f"streamed vs whole model: {samples} samples, at most {worst_s:.3g}{where}")
+    print(verdict)
+    # THE SAME LINE AS A NOTICE, WORD FOR WORD (2026-12-29). The numbers existed only in the log, and a log is not
+    # read by everyone who sees a green: this section's whole history is a green that meant nothing to whoever
+    # looked at it. So the verdict goes where a run can be read without an artifact, and it carries the same line,
+    # not a summary of it - the worst sample and the count over 1e-5 are the two numbers that tell a spike from a
+    # floor. A notice is a REPORT AND NEVER A GATE: printing it cannot change the exit code, and the limit check
+    # below is still the only thing that decides. It is printed before that check so a red carries its numbers too.
+    print("::notice::" + verdict)
     limit = 2e-3 if any(t.data_type == 10 for t in onnx.load(model).graph.initializer[:8]) else 1e-4
     if worst_z > limit or worst_a > limit or worst_s > limit:
         print(f"split DIFFERS (limit {limit})"); sys.exit(1)
