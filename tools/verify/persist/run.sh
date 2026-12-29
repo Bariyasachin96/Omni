@@ -54,6 +54,14 @@ done
 CP=$(ls "$JARS"/*.jar | tr '\n' ':')
 "$KOTLINC" -nowarn -cp "$CP" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+# A LIFT THAT NAMES SOMETHING NOTHING PROVIDES IS A RED HERE, NOT AT RUN TIME (2026-12-30). Same line, same reason as
+# restore's: liftcheck.py reads the generated file and names a call that is a function in the app's own source but
+# neither declared nor lifted. Measured on this tree: 0 findings on the lift this harness builds today.
+set +e
+LC=$(python3 "$ROOT/tools/ci/liftcheck.py" --app "$NEWLS" --declares "$HERE/Driver.kt" "$WORK/Check.kt")
+lcrc=$?
+set -e
+if [ "$lcrc" -ne 0 ] || [ -n "$LC" ]; then echo "$LC"; echo "liftcheck: the lift names something nothing provides (see above)"; exit 1; fi
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 

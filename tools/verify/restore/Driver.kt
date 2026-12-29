@@ -50,7 +50,12 @@ class TextToSpeech(ctx: Any?, val listener: OnInitListener, val pkg: String) {
     init { built.add(this) }
     fun shutdown() { shut = true }
     fun stop() {}
-    fun setAudioAttributes(a: Any?): Int = 0
+    // THE ROUTE THE APP HANDS THIS CLIENT, KEPT RATHER THAN DROPPED (2026-12-30): applyAudioAttributes calls this on
+    // every client it configures, and a fake that answers 0 and forgets would make the call invisible. It is recorded,
+    // not asserted here: which pair a client should get is speakpipe's stripOnFails check and #84's business, and this
+    // harness's subject is the restore state machine.
+    var lastAudioAttributes: Any? = null
+    fun setAudioAttributes(a: Any?): Int { lastAudioAttributes = a; return 0 }
 }
 // THE APP'S CACHED ISO3 READ, WITHOUT ITS CACHE (2026-12-23, CI health). IsoCodes.kt caches ICU's answer per
 // Locale; the cache never changes the answer or the MissingResourceException it throws, so delegating to the
@@ -91,6 +96,29 @@ class FakeHandler {
 object Looper { object Main { val isCurrentThread = true }; fun getMainLooper() = Main }
 // J-21: the clock the restore's bound and its own timing are measured on.
 object SystemClock { var now = 0L; fun uptimeMillis() = now; fun elapsedRealtime() = now }
+// THE PAIR'S TYPE, AS THE LIFTED ROUTE NAMES IT (2026-12-30, 0157a). SpeechRoute builds the platform's pair, and this
+// fake keeps the two numbers it sets, with the platform's own constant values (USAGE_MEDIA 1, USAGE_ASSISTANCE_ACCESSIBILITY
+// 11, CONTENT_TYPE_SPEECH 1) rather than zeros - two pairs that both read 0 would be indistinguishable, and the point of
+// the object under test is that they are not.
+class AudioAttributes private constructor(val usage: Int, val contentType: Int) {
+    class Builder {
+        private var usage = 0
+        private var contentType = 0
+        fun setUsage(u: Int) = apply { usage = u }
+        fun setContentType(c: Int) = apply { contentType = c }
+        fun build() = AudioAttributes(usage, contentType)
+    }
+    companion object {
+        const val USAGE_MEDIA = 1
+        const val USAGE_ASSISTANCE_ACCESSIBILITY = 11
+        const val CONTENT_TYPE_SPEECH = 1
+    }
+    override fun toString() = "AudioAttributes(usage=" + usage + ", contentType=" + contentType + ")"
+}
+// THE PAIR'S ONE OWNER, LIFTED FROM SpeechRoute.kt BY gen.py (2026-12-30, 0157a). The restore path configures a client
+// it has just built, and the route is decided there; the object is lifted rather than stubbed so this harness measures
+// the app's own pair and not a copy of it.
+//LIFTED-ROUTE//
 
 class Svc {
     val enginePool = ArrayList<EngineWrapper>()
@@ -509,6 +537,18 @@ fun main() {
         // and a sound is an answer: the failed builds are history
         w.failedBuilds = 0; w.wedged = false
         check("S26 a sound clears the failed builds and the wedged mark", !w.wedged && w.failedBuilds == 0)
+    }
+    // THE ROUTE THE RESTORE PATH APPLIES IS THE APP'S OWN, AND IT RAN (2026-12-30, 0157a). The switch is OFF here, so
+    // every client a restore configures must have been handed the accessibility pair - and at least one must have been
+    // handed anything at all, or the lifted call sits in the file without ever running, which is a green that measured
+    // nothing. This is not a claim about speed on the route (this harness cannot see that); it is the same property #84
+    // states, read on the restore path: the pair comes from the switch, through SpeechRoute.
+    run {
+        val routed = TextToSpeech.built.filter { it.lastAudioAttributes != null }
+        val wrong = routed.filter { (it.lastAudioAttributes as? AudioAttributes)?.usage != AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY }
+        check("the restore path handed its clients the accessibility pair (switch OFF): " + routed.size + " client(s)",
+            routed.isNotEmpty() && wrong.isEmpty(),
+            if (wrong.isEmpty()) "" else "first: " + wrong.first().lastAudioAttributes)
     }
     println(if (bad == 0) "ALL RESTORE SCENARIOS PASS" else "$bad FAILED")
     kotlin.system.exitProcess(if (bad == 0) 0 else 1)

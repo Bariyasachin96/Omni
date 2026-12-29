@@ -37,7 +37,17 @@ object EasyVoiceTtsService {
     var modeInt = 4; var localeSpansFlag = false
     // the strip switch survives (2026-12-30); the force switch it sat beside is gone
     var stripAudioAttrFlag = false
-    var keepAliveFlag = false; var engineFallbackFlag = true
+    // THE PINNED REF'S OWN FIELD (2026-12-30, 0157a): the old side's putFlags writes force_accessibility_stream from
+    // EasyVoiceTtsService.forceAccessibilityFlag, and the setting was removed from the tree on 2026-12-30. The field stays
+    // here so the OLD side compiles, exactly as speakpipe's old arm keeps its own flags; the new side never reads it, and
+    // the assertion in main() proves the new side no longer writes the row - so this stand-in cannot hide the setting
+    // coming back. Without it the harness does not build at all: "unresolved reference 'forceAccessibilityFlag'".
+    var forceAccessibilityFlag = false
+    var keepAliveFlag = false
+    // engineFallbackFlag IS GONE FROM THE APP (2026-12-30): backup_languages replaced the old global engine_fallback
+    // boolean on 2026-10-06, and nothing this harness lifts reads the field any more - the one hit for it in the
+    // generated file was this declaration itself. A fake field naming a symbol the tree does not have is a stand-in
+    // for nothing, and it is the kind of thing that later reads as coverage.
     var phoneSpeakerFlag = true
     var backupLangs: Set<String> = setOf("hin", "eng")
     var showNotificationFlag = false; var disableAdvancedFlag = false; var quickCharacterFlag = true; var punctuationInFlowFlag = true
@@ -87,6 +97,11 @@ var current = Prefs()
 // The screen-reader-on-the-phone switch (2026-11-21) is a key no ref has; it is
 // left out here and checked on its own below.
 const val PHONE_SPEAKER_KEY = "speech_on_phone_speaker"
+// THE ROW A REMOVED SETTING USED TO BE WRITTEN UNDER (2026-12-30, 0157a). The pinned ref writes it; this tree does not,
+// because the force switch no longer exists. It is dropped from the comparison by name AND asserted absent on the new side
+// in main() - a departure that is only dropped from the comparison is a departure nothing checks, and this one has to stay
+// a fact about the tree rather than a licence for the row to come back.
+const val FORCE_KEY = "force_accessibility_stream"
 // THE ANNOUNCEMENTS FLAG'S KEY, NAMED HERE SO A FAILURE CAN NAME IT (2026-12-24): persistFlags began writing
 // it in 4c8c9e42, and it is the one key the tip persists that the harness's October ref does not.
 const val ANNOUNCEMENTS_KEY = "announcements"
@@ -100,7 +115,7 @@ fun rowKeys(m: Map<String, Any>): Set<String> {
     return m.filter { (k, v) -> k.contains("#") || (v is String && v in shaped) }.keys
 }
 fun comparable(m: Map<String, Any>): HashMap<String, Any> =
-    HashMap(m).also { it.remove(PHONE_SPEAKER_KEY); if (!OLD_DS) { it.remove("engine_fallback"); it.remove("backup_languages") } }
+    HashMap(m).also { it.remove(PHONE_SPEAKER_KEY); it.remove(FORCE_KEY); if (!OLD_DS) { it.remove("engine_fallback"); it.remove("backup_languages") } }
 fun prefs(ctx: Context) = current
 // The NEW side (2026-10-07) reads and writes the REAL Jetpack DataStore, one
 // fresh store file per case, through the library's own PreferenceDataStoreFactory.
@@ -182,6 +197,13 @@ fun main() {
             freshStore(seed); dsCommits = 0; dsCommitsUnderLock = 0; r(NewP)
             newUnder += dsCommitsUnderLock; newCommits += dsCommits
             val newMap = dsMap()
+            // THE REMOVED SETTING'S ROW IS NOT WRITTEN BY THIS TREE (2026-12-30, 0157a): the force switch is gone, so
+            // persistFlags must write no force_accessibility_stream at all. This is what makes dropping the key from the
+            // comparison a check rather than a silence.
+            if (newMap.containsKey(FORCE_KEY)) {
+                bad++
+                if (bad < 5) println("DIFF fn#$i step $step: the removed force switch's row is written again: " + FORCE_KEY)
+            }
             // #6: the same persist again must keep the service's list OBJECTS
             // (the service caches parsed voices by identity) when content-equal.
             val e1 = EasyVoiceTtsService.engineList; val v1 = EasyVoiceTtsService.voiceList

@@ -2,23 +2,25 @@
 # EasyVoiceTtsService.kt into a fake service class, with Android replaced by
 # fakes the driver controls (binds, binder liveness, TextToSpeech init answers,
 # the main-looper clock). See run.sh.
-import re, sys
+import os, re, sys
 svc, driver, out = sys.argv[1:4]
 text = open(svc, encoding="utf-8").read()
-def block(start):
-    j = text.index("{", start); depth = 0
+def block_in(t, start):
+    j = t.index("{", start); depth = 0
     while True:
-        c = text[j]
+        c = t[j]
         if c == "{": depth += 1
         elif c == "}":
             depth -= 1
-            if depth == 0: return text[start:j+1]
+            if depth == 0: return t[start:j+1]
         elif c == '"':
             j += 1
-            while text[j] != '"':
-                if text[j] == "\\": j += 1
+            while t[j] != '"':
+                if t[j] == "\\": j += 1
                 j += 1
         j += 1
+def block(start):
+    return block_in(text, start)
 def fun(name):
     m = re.search(r"^[ \t]*(?:private |override )?fun " + name + r"\(", text, re.M)
     if not m: sys.exit("no fun " + name)
@@ -49,7 +51,12 @@ FUNS = ["restoreEngine", "wrapperFor", "restoreEngineMain", "restoreFailed",
         "releaseHeldEngine", "onEngineProcessGone",
         "clientListsNoVoices",
         "speakRefused", "onLiveClientFailed", "onDefaultEngineChanged", "easyVoiceChosen",
-        "recallWhenEveryEngineIsHeld"]
+        "recallWhenEveryEngineIsHeld",
+        # THE ROUTE A NEW CLIENT IS GIVEN (2026-12-30, 0157a): onMainThread and enginePackageChanged configure the
+        # client they have just built, and 0157a put that configuration in this function. Without it the lift carries
+        # two calls to a name nothing declares - the compile break the harness compile job reported at 3d88659
+        # ("unresolved reference 'applyAudioAttributes'", Check.kt:563 and :620).
+        "applyAudioAttributes"]
 # THE ENGINE'S OWN RECORD IS LIFTED, NOT RESTATED (2026-12-23, CI health). Driver.kt used to hand-write
 # EngineWrapper, and twice today that copy was the thing that broke the gate: the app gained a per-episode
 # restore budget and then a second one, and the fake had neither. A hand-written copy of a class the app owns is a second
@@ -59,7 +66,23 @@ FUNS = ["restoreEngine", "wrapperFor", "restoreEngineMain", "restoreFailed",
 # where the real function returns Set<Voice>?, and the lift carries the real type with the real body. Conditional
 # so this file works on a tree that has not taken patch 08 yet.
 if "fun voicesOf(" in text: FUNS.append("voicesOf")
-body = "\n".join(fun(n) for n in FUNS) + "\n" + cls("EngineInitListener") + "\n" + cls("RestoreInitListener") + "\n" + cls("EngineWrapper")
+# WHAT THE ROUTE CALL READS, LIFTED BESIDE IT (2026-12-30, 0157a). applyAudioAttributes reads the switch's own field
+# and the pair's one owner, so the lift carries all three: the field from the service and the object from SpeechRoute.kt.
+# Lifted rather than stubbed, because a stand-in for the pair here would be a second definition of the very thing
+# SpeechRoute exists to be the only definition of - and this harness would then measure its own copy.
+# A MISS STOPS THE GENERATOR (the rule this file already follows): if either moves, the lift says so instead of
+# compiling against less of the app than it claims.
+m = re.search(r"^[ \t]*@Volatile @JvmField var stripAudioAttrFlag = .*$", text, re.M)
+if not m:
+    sys.exit("gen.py: the strip switch's field is not where this lift reads it (@Volatile @JvmField var stripAudioAttrFlag = ...) - update the lift and say what changed in the app")
+switch_field = m.group(0).strip()
+route_file = os.path.join(os.path.dirname(svc), "SpeechRoute.kt")
+route_text = open(route_file, encoding="utf-8").read()
+rm = re.search(r"^object SpeechRoute \{", route_text, re.M)
+if not rm:
+    sys.exit("gen.py: no object SpeechRoute in " + route_file + " - the pair's one owner has moved or been renamed")
+route_obj = block_in(route_text, rm.start()).replace("android.media.AudioAttributes", "AudioAttributes")
+body = "\n".join(fun(n) for n in FUNS) + "\n" + cls("EngineInitListener") + "\n" + cls("RestoreInitListener") + "\n" + cls("EngineWrapper") + "\n    " + switch_field + "\n"
 body = body.replace("private fun", "fun").replace("android.os.Looper", "Looper")
 # the lifted EngineWrapper records a Voice (2026-12-23, CI health); the harness declares that type itself
 body = body.replace("android.speech.tts.Voice", "Voice")
@@ -97,6 +120,10 @@ NEG = {
     "noscanask": [("EngineFinder.scanIfOwed(applicationContext, why)", "")],
     # the keep-alive connect no longer starts the engine (2026-12-03)
     "nostart": [("        keepEngineStarted(pkg)\n        onEngineProcessBack(pkg)", "        onEngineProcessBack(pkg)")],
+    # the switch is ON whatever the settings say (2026-12-30, 0157a): the restore path then hands the media pair, and the
+    # check that says it hands the accessibility pair must FAIL - that is what keeps the new check from being a line that
+    # can only pass.
+    "strip": [("var stripAudioAttrFlag = false", "var stripAudioAttrFlag = true")],
     # the engine's death is not forgotten: it is never started again
     "noforget": [("        engineServicesStarted.remove(pkg)\n        onEngineProcessGone(pkg)", "        onEngineProcessGone(pkg)")],
     # a refusal for good is asked again on every utterance
@@ -132,4 +159,4 @@ if not m: sys.exit("no RESTORE_INIT_BOUND_MS in the service")
 with open(out, "w", encoding="utf-8") as f:
     f.write('@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "NAME_SHADOWING", "unused", "UNCHECKED_CAST")\n')
     f.write("const val RESTORE_INIT_BOUND_MS = " + m.group(1) + "\n")
-    f.write(open(driver, encoding="utf-8").read().replace("//LIFTED//", body))
+    f.write(open(driver, encoding="utf-8").read().replace("//LIFTED//", body).replace("//LIFTED-ROUTE//", route_obj))
