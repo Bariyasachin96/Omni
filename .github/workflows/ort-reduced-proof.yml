@@ -157,7 +157,7 @@ jobs:
       # that otherwise passed into a red because we decided not to cache today.
       - name: The toolchain is complete enough to cache
         if: always()
-        id: toolchain-complete
+        id: toolchain_complete
         run: |
           set -uo pipefail
           missing=""
@@ -175,7 +175,7 @@ jobs:
           fi
           exit 0
       - name: Save the toolchain, eSpeak and the harness voices
-        if: steps.toolchain-complete.outputs.complete == 'true'
+        if: steps.toolchain_complete.outputs.complete == 'true'
         uses: actions/cache/save@v6
         with:
           path: |
