@@ -985,9 +985,7 @@ object LangStore {
         val key = appVoiceKey(pkg, iso3)
         writeLater(ctx) { it[booleanPreferencesKey(key + "_backup")] = on }
     }
-    // Everything set up for one language in one app, undone (the app screen's
-    // Delete configuration, which then takes the language off the app's list as
-    // the main one does). Ticked again later, it starts with nothing of its own.
+    // Everything set up for one language in one app, undone; ticked again later, it starts with nothing of its own. CODE_NOTES, LANGSTORE SLICE AES.
     @JvmStatic
     fun clearAppLangVoice(ctx: Context, pkg: String, iso3: String) {
         val voice = appVoice(pkg, iso3)

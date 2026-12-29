@@ -12843,3 +12843,10 @@ One behaviour - one definition of the order, where three walks used to repeat it
 - What the System voice configuration tab and Voice setup show, in list order: the selected languages (Google mode: those the
   built-in engine speaks); in Dual languages mode the two it reads. The index a row has here is the `lang_index` Voice setup is
   opened with - one definition where three walks used to repeat it.
+
+LANGSTORE SLICE AES (2026-12-29): LangStore.kt, the record over undoing one language in one app. 1 comment block, 3 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - what an undo removes, and what a later re-tick starts from.
+
+- Everything set up for one language in one app, undone (the app screen's Delete configuration, which then takes the language
+  off the app's list as the main one does). Ticked again later, it starts with nothing of its own.
