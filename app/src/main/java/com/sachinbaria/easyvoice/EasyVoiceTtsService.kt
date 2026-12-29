@@ -2083,6 +2083,24 @@ class EasyVoiceTtsService : TextToSpeechService() {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " -" + langCode }
         return langCode ?: ""
     }
+    // WHAT THIS ENGINE CAN DO FOR A LANGUAGE, ASKED THE PLATFORM'S WAY (2026-12-29). Clients read this set - and the
+    // feature set of each Voice below - to decide whether a language can be spoken offline
+    // (KEY_FEATURE_EMBEDDED_SYNTHESIS), and TalkBack's own needsFallbackLocale() reads exactly that. An engine that
+    // leaves it empty looks like one that cannot answer, so the reader applies its fallback or moves the language to
+    // another engine. We are on-device for the languages the list has a voice for, and for nothing else: advertising
+    // it for a language we would speak badly is worse than not advertising it, because the reader then trusts us.
+    override fun onGetFeaturesForLanguage(lang: String?, country: String?, variant: String?): MutableSet<String> {
+        val out = HashSet<String>()
+        if (lang.isNullOrEmpty()) return out
+        val wanted = try { iso3OfCode(lang) } catch (_: Throwable) { lang }
+        val have = try {
+            synchronized(LangStore.languages) {
+                LangStore.languages.any { !it.disabled && it.iso3.equals(wanted, true) }
+            }
+        } catch (_: Throwable) { false }
+        if (have) out.add(TextToSpeech.Engine.KEY_FEATURE_EMBEDDED_SYNTHESIS)
+        return out
+    }
     override fun onGetVoices(): MutableList<Voice> {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onGetVoices" }
         if (calledFromOwnClient("onGetVoices")) return mutableListOf()
@@ -2093,9 +2111,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val cached = serviceVoices
         if (cached != null && cached.first == version) return ArrayList(cached.second)
         val names = LangStore.availableLanguages()
+        // EVERY VOICE IN THIS LIST IS A LANGUAGE THE LIST HAS A VOICE FOR, so every one carries the embedded feature:
+        // the same set onGetFeaturesForLanguage answers for a language, put on the voice the platform reads instead.
+        val features = HashSet<String>()
+        features.add(TextToSpeech.Engine.KEY_FEATURE_EMBEDDED_SYNTHESIS)
         val list = mutableListOf<Voice>()
         for (nameIdx in names.indices) {
-            list.add(Voice(names[nameIdx], localeOf(names[nameIdx]), Voice.QUALITY_HIGH, Voice.LATENCY_VERY_LOW, false, HashSet<String>()))
+            list.add(Voice(names[nameIdx], localeOf(names[nameIdx]), Voice.QUALITY_HIGH, Voice.LATENCY_VERY_LOW, false, HashSet(features)))
         }
         serviceVoices = Pair(version, ArrayList(list))
         return list

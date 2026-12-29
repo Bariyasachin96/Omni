@@ -2149,6 +2149,22 @@ grep -q 'private var lastStoppedGeneration' $SV79 || f79="$f79 the-generation-re
 [ -z "$f79" ] \
   && ok "#79 a stop's owner is decided by the generation onStop recorded, and the client is never asked" \
   || bad "#79 the stop's owner is not decided by generation:$f79"
+# --- 80. the engine says what it can do offline, the platform's way (2026-12-29) ---
+# KEY_FEATURE_EMBEDDED_SYNTHESIS is how an engine tells the platform - and the screen reader - that a language can be
+# spoken on the device. TalkBack's needsFallbackLocale() reads exactly this set. Until 2026-12-29 this engine answered
+# nothing: no onGetFeaturesForLanguage at all, and every Voice it published carried an EMPTY feature set, so it looked
+# like an engine that cannot answer the question. The rule the check keeps: the override exists, it answers with the
+# embedded flag, and the voices carry the same flag rather than an empty set.
+#
+# The mutation that proves it: put HashSet<String>() back into onGetVoices and this fails by name.
+f80=""
+SV80=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+grep -q 'override fun onGetFeaturesForLanguage' $SV80 || f80="$f80 the-features-override-is-gone;"
+grep -q 'KEY_FEATURE_EMBEDDED_SYNTHESIS' $SV80 || f80="$f80 nothing-says-it-is-embedded;"
+grep -q 'HashSet(features)' $SV80 || f80="$f80 the-voices-carry-an-empty-feature-set;"
+[ -z "$f80" ] \
+  && ok "#80 the engine advertises embedded synthesis through onGetFeaturesForLanguage and through every Voice" \
+  || bad "#80 the engine does not tell the platform it can speak offline:$f80"
 
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"

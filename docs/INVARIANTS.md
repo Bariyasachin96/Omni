@@ -92,6 +92,7 @@ The table is the translation. Read a citation against the left column, then find
 | #77 | #77 | A notification's small icon is the app's own drawable |
 | #78 | #78 | No language, ISO-map or notification work in the utterance |
 | #79 | #79 | Whose stop it was is decided by generation, never by asking the client |
+| #80 | #80 | The engine says what it can do offline, the platform's way |
 
 Three checker labels have no entry in this document at all - the advanced-detection default, the baseline rows, and a
 language turned back on clearing both carriers. They are rules the gate enforces and this list does not describe, which
@@ -3437,3 +3438,16 @@ a name that existed only as a local inside `onStop`, and every grep in the check
 compile). The mutation that proves it: put the probe back and #79 fails by name. The behavioural half is
 `EngineSpeakTest.burstOfFlushesPerEngine` (invariant-adjacent, run by the rig with `evBurst=1`), which reports
 `last_started` per engine per cadence.
+## 80. The engine says what it can do offline, the platform's way
+
+**Rule.** `onGetFeaturesForLanguage` answers `KEY_FEATURE_EMBEDDED_SYNTHESIS` for a language the language list holds a
+voice for, and nothing for any other; every `Voice` in `onGetVoices` carries the same feature instead of an empty set.
+
+**Why.** That set is how an engine tells the platform, and the screen reader, that a language can be spoken on the
+device - TalkBack's own `needsFallbackLocale()` reads it. Until 2026-12-29 this engine answered nothing at all and
+published every voice with an empty feature set, so it looked like an engine that could not answer. The failure that
+costs the user is the reader applying its fallback or moving the language to another engine: the language he set is
+not the voice he hears.
+
+**Gated by:** `tools/check/invariants.sh` #80. The mutation that proves it: put `HashSet<String>()` back into
+`onGetVoices` and it fails by name.
