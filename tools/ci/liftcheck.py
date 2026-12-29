@@ -65,6 +65,13 @@ def check(path, app_funs, app_props, declared):
         if m:
             current = m.group(1)
         code = ln.split("//")[0]
+        # A STRING LITERAL IS NOT CODE (2026-12-30). A check's own message reads as a call to anything that matches the
+        # CALL pattern: downloadgate's "online(internet=... validated=...) is ..." was the ONLY finding a sweep of all
+        # 47 lifting harnesses produced on 2026-12-30, and it was this and nothing else. A gate that reports its own
+        # readers' prose is a gate people learn to ignore, which is the reason this tool stayed a report for a year, so
+        # literals are blanked before anything is matched. Measured after the change: the pre-fix restore lift is still
+        # named at Check.kt:563 and :620, and downloadgate is silent.
+        code = re.sub(r'"(\\.|[^"\\])*"', '""', code)
         # A NAMED ARGUMENT IS NOT AN ASSIGNMENT (2026-12-23). corruptionHandler = ... inside a call spanning
         # several lines is an argument, not a write to a property, and the first version of this check called
         # it a missing declaration. Inside an open parenthesis nothing here is a statement.
