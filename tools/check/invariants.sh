@@ -2248,6 +2248,6 @@ grep -Eq 'android\.view\.[A-Za-z]|import android\.view\.' $SV84 && f84="$f84 an-
   || bad "#84 the reader is guessed from the attributes:$f84"
 
 echo
-echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"
+echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13, #85"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"
 exit $fail
