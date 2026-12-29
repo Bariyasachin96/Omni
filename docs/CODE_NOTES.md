@@ -12712,3 +12712,16 @@ was a comment. Two behaviours - the order of cancel, and the space check before 
   the end with "Check the internet connection", the wrong advice. StorageManager's getAllocatableBytes (API 26, its own
   documented pre-flight use) counts the cache the system may clear, and allocateBytes clears it; below 26, the file system's
   usable space; no answer at all is no verdict, and the download meets the disk itself.
+
+PIPERVOICES SLICE AED (2026-12-29): PiperVoices.kt, the record over the owner's ruling that a voice's requests are hidden.
+1 comment block, 9 comment lines out, 6 in, no code line touched: stripped of comments the file is unchanged, and every
+removed line was a comment. One behaviour - the download is invisible in the downloader, and nothing else changes.
+
+- The request itself: the title and the description are what a row of the downloader's own bookkeeping says, and what the
+  notification WOULD say - the voice in words ("Hindi, India, rohan, Medium") and its size.
+- BOTH OF A VOICE'S REQUESTS ARE HIDDEN, AND THAT IS THE OWNER'S RULING (2026-12-24). Visibility is the downloader's
+  notification and its entry in the phone's Downloads list, and nothing else: the bytes arrive, the row is finished and the
+  local URI resolves exactly as before - proven by the API 34 engine run, where the config's request is hidden and both of the
+  voice's rows finished SUCCESSFUL.
+- What it takes away is the announcement that opened Downloads instead of Easy Voice, and the list that made every voice look
+  like a file in the user's Downloads folder, where none of them are: the destination below is app-specific storage.

@@ -1152,13 +1152,10 @@ object PiperVoices {
 
     // The request itself: the title and the description are what a row of the downloader's own bookkeeping says, and
     // what the notification WOULD say - the voice in words ("Hindi, India, rohan, Medium") and its size.
-    //
-    // BOTH OF A VOICE'S REQUESTS ARE HIDDEN, AND THAT IS THE OWNER'S RULING (2026-12-24). Visibility is the downloader's
-    // notification and its entry in the phone's Downloads list, and nothing else: the bytes arrive, the row is finished
-    // and the local URI resolves exactly as before - proven by the API 34 engine run, where the config's request is
-    // hidden and both of the voice's rows finished SUCCESSFUL. What it takes away is the announcement that opened
-    // Downloads instead of Easy Voice, and the list that made every voice look like a file in the user's Downloads
-    // folder, where none of them are: the destination below is app-specific storage.
+    // BOTH OF A VOICE'S REQUESTS ARE HIDDEN, AND THAT IS THE OWNER'S RULING: visibility is the downloader's notification
+    // and its entry in the phone's Downloads list, and nothing else - proven by the API 34 engine run, where the config's
+    // request is hidden and both of the voice's rows finished SUCCESSFUL, the bytes arriving and the local URI resolving
+    // as before. CODE_NOTES, PIPERVOICES SLICE AED.
     private fun request(ctx: Context, voice: Voice, info: FileInfo, metered: Boolean): android.app.DownloadManager.Request =
         android.app.DownloadManager.Request(voice.url(info.path).toUri())
             .setTitle(InAppVoices.fullLabel(ctx, voice))
