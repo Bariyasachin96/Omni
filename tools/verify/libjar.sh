@@ -4,12 +4,78 @@
 # version gradle/libs.versions.toml declares, into tools/.cache, and prints the
 # path -- so a harness runs the same library the APK ships.
 #   libjar <catalog key> <repository> <group path> <artifact>
+#
+# AND IT CHECKS THE JAR IS THE PUBLISHED ARTIFACT (2026-12-29). Until today the only test was "the file is
+# not empty", so a jar that an interrupted fetch had truncated, that a cache had carried over from a
+# different version's build, or that something other than the repository had served, went onto a harness
+# classpath silently. That is worth more than it looks: on 2026-12-29 the piper harness compared our
+# chunked decode against Piper's own whole-model decode and read 4.74e-06 on one run and 0.000566 on
+# another, with the models, the ids, the sample counts and the chunk plan all identical or pinned. One
+# candidate for a difference like that is the runtime the comparison links against - and nothing in the
+# harness or in CI could have said whether the ONNX Runtime jar was the one Maven publishes, because no
+# checksum was ever read. So the repository's own published checksum is fetched beside the jar, checked
+# against the bytes, and kept in a sidecar file so every later use re-checks the cached jar locally.
+#
+# sha256 when the repository publishes one (dl.google.com does), otherwise sha1 (repo1.maven.org publishes
+# sha1 and md5 only, for every artifact this file fetches). A repository that publishes neither is refused
+# rather than trusted: EV_LIBJAR_UNVERIFIED=1 accepts it and says so out loud.
+# THE DIGEST OF A FILE, by the algorithm named in the sidecar.
+_libjar_digest() {
+  case $2 in
+    sha256) sha256sum "$1" | cut -d' ' -f1 ;;
+    sha1) sha1sum "$1" | cut -d' ' -f1 ;;
+    *) return 1 ;;
+  esac
+}
+
+# THE PUBLISHED CHECKSUM, as "<algo> <hex>" in $2: sha256 if the repository has one, else sha1, else fail.
+_libjar_published() {
+  local url=$1 out=$2 algo d tmp
+  tmp="$out.tmp.$$"
+  for algo in sha256 sha1; do
+    if curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 60 -o "$tmp" "$url.$algo"; then
+      d=$(tr -d ' \t\r\n' < "$tmp" | tr 'A-F' 'a-f')
+      case $algo in
+        sha256) [ "${#d}" -eq 64 ] && { printf '%s %s\n' "$algo" "$d" > "$out"; rm -f "$tmp"; return 0; } ;;
+        sha1) [ "${#d}" -eq 40 ] && { printf '%s %s\n' "$algo" "$d" > "$out"; rm -f "$tmp"; return 0; } ;;
+      esac
+      rm -f "$tmp"
+    fi
+  done
+  rm -f "$tmp"
+  return 1
+}
+
+# ONE JAR AGAINST ITS PUBLISHED CHECKSUM. <file> <jar url> <sidecar> <what>
+_libjar_verify() {
+  local file=$1 url=$2 side=$3 what=$4 algo want got
+  if [ -s "$side" ]; then
+    read -r algo want < "$side"
+  elif ! _libjar_published "$url" "$side"; then
+    if [ "${EV_LIBJAR_UNVERIFIED:-0}" = 1 ]; then
+      echo "libjar: $what publishes no sha256 and no sha1 - accepted UNVERIFIED because EV_LIBJAR_UNVERIFIED=1" >&2
+      return 0
+    fi
+    echo "libjar: $what publishes no sha256 and no sha1 ($url.sha256, $url.sha1), so there is nothing to check the jar against; refusing it. Set EV_LIBJAR_UNVERIFIED=1 to accept it unverified." >&2
+    return 1
+  fi
+  got=$(_libjar_digest "$file" "$algo")
+  if [ "$got" != "$want" ]; then
+    echo "libjar: $what is NOT the published artifact: $algo of the file is $got, the repository publishes $want ($url). Refusing to put it on a classpath - a jar that is not the published one makes every comparison that links it a comparison against something else." >&2
+    rm -f "$side"
+    return 1
+  fi
+  return 0
+}
+
 libjar() {
-  local key=$1 repo=$2 gpath=$3 art=$4 root v f
+  local key=$1 repo=$2 gpath=$3 art=$4 root v f side url
   root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
   v=$(sed -n "s/^$key *= *\"\([^\"]*\)\".*/\1/p" "$root/gradle/libs.versions.toml")
   [ -n "$v" ] || { echo "libjar: the catalog has no version '$key'" >&2; return 1; }
   f="$root/tools/.cache/$art-$v.jar"
+  side="$f.checksum"
+  url="$repo/$gpath/$art/$v/$art-$v.jar"
   # FETCHED BESIDE ITSELF AND RENAMED, SO TWO HARNESSES BUILDING AT ONCE CANNOT HALF-WRITE ONE JAR
   # (2026-12-23, CI health: tools/ci/harness-compile.sh now builds several harnesses in parallel). The
   # old form also reused a partial file, because it tested only that the file was non-empty.
@@ -21,10 +87,15 @@ libjar() {
   mkdir -p "$root/tools/.cache"
   if [ ! -s "$f" ]; then
     local tmp="$f.tmp.$$"
-    curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 300 -o "$tmp" "$repo/$gpath/$art/$v/$art-$v.jar" || { rm -f "$tmp"; echo "libjar: could not fetch $art $v" >&2; return 1; }
+    curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 300 -o "$tmp" "$url" || { rm -f "$tmp"; echo "libjar: could not fetch $art $v" >&2; return 1; }
     [ -s "$tmp" ] || { rm -f "$tmp"; echo "libjar: fetched an empty $art $v" >&2; return 1; }
+    _libjar_verify "$tmp" "$url" "$side" "$art $v" || { rm -f "$tmp"; return 1; }
     mv -f "$tmp" "$f" 2>/dev/null || rm -f "$tmp"
     [ -s "$f" ] || { echo "libjar: could not place $art $v" >&2; return 1; }
+  else
+    # THE CACHED JAR IS CHECKED TOO. The cache is exactly where a bad jar would sit and be reused by
+    # every harness for the rest of the day, so "it is already here" is not a reason to skip the check.
+    _libjar_verify "$f" "$url" "$side" "$art $v" || return 1
   fi
   echo "$f"
 }
@@ -60,6 +131,9 @@ lib_uses_piperjson() { grep -qE 'piperJson|PiperConfigJson|PiperCatalogueEntry|P
 # ONE PLACE FOR THE VERSION: it is the release tools/ci/harness-inputs.sh prefetches
 # and namesearch already measures against, so the stand-in and the gate cannot drift
 # to two jars without this line changing.
+# NOT CHECKED AGAINST A PUBLISHED CHECKSUM YET (2026-12-29): this one has its own fetch below, so the
+# check libjar now does does not reach it. It is the last jar in this file that is trusted because it
+# arrived; extending it is the same two lines as libjar's.
 lib_icu() {
   local root f
   root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
