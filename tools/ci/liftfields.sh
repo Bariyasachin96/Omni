@@ -51,7 +51,20 @@ for name in $harnesses; do
   # kotlinc still gets the file, and a box without the pinned ref does not.
   EV_COMPILE_ONLY=1 EV_WORK="$work" bash "$ROOT/tools/verify/$name/run.sh" > "$BASE/$name.log" 2>&1
   # THE FILES THE HARNESS GENERATED, not the ones it keeps in the repo: liftcheck.sh reads the same directory.
-  kts=$(ls "$work"/ev-verify-"$name"/*.kt 2>/dev/null)
+  # THE FILE THE HARNESS WRITES, NOT EVERY .kt IN ITS WORK DIRECTORY (2026-12-29). This read every .kt it found, and a
+  # harness that copies its pinned ref into the work directory as a .kt - speakpipe writes Old.kt from
+  # `git show 8af0f763:...` - had that COPY checked as if it were the lift. The copy is an app source from another
+  # commit: it declares nothing the check looks for and carries no LIFTFIELDS-STANDIN line, so speakpipe was flagged
+  # for a stand-in the copy cannot possibly annotate, and the gate went red on a file no compiler ever sees. The output
+  # is the last .kt argument on the gen.py line of the harness's own run.sh; where that cannot be read, fall back to
+  # the old behaviour rather than checking nothing.
+  out=$(grep -h 'gen\.py' "$ROOT/tools/verify/$name/run.sh" 2>/dev/null | grep -oE '[A-Za-z0-9_./${}-]+\.kt' | tail -1 | xargs -r basename)
+  kts=""
+  if [ -n "$out" ]; then
+    found=$(find "$work" -name "$out" 2>/dev/null | head -1)
+    if [ -n "$found" ]; then kts="$found"; fi
+  fi
+  [ -z "$kts" ] && kts=$(ls "$work"/ev-verify-"$name"/*.kt 2>/dev/null)
   [ -z "$kts" ] && kts=$(find "$work" -name '*.kt' 2>/dev/null | head -8)
   if [ -z "$kts" ]; then
     why=$(grep -m1 -E 'fatal|error|Error|not found|no such|No such' "$BASE/$name.log" | cut -c1-120)
