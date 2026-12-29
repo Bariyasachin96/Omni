@@ -12596,3 +12596,17 @@ One behaviour - why `changed` is enough, and the one outside fact it rests on.
   being reached in the service's process and the service goes on answering from a list that will never change - hasVoices false
   for a voice that is on disk. Split the process and this breaks silently, which is why it is written here rather than left to be
   re-derived. THE POINTER AT THE SITE KEEPS THIS FACT AND THE CONCLUSION.
+
+PIPERVOICES SLICE ADT (2026-12-29): PiperVoices.kt, the record over the sherpa-onnx migration. 1 comment block, 9 comment
+lines out, 6 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - how those voices are adopted, and when the code retires. The section banner above it stays.
+
+- The build before this one kept a Piper voice in files/sherpa/voices/<key>/ with sherpa-onnx's metadata APPENDED to the model
+  (protobuf entries after the model's own bytes), so the first size_bytes of its model are the published model: each such voice
+  is taken back - cut to its published size, checked by its published hashes, moved here with its entry - and split at the
+  service's start like any voice not yet split. A "sherpa" plan of its own, a voice already here, or a file that does not check
+  is left to be deleted with that folder (InAppVoices.deleteRemovedFiles).
+- A DATED MIGRATION (J-42, 2026-12-23): retire it in the first build cut after 2027-03-23 (three months from this decision), by
+  which time every installation that could hold those folders has updated twice. The evidence is the debug line below - nothing
+  adopted for months means the code is dead and the folders are gone; something still adopted moves the date, with the reason
+  written here rather than silently.

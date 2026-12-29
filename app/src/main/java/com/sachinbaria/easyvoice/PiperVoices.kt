@@ -1388,15 +1388,12 @@ object PiperVoices {
     }
 
     // ----- voices downloaded with the sherpa-onnx build (2026-12-02) ---------
-    // That build kept a Piper voice in files/sherpa/voices/<key>/ with sherpa-onnx's metadata APPENDED to the model
-    // (protobuf entries after the model's own bytes), so the first size_bytes of its model are the published model:
-    // each such voice is taken back - cut to its published size, checked by its published hashes, moved here with its
-    // entry - and split at the service's start like any voice not yet split. A "sherpa" plan of its own, a voice
-    // already here, or a file that does not check is left to be deleted with that folder (InAppVoices.deleteRemovedFiles).
-    // A DATED MIGRATION (J-42, 2026-12-23): retire it in the first build cut after 2027-03-23 (three months from this
-    // decision), by which time every installation that could hold those folders has updated twice. The evidence is the
-    // debug line below - nothing adopted for months means the code is dead and the folders are gone; something still
-    // adopted moves the date, with the reason written here rather than silently.
+    // That build kept a Piper voice in files/sherpa/voices/<key>/ with sherpa-onnx's metadata APPENDED to the model, so
+    // each such voice is taken back - cut to its published size, checked by its published hashes - and split at the
+    // service's start; a "sherpa" plan of its own, a voice already here, or a file that does not check goes with that
+    // folder. A DATED MIGRATION (J-42, 2026-12-23): retire it in the first build cut after 2027-03-23, and the debug
+    // line below is the evidence - nothing adopted for months means the code is dead and the folders are gone.
+    // CODE_NOTES, PIPERVOICES SLICE ADT.
     @JvmStatic fun adoptSherpaVoices(ctx: Context) {
         val dirs = File(ctx.filesDir, "sherpa/voices").listFiles() ?: return
         var adopted = 0
