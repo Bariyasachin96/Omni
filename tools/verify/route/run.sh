@@ -11,6 +11,12 @@
 #   EV_NEG=hindi tools/verify/route/run.sh    a run the setup has an engine for goes to the English fallback
 #   EV_NEG=noapp tools/verify/route/run.sh    the app in front's own voice is ignored
 #   EV_NEG=disable tools/verify/route/run.sh  "Disable" stops meaning anything
+#   EV_NEG=order tools/verify/route/run.sh    a mixed sentence's runs are emitted in the reverse order
+#
+# DISABLE HAD NEVER FAILED (2026-12-30, 0159). The break above was in this header from the day it was written and the
+# harness passed with it: engineFor never answered "Disable", so the branch it mutates was unreachable. The sweep now
+# carries the third answer as an input, the disabled count is in the verdict, and the control fails as it must - with
+# an input the sweep would otherwise never take, which is the case a control exists for.
 #   EV_COMPILE_ONLY=1 tools/verify/route/run.sh   build the harness and stop, for the compile gate
 #
 # Each EV_NEG must FAIL by name, and each one is a mutation of the ROUTING DECISION, not of the assertion: a table
@@ -22,7 +28,8 @@ KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-route${EV_NEG:+-$EV_NEG}
 rm -rf "$WORK"; mkdir -p "$WORK"
 SVC=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
-python3 "$HERE/gen.py" "$ROOT/$SVC" "$HERE/Driver.kt" "$WORK/Check.kt"
+UNI=app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt
+python3 "$HERE/gen.py" "$ROOT/$SVC" "$ROOT/$UNI" "$HERE/Driver.kt" "$WORK/Check.kt"
 "$KOTLINC" -nowarn "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "route: did not compile"; exit 1; }
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0

@@ -14,8 +14,9 @@
 # asserts is the answer this function gives for those inputs, against the rule the modes mean - not against what the
 # app answered yesterday, which would pass forever and prove nothing.
 import os, re, sys
-svc, driver, out = sys.argv[1:4]
+svc, uni, driver, out = sys.argv[1:5]
 text = open(svc, encoding="utf-8").read()
+uniText = open(uni, encoding="utf-8").read()
 
 def block(start):
     j = text.index("{", start)
@@ -35,6 +36,20 @@ def block(start):
                     j += 1
                 j += 1
         j += 1
+
+def lift(name):
+    m = re.search(r"^[ \t]*private (?:inline )?fun " + name + r"\(", text, re.M)
+    if not m:
+        sys.exit("route: EasyVoiceTtsService.kt no longer declares " + name + "; the app moved under this harness, "
+                 "so tools/verify/route/gen.py must follow it")
+    i = text.index("fun " + name + "(", m.start())
+    head = text[i:text.index("\n", i)]
+    # A SIGNATURE THAT SPANS LINES IS NOT A ONE-LINE FUNCTION (2026-12-30, 0159). The first version of this treated
+    # "the first line has no brace" as "the whole function is that line", and lifted forEachDetectedRun's parameters
+    # with none of its body - the harness then failed to compile instead of checking anything. Only a line that opens
+    # AND closes its body is a one-liner; everything else is brace-matched.
+    body = head if ("{" in head and head.rstrip().endswith("}")) else block(i)
+    return body.replace("private inline fun", "inline fun").replace("private fun", "fun")
 
 m = re.search(r"^[ \t]*private fun languageForDetectedRun\(", text, re.M)
 if not m:
@@ -58,7 +73,7 @@ BREAKS = {
     "disable": ("if (enginePkg.isEmpty() || enginePkg == \"Disable\") resolved = byScript",
                 "if (enginePkg.isEmpty()) resolved = byScript"),
 }
-if neg:
+if neg and neg != "order":
     if neg not in BREAKS:
         sys.exit("route: unknown EV_NEG " + neg + " (one of " + ", ".join(BREAKS) + ")")
     old, new = BREAKS[neg]
@@ -66,7 +81,48 @@ if neg:
         sys.exit("route: negative " + neg + ": the line it breaks is not in the lift: " + old)
     body = body.replace(old, new, 1)
 
+# THE RUNS OF A MIXED SENTENCE, IN THE ORDER THEY WERE DETECTED (2026-12-30, 0159). The two iterators below are
+# lifted from the app, and this break mutates the ITERATION, not the assertion: every run is emitted, each once, in
+# the reverse order. A check that only compared sets would pass on it.
+runBody = lift("forEachRun")
+detBody = lift("forEachDetectedRun")
+if neg == "order":
+    a = "forEachRun(flat, at + 4, at + n, quick, text, block)"
+    if a not in detBody:
+        sys.exit("route: negative order: the line it breaks is not in the lift: " + a)
+    detBody = detBody.replace(a,
+        "run { val all = ArrayList<Triple<String, Boolean, String>>(); "
+        "forEachRun(flat, at + 4, at + n, quick, text) { l, la, t -> all.add(Triple(l, la, t)) }; "
+        "for (x in all.reversed()) block(x.first, x.second, x.third) }", 1)
+body = body + "\n\n" + runBody + "\n\n" + detBody
+
+# THE REAL TABLE, NOT A STAND-IN (2026-12-30, 0159). forEachRun's quick branch asks
+# UnicodeTables.isLatinCommonInherited whether a single folded character is latin, and the lifted code must COMPILE
+# with that symbol whether or not this harness takes the branch. A stub table here would be an invented value of
+# exactly the kind that made a branch unreachable in 0148, so the app's own function and its own table are lifted
+# beside the service's code. The branch itself is still not exercised (quickCharacterFlag is false below): what this
+# buys is that the symbol is the app's, and that a change to the table cannot silently disagree with this file.
+tbl = uniText.index("private val LATIN_COMMON_INHERITED")
+tblEnd = uniText.index("\n    )", tbl) + len("\n    )")
+table = uniText[tbl:tblEnd]
+ui = uniText.index("fun isLatinCommonInherited(")
+uiHead = uniText[ui:uniText.index("\n", ui)]
+if "{" in uiHead and uiHead.rstrip().endswith("}"):
+    ubody = uiHead
+else:
+    depth = 0; j = uniText.index("{", ui)
+    while True:
+        c = uniText[j]
+        if c == "{": depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0: break
+        j += 1
+    ubody = uniText[ui:j + 1]
+unicodeObj = "object UnicodeTables {\n    " + table.strip() + "\n\n    " + ubody.replace("    fun ", "    fun ") + "\n}\n"
+
 with open(out, "w", encoding="utf-8") as f:
-    f.write('@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "unused")\n')
+    f.write('@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "unused", "UNREACHABLE_CODE")\n')
     d = open(driver, encoding="utf-8").read()
+    f.write(unicodeObj)
     f.write(d.replace("//SVC//", body))
