@@ -210,6 +210,11 @@ export EV_APP_CP
 #            line, Clear, shape() never carrying the words. It was in NO list before this commit, so its
 #            eleven seconds of assertions ran only when someone remembered to run them by hand - and it
 #            printed no HARNESS VERDICT line either, so the one job that could have run it called it red.
+# streamclock RUNS IN TWO PLACES ON PURPOSE (2026-12-29), and the two places check different things: build.yml
+# fails on a non-zero exit and so gates the artifact it just built, while this job holds the harness to a
+# HARNESS VERDICT line and a counted figure - which is the check that catches a harness landing with assertions
+# that never run. Do not "fix" the double run by moving the name to HELD_OUT: that keeps the exit code and loses
+# the verdict enforcement, which is the half that was missing.
 PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chars chunkiso3 cld2tables coldstart endsynth enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick hebrew hebrewlatin inappplayer invert isocache japanese keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter sender setters settingsread sortkeys speakpipe speechtext stopexec streamclock streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
 HELD_OUT="allscripts autottslog icuwords oldnewreplay registernatives ttslatency voicecatalogue"

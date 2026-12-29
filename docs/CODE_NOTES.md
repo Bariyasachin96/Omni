@@ -13024,3 +13024,36 @@ manifests as UTF-16LE so it is tested against the bytes it will actually see.
 
 THE SENTENCE, for whoever writes the next control anywhere in this tree: a control must be built from the shape
 production produces, not from the shape that is convenient to build.
+
+## THE TWO GATES A HARNESS MUST PASS BEFORE IT COUNTS (2026-12-29)
+
+A harness that lands in this tree has to clear two gates, and they catch different things. Both were found by
+accident on 2026-12-29, when tools/verify/streamclock landed in the same hour as its own fix.
+
+GATE ONE: IT IS WIRED, AND ITS VERDICT IS QUOTABLE. tools/verify/streamclock landed with no EV_COMPILE_ONLY
+guard and no list entry, and run 52461336647 said both in one line each:
+  "tools/verify/streamclock/run.sh: no EV_COMPILE_ONLY guard, so the gate would RUN it"
+  "tools/verify/streamclock/run.sh is in no list: not in PUSH_SET, NIGHTLY_SET or HELD_OUT, so no job runs it"
+and a third thing would have followed it - the run job calls a push-list harness that exits 0 without a
+HARNESS VERDICT line a red named "no verdict", so the list entry alone would have moved the red, not removed it.
+Where it lives: .github/workflows/harness-compile.yml (on every push, two jobs - "build every harness, run none"
+and "run the harnesses on the list"), enforced by tools/ci/harness-compile.sh (the guard is checked structurally,
+before anything is built) and tools/ci/harness-run.sh (set membership in both directions, and the verdict line),
+with tools/ci/harness-baselines.tsv and tools/ci/harness-verdict-exemptions.tsv as its two data files. A new
+harness therefore needs three things, not one: the EV_COMPILE_ONLY guard after its build, a HARNESS VERDICT line
+whose figures it counted itself, and a name in a set.
+
+GATE TWO: ITS CONTROL CAN FAIL. An assertion taught to skip is an assertion that could skip always, and nothing
+in CI reads its output, so the harness has to prove it can fail. Two shapes are in the tree and both are used:
+the inverted-verdict idiom (segmenter, piper, streamclock: EV_NEG makes one assertion false on purpose and the
+run must then report it and exit non-zero; build.yml carries a step that runs it, and a run that passes under
+EV_NEG is the failure), and the control inside the check itself (tools/check/native-exports.sh's datastore
+assertion, which runs its own synthetic APKs on every invocation and requires a SKIP case, a FAIL case and a
+PASS case). Where it lives: in each harness's own driver, and in the build.yml step that runs it with EV_NEG.
+
+WHAT GATE TWO DOES NOT CATCH, AND THE DAY IT DID NOT: it does not know whether the control is built out of the
+shape production produces. native-exports.sh's first control built plain-ASCII manifests against a probe looking
+for a UTF-16LE string pool, so it passed every run while the assertion it guarded could never fire on a real APK
+(run 52457724012's step 14, and 52460514702 again after the first fix). The control was green and the check was
+dead. That is why the control now writes its manifests as UTF-16LE, and why the sentence belongs here: a control
+must be built from the shape production produces, not from the shape that is convenient to build.
