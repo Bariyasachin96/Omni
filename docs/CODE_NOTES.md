@@ -12806,3 +12806,10 @@ where the mode lives and how it reaches the file.
 
 - The reading mode by the name the screens use. It lives in the static the service reads (EasyVoiceTtsService.modeInt) and
   reaches the file with the other settings, in persistMode / persistAll.
+
+LANGSTORE SLICE AEN (2026-12-29): LangStore.kt, the record over a row's name. 1 comment block, 3 comment lines out, 1 in, no
+code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour - which
+name a row shows, and that no voice's name changed because of it.
+
+- The name a language's row shows: the display name of its two-letter code when it has one, else the voice's own. For a voice
+  that already uses the two-letter code (every Google voice) this is exactly the name it had.

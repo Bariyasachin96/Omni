@@ -469,9 +469,7 @@ object LangStore {
         }
         map
     }
-    // The name a language's row shows: the display name of its two-letter code
-    // when it has one, else the voice's own. For a voice that already uses the
-    // two-letter code (every Google voice) this is exactly the name it had.
+    // The name a row shows: the display name of its two-letter code when it has one, else the voice's own. CODE_NOTES, LANGSTORE SLICE AEN.
     @JvmStatic
     fun languageListName(locale: java.util.Locale, iso3: String): String {
         val iso2 = twoLetterOf[iso3]
