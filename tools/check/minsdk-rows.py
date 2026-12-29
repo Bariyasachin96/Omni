@@ -9,7 +9,7 @@ invalidate without anyone noticing; a symbol is not.
 
 WHAT A ROW IS NOW
 
-    File.kt:Symbol   # guard: <text that must appear on the hit line or one line either side>
+    File.kt:Symbol   # guard: <text that must appear ON the hit line - not near it>
     File.kt:Symbol   # const: <why this symbol needs no guard at run time>
 
 The guard text is the guard itself, not a description of it: `SDK_INT < TIRAMISU`, `SDK_INT < S`. It is
@@ -100,7 +100,7 @@ def judge(src, hits_path, allow_path):
             continue
         if not any(covers(r, h, src) for r in ok):
             row = ok[0]
-            why = ("its guard text %r is not on that line or one either side" % row["text"]
+            why = ("its guard text %r is not on that line" % row["text"]
                    if row["kind"] == "guard" else "the row names no guard and no const reason")
             problems.append("NOT ALLOWLISTED  %s:%d:%s -- the row %s: %s" %
                             (h["file"], h["line"], h["symbol"], row["kind"] or "is unreadable", why))

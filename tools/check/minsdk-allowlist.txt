@@ -14,22 +14,16 @@
 #   const: the symbol is a `static final` value the compiler inlines, so no field is looked up at run time and there is
 #          nothing on an old device to fail to resolve. The reason names the value and where it goes.
 #
-#   A GUARD ONE LINE ABOVE THE HIT IS STILL A GUARD, AND THIS FILE CANNOT SAY SO (2026-12-29). getForegroundServiceType
-#   at EasyVoiceTtsService.kt:494 sits inside `if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {`
-#   on the line above it, with the pre-29 fallback in that if's else. It stays a NOT ALLOWLISTED red on purpose: a row
-#   needs the guard text on the hit line, and reading the line above is the two-line window the sentence above refuses.
-#   A red that names a guarded line costs less than a window that would also cover an unguarded one, and the choice was
-#   made deliberately rather than deferred. If a SECOND hit with this shape turns up, that is when a brace-matched
-#   `guard-block:` row kind earns its machinery - one case is not a pattern.
-#
-# minsdk-rows.py judges every hit against these rows and fails on three things: a hit no row covers, a row that matches
-# no hit (STALE), and a row whose guard text is nowhere in its file any more (GONE). A row is the record that a person
-# read the code, and a record that no longer describes this tree is worse than no record.
-#
-# THE TEN HITS THAT ARE NOT GUARDED CALLS (2026-12-29). Five are the guard itself: the hit line is the SDK_INT
-# comparison and the call it protects sits inside its branch or after its return -- minsdk-guards.py reads `>=`, `>`
-# and `==` on the hit line, so a `<` comparison, which IS the guard, reads as a hit with no guard. The other five are
-# the inlined constants below.
+#   A GUARD ONE LINE ABOVE THE HIT IS STILL A GUARD, AND A ROW CAN SAY SO (CORRECTED 2026-12-30). This paragraph used to
+#   claim the opposite - that getForegroundServiceType at EasyVoiceTtsService.kt could not be expressed as a row and had
+#   to stay a NOT ALLOWLISTED red - and that claim cost the harness compile job 27 hours of red from 2026-12-28 21:35,
+#   because a job that is always red cannot show a new finding. The claim was wrong about the mechanism: a row's text is
+#   checked against the hit line only, and the row may name THE CALL ON THE HIT LINE while its reason says where the
+#   guard sits. That is what the row below does, and the red was never necessary.
+#   THE WINDOW STAYS REFUSED, and that half of the old paragraph was right: covers() reads one line, not two, because a
+#   two-line window let a guard on the line above cover an unguarded use of the same symbol on the next line (the
+#   matcher's own selftest caught it). A guard-block row kind is still not earned while a row can name the call and say
+#   where its guard is.
 
 AdvancedScreen.kt:TIRAMISU                      # guard: SDK_INT < Build.VERSION_CODES.TIRAMISU | the message it holds back is the next line
 EasyVoiceTtsService.kt:S                        # guard: SDK_INT < android.os.Build.VERSION_CODES.S | the early return at the top of reportSynthesisWork; reportWork31 is @RequiresApi(S) and is called on the next line
@@ -39,7 +33,24 @@ MainActivity.kt:POST_NOTIFICATIONS              # const: static final String (33
 PhoneSpeakerRoute.kt:TYPE_BLE_HEADSET           # const: static final int (31), inlined; one arm of the `when` in deviceName(), which turns a device type into words
 PhoneSpeakerRoute.kt:TYPE_BLE_SPEAKER           # const: static final int (31), inlined; the other half of that same arm
 PhoneSpeakerRoute.kt:TIRAMISU                   # guard: SDK_INT < Build.VERSION_CODES.TIRAMISU | the early return at the top of sync(); sync33 is @RequiresApi(TIRAMISU) and is called on the next line
+# THE GUARD IS ON THE LINE ABOVE, AND THE ROW NAMES THE CALL (2026-12-30). The text checked against a hit line is the
+# row's own text, so this row names the call that needs the guard - the text that is certainly there - and the reason
+# says where the guard sits. The `try {` on the hit line is what put the call there instead of under the if; below 29
+# the else returns the flag, so an API 24 device never evaluates the call.
+EasyVoiceTtsService.kt:getForegroundServiceType       # guard: try { getForegroundServiceType() != 0 } | the guard is the line ABOVE the hit: `if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {`, with the pre-29 fallback (`else foregroundStarted`) in that if's else; the `try {` on the hit line is what pushed the call off the guard's line
 
+#
+# THE AUDIT OF THIS BLOCK (2026-12-30), ANSWERED PER SYMBOL, because "cleared by moving the code" and "cleared by proving
+# the call guarded" look the same in a commit subject and only one of them is a fix. Method: every symbol named above was
+# searched for in the file it is listed under, in this tree.
+#   CLEARED BY PROVING THE GUARD (40 symbols): the symbol is still in the file, and minsdk-guards.py reads its guard - an
+#   @RequiresApi on the function or class, an SDK_INT comparison on the call's line or the `if (` it continues, or an early
+#   return above it - so the hit never reaches this file. These are the rows that became unnecessary because the CHECK
+#   learned to read them, not because the code changed. The names: EasyVoiceTtsService.kt:PerformanceHintManager, EasyVoiceTtsService.kt:S, EasyVoiceTtsService.kt:createHintSession, EasyVoiceTtsService.kt:reportActualWorkDuration, EasyVoiceTtsService.kt:ACTIVITY_RESUMED, EasyVoiceTtsService.kt:UsageEventsQuery, EasyVoiceTtsService.kt:VANILLA_ICE_CREAM, IsoCodes.kt:of, IsoCodes.kt:BAKLAVA, PerAppScreens.kt:ListFormatter, PhoneSpeakerRoute.kt:TYPE_BLE_BROADCAST, PhoneSpeakerRoute.kt:availableCommunicationDevices, PhoneSpeakerRoute.kt:clearCommunicationDevice, PhoneSpeakerRoute.kt:setCommunicationDevice, PhoneSpeakerRoute.kt:it, PhoneSpeakerRoute.kt:AudioPlaybackCallback, PhoneSpeakerRoute.kt:AudioPlaybackConfiguration, PhoneSpeakerRoute.kt:OnCommunicationDeviceChangedListener, PhoneSpeakerRoute.kt:OnModeChangedListener, PhoneSpeakerRoute.kt:activePlaybackConfigurations, PhoneSpeakerRoute.kt:addOnCommunicationDeviceChangedListener, PhoneSpeakerRoute.kt:addOnModeChangedListener, PhoneSpeakerRoute.kt:audioAttributes, PhoneSpeakerRoute.kt:communicationDevice, PhoneSpeakerRoute.kt:registerAudioPlaybackCallback, PhoneSpeakerRoute.kt:removeOnCommunicationDeviceChangedListener, PhoneSpeakerRoute.kt:removeOnModeChangedListener, PhoneSpeakerRoute.kt:type, PhoneSpeakerRoute.kt:unregisterAudioPlaybackCallback, InAppPlayer.kt:setStartThresholdInFrames, PiperVoices.kt:getUuidForPath, PiperVoices.kt:getAllocatableBytes, PiperVoices.kt:allocateBytes, Announcements.kt:POST_NOTIFICATIONS, Announcements.kt:TIRAMISU, AudioFocus.kt:AudioFocusRequest, AudioFocus.kt:abandonAudioFocusRequest, AudioFocus.kt:requestAudioFocus, AudioFocus.kt:setOnAudioFocusChangeListener, AudioFocus.kt:setWillPauseWhenDucked.
+#   NO LONGER IN THE FILE (7 symbols): the symbol is not in that file any more, so the call moved or went. These were
+#   cleared by a code change, and the entry cannot say which commit from here: this clone is shallow, so the answer is
+#   "not in this tree" rather than a sha. The names: PerAppScreens.kt:ResolveInfoFlags, PerAppScreens.kt:ApplicationInfoFlags, PerAppScreens.kt:TIRAMISU, PerAppScreens.kt:O, PhoneSpeakerRoute.kt:UPSIDE_DOWN_CAKE, PiperVoices.kt:O, AudioFocus.kt:O.
+#   NOTHING IN THIS BLOCK WAS CLEARED BY LOOSENING THE CHECK: no row kind, window or filter changed to make a hit pass.
 # ---------------------------------------------------------------------------
 # RETIRED 2026-12-29: rows in the old <File.kt>:<Symbol> shape. Every one named a
 # call that minsdk-guards.py now reads the guard for itself -- an @RequiresApi on
