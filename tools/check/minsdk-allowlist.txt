@@ -14,6 +14,14 @@
 #   const: the symbol is a `static final` value the compiler inlines, so no field is looked up at run time and there is
 #          nothing on an old device to fail to resolve. The reason names the value and where it goes.
 #
+#   A GUARD ONE LINE ABOVE THE HIT IS STILL A GUARD, AND THIS FILE CANNOT SAY SO (2026-12-29). getForegroundServiceType
+#   at EasyVoiceTtsService.kt:494 sits inside `if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {`
+#   on the line above it, with the pre-29 fallback in that if's else. It stays a NOT ALLOWLISTED red on purpose: a row
+#   needs the guard text on the hit line, and reading the line above is the two-line window the sentence above refuses.
+#   A red that names a guarded line costs less than a window that would also cover an unguarded one, and the choice was
+#   made deliberately rather than deferred. If a SECOND hit with this shape turns up, that is when a brace-matched
+#   `guard-block:` row kind earns its machinery - one case is not a pattern.
+#
 # minsdk-rows.py judges every hit against these rows and fails on three things: a hit no row covers, a row that matches
 # no hit (STALE), and a row whose guard text is nowhere in its file any more (GONE). A row is the record that a person
 # read the code, and a record that no longer describes this tree is worse than no record.
