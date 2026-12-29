@@ -826,6 +826,19 @@ read where there used to be an attribute comparison — and he said the same thi
 that is working. So the rule is "ask, then measure", not "ask at any cost": ask first, and when the platform's answer
 is slower than what it replaces, measure it and say so, rather than skipping the question or paying for it silently.
 
+**The second shape, worked example - a decision, not a failure to ask.** `onGetDefaultVoiceNameFor` (2026-12-29): the
+platform has an answer and we keep ours. Its default normalises the ISO-3 locale and returns
+`properLocale.toLanguageTag()` - "en", not "eng" - but only after
+`if (onIsValidVoiceName(voiceName) == TextToSpeech.SUCCESS)`, so the validity check runs on the tag and not on the
+ISO-3 name; `TextToSpeech.setLanguage` then passes that name straight to `service.loadVoice(...)`, without looking it
+up in `getVoices()`. Our voices are named by their ISO-3 code, so adopting the default would leave the client holding a
+name we never advertised: speech keeps working while `getVoice()` resolves that name against the voice list and returns
+null (AOSP logs "getDefaultVoiceNameFor returned X for locale Y but getVoice returns null"). Two coherent variants were
+open, and both were rejected as client-visible: rename every voice to its BCP-47 tag, or advertise each language twice,
+under both names, which doubles the voice list in every picker. So the override stays, with this reason beside it in
+the code. Asking the platform and then deciding against it is the rule working, as long as the reason is written where
+the next person looks.
+
 **What it looked like when it was broken.** 0064 answered "is the caller a screen reader" from the AudioAttributes the
 caller happened to send. A reader that sent none was read as "not a reader", which silently switched per-app voice off
 for that reader's utterances, with nothing visible and nothing logged; 0066 replaced the guess with the platform's own

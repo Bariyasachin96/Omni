@@ -2169,6 +2169,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
             result
         }
     }
+    // THE PLATFORM HAS AN ANSWER HERE AND WE ANSWER DIFFERENTLY, ON PURPOSE (2026-12-29, INVARIANTS #85, second shape).
+    // Its default normalises the ISO-3 locale and returns properLocale.toLanguageTag() - "en", not "eng" - but only
+    // after onIsValidVoiceName accepts that tag, and TextToSpeech.setLanguage then passes that name straight to
+    // loadVoice without looking it up in getVoices(). Our voices are named by their ISO-3 code, so adopting the default
+    // would leave the client holding a name we never advertised: speech keeps working while getVoice() resolves that
+    // name against the voice list and returns null. The two coherent ways to adopt it are both client-visible - rename
+    // every voice to its BCP-47 tag, or advertise each language twice and double the voice list in every picker - so
+    // we answer with the name we ship.
     override fun onGetDefaultVoiceNameFor(langCode: String?, countryCode: String?, variantName: String?): String {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onGetDefaultVoiceNameFor " + langCode + " " + countryCode + " " + variantName }
         if (calledFromOwnClient("onGetDefaultVoiceNameFor")) return ""
