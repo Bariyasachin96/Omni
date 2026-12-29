@@ -12828,3 +12828,10 @@ the list is swapped, never edited in place.
 
 - An app's languages in the order they were ticked. The list is replaced whole, never changed in place, so a reader on the
   speaking path sees one consistent list.
+
+LANGSTORE SLICE AEQ (2026-12-29): LangStore.kt, the record over the engine identities every screen learns. 1 comment block, 3
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - the statics are re-read here even when another path loaded them earlier.
+
+- Every screen reaches here, so every screen knows which engines are the phone's built-in one and ours, even when the statics
+  were loaded earlier by another path.

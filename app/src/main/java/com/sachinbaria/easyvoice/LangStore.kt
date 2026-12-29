@@ -722,9 +722,7 @@ object LangStore {
     // edit is never reloaded over. THE ONE LOAD, FOR EVERYONE (owner, 2026-11-19): CODE_NOTES, "the one settings load".
     @JvmStatic
     fun ensureSettings(ctx: Context, given: Preferences? = null) {
-        // Every screen reaches here, so every screen knows which engines are
-        // the phone's built-in one and ours, even when the statics were loaded
-        // earlier by another path.
+        // Every screen reaches here, so every screen knows which engines are the phone's built-in one and ours. CODE_NOTES, LANGSTORE SLICE AEQ.
         EngineFinder.attach(ctx)
         if (EasyVoiceTtsService.autoLang.isNotEmpty()) return
         // ONE settings snapshot for all four (owner, 2026-11-20): each took its
