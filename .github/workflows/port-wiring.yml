@@ -36,6 +36,10 @@ on:
       - 'tools/ci/clone-cld2.sh'
       - 'tools/ci/gradle-retry.sh'
       - '.github/workflows/port-wiring.yml'
+      - 'tools/ci/espeak-data.py'
+      - 'tools/ci/espeak.sh'
+      - 'tools/ci/patch-cld2-header.py'
+      - 'tools/ci/why-failed.sh'
   workflow_dispatch:
     inputs:
       ev_neg:

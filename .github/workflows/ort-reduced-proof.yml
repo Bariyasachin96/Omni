@@ -25,6 +25,10 @@ on:
       - 'tools/verify/ortreduced/**'
       - 'tools/verify/piper/**'
       - 'gradle/libs.versions.toml'
+      - 'app/build.gradle.kts'
+      - 'gradle/wrapper/gradle-wrapper.properties'
+      - 'tools/bootstrap.sh'
+      - 'tools/ci/espeak.sh'
 permissions:
   contents: read
 jobs:

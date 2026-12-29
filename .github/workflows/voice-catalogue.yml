@@ -23,6 +23,11 @@ on:
       - 'tools/verify/ttslatency/fp16-manifest.json'
       - 'tools/verify/voicecatalogue/**'
       - '.github/workflows/voice-catalogue.yml'
+      - 'app/build.gradle.kts'
+      - 'gradle/libs.versions.toml'
+      - 'gradle/wrapper/gradle-wrapper.properties'
+      - 'tools/bootstrap.sh'
+      - 'tools/ci/espeak.sh'
   schedule:
     # Weekly, Monday 03:17 UTC: the Hub is the thing that can change quietly.
     - cron: '17 3 * * 1'

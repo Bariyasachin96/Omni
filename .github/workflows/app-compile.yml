@@ -32,6 +32,8 @@ on:
       - "*.gradle.kts"
       - "gradle.properties"
       - "tools/ci/**"
+      - 'docs/INVARIANTS.md'
+      - 'tools/unicode/gen_tables.py'
       # THE GATE'S OWN FILES START THE GATE (2026-12-25). tools/check/invariants.sh runs as this workflow's
       # first step, and its subject is the whole tree - but a commit that changed only tools/check/** started
       # nothing, so the invariants gate was the one file in the repository that could be edited without the
@@ -124,6 +126,14 @@ jobs:
           # and throws MissingFormatArgumentException the moment that line runs. Nothing here checked that. It counts
           # what it looked at, so a scan that finds no call sites fails instead of passing.
           bash tools/check/annotate.sh string-format python3 tools/check/string-format.py
+          # A WORKFLOW THAT READS A FILE MUST START WHEN THAT FILE CHANGES (2026-12-29). harness-compile.yml ran
+          # minsdk-api.sh and did not list minsdk-allowlist.txt, minsdk-guards.py, genr.py or annotate.sh; on d075e30
+          # that cost a manual dispatch within twenty minutes of the gap being found. This reads every workflow's run:
+          # lines, follows the scripts they execute one level, and fails when a file a workflow reads is not in that
+          # workflow's on.<event>.paths list. Glob semantics are GitHub's - `*` does not cross a slash - because
+          # fnmatch's would have said `*.gradle.kts` covers app/build.gradle.kts, which is the quiet yes this check is
+          # for. Its own first version missed seven inputs because the tree it was run on did not contain them.
+          bash tools/check/annotate.sh workflow-paths python3 tools/check/workflow-paths.py
           python3 tools/check/xmlcheck.py
           bash tools/check/deprecated.sh
           bash tools/check/frozen-inputs.sh

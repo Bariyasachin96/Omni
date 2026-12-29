@@ -57,6 +57,8 @@ step "manifest and build scripts" python3 tools/check/manifest-gradle.py
 step "manifest and build scripts selftest" python3 tools/check/manifest-gradle.py --selftest
 step "string resources and their call sites" python3 tools/check/string-format.py
 step "string resources selftest" python3 tools/check/string-format.py --selftest
+step "every workflow starts on the files it runs" python3 tools/check/workflow-paths.py
+step "workflow paths selftest" python3 tools/check/workflow-paths.py --selftest
 step "harness work directories" bash   tools/check/harness-workdirs.sh
 # THE HARNESSES WHOSE NAMED LISTS THE CHANGE TOUCHED COMPILE HERE, BEFORE THE PUSH (2026-12-27). A harness lifts a
 # NAMED list of app files, so a file the subject starts calling has to be added by hand -- and until now the only

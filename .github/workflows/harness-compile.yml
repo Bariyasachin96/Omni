@@ -48,6 +48,11 @@ on:
       - 'tools/ci/clone-cld2.sh'
       - 'tools/ci/espeak.sh'
       - '.github/workflows/harness-compile.yml'
+      - 'gradle/wrapper/gradle-wrapper.properties'
+      - 'tools/check/annotate.sh'
+      - 'tools/check/genr.py'
+      - 'tools/check/minsdk-allowlist.txt'
+      - 'tools/check/minsdk-guards.py'
   # A DISPATCH CAN ASK FOR THE NIGHTLY SET (2026-12-24). The set was derived from the event name alone, so a
   # dispatch ran the push set and the nightly set could only ever run from the cron - the one set that had never
   # executed could not be made to execute on demand either. A dispatch that cannot ask the question reads as
