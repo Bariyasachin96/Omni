@@ -181,7 +181,16 @@ fun java.util.Locale.cachedIso3Language(): String = isO3Language
 object LangStore {
     lateinit var run: Run
     fun engineFor(lang: String, mode: Int): String = run.config[lang] ?: ""
-    fun voiceParamsFor(lang: String): IntArray { val h = (lang.hashCode() and 0xff); return intArrayOf(60 + h % 90, 70 + h % 60, 50 + h % 50) }
+    // THE APP'S OWN DEFAULT, NOT ONE THIS HARNESS PICKED (2026-12-29). LangStore.voiceParamsFor (LangStore.kt:1203-1205)
+    // returns intArrayOf(100, 100, 100) for a language the user has not tuned, and this stand-in used to return a
+    // pitch derived from the language's hash - 112 for eng, 91 for hin, 70 for guj, 104 for mar. The app's in-app
+    // branch sends the chunk out of the client's callback only when ownPitch is 1f, so with those numbers the
+    // conjunction at EasyVoiceTtsService:4279-4281 could never hold, and 0076's own check proved it by failing: 0
+    // chunks in 200,000 scenarios. A stub that picks its own number where the app has a documented default is how a
+    // branch disappears without anyone deleting it. IF LANGSTORE'S DEFAULT MOVES, THIS LINE MOVES WITH IT.
+    // APP_PITCH is the other side of the same clause: at anything but 100 the chunk must go to the player's own
+    // track, and the run below asserts that it does.
+    fun voiceParamsFor(lang: String): IntArray = intArrayOf(100, APP_PITCH, 100)
     data class AppVoice(val enginePkg: String, val localeTag: String, val variant: String, val speed: Int, val volume: Int, val pitch: Int)
     class AppLangVoice(val iso3: String) { var enginePkg = ""; var localeTag = ""; var variant = "*Default"; var speed = 100; var volume = 100; var pitch = 100; var backup = false }
     class AppSetup(val pkg: String, val langs: List<AppLangVoice>)
@@ -309,6 +318,9 @@ class Scenario(val seed: Int) {
 // its Invert TTS switch. Drawn with their own random numbers, so every scenario
 // is otherwise the one it was.
 val APPS = System.getenv("EV_APPS") != "0"
+// 100 is the app's own default (LangStore.kt:1203-1205). Any other value is the deliberate, tuned arm: see the
+// IN-APP CALLBACK lines in main.
+val APP_PITCH: Int = System.getenv("EV_APP_PITCH")?.toIntOrNull() ?: 100
 fun appSetupFor(sc: Scenario): LangStore.AppSetup? {
     if (!APPS) return null
     val r = java.util.Random(sc.seed * 7919L + 13)
@@ -319,7 +331,11 @@ fun appSetupFor(sc: Scenario): LangStore.AppSetup? {
         v.enginePkg = sc.engines[r.nextInt(3)]
         v.localeTag = l
         v.variant = if (r.nextInt(3) == 0) "*Default" else "v" + r.nextInt(4)
-        v.speed = 50 + r.nextInt(150); v.volume = 30 + r.nextInt(70); v.pitch = 50 + r.nextInt(150)
+        // THE PITCH IS THE KNOB, NOT A RANDOM NUMBER (2026-12-29): an app voice at a tuned pitch is what sends an
+        // in-app chunk to the player's own track instead of the client's callback, and a scenario that picks its own
+        // pitch by accident is a scenario that cannot say which branch it took. Speed and volume stay random: the
+        // clause does not read them.
+        v.speed = 50 + r.nextInt(150); v.volume = 30 + r.nextInt(70); v.pitch = APP_PITCH
         v.backup = r.nextBoolean()
         list.add(v)
     }
@@ -1501,8 +1517,16 @@ fun main(args: Array<String>) {
         " scenario(s), " + sinkFrames + " frame(s), " + sinkRefused + " refused")
     val sinkFails = if (sinkRefused > 0) 1 else 0
     if (sinkFails > 0) println("  IN-APP CALLBACK: FAIL - " + sinkRefused + " chunk(s) the app handed to the client's callback were refused")
-    val sinkBlind = if (piperExpected && sinkChunks == 0) 1 else 0
+    // THE CLAUSE HAS TWO SIDES, AND BOTH ARE THINGS A PERSON HEARS (2026-12-29). At the app's own pitch the chunk
+    // goes out on the client's callback and this run must see it. At a tuned pitch it must NOT: it goes to the
+    // player's own track, which is the other thing the app does with the same chunk.
+    val tuned = APP_PITCH != 100
+    val sinkBlind = if (piperExpected && sinkChunks == 0 && !tuned) 1 else 0
     if (sinkBlind > 0) println("  IN-APP CALLBACK: FAIL - no in-app chunk reached the client's callback in " + cases + " scenarios, so this path was not measured")
+    if (tuned) {
+        println("  IN-APP CALLBACK, tuned pitch " + APP_PITCH + "%: " + sinkChunks + " chunk(s) on the client's callback in " + sinkScenarios + " scenario(s)")
+        if (sinkChunks > 0) println("  IN-APP CALLBACK: FAIL - a tuned pitch must send the chunk to the player's own track, and " + sinkChunks + " went to the client's callback")
+    }
     val emptyPoolFails = emptyPoolCases()
     val red = emptyPoolFails > 0 || differ > 0 || wrongNew > 0 || hangNew > hangOld || newLonger > 0 || startsLater > 0 ||
               selfCheckFails > 0 || budgetFails > 0 ||

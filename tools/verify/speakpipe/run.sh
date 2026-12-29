@@ -4,6 +4,12 @@
 # the working tree -- lifted by gen.py and driven by Driver.kt against
 # AOSP-shaped engines on one virtual clock.
 #   run.sh [old-ref] [scenarios]        EV_NEG=<name> breaks the new code on purpose
+#   EV_APP_PITCH=120 tools/verify/speakpipe/run.sh
+#        the OTHER SIDE of the in-app callback clause (2026-12-29): at the app's own pitch (100) a chunk the in-app
+#        voice speaks goes out on the client's callback and the run asserts it saw one; at a tuned pitch it must not,
+#        and the same run asserts that it did not. Both are things a person hears, and a clause tested only in the
+#        direction that makes a path reachable is half a check. This arm is not on the push list: it is the same
+#        harness asked a different question, and it takes as long as the sweep does.
 set -euo pipefail
 # PINNED (2026-12-24). This was HEAD, which is what the compile gate's own header warns about: the day the app
 # moved past the commit this harness means, the old arm stops containing the code it lifts. 8af0f763 is the last
