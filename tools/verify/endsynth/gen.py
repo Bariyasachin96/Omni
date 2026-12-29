@@ -104,11 +104,6 @@ for pat in (
     r"(?m)^    private var stopsSeen = .*$",
     r"(?m)^    private var stopsAtLastEnd = .*$",
     r"(?m)^    private var stopsAtUtteranceStart = .*$",
-    # THE COUNT THIS CALLBACK NOW DECREMENTS (2026-12-29). finishCallback began carrying the utterance's own
-    # bookkeeping for the flag onStop sets, so the lifted function reads utterancesInFlight; it is copied here as
-    # the app declares it, which is what tools/ci/liftfields.py asks for by name and what keeps this harness
-    # building without measuring less. Found by that check before the compile error, on the commit that added it.
-    r"(?m)^    private var utterancesInFlight = .*$",
 ):
     found = re.findall(pat, t)
     if len(found) != 1:

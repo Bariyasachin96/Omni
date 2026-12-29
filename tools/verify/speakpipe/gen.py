@@ -154,14 +154,8 @@ def lift(path, cls):
     # onStop records, and that field is written by the lifted onStop and read by the lifted first-chunk block, so the
     # lift has to carry it: "Check.kt:3097:17: error: unresolved reference 'lastStoppedGeneration'". It is copied as
     # the app declares it, with the app's own -1, not a stand-in - nothing here may change what the code compares.
-    # THE STOP'S SILENCE (2026-12-29, 0070). The flag onStop sets when nothing of ours was playing is written by the
-    # lifted onStop and read by the lifted first-chunk reset, so the lift has to carry it too - the same edge as
-    # lastStoppedGeneration above, and the same answer: copy it as the app declares it, with the app's own false.
-    # utterancesInFlight comes with it: it is the guard that decides whether that flag may be set at all (a stop with
-    # nothing in flight is an idle stop, not the pending utterance's), it is incremented by the lifted reset and
-    # decremented by the lifted finishCallback, so leaving it out would stop the harness building by name.
     for fld in ("callbackRate", "callbackDirect", "callbackCarriesAudio", "stopsAtUtteranceStart", "endedByEngine",
-                "lastStoppedGeneration", "lastStopLandedOnSilence", "utterancesInFlight"):
+                "lastStoppedGeneration"):
         m = re.search(r"(?m)^    (?:@Volatile )?private var " + fld + r"[^\n]*$", t)
         if m: members = members + "\n    " + m.group(0).strip().replace("private ", "")
     # A NEW CLASS FIELD IN THE SERVICE IS THIS HARNESS'S SHARPEST EDGE (2026-12-26). The lift is a NAMED SET: the

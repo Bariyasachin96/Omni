@@ -152,34 +152,22 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // own (2026-12-29). onStop's own local of the same value is what it acts on; this is the record the next utterance
     // reads, and it is written inside the same syncLock entry that increments stopsSeen.
     @Volatile private var lastStoppedGeneration = -1
-    // WHETHER THAT STOP LANDED ON SILENCE (2026-12-29). A generation cannot tell two events apart: a stop
-    // that lands while OUR speech is playing carries this utterance's number and is caught by the comparison,
-    // but a stop that lands while nothing of ours is playing - the window AOSP leaves between utterances, and
-    // the commonest way a reader cancels a sentence it has not heard yet - carries the PREVIOUS utterance's
-    // number, so the comparison reads false and the cancelled sentence speaks. The platform has already told us
-    // which event this was: onStop reads speakingPkg in the same monitor entry, and null there means nothing of
-    // ours was playing. So that stop is the pending utterance's own, and this flag carries it to the next one.
-    // Consumed by the utterance that reads it, so it can never outlive the stop it describes.
+    // THE THIRD SHAPE OF #85 (2026-12-29): THE PLATFORM HAS NO ANSWER HERE THAT WE CAN REACH, AND NOTHING IN THIS
+    // SERVICE CAN SUPPLY ONE. The stop signal is the platform's, and onStop is where it arrives. The platform's early
+    // answer for an utterance that has not started yet is the SynthesisCallback the framework hands us:
+    // SynthesisSpeechItem.stopImpl() calls stop() on that item's own callback and PlaybackSynthesisCallback.start()
+    // then answers errorCodeOnStop(). The only way to read that answer before we speak is start(), and start() requires
+    // a sample rate. We do not state a rate: the rate belongs to the engine or the voice we route to and never to us,
+    // which is the whole reason this service routes rather than synthesises.
     //
-    // THE THIRD SHAPE OF #85 (2026-12-29): THE PLATFORM HAS NO ANSWER HERE THAT WE CAN REACH, AND THIS IS OUR GUESS.
-    // The stop signal is the platform's, and onStop is where it arrives. The platform's early answer for an utterance
-    // that has not started yet is the SynthesisCallback the framework hands us: SynthesisSpeechItem.stopImpl() calls
-    // stop() on that item's own callback and PlaybackSynthesisCallback.start() then answers errorCodeOnStop(). The only
-    // way to read that answer before we speak is start() - and start() requires a sample rate. We do not state a rate.
-    // The rate belongs to the engine or the voice we route to and never to us, which is the whole reason this service
-    // routes rather than synthesises; a rate written here would be a number we made up to satisfy a signature. So the
-    // platform cannot be asked, and this flag is OUR bookkeeping: it guesses that a stop arriving while one of ours is
-    // in flight and nothing of ours is playing belongs to that utterance. That is precisely what it is a guess at, and
-    // the speakpipe harness - not this comment - is what decides whether the guess is right.
-    @Volatile private var lastStopLandedOnSilence = false
-    // WHETHER AN UTTERANCE IS IN FLIGHT, which is what makes the flag above safe to set (2026-12-29). Silence alone
-    // cannot say whose stop this is: a stop arriving with nothing playing and nothing pending - an idle stop, a reader
-    // swiping after the last sentence finished - also lands on silence, and if it set the flag the NEXT utterance would
-    // consume it and be suppressed for no reason. So the flag is set only while one of ours has begun and not ended:
-    // then "nothing playing" means the pending utterance has not been heard yet. A counter, not a flag, because a
-    // late finish from the previous utterance can arrive after the next one starts; flooring at zero keeps a stray
-    // finish from going negative.
-    private var utterancesInFlight = 0
+    // 0070 tried the other way - bookkeeping of our own, a flag set when onStop found nothing of ours playing - and the
+    // speakpipe harness measured it at nothing: heldNew stayed at 8150, exactly the figure it was before, differ 8800
+    // with 8150 of them the same population under the reason "new", and newLonger 8979 and startsLater 16172 unchanged.
+    // A stop that arrives while nothing of ours is in flight is indistinguishable, from inside the service, from a stop
+    // that belongs to the utterance about to be handed to us, and the flag never fired in the scenarios that matter.
+    // So it is removed rather than left as a comment claiming a mechanism exists, and the rule is the one below: the
+    // stop stops what is running, and whether it belonged to an utterance that had not started yet is not answerable
+    // from here. That is a limitation written down where the next person looks, not a mechanism.
     // stopsAtUtteranceStart is this utterance's own stop count, not stopsAtLastEnd: CODE_NOTES, SERVICE SLICE B.
     private var stopsAtUtteranceStart = 0L
     // ---- WHICH UTTERANCE A CALLBACK BELONGS TO: bumped once per onSynthesizeText and read by every callback that
@@ -249,9 +237,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // once at the end - never the argument, never a line reporting an error nobody received. The matrix, the callback
     // class name, the absent file size and callbackCarriesAudio: CODE_NOTES, SERVICE SLICE B.
     private fun finishCallback(callback: SynthesisCallback?, code: Int = TextToSpeech.ERROR_SYNTHESIS, spoken: Boolean = false) {
-        // The utterance this answers is over, however it ended (2026-12-29): every ending goes through here, so this is
-        // the one boundary that means "nothing of ours is pending any more" for the flag onStop sets.
-        synchronized(syncLock) { if (utterancesInFlight > 0) utterancesInFlight-- }
         var outcome: String
         if (callback == null) {
             outcome = "no-op no callback"
@@ -2515,7 +2500,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 speakingNow = speakingPkg
                 stoppingGeneration = synthesisGeneration
                 lastStoppedGeneration = stoppingGeneration
-                lastStopLandedOnSilence = speakingNow == null && utterancesInFlight > 0
                 piperAhead = piperAheadGeneration == stoppingGeneration
                 syncLock.notifyAll()
             }
@@ -3178,14 +3162,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         synchronized(syncLock) {
             myGeneration = ++synthesisGeneration
             stoppedBeforeStart = stopsSeen != stopsAtLastEnd
-            // A STOP THAT LANDED ON SILENCE IS THIS UTTERANCE'S OWN (2026-12-29): the reader cancelled the item
-            // that was pending, and the platform said so by stopping when nothing of ours was playing. Recorded
-            // as this utterance's own generation, so the comparison at the first chunk answers without the client
-            // being asked and without a second rule to keep in step with the first. Consumed here: the flag
-            // describes one stop, not a state.
-            stopGenerationWhenThisBegan = if (lastStopLandedOnSilence) myGeneration else lastStoppedGeneration
-            lastStopLandedOnSilence = false
-            utterancesInFlight++
+            stopGenerationWhenThisBegan = lastStoppedGeneration
             stopsWhenThisBegan = stopsSeen
             stopsAtUtteranceStart = stopsSeen
             stopsAtLastEndWhenThisBegan = stopsAtLastEnd
@@ -4221,6 +4198,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // wrongly drops a word the reader asked for. The rule is the platform's own now: a stop stops
                     // what is running; whether the stop that landed between utterances belonged to this one is
                     // decided by the generation onStop recorded, and nothing else.
+                    // THE PLATFORM'S ANSWER IS NOT REACHABLE FROM HERE (2026-12-29, the third shape of #85): reading
+                    // it early means start(), start() means a rate, and the rate belongs to the engine or voice we
+                    // route to. The field comment beside lastStoppedGeneration carries the whole finding, including
+                    // the harness figures that removed 0070's flag. This comparison is what is left, and it answers
+                    // the case it can answer: a stop that interrupted THIS generation.
                     if (stopGenerationWhenThisBegan >= myGeneration) {
                         // This utterance's own stop: ends here, thread released, and a line at INFO. CODE_NOTES, SERVICE SLICE IS.
                         EasyVoiceLogger.info(EasyVoiceLogger.TAG, "stopped before it began: not spoken, gen " + myGeneration)
