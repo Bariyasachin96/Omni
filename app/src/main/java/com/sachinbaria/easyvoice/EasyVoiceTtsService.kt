@@ -152,6 +152,23 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // own (2026-12-29). onStop's own local of the same value is what it acts on; this is the record the next utterance
     // reads, and it is written inside the same syncLock entry that increments stopsSeen.
     @Volatile private var lastStoppedGeneration = -1
+    // WHETHER THAT STOP LANDED ON SILENCE (2026-12-29). A generation cannot tell two events apart: a stop
+    // that lands while OUR speech is playing carries this utterance's number and is caught by the comparison,
+    // but a stop that lands while nothing of ours is playing - the window AOSP leaves between utterances, and
+    // the commonest way a reader cancels a sentence it has not heard yet - carries the PREVIOUS utterance's
+    // number, so the comparison reads false and the cancelled sentence speaks. The platform has already told us
+    // which event this was: onStop reads speakingPkg in the same monitor entry, and null there means nothing of
+    // ours was playing. So that stop is the pending utterance's own, and this flag carries it to the next one.
+    // Consumed by the utterance that reads it, so it can never outlive the stop it describes.
+    @Volatile private var lastStopLandedOnSilence = false
+    // WHETHER AN UTTERANCE IS IN FLIGHT, which is what makes the flag above safe to set (2026-12-29). Silence alone
+    // cannot say whose stop this is: a stop arriving with nothing playing and nothing pending - an idle stop, a reader
+    // swiping after the last sentence finished - also lands on silence, and if it set the flag the NEXT utterance would
+    // consume it and be suppressed for no reason. So the flag is set only while one of ours has begun and not ended:
+    // then "nothing playing" means the pending utterance has not been heard yet. A counter, not a flag, because a
+    // late finish from the previous utterance can arrive after the next one starts; flooring at zero keeps a stray
+    // finish from going negative.
+    private var utterancesInFlight = 0
     // stopsAtUtteranceStart is this utterance's own stop count, not stopsAtLastEnd: CODE_NOTES, SERVICE SLICE B.
     private var stopsAtUtteranceStart = 0L
     // ---- WHICH UTTERANCE A CALLBACK BELONGS TO: bumped once per onSynthesizeText and read by every callback that
@@ -221,6 +238,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // once at the end - never the argument, never a line reporting an error nobody received. The matrix, the callback
     // class name, the absent file size and callbackCarriesAudio: CODE_NOTES, SERVICE SLICE B.
     private fun finishCallback(callback: SynthesisCallback?, code: Int = TextToSpeech.ERROR_SYNTHESIS, spoken: Boolean = false) {
+        // The utterance this answers is over, however it ended (2026-12-29): every ending goes through here, so this is
+        // the one boundary that means "nothing of ours is pending any more" for the flag onStop sets.
+        synchronized(syncLock) { if (utterancesInFlight > 0) utterancesInFlight-- }
         var outcome: String
         if (callback == null) {
             outcome = "no-op no callback"
@@ -2476,6 +2496,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 speakingNow = speakingPkg
                 stoppingGeneration = synthesisGeneration
                 lastStoppedGeneration = stoppingGeneration
+                lastStopLandedOnSilence = speakingNow == null && utterancesInFlight > 0
                 piperAhead = piperAheadGeneration == stoppingGeneration
                 syncLock.notifyAll()
             }
@@ -3138,7 +3159,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
         synchronized(syncLock) {
             myGeneration = ++synthesisGeneration
             stoppedBeforeStart = stopsSeen != stopsAtLastEnd
-            stopGenerationWhenThisBegan = lastStoppedGeneration
+            // A STOP THAT LANDED ON SILENCE IS THIS UTTERANCE'S OWN (2026-12-29): the reader cancelled the item
+            // that was pending, and the platform said so by stopping when nothing of ours was playing. Recorded
+            // as this utterance's own generation, so the comparison at the first chunk answers without the client
+            // being asked and without a second rule to keep in step with the first. Consumed here: the flag
+            // describes one stop, not a state.
+            stopGenerationWhenThisBegan = if (lastStopLandedOnSilence) myGeneration else lastStoppedGeneration
+            lastStopLandedOnSilence = false
+            utterancesInFlight++
             stopsWhenThisBegan = stopsSeen
             stopsAtUtteranceStart = stopsSeen
             stopsAtLastEndWhenThisBegan = stopsAtLastEnd
