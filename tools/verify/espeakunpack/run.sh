@@ -25,8 +25,10 @@
 #   the defect the scoped delete fixed: "the other language's source is still there after a failed fetch" must go red.
 #
 # WHAT IT DOES NOT PROVE, said here rather than implied: the dictionary compile (the
-# native compiler is espeaktree.sh's proof, docs/INVARIANTS.md 59) and the network itself
-# (the fetch is replaced by a local copy, so the install's own checks are what run).
+# native compiler is espeaktree.sh's proof, docs/INVARIANTS.md 59), the network itself
+# (the fetch is replaced by a local copy, so the install's own checks are what run), and the
+# API 24 half of the marker's move - publish()'s platform gate is answered for the JVM, so every
+# marker this harness checks is published by Files.move with ATOMIC_MOVE and never by renameTo.
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)

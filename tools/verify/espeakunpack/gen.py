@@ -42,6 +42,13 @@ def body(name):
                 out.append(lines[k]); k += 1
             else:
                 break
+        # AN EXPRESSION BODY THAT OPENS A BLOCK (2026-12-29). publish() is `= if (gate) { ... } else ...`: the rule
+        # above stopped at the line that opens the block, so the lifted text carried an unclosed brace and every
+        # declaration after it became a local variable of publish - Check.kt:265:1: error: modifier 'private' is not
+        # applicable to 'local variable'. When what has been collected opens a block, it runs to the line that closes
+        # it, which is where the expression actually ends.
+        while "".join(out).count("{") > "".join(out).count("}") and k < len(lines):
+            out.append(lines[k]); k += 1
         return "\n".join(out)
     j = text.index("{", i)
     depth = 0
@@ -72,8 +79,13 @@ for name in ["SetupFailure", "Setup", "SetupReason", "LanguageData", "FileNeed",
 # did not carry: Check.kt:130:13: error: unresolved reference 'deleteOwnSources', and the compile gate went red on
 # the commit that moved it. The list below is not the fix by itself - the guard under it is, because the next
 # helper to move will be moved by someone who does not know this file exists.
+# THE MARKER MOVED AND THE LIFT FOLLOWS IT (2026-12-29, run 52478861970). PiperEngine now publishes the ready marker
+# through writeReadyMarker + publish (a .part file and a move, not a write in place), and the guard under this list
+# named it before any compiler did: "the lift calls writeReadyMarker but does not carry it". Both are carried, not
+# the marker's old shape, because the lift's job is the app's real code against a stand-in.
 for name in ["catalog", "espeakDir", "dataDir", "tablesHere", "ensureEspeak", "unpackCore",
-             "ready", "fetchLanguage", "compileLanguage", "compileRefusal", "deleteOwnSources", "fetch"]:
+             "ready", "fetchLanguage", "compileLanguage", "compileRefusal", "deleteOwnSources", "fetch",
+             "writeReadyMarker", "publish"]:
     parts.append(body(name))
 for name in ["CORE_ASSET", "CATALOG_ASSET", "DATA_VERSION_ASSET", "ESPEAK_REPO", "SHARED_LANGUAGE",
              "DOWNLOAD_TIMEOUT"]:
@@ -187,6 +199,17 @@ lifted = re.sub(r"\n            // 2\. The dictionary, compiled here.*?\n       
 # 3. THE LOGGER is not replaced here: the driver defines an EasyVoiceLogger that prints,
 #    so every logging line the app has stays exactly where it is.
 
+# 4. THE PLATFORM GATE ON THE MOVE (2026-12-29). publish() asks Build.VERSION.SDK_INT whether this platform can be
+#    asked for ATOMIC_MOVE; no JVM has android.os.Build, and this harness runs where Files.move always is, so the
+#    question is answered with the API 26+ branch. WHAT THAT DOES NOT PROVE, said here rather than implied: the
+#    API 24 fallback (File.renameTo) is not exercised by this harness at all - every marker it checks is published
+#    by the atomic move. A REPLACEMENT THAT DOES NOT APPLY EXITS: if the gate moves, this must be rewritten rather
+#    than silently leaving an android reference in the lifted code for a JVM to fail on with no explanation.
+_GATE = "if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {"
+if _GATE not in lifted:
+    sys.exit("espeakunpack: publish's platform gate is not in the lifted code any more - update this replacement and say what changed")
+lifted = lifted.replace(_GATE, "if (true) {  // the platform gate, answered for the JVM: see gen.py replacement 4")
+
 # ---- the negatives: break the install on purpose ---------------------------
 if neg == "wrongpath":
     # a file that belongs in dictsource/ is written beside the data instead
@@ -219,7 +242,12 @@ elif neg == "nosourcecheck":
     marker = "if (gone != null) throw SetupReason(SetupFailure.SOURCES_GONE"
     if marker not in lifted:
         sys.exit("espeakunpack: EV_NEG=nosourcecheck found no SOURCES_GONE throw - the check moved")
-    lifted = lifted.replace(marker, "if (false) throw SetupReason(SetupFailure.SOURCES_GONE")
+    # THE CONDITION IS KEPT AND THE CHECK IS TURNED OFF, RATHER THAN THE CONDITION REPLACED (2026-12-29). This read
+    # "if (false) throw ..." and stopped compiling the moment the app's throw narrowed the type itself: the argument
+    # reads gone.substringAfterLast('/'), the smart cast comes from `gone != null` in this very condition, and a
+    # replaced condition takes the cast with it - "unsafe call on receiver of nullable type 'String?'". A control
+    # that does not compile is a break that did not apply, so `&& false` disables the throw and keeps the narrowing.
+    lifted = lifted.replace(marker, "if (gone != null && false) throw SetupReason(SetupFailure.SOURCES_GONE")
 elif neg != "":
     sys.exit("espeakunpack: unknown EV_NEG " + neg)
 
