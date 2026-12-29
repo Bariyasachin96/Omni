@@ -97,6 +97,8 @@ guard_selftest() {
 guard_selftest || { echo "selftest: refusing to run - the guard cannot prove it sees a change"; exit 1; }
 
 fail=0
+bad=0
+first_bad=""
 run() {  # run <label> <expected FAIL tag> <command that breaks the rule>
   printf '  %-52s ' "$1"
   # A BREAK THAT CHANGED NOTHING IS A BROKEN CASE, NOT A SLEEPING RULE (2026-12-28). Every case is a sed or perl
@@ -112,6 +114,12 @@ run() {  # run <label> <expected FAIL tag> <command that breaks the rule>
   _after=$(treehash)
   if [ "$_before" = "$_after" ]; then
     echo "THE BREAK CHANGED NOTHING -- this case no longer applies: the break matched no line in this tree"
+    # A RED NOBODY CAN READ (2026-12-29). This job's whole subject is proving that cases fire, and its failure used to
+    # arrive as one annotation: "Process completed with exit code 1". Run 52554333739 cost two messages and a
+    # reproduction attempt that could not work without the whole tree. The first bad case is now named where a person
+    # reading the run page can see it, and the count is in the same line.
+    bad=$((bad + 1))
+    [ -z "$first_bad" ] && first_bad="$1 -- THE BREAK CHANGED NOTHING (the break matched no line in this tree)"
     fail=1
     git checkout -q -- .
     git clean -qfd app/src/main/res 2>/dev/null || true
@@ -121,6 +129,8 @@ run() {  # run <label> <expected FAIL tag> <command that breaks the rule>
     echo "caught"
   else
     echo "NOT CAUGHT -- the check for $2 does not fire"
+    bad=$((bad + 1))
+    [ -z "$first_bad" ] && first_bad="$1 -- NOT CAUGHT (the check for $2 does not fire)"
     fail=1
   fi
   git checkout -q -- .
@@ -566,6 +576,10 @@ fi
 # argument run() was given. Every one of them reported "the check does not fire" about a rule that was fine.
 # The failure message says so, because a job that fails without saying it teaches the next reader to delete
 # the rule - which is the one outcome this suite exists to prevent.
+# THE ANNOTATION CARRIES THE FIRST BAD CASE (2026-12-29), so a red here names what to fix instead of saying only
+# that something failed. It is printed before the ASLEEP text so the explanation still reads last in the log, and the
+# count makes a single stale case distinguishable from a systematic break.
+echo "::error::selftest: $bad case(s) failed; first: $first_bad"
 cat <<'ASLEEP'
 AT LEAST ONE CHECK IS ASLEEP
 
