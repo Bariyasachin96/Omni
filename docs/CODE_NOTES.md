@@ -12635,3 +12635,15 @@ comment. One behaviour - no request state is persisted, and the URIs are read, n
   be a content:// the downloader owns rather than a path, so a filename is empty or unreadable. COLUMN_LOCAL_URI plus
   ContentResolver.openInputStream is the documented way to read a finished download's bytes. THE POINTER AT THE SITE KEEPS THE
   WARNING AND ITS REASON.
+
+PIPERVOICES SLICE ADW (2026-12-29): PiperVoices.kt, the record over an empty voice list. 1 comment block, 8 comment lines
+out, 5 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - a read that did not happen is not the same as no voices, and the app cannot tell them apart here.
+
+- A LISTING THAT FAILS IS REPORTED AS "NO VOICES" (2026-12-27). listFiles() answers null when it cannot read the directory, and
+  this returns an empty list - a statement about the world rather than about the read. The cache above then records "the user
+  has none" instead of "could not read", and until something refreshes it (the next download, the next delete, the next process
+  start) InAppVoices.hasVoices answers false and the app refuses a language it can speak.
+- It needs the filesystem to fail a listing, so it is a narrow window and it self-heals; it is written down because anything that
+  treats an empty list as "the user has no voices" should know the difference between that and a read that did not happen. Made
+  visible by a test that wrote a voice past the cache (PiperSpeakTest.t2/t4c), which is the same defect in a test's clothes.

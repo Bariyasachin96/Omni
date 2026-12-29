@@ -346,14 +346,11 @@ object PiperVoices {
 
     private fun readInstalled(ctx: Context): List<Voice> {
         val out = ArrayList<Voice>()
-        // A LISTING THAT FAILS IS REPORTED AS "NO VOICES" (2026-12-27). listFiles() answers null when it cannot read the
-        // directory, and this returns an empty list - a statement about the world rather than about the read. The cache
-        // above then records "the user has none" instead of "could not read", and until something refreshes it (the
-        // next download, the next delete, the next process start) InAppVoices.hasVoices answers false and the app
-        // refuses a language it can speak. It needs the filesystem to fail a listing, so it is a narrow window and it
-        // self-heals; it is written down because anything that treats an empty list as "the user has no voices" should
-        // know the difference between that and a read that did not happen. Made visible by a test that wrote a voice
-        // past the cache (PiperSpeakTest.t2/t4c), which is the same defect in a test's clothes.
+        // A LISTING THAT FAILS IS REPORTED AS "NO VOICES": listFiles() answers null when it cannot read the directory,
+        // and this returns an empty list - a statement about the world rather than about the read - so the cache records
+        // "the user has none", InAppVoices.hasVoices answers false and the app refuses a language it can speak, until the
+        // next download, delete or process start refreshes it. Narrow and self-healing, but anything that treats an
+        // empty list as "the user has no voices" should know the difference. CODE_NOTES, PIPERVOICES SLICE ADW.
         val dirs = voicesDir(ctx).listFiles() ?: return out
         for (dir in dirs) {
             if (!dir.isDirectory) continue
