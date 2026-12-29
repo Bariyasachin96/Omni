@@ -870,9 +870,7 @@ object LangStore {
         fun configured(): Boolean =
             enginePkg.isNotEmpty() && !enginePkg.equals("disable", true) && localeTag.isNotEmpty()
     }
-    // An app's languages in the order they were ticked. The list is replaced
-    // whole, never changed in place, so a reader on the speaking path sees one
-    // consistent list.
+    // An app's languages in the order they were ticked; the list is replaced whole, never changed in place. CODE_NOTES, LANGSTORE SLICE AEP.
     class AppSetup(@JvmField val pkg: String, @JvmField val langs: List<AppLangVoice>) {
         fun voiceFor(iso3: String): AppLangVoice? {
             for (voice in langs) if (voice.iso3 == iso3) return voice
