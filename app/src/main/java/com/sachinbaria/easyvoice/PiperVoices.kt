@@ -760,12 +760,10 @@ object PiperVoices {
     @JvmStatic fun stagingDir(ctx: Context): File? = ctx.getExternalFilesDir(VoiceStaging.DIR)
 
     // A VOICE'S IDENTITY IN THE DOWNLOADER IS ITS TWO URLS, NOT AN ID: enqueue() returns an id, but a process death
-    // between the call and writing it down loses it for good, and the catalogue already carries both URLs. So no
-    // request state is persisted: a finished download is found by its COLUMN_URI, and read through COLUMN_LOCAL_URI.
-    //
-    // DO NOT "SIMPLIFY" THAT BACK TO COLUMN_LOCAL_FILENAME. It is deprecated at API 24 and it is the wrong question:
-    // a row's file can be a content:// the downloader owns rather than a path, so a filename is empty or unreadable.
-    // COLUMN_LOCAL_URI plus ContentResolver.openInputStream is the documented way to read a finished download's bytes.
+    // before it is written down loses it for good, so no request state is persisted - a finished download is found by
+    // its COLUMN_URI and read through COLUMN_LOCAL_URI. DO NOT "SIMPLIFY" THAT BACK TO COLUMN_LOCAL_FILENAME: it is
+    // deprecated at API 24, and the wrong question, because a row's file can be a content:// the downloader owns
+    // rather than a path, so a filename is empty or unreadable. CODE_NOTES, PIPERVOICES SLICE ADV.
     private fun urlsOf(voice: Voice): List<String>? {
         val config = voice.config ?: return null
         val model = voice.model ?: return null

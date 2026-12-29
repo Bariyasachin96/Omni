@@ -12623,3 +12623,15 @@ a staged folder is judged by, and that no pass is dropped.
   checked against anything.
 - One at a time, but a call that finds a pass running is NOT DROPPED: its snapshot of the rows may predate what just happened, so
   the running pass goes once more when it ends (reconcileAgain) - the event is never lost.
+
+PIPERVOICES SLICE ADV (2026-12-29): PiperVoices.kt, the record over how a download is identified. 1 comment block, 7
+comment lines out, 5 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - no request state is persisted, and the URIs are read, not the filename.
+
+- A VOICE'S IDENTITY IN THE DOWNLOADER IS ITS TWO URLS, NOT AN ID: enqueue() returns an id, but a process death between the call
+  and writing it down loses it for good, and the catalogue already carries both URLs. So no request state is persisted: a
+  finished download is found by its COLUMN_URI, and read through COLUMN_LOCAL_URI.
+- DO NOT "SIMPLIFY" THAT BACK TO COLUMN_LOCAL_FILENAME. It is deprecated at API 24 and it is the wrong question: a row's file can
+  be a content:// the downloader owns rather than a path, so a filename is empty or unreadable. COLUMN_LOCAL_URI plus
+  ContentResolver.openInputStream is the documented way to read a finished download's bytes. THE POINTER AT THE SITE KEEPS THE
+  WARNING AND ITS REASON.
