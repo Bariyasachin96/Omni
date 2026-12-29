@@ -51,7 +51,15 @@ _libjar_verify() {
   local file=$1 url=$2 side=$3 what=$4 algo want got
   if [ -s "$side" ]; then
     read -r algo want < "$side"
-  elif ! _libjar_published "$url" "$side"; then
+  elif _libjar_published "$url" "$side"; then
+    # THE SIDECAR HAS JUST BEEN WRITTEN, SO READ IT BACK (2026-12-29). _libjar_published writes the file and
+    # does not set this function's variables; without this read, a jar with no sidecar yet - which is every jar
+    # on a cold cache - reached the comparison below with algo and want unset, and under `set -u` that is an
+    # unbound variable rather than an empty one. Found by running the harness-inputs prefetch, which uses
+    # set -euo pipefail, in a clean worktree: "line 62: algo: unbound variable". The tests that missed it ran
+    # without set -u, which is why the first call for every jar looked fine.
+    read -r algo want < "$side"
+  else
     if [ "${EV_LIBJAR_UNVERIFIED:-0}" = 1 ]; then
       echo "libjar: $what publishes no sha256 and no sha1 - accepted UNVERIFIED because EV_LIBJAR_UNVERIFIED=1" >&2
       return 0
