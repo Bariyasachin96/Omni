@@ -43,14 +43,15 @@
 #   added 2026-12-25  awaitlang, 9 s, green: the one re-fetch and one retry in PiperEngine.awaitLanguage, which
 #            espeakunpack could not lift (a suspend function that posts to eSpeak's Handler). It is on this list in
 #            the commit that adds it, for the reason the scanblob line below gives.
-#   held out 2026-12-29  route, AND THE REASON IS THAT IT HAS NEVER RUN: where a detected run is spoken, asserted
-#            against the rule the modes mean. It lifts one function, stubs its three inputs and sweeps 6 modes x 6
-#            enabled sets x 4 app sets x 3 fallback pairs x 12 languages x 2 scripts. It was written on a box with no
-#            kotlinc, so it has no measured runtime and this list does not take a harness without one - the rule at
-#            the top of this file is that the list grows only with a measured runtime written beside the entry, and a
-#            figure invented here would be the thing that rule exists to stop. It moves to PUSH_SET in the commit
-#            that carries its first CI run's number. Its breaks (EV_NEG=hindi|noapp|disable) mutate the routing
-#            decision and each must fail by name; they are not run on a push.
+#   MOVED TO PUSH_SET 2026-12-30  route, which was the harness this list's rule was written for: it arrived with no
+#            measured runtime at all, because it was written on a box with no kotlinc. It has one now - built and run on
+#            kotlinc 17, PASS in 9 s: cases=41472 app=4320 engine=2736 fallback=34416 disabled=2304 runs=9 wrong=0. The
+#            subject: where a detected run is spoken, asserted against the rule the modes mean. It lifts one function,
+#            stubs its three inputs and sweeps 6 modes x 6 enabled sets x 4 app sets x 3 fallback pairs x 12 languages x
+#            2 scripts. 9 s is LOCAL and stays labelled local until this commit's run writes its CI number here, which
+#            is the comparison that matters: the seven figures above, field by field, against the same seven on a
+#            runner. Its breaks (EV_NEG=hindi|noapp|disable) mutate the routing decision and each must fail by name;
+#            they are not run on a push.
 #   MOVED TO PUSH_SET 2026-12-30  inappvoices. It was held out because it had never run in CI, and holding it out was
 #            the one thing that guaranteed it never would. The subject: the generation -> order -> stop contract -
 #            InAppVoices.stop, InAppPlayer's stopped/markStopped and the service's orderOf - which no harness executed
@@ -63,15 +64,15 @@
 #            IT DOES NOT NEED THE BUILD JOB'S 21: it lifts Kotlin source and compiles against no app bytecode, so the
 #            push job's 17 builds and runs it. Held out, it was compiled by the compile job and run by nothing - the
 #            orphan shape the set check below exists to prevent, one list entry away.
-#   held out 2026-12-30  downloadgate, AND THE REASON IS THAT IT HAS NEVER RUN IN CI: the mobile-data gate - whether a
-#            tap asks before 60 MB goes out over mobile data, whether a yes is remembered, whether the 5 MB line is
-#            where the app says it is, and whether the phone is really online. It lifts download/downloadAnyway/
-#            dismissMetered/the marker and the online answer from PiperVoices.kt, stubs the link (the platform's own
-#            metered answer) and start (the transport), and sweeps 4 sizes x metered x marker, with a yes and a no
-#            after every question it raises. 24 cases plus the four online answers; 0.2 s of java, 7 s end to end on
-#            the box it was written on - a LOCAL figure, not a list number. Its breaks (EV_NEG=noask|yesforgot|
-#            boundary|novalidated) mutate the gate and each must fail by name; they are not run on a push. It moves to
-#            PUSH_SET in the commit that carries its first CI run's number, for the reason the route line above gives.
+#   MOVED TO PUSH_SET 2026-12-30  downloadgate, after it was measured rather than assumed: built and run on kotlinc 17,
+#            PASS in 7 s (cases=24 asked=2 direct=14 online=4 wrong=0). The subject: the mobile-data gate - whether a tap
+#            asks before 60 MB goes out over mobile data, whether a yes is remembered, whether the 5 MB line is where the
+#            app says it is, and whether the phone is really online. It lifts download/downloadAnyway/dismissMetered/the
+#            marker and the online answer from PiperVoices.kt, stubs the link (the platform's own metered answer) and
+#            start (the transport), and sweeps 4 sizes x metered x marker, with a yes and a no after every question it
+#            raises. 7 s is the LOCAL figure and stays labelled local until this commit's run writes its CI number here.
+#            Its breaks (EV_NEG=noask|yesforgot|boundary|novalidated) mutate the gate and each must fail by name; they
+#            are not run on a push.
 #   MOVED TO PUSH_SET 2026-12-30  stoppath, for the same reason inappvoices moves in the same commit: held out, it
 #            had never run in CI and never could. The subject: the service's stop path - the generation onStop captures
 #            under the lock, which engine it stops, and the order it hands that engine, which nothing executed before.
@@ -81,14 +82,14 @@
 #            breaks (EV_NEG=fresh|every|noinapp) mutate the service and each must fail by name; they are not run on a
 #            push. The speak path's two stop sites are NOT covered here and are named as owed in the harness.
 #            IT DOES NOT NEED 21 either: it lifts the service's own source, not its bytecode.
-#   held out 2026-12-30  notices, AND THE REASON IS THAT IT HAS NEVER RUN IN CI: the download notice - what the phone
-#            shows while a voice downloads, and that it goes away when the download ends however it ends, which is the
-#            one thing every failure path shares. Nothing in tools/verify executed VoiceDownloadNotice.kt before this.
-#            Five cases over eight checks (waiting, preparing, a percentage, an ending cancels once, the ticker only
-#            while a system download is in flight); 0.2 s of java, 7 s end to end on the box it was written on - a LOCAL
-#            figure, not a list number. Its breaks (EV_NEG=stuck|always|nopreparing) mutate the notice logic and each
-#            must fail by name; they are not run on a push. It moves to PUSH_SET in the commit that carries its first
-#            CI run's number, for the reason the route line above gives.
+#   MOVED TO PUSH_SET 2026-12-30  notices, measured the same way: built and run on kotlinc 17, PASS in 8 s
+#            (cases=8 wrong=0). The subject: the download notice - what the phone shows while a voice downloads, and
+#            that it goes away when the download ends however it ends, which is the one thing every failure path
+#            shares. Nothing in tools/verify executed VoiceDownloadNotice.kt before this. Five cases over eight checks
+#            (waiting, preparing, a percentage, an ending cancels once, the ticker only while a system download is in
+#            flight). 8 s is LOCAL and stays labelled local until this commit's run writes its CI number here. Its
+#            breaks (EV_NEG=stuck|always|nopreparing) mutate the notice logic and each must fail by name; they are not
+#            run on a push.
 #   added 2026-12-27  endsynth, 13 s at its default 1000 cases (200 rounds of each of its five), green: the answer
 #            before the release in endSynthesis, over a real FileChannel, and the tail's own answer to a stopped
 #            utterance. It is here in the commit that adds it for
@@ -280,15 +281,35 @@ export EV_APP_CP
 #            routed English voice makes it audible. Two controls, both red as they must be: EV_NEG=drop (the run
 #            answered by nothing) and EV_NEG=mergeipa (eSpeak's IPA merged into the pinyin voice, which has no such
 #            symbol). It fetches two voices from our own catalogue into tools/.cache, as hebrewlatin does.
-PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chars chunkiso3 cld2tables coldstart datespeak endsynth enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick hebrew hebrewlatin inappplayer inappvoices invert isocache japanese keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch readymarker rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily scriptroute segmenter sender setters settingsread sortkeys speakpipe speechtext stopexec stoppath streamclock streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
+PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chars chunkiso3 cld2tables coldstart datespeak downloadgate endsynth enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick hebrew hebrewlatin inappplayer inappvoices invert isocache japanese keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modekeep modelfmt namesearch normalizer notices persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch readymarker rebuild runjoin runlang route scanblob scanmemory scanmerge scansched scanyield scriptfamily scriptroute segmenter sender setters settingsread sortkeys speakpipe speechtext stopexec stoppath streamclock streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
-HELD_OUT="allscripts autottslog downloadgate icuwords notices oldnewreplay registernatives route ttslatency voicecatalogue"
-# icuwords IS HELD OUT, NOT FORGOTTEN (2026-12-27, harness compile on 1521dd17). It was in no list at all, and it
-# also printed no HARNESS VERDICT line and had no EV_COMPILE_ONLY guard, so the gate built it, would have RUN it,
-# and the run job called it a set error. The guard is added above; the list entry says out loud what was true
-# silently. TO MOVE IT INTO PUSH_SET: it needs a HARNESS VERDICT line of its own (figures, not "ok"), a baseline
-# row if it can legitimately FAIL, and then its name moves from here to PUSH_SET. Holding it out is a statement;
-# leaving it in no list was not.
+# WHO RUNS EACH NAME LEFT IN THIS LIST, MEASURED 2026-12-30 - because a name in a list is not a job, and for months this
+# list read as if every name in it ran somewhere. Nothing below is a claim; each line names the file and the step that
+# runs it, and the two that say "nothing" say why:
+#   allscripts, autottslog, oldnewreplay   build.yml, "The harnesses that need this job's JDK 21" (the same three
+#                                          harness-compile.sh calls JDK21_SET). They need 21 for IsoCodes.kt's
+#                                          Locale.of; that is a real home and green there means green.
+#   registernatives                        build.yml, the JNI step after the Gradle build - it reads the app's own
+#                                          compiled classes from app/build/intermediates, so it can only run where the
+#                                          app has just been built. Real home.
+#   voicecatalogue                         voice-catalogue.yml, its own workflow: it walks 193 catalogue entries
+#                                          against huggingface.co (sizes and sha256), so it is network-bound and over a
+#                                          minute - a third-party site on the critical path of every push is the wrong
+#                                          place for it, and a job of its own is the right one. Real home.
+#   ttslatency                             NOTHING. It needs a phone or an emulator (its run.sh exits 2 with "no device:
+#                                          connect a phone (adb devices) or boot an emulator"), and a runner has neither.
+#                                          OWED, on the record with what would close it: a device job - a self-hosted
+#                                          phone or an emulator action - running on-device.sh against a named handset,
+#                                          recording what it measures (the first-audio latency the app actually delivers).
+#   icuwords                               NOTHING, and it is broken rather than homeless: it builds on 17 and its
+#                                          run.sh exits 1 with no output at all. Being fixed; see the entry below.
+HELD_OUT="allscripts autottslog icuwords oldnewreplay registernatives ttslatency voicecatalogue"
+# icuwords IS HELD OUT FOR A REASON THAT IS A DEFECT, NOT A TOOLCHAIN (measured 2026-12-30, kotlinc 17): it BUILDS -
+# its Driver.kt compiles against tools/.cache/icu4j.jar with no errors - and then its run.sh exits 1 with NO OUTPUT
+# AT ALL. No verdict line, no error, no name: a harness that fails silently is the same fault as a check that cannot
+# fail, one layer down, and it is being fixed rather than described. It was in no list at all once before
+# (2026-12-27), which is why the entry stays here while the defect is open. TO MOVE IT INTO PUSH_SET: it needs to
+# print why it stopped, a HARNESS VERDICT line with figures, and a baseline row if it can legitimately FAIL.
 case "${EV_HARNESS_SET:-push}" in
   nightly) LIST=${EV_HARNESS_LIST:-$NIGHTLY_SET} ;;
   *)       LIST=${EV_HARNESS_LIST:-$PUSH_SET} ;;
