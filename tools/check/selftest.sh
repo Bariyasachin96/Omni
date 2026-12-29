@@ -253,8 +253,15 @@ run "#30 leave a chunk playing when its stop came first" "#30" \
     "perl -0pi -e 's/if \\(isFlushed\\) \\{ wrapper.stop\\(myGeneration\\); return\\@Runnable \\}/if (isFlushed) { return\\@Runnable }/' $K/EasyVoiceTtsService.kt"
 run "#30 never ask the callback about a stop that came before" "#30" \
     "perl -0pi -e 's/if \\(first && stoppedBeforeStart && callback != null\\)/if (false)/' $K/EasyVoiceTtsService.kt"
+# RE-PLANTED (2026-12-29, run 52554333739). This case used to remove the first chunk's probe -
+# `if (probe != TextToSpeech.SUCCESS) {`, the client asked whether it had stopped this utterance - and 0061 deleted
+# that probe, so the break matched no line and the case reported THE BREAK CHANGED NOTHING while the rule was alive.
+# The break now removes what replaced the probe: the generation comparison onStop records against the utterance's
+# own. Same rule (#30, "an interrupt reaches the utterance it was meant for"), same outcome if it slips through -
+# an utterance the reader stopped gets spoken anyway - proved against this tree: the rule prints "a stop before the
+# utterance is not decided by generation at the first chunk" with the break and nothing without it.
 run "#30 speak a stopped utterance anyway" "#30" \
-    "perl -0pi -e 's/if \\(probe != TextToSpeech.SUCCESS\\) \\{/if (false) {/' $K/EasyVoiceTtsService.kt"
+    "perl -0pi -e 's/if \\(stopGenerationWhenThisBegan >= myGeneration\\) \\{/if (false) {/' $K/EasyVoiceTtsService.kt"
 # THE SAME LINE EXISTS TWICE NOW (2026-12-27). Two sites answer a late error of an older utterance's chunk,
 # and this break used to rewrite only the FIRST occurrence (no /g), so the rule - which asked whether a guarded
 # form existed anywhere - still found the second and reported NOT CAUGHT while nothing had been proved. The
