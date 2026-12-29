@@ -551,6 +551,10 @@ run "#76 the engine stops writing a stage" "#76" \
 run "#76 the report stops carrying a stage" "#76" \
     "perl -0pi -e 's/\n *\.put\(\"firstChunkMs\", ms\(stage\.firstChunkNs\)\)//' app/src/androidTest/java/com/sachinbaria/easyvoice/TtsLatencyTest.kt"
 
+# #77 has one shape because it is one line: a framework drawable put back as a notification's small icon.
+run "#77 a framework drawable as the small icon" "#77" \
+    "perl -0pi -e 's/setSmallIcon\(R\.drawable\.ic_launcher_monochrome\)/setSmallIcon(android.R.drawable.ic_media_play)/' $K/EasyVoiceTtsService.kt"
+
 echo
 if [ "$fail" = 0 ]; then
   echo "EVERY CHECK FIRES"

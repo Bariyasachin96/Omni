@@ -89,6 +89,7 @@ The table is the translation. Read a citation against the left column, then find
 | #74 | #74 | A clearing node is the LAST semantics modifier in its chain |
 | #75 | #75 | A request that is dropped is answered, never left silent |
 | #76 | #76 | The per-stage marks are written, reported and printed |
+| #77 | #77 | A notification's small icon is the app's own drawable |
 
 Three checker labels have no entry in this document at all - the advanced-detection default, the baseline rows, and a
 language turned back on clearing both carriers. They are rules the gate enforces and this list does not describe, which
@@ -3378,3 +3379,19 @@ Advanced switch.
 `PiperEngine.kt` and read as `stage.<field>` by `TtsLatencyTest.kt`, `lastStages()` still the reader, and `report.py`
 still reading the row's `stages`), and `tools/check/selftest.sh` (a stage dropped from the record, a stage the engine
 stops writing, and a stage the report stops carrying must each be caught).
+
+## 77. A notification's small icon is the app's own drawable
+
+**Rule.** No notification in this app passes a framework drawable (`android.R.drawable.*`) to `setSmallIcon`. Every
+small icon is an app resource: `ic_announcement`, `ic_download`, `ic_launcher_monochrome`.
+
+**Why.** Android draws a small icon as a silhouette - it masks the drawable to a single colour and scales it to its own
+size - so a framework resource arrives as whatever shape, padding and colour it was drawn for, and it is the one part
+of a notification the app cannot restyle. The persistent notification shipped `android.R.drawable.ic_media_play` (a
+play triangle, from a set drawn for a different purpose) until 2026-12-29.
+
+**Gated by:** `tools/check/invariants.sh` #77 (no `setSmallIcon(android.R.drawable.` in `app/src/main` or
+`sender/src/main`), and `tools/check/selftest.sh` (the framework drawable put back must be caught). The other half of
+the proof is the shade on a device: an icon cannot have a harness case, and the check says so rather than pretending a
+grep is the whole standard.
+

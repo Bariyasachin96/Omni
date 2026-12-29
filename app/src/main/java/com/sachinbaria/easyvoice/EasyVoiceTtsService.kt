@@ -409,7 +409,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // THE ONE WORD THE APP SAYS OUTSIDE A SCREEN IS A RESOURCE NOW (2026-12-27, audit item 8); the words are
             // unchanged. CODE_NOTES, SERVICE SLICE FJ.
             .setContentTitle(getString(R.string.notification_title))
-            .setSmallIcon(android.R.drawable.ic_media_play)
+            // THE APP'S OWN ICON, NOT A FRAMEWORK DRAWABLE (2026-12-29, invariants #77): Android masks a small icon
+            // to a silhouette, so a framework resource arrives as whatever shape it was drawn for. The monochrome
+            // launcher icon is the app's own silhouette, and it is what the other two notifications use theirs for.
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setShowWhen(false)

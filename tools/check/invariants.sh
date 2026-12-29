@@ -2080,6 +2080,21 @@ grep -q 'row.get("stages")' $RP76 || f76="$f76 report.py-does-not-print-them;"
   && ok "#76 every per-stage mark is written on the speak path, reported per row and printed (load, phonemes, pieces, encoder, first chunk, decode, deliver, chunks, own/context frames, frameMs)" \
   || bad "#76 the per-stage marks are not end to end:$f76"
 
+# --- 77. a notification's small icon is the app's own drawable (2026-12-29) ---
+# Android draws a notification's small icon as a silhouette: it masks the drawable to a single colour and scales it,
+# so a framework resource (android.R.drawable.*) arrives as whatever shape and padding that resource was drawn for -
+# and it is the one part of a notification the app cannot restyle. The persistent notification shipped
+# android.R.drawable.ic_media_play until 2026-12-29. The app already ships ic_launcher_monochrome for exactly this,
+# and every notification in the tree now uses an app drawable.
+#
+# AN ICON CANNOT HAVE A HARNESS CASE, and this says so rather than pretending otherwise: this grep is the mechanical
+# half of the proof and the shade on a real device is the other half. If the icon reads too small in the shade the fix
+# is a drawable drawn for 24dp, not a different API.
+f77=$(grep -rn --include='*.kt' -e 'setSmallIcon(android\.R\.drawable\.' app/src/main sender/src/main 2>/dev/null | head -5 || true)
+[ -z "$f77" ] \
+  && ok "#77 every notification's small icon is the app's own drawable, never a framework one" \
+  || bad "#77 a notification uses a framework drawable as its small icon: $f77"
+
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"
