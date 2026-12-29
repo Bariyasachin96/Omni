@@ -199,17 +199,12 @@ lifted = re.sub(r"\n            // 2\. The dictionary, compiled here.*?\n       
 # 3. THE LOGGER is not replaced here: the driver defines an EasyVoiceLogger that prints,
 #    so every logging line the app has stays exactly where it is.
 
-# 4. THE PLATFORM GATE ON THE MOVE (2026-12-29). publish() asks Build.VERSION.SDK_INT whether this platform can be
-#    asked for ATOMIC_MOVE; no JVM has android.os.Build, and this harness runs where Files.move always is, so the
-#    question is answered with the API 26+ branch. WHAT THAT DOES NOT PROVE, said here rather than implied: the
-#    API 24 fallback (File.renameTo) is not exercised by this harness at all - every marker it checks is published
-#    by the atomic move. A REPLACEMENT THAT DOES NOT APPLY EXITS: if the gate moves, this must be rewritten rather
-#    than silently leaving an android reference in the lifted code for a JVM to fail on with no explanation.
-_GATE = "if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {"
-if _GATE not in lifted:
-    sys.exit("espeakunpack: publish's platform gate is not in the lifted code any more - update this replacement and say what changed")
-lifted = lifted.replace(_GATE, "if (true) {  // the platform gate, answered for the JVM: see gen.py replacement 4")
-
+# THE PLATFORM GATE IS GONE FROM THE APP, SO ITS REPLACEMENT IS GONE FROM HERE (2026-12-29). publish() was
+# `= if (Build.VERSION.SDK_INT >= O) { Files.move(...) } else part.renameTo(marker)`, and replacement 4 answered that
+# gate for the JVM. The floor patch raised minSdk to 26 and deleted the fallback, so publish is a plain block with one
+# Files.move and no android type left in it: there is nothing to substitute. A replacement left behind matches nothing
+# and stops the lift, which is how this harness went red at cb5635f - so it is removed rather than kept as a no-op, and
+# the gate that named it did its job: "publish's platform gate is not in the lifted code any more".
 # ---- the negatives: break the install on purpose ---------------------------
 if neg == "wrongpath":
     # a file that belongs in dictsource/ is written beside the data instead

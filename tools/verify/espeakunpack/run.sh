@@ -26,9 +26,10 @@
 #
 # WHAT IT DOES NOT PROVE, said here rather than implied: the dictionary compile (the
 # native compiler is espeaktree.sh's proof, docs/INVARIANTS.md 59), the network itself
-# (the fetch is replaced by a local copy, so the install's own checks are what run), and the
-# API 24 half of the marker's move - publish()'s platform gate is answered for the JVM, so every
-# marker this harness checks is published by Files.move with ATOMIC_MOVE and never by renameTo.
+# (the fetch is replaced by a local copy, so the install's own checks are what run), and nothing
+# about the marker's move beyond the JVM's own: publish() has no platform gate left to substitute -
+# minSdk is 26 and the renameTo fallback is gone from the app - so the move this harness runs is the
+# app's own code, unsubstituted, on whatever Files.move the runner's JDK provides.
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
