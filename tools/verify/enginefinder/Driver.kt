@@ -178,6 +178,10 @@ object PiperVoices {
     const val ENGINE = "com.sachinbaria.easyvoice.piper"
     const val ENGINE_NAME = "Piper"
 }
+// STAND-IN, NOT THE APP'S FILE (2026-12-30): the real InAppVoices.kt is NOT executed by this harness. This object is
+// what this harness's lifted code calls, and it is here so that code compiles. A stand-in carrying the real file's
+// name is how a reader comes to believe the real file is covered - there were six of these on 2026-12-29 and eight on
+// 2026-12-30, and nothing said so - so tools/ci/standins.sh now fails any harness that declares one without this line.
 object InAppVoices {
     fun engineName(pkg: String?): String? = when (pkg) {
         PiperVoices.ENGINE -> PiperVoices.ENGINE_NAME

@@ -38,6 +38,7 @@ on:
       - 'tools/ci/harness-compile.sh'
       - 'tools/ci/liftfields.sh'      # 0140: the field check this job runs before the build
       - 'tools/ci/liftfields.py'
+      - 'tools/ci/standins.sh'        # 0161b: the check that a stand-in cannot carry the real file's name in silence
       - 'tools/ci/app-classpath.sh'
       - 'tools/ci/harness-run.sh'
       - 'tools/ci/harness-inputs.sh'
@@ -177,6 +178,15 @@ jobs:
       # their findings and are named in the same output, so neither list can rot quietly.
       - name: every field a lift reads is carried or excused
         run: bash tools/ci/liftfields.sh
+      # A STAND-IN THAT CARRIES THE REAL FILE'S NAME (2026-12-30, 0161b). Eight harnesses declare their own
+      # `object InAppVoices` and not one of them executes the real file; the count went from six to eight between
+      # 2026-12-29 and 2026-12-30 and nothing said so. This fails any harness that declares one without saying, above
+      # it, that it is a stand-in, and prints the count on every run - a marker someone has to remember to add to the
+      # ninth is a marker that will be missing from the ninth. It needs bash and grep only, so it runs here, BEFORE the
+      # build: a stand-in with no marker stops the job before twenty minutes of kotlinc, and no build runs behind a
+      # failed check. The route step below is after the build and is unrelated to this one.
+      - name: every stand-in says it is a stand-in
+        run: bash tools/ci/standins.sh
       - name: build every harness, run none
         run: bash tools/ci/harness-compile.sh
       # ROUTE, UNGATED, ONCE (2026-12-30). The harness has never run where the code lands: every figure it has
