@@ -12858,3 +12858,11 @@ behaviour - the leaf lock is never held across a synchronous write to flash, and
 - THE DISK WRITE HAPPENS OUTSIDE THE LIST MONITOR (owner, 2026-10-01): `languages` is the leaf lock the service's binder and
   synthesis threads take on every utterance, and edit(commit = true) is a SYNCHRONOUS write to flash. Values are copied under
   the monitor and written after it, in the same order (tools/verify/persist/run.sh).
+
+LANGSTORE SLICE AEU (2026-12-29): LangStore.kt, the record over the codes this engine offers Android. 1 comment block, 3
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - what onGetVoices and CheckVoiceData are answered with, and what was removed from it.
+
+- The three-letter codes of every language whose row is not disabled, in list order: what this engine offers Android
+  (onGetVoices, CheckVoiceData). It took an engine filter and could build "Name (code)" labels; no caller passed either
+  (owner, 2026-11-20: nothing unused kept).

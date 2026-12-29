@@ -637,9 +637,7 @@ object LangStore {
             return out
         }
     }
-    // The three-letter codes of every language whose row is not disabled, in list order: what this engine offers
-    // Android (onGetVoices, CheckVoiceData). It took an engine filter and could build "Name (code)" labels; no caller
-    // passed either (owner, 2026-11-20: nothing unused kept).
+    // The three-letter codes of every language whose row is not disabled, in list order: what this engine offers. CODE_NOTES, LANGSTORE SLICE AEU.
     @JvmStatic
     // ANSWERED FROM THE FILE WHEN NOTHING IS LOADED YET, for CheckVoiceData: the file is read, not loaded. CODE_NOTES, LANGSTORE SLICE AEO.
     fun availableLanguagesOrStored(ctx: Context): ArrayList<String> {
