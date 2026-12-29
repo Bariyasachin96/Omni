@@ -13141,3 +13141,24 @@ is off, and only a real change of the setting arms it again (`LangStore.loadFlag
 there, and the honest expectation is that the first utterance after a restart improves and a steady-state swipe does
 not. If the pause stays, the remainder is Piper's first chunk and the framework's dispatch, which is the latency
 lane's question and needs a phone measurement, not this change.
+
+## WHOSE STOP IT WAS (2026-12-29)
+
+The engine used to ask the client a question the client had already answered. When a stop landed between utterances,
+the first chunk of the next one called `callback.start()` with a silent format and read the return as "did the reader
+stop THIS utterance": a refusal ended the utterance unspoken, a success let it speak. That probe is gone.
+
+The owner, on hearing what it was for: *"if TalkBack does not make a queue, why do we make one? We should use
+something like TalkBack does. Then we should hand this whole thing to TalkBack itself."* He is right, and the platform
+already carries the answer: `onStop` runs on the utterance that was interrupted, and this service has recorded
+`synthesisGeneration` at that moment since 2026-09-09. So the rule is now the framework's own - a stop stops what is
+running - and the only remaining question, whether the stop that landed between utterances belonged to the one before,
+is answered by comparing `stoppingGeneration` with `myGeneration`. An older generation cannot be this utterance's.
+
+What this removes: the one drop this engine could construct for itself, where a stop belonging to the previous
+utterance was read as this one's and a word the reader asked for was never spoken. What it does not remove, and cannot:
+the elements TalkBack flushes before any engine sees them (`setCurrentSpeechItem` returns false for a flushed item and
+`play()` is never called), which the owner confirmed from his own phone - the element he lands on does speak.
+
+`EngineSpeakTest.burstOfFlushesPerEngine` reports the number per engine per cadence (`last_started`), and INVARIANTS
+#79 keeps the probe from coming back.

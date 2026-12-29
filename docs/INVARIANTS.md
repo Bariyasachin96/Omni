@@ -91,6 +91,7 @@ The table is the translation. Read a citation against the left column, then find
 | #76 | #76 | The per-stage marks are written, reported and printed |
 | #77 | #77 | A notification's small icon is the app's own drawable |
 | #78 | #78 | No language, ISO-map or notification work in the utterance |
+| #79 | #79 | Whose stop it was is decided by generation, never by asking the client |
 
 Three checker labels have no entry in this document at all - the advanced-detection default, the baseline rows, and a
 language turned back on clearing both carriers. They are rules the gate enforces and this list does not describe, which
@@ -3417,3 +3418,20 @@ Its re-arm condition is `LangStore.listVersion`, which moves only when the list'
 **Gated by:** `tools/check/invariants.sh` #78 (the body of `onSynthesizeTextImpl` may not contain any of the six calls,
 and `startForegroundIfPossible` may only appear behind `!notificationSettled`). The mutation that proves it: put
 `reloadLanguagesIfMissing()` back into the utterance and #78 fails by name.
+
+## 79. Whose stop it was is decided by generation, never by asking the client
+
+**Rule.** A stop stops what is running. `onStop` records the generation it interrupted, and the next utterance
+compares that with its own: an older generation is the previous utterance's stop and this one speaks, the same
+generation is its own and it does not. The engine never asks the client whether it was stopped - the probe that did
+(`callback.start()` with a silent format, its answer read as the verdict) is gone.
+
+**Why.** The owner, hearing what the probe was for: *"if TalkBack does not make a queue, why do we make one? We should
+use something like TalkBack does. Then we should hand this whole thing to TalkBack itself."* A question put to the
+client that the client has already answered, and an answer read wrongly, drops a word the reader asked for. That is
+the only drop this engine could construct for itself.
+
+**Gated by:** `tools/check/invariants.sh` #79 (no `probeTrackRate` in the service, and the generation comparison is
+present). The mutation that proves it: put the probe back and #79 fails by name. The behavioural half is
+`EngineSpeakTest.burstOfFlushesPerEngine` (invariant-adjacent, run by the rig with `evBurst=1`), which reports
+`last_started` per engine per cadence.

@@ -585,19 +585,20 @@ fails = []
 reset = [b for b in blocks(code, "synchronized(syncLock) {") if "++synthesisGeneration" in b]
 if not (reset and "stoppedBeforeStart = stopsSeen != stopsAtLastEnd" in reset[0] and "isStopped = false; isFlushed = false" in reset[0]):
     fails.append("the reset does not ask about a stop that came before it")
-# THE COUNTER IS THE TRIGGER AND THE CALLBACK IS THE ARBITER (2026-12-25). The rate is the voice's own (owner,
-# 2026-12-23: "remove the 16 kHz line itself"), and at the top of an utterance no rate of THAT utterance exists yet,
-# so the top only records that a stop landed between utterances; the question is asked at the first chunk, where a
-# track can be opened for it (probeTrackRate). A count cannot say whose stop it was; start()'s return can.
+# THE COUNTER IS THE TRIGGER AND THE GENERATION IS THE ARBITER (2026-12-29). The top only records that a stop
+# landed between utterances, because a count cannot say whose stop it was. Until 2026-12-29 the first chunk asked
+# the CLIENT - callback.start() with a silent format, its return read as the verdict - and the owner stopped that:
+# "if TalkBack does not make a queue, why do we make one ... hand this whole thing to TalkBack itself". onStop now
+# records the generation it interrupted, and the first chunk compares it with its own: an older one is the previous
+# utterance's stop and this one speaks, its own generation is its own stop and it does not.
 gap = re.search(r"if \(stoppedBeforeStart\) \{(.*?)\n        \}", code, re.S)
 if not (gap and "EasyVoiceLogger.info(" in gap.group(1) and "isStopped = true" not in gap.group(1)):
     fails.append("a stop before the utterance is decided at the top, where no rate of it exists")
 ask = re.search(r"if \(first && stoppedBeforeStart && callback != null\) \{(.*?)\n            \}", code, re.S)
-if not (ask and "callback.start(probeTrackRate," in ask.group(1)
-        and "if (probe != TextToSpeech.SUCCESS) {" in ask.group(1)
+if not (ask and "stopGenerationWhenThisBegan >= myGeneration" in ask.group(1)
         and "isStopped = true; isFlushed = true" in ask.group(1)
         and "not spoken" in ask.group(1)):
-    fails.append("a stop before the utterance is not answered by its callback at the first chunk")
+    fails.append("a stop before the utterance is not decided by generation at the first chunk")
 stop = blocks(code, "override fun onStop() {")
 inner = [b for b in blocks(stop[0], "synchronized(syncLock) {")] if stop else []
 if not (inner and all(s in inner[0] for s in ("stopsSeen++", "isStopped = true; isFlushed = true", "speakingNow = speakingPkg"))):
@@ -2128,6 +2129,22 @@ printf '%s\n' "$body78" | grep -qF 'startForegroundIfPossible(' && ! printf '%s\
 [ -z "$f78" ] \
   && ok "#78 the utterance does no language, ISO-map or notification work: it waits on one latch, and the notification retry is one-shot" \
   || bad "#78 the utterance path has work back on it:$f78"
+
+# --- 79. whose stop it was is decided by generation, never by asking the client (2026-12-29) ---
+# The engine used to ask the platform whether a stop that landed between utterances belonged to the next one: it
+# called callback.start() with a silent format and read the answer. The owner's instruction when he heard about it -
+# "if TalkBack does not make a queue, why do we make one ... hand this whole thing to TalkBack itself" - is the rule
+# this check enforces: a stop stops what is running, onStop records the generation it interrupted, and the next
+# utterance compares that with its own. Nothing is asked of the client.
+#
+# The mutation that proves it: put probeTrackRate back into the service and this fails by name.
+f79=""
+SV79=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+grep -q 'probeTrackRate' $SV79 && f79="$f79 the-late-stop-probe-is-back;"
+grep -q 'stopGenerationWhenThisBegan' $SV79 || f79="$f79 nothing-decides-the-stop-by-generation;"
+[ -z "$f79" ] \
+  && ok "#79 a stop's owner is decided by the generation onStop recorded, and the client is never asked" \
+  || bad "#79 the stop's owner is not decided by generation:$f79"
 
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"

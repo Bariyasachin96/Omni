@@ -273,17 +273,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     @Volatile private var callbackCarriesAudio = false
     // Two notions of the end, on purpose; the engine's own mark is its callback: CODE_NOTES, SERVICE SLICE B.
     @Volatile private var endedByEngine: SynthesisCallback? = null
-    // THE RATE THE LATE-STOP PROBE OPENS THE TRACK AT IS THE DEVICE'S OWN OUTPUT RATE (2026-12-25): the track carries
-    // none of our sound, and requestRate is a percentage. CODE_NOTES, SERVICE SLICE FF.
-    private val probeTrackRate: Int by lazy {
-        val asked = try {
-            getSystemService<android.media.AudioManager>()
-                ?.getProperty(android.media.AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull()
-        } catch (_: Throwable) { null }
-        // The platform's own ceiling, used only when it will not answer: still in the range start() accepts, and still not a
-        // claim about the sound, which is what the rate above is for.
-        if (asked != null && asked in 4000..48000) asked else 48000
-    }
     private fun startCallback(callback: SynthesisCallback?) {
         // Nothing to start at an unknown rate: the caller writes its first piece and writeToCallback starts the callback with
         // that piece's own rate.
@@ -3015,9 +3004,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val stoppedBeforeStart: Boolean
         val stopsWhenThisBegan: Long
         val stopsAtLastEndWhenThisBegan: Long
+        // WHOSE STOP IT WAS, TAKEN WITH THE REST OF THE IDENTITY (2026-12-29): onStop records the generation it
+        // interrupted, so a stop that arrived before this utterance began carries an OLDER one and cannot be this
+        // utterance's. That is the whole of the question now - the client is never asked.
+        val stopGenerationWhenThisBegan: Int
         synchronized(syncLock) {
             myGeneration = ++synthesisGeneration
             stoppedBeforeStart = stopsSeen != stopsAtLastEnd
+            stopGenerationWhenThisBegan = stoppingGeneration
             stopsWhenThisBegan = stopsSeen
             stopsAtUtteranceStart = stopsSeen
             stopsAtLastEndWhenThisBegan = stopsAtLastEnd
@@ -3049,12 +3043,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (callback?.hasFinished() == false) callback.done()
             return
         }
-        // WHOSE WAS THE STOP THAT CAME BETWEEN UTTERANCES (owner, 2026-11-04): only this utterance's callback tells
-        // the reader's interrupt from a late stop of the one before, and the counter cannot; start() cannot be asked
-        // here either, so speakChunk answers it at probeTrackRate. CODE_NOTES, WHOSE WAS THE STOP.
+        // WHOSE WAS THE STOP THAT CAME BETWEEN UTTERANCES (owner, 2026-11-04, and again 2026-12-29: "if TalkBack
+        // does not make a queue, why do we make one ... hand this whole thing to TalkBack itself"). The counter alone
+        // cannot tell them apart, and since 2026-12-29 the client is not asked either: the generation the stop
+        // interrupted is recorded when it arrives, and speakChunk compares it with this utterance's. CODE_NOTES,
+        // "whose stop it was".
         if (stoppedBeforeStart) {
             EasyVoiceLogger.info(EasyVoiceLogger.TAG, "a stop landed between utterances (stops " + stopsWhenThisBegan +
-                ", last balanced at " + stopsAtLastEndWhenThisBegan + "): the callback decides at the first chunk, gen " + myGeneration)
+                ", last balanced at " + stopsAtLastEndWhenThisBegan + ", interrupted gen " + stopGenerationWhenThisBegan +
+                "): this utterance is " + myGeneration)
         }
         val readingMode = when (modeInt) { 1 -> "dual"; 2 -> "auto"; 3 -> "google"; 4 -> "mix"; 5 -> "multilingual"; else -> "none" }
         val isStripAudioAttr      = stripAudioAttrFlag
@@ -4024,20 +4021,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
                         return
                     }
-                    // A probe start is plumbing for a playback client only: CODE_NOTES, SERVICE SLICE D.
-                    if (!fileClient) {
-                        val probe = try {
-                            callback.start(probeTrackRate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1)
-                        } catch (ex: Throwable) {
-                            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "the late-stop probe threw: " + ex.toString())
-                            TextToSpeech.ERROR
-                        }
-                        if (probe != TextToSpeech.SUCCESS) {
-                            // This utterance's own stop: ends here, thread released, and a line at INFO. CODE_NOTES, SERVICE SLICE IS.
-                            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "stopped before it began: not spoken, gen " + myGeneration)
-                            synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
-                            return
-                        }
+                    // THE STOP'S OWNER, BY GENERATION (2026-12-29). This used to be a probe: callback.start() with a
+                    // silent format, and the platform's answer was read as "did the client stop THIS utterance".
+                    // That put a question to the client that the client had already answered, and an answer read
+                    // wrongly drops a word the reader asked for. The rule is the platform's own now: a stop stops
+                    // what is running; whether the stop that landed between utterances belonged to this one is
+                    // decided by the generation onStop recorded, and nothing else.
+                    if (stopGenerationWhenThisBegan >= myGeneration) {
+                        // This utterance's own stop: ends here, thread released, and a line at INFO. CODE_NOTES, SERVICE SLICE IS.
+                        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "stopped before it began: not spoken, gen " + myGeneration)
+                        synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
+                        return
                     }
                     EasyVoiceLogger.info(EasyVoiceLogger.TAG, "a late stop of the utterance before: this one is spoken, gen " + myGeneration)
                 }
