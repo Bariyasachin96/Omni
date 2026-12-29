@@ -12647,3 +12647,14 @@ behaviour - a read that did not happen is not the same as no voices, and the app
 - It needs the filesystem to fail a listing, so it is a narrow window and it self-heals; it is written down because anything that
   treats an empty list as "the user has no voices" should know the difference between that and a read that did not happen. Made
   visible by a test that wrote a voice past the cache (PiperSpeakTest.t2/t4c), which is the same defect in a test's clothes.
+
+PIPERVOICES SLICE ADX (2026-12-29): PiperVoices.kt, the record over the encoder's .ort copy and its stamp. 1 comment block, 6
+comment lines out, 3 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - the copy is used only by the runtime that wrote it.
+
+- THE ENCODER'S PRE-OPTIMISED COPY, AND THE STAMP THAT SAYS WHICH RUNTIME WROTE IT (2026-12-28). ONNX Runtime can serialise the
+  graph it optimised, and opening that file skips the optimisation pass: measured on the real voices, the encoder's session opens
+  85-89 ms sooner (257.2 -> 168.1 ms on en_US-amy-low, 262.7 -> 178.1 ms on hi_IN-rohan-medium, one thread, desktop), and the
+  latents it produces are BIT-IDENTICAL to the .onnx's - max|d| 0.000e+00 over 10/40/120 ids on both voices.
+- The stamp is the runtime that wrote it, in the shape opensWith already uses: a file serialised by another ONNX Runtime is never
+  read, and the .onnx is used instead.

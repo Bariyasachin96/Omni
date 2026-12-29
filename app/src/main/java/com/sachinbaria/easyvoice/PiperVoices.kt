@@ -196,12 +196,9 @@ object PiperVoices {
     // A voice split for streaming (PiperSplit): its two halves, and split.json written last, saying they were checked.
     @JvmStatic fun encoderFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "$key.encoder.onnx")
     @JvmStatic fun decoderFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "$key.decoder.onnx")
-    // THE ENCODER'S PRE-OPTIMISED COPY, AND THE STAMP THAT SAYS WHICH RUNTIME WROTE IT (2026-12-28). ONNX Runtime
-    // can serialise the graph it optimised, and opening that file skips the optimisation pass: measured on the real
-    // voices, the encoder's session opens 85-89 ms sooner (257.2 -> 168.1 ms on en_US-amy-low, 262.7 -> 178.1 ms on
-    // hi_IN-rohan-medium, one thread, desktop), and the latents it produces are BIT-IDENTICAL to the .onnx's -
-    // max|d| 0.000e+00 over 10/40/120 ids on both voices. The stamp is the runtime that wrote it, in the shape
-    // opensWith already uses: a file serialised by another ONNX Runtime is never read, and the .onnx is used instead.
+    // THE ENCODER'S PRE-OPTIMISED COPY, AND THE STAMP THAT SAYS WHICH RUNTIME WROTE IT: opening it skips the
+    // optimisation pass (measured 85-89 ms sooner, latents BIT-IDENTICAL to the .onnx's), and a file serialised by
+    // another ONNX Runtime is never read - the .onnx is used instead. CODE_NOTES, PIPERVOICES SLICE ADX.
     @JvmStatic fun encoderOrtFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "$key.encoder.ort")
     // THE TEMP IT IS WRITTEN TO MUST STILL END IN `.ort` (2026-12-28). ONNX Runtime picks its parser from the file
     // name: a 57 MB ORT-format flatbuffer called `....ort.part` was handed to the protobuf reader, which failed with
