@@ -12658,3 +12658,12 @@ comment. One behaviour - the copy is used only by the runtime that wrote it.
   latents it produces are BIT-IDENTICAL to the .onnx's - max|d| 0.000e+00 over 10/40/120 ids on both voices.
 - The stamp is the runtime that wrote it, in the shape opensWith already uses: a file serialised by another ONNX Runtime is never
   read, and the .onnx is used instead.
+
+PIPERVOICES SLICE ADY (2026-12-29): PiperVoices.kt, the record over the .ort temp file's name. 1 comment block, 5 comment
+lines out, 3 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - the temp keeps the .ort suffix, because the parser is chosen by name.
+
+- THE TEMP IT IS WRITTEN TO MUST STILL END IN `.ort` (2026-12-28). ONNX Runtime picks its parser from the file name: a 57 MB
+  ORT-format flatbuffer called `....ort.part` was handed to the protobuf reader, which failed with ORT_INVALID_PROTOBUF -
+  measured on the emulator (run 52228695265) and then reproduced on a desktop JVM with the same jar: `enc.part` fails to load,
+  `enc.part.ort` loads, and so does the same file after it is moved to `enc.ort`. The write was never broken; the name was.

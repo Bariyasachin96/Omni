@@ -200,11 +200,9 @@ object PiperVoices {
     // optimisation pass (measured 85-89 ms sooner, latents BIT-IDENTICAL to the .onnx's), and a file serialised by
     // another ONNX Runtime is never read - the .onnx is used instead. CODE_NOTES, PIPERVOICES SLICE ADX.
     @JvmStatic fun encoderOrtFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "$key.encoder.ort")
-    // THE TEMP IT IS WRITTEN TO MUST STILL END IN `.ort` (2026-12-28). ONNX Runtime picks its parser from the file
-    // name: a 57 MB ORT-format flatbuffer called `....ort.part` was handed to the protobuf reader, which failed with
-    // ORT_INVALID_PROTOBUF - measured on the emulator (run 52228695265) and then reproduced on a desktop JVM with the
-    // same jar: `enc.part` fails to load, `enc.part.ort` loads, and so does the same file after it is moved to
-    // `enc.ort`. The write was never broken; the name was.
+    // THE TEMP IT IS WRITTEN TO MUST STILL END IN `.ort` - DO NOT RENAME IT: ONNX Runtime picks its parser from the
+    // file name, and a flatbuffer called `....ort.part` was handed to the protobuf reader and failed with
+    // ORT_INVALID_PROTOBUF. The write was never broken; the name was. CODE_NOTES, PIPERVOICES SLICE ADY.
     @JvmStatic fun encoderOrtPartFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "$key.encoder.part.ort")
     private fun encoderOrtStampFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "encoder.ort.runtime")
     @JvmStatic fun encoderOrtIsCurrent(ctx: Context, key: String, runtime: String): Boolean =
