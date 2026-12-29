@@ -12888,3 +12888,11 @@ was a comment. One behaviour - the service's cache is keyed by identity, so an e
 
 - A content-equal list keeps the OBJECT the service already holds (owner, 2026-10-01): the service caches its parsed voice list
   by identity, so a fresh but equal ArrayList on every onPause made the next language switch re-split hundreds of entries.
+
+LANGSTORE SLICE AEY (2026-12-29): LangStore.kt, the record over the three slider accessors that were removed. 1 comment
+block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line
+was a comment. One behaviour - one reader for all three sliders, under one lock.
+
+- The three one-at-a-time slider accessors that stood here (speedFor, volumeFor, pitchFor) are gone (2026-12-25): nothing called
+  them, and voiceParamsFor below is the only reader of the sliders -- one lock for all three. onIsLanguageAvailable /
+  onIsValidVoiceName's question: an entry with that code that is not disabled.

@@ -1175,9 +1175,7 @@ object LangStore {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " res " + pkg }
         return pkg
     }
-    // The three one-at-a-time slider accessors that stood here (speedFor, volumeFor, pitchFor) are gone (2026-12-25):
-    // nothing called them, and voiceParamsFor below is the only reader of the sliders -- one lock for all three.
-    // onIsLanguageAvailable / onIsValidVoiceName's question: an entry with that code that is not disabled.
+    // The one-at-a-time slider accessors that stood here are gone; voiceParamsFor reads the sliders under one lock. CODE_NOTES, LANGSTORE SLICE AEY.
     @JvmStatic
     fun isAvailable(name: String?): Boolean = synchronized(languages) {
         if (name == null) false else indexed().byIso3[name]?.any { !it.disabled } ?: false
