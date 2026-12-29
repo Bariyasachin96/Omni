@@ -2109,10 +2109,20 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     // WHAT THIS ENGINE CAN DO FOR A LANGUAGE, ASKED THE PLATFORM'S WAY (2026-12-29). Clients read this set - and the
     // feature set of each Voice below - to decide whether a language can be spoken offline
-    // (KEY_FEATURE_EMBEDDED_SYNTHESIS), and TalkBack's own needsFallbackLocale() reads exactly that. An engine that
-    // leaves it empty looks like one that cannot answer, so the reader applies its fallback or moves the language to
-    // another engine. We are on-device for the languages the list has a voice for, and for nothing else: advertising
-    // it for a language we would speak badly is worse than not advertising it, because the reader then trusts us.
+    // (KEY_FEATURE_EMBEDDED_SYNTHESIS). An engine that leaves it empty looks like one that cannot answer, so a reader
+    // may apply its fallback or move the language to another engine. We are on-device for the languages the list has
+    // a voice for, and for nothing else: advertising it for a language we would speak badly is worse than not
+    // advertising it, because the reader then trusts us.
+    //
+    // THE CONSTANT IS DEPRECATED AND THE MECHANISM IS NOT (2026-12-29). TextToSpeech.Engine's note, quoted: "This
+    // constant was deprecated in API level 21. Starting from API level 21, to select embedded synthesis, call
+    // TextToSpeech.getVoices(), find a suitable embedded voice (Voice.isNetworkConnectionRequired()) and pass it to
+    // TextToSpeech.setVoice(Voice)." That is the CLIENT's route to choosing a voice, and we already answer it: every
+    // Voice below is built with isNetworkConnectionRequired false. onGetFeaturesForLanguage itself is not deprecated -
+    // it is the engine hook AOSP's own onGetVoices default implementation calls to fill each Voice's feature set - and
+    // no public non-deprecated constant carries this key, so the deprecated constant is still the correct symbol for
+    // it. Suppressed here, on this function, and recorded in tools/check/deprecated-allowlist.txt.
+    @Suppress("DEPRECATION")
     override fun onGetFeaturesForLanguage(lang: String?, country: String?, variant: String?): MutableSet<String> {
         val out = HashSet<String>()
         if (lang.isNullOrEmpty()) return out
@@ -2125,6 +2135,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (have) out.add(TextToSpeech.Engine.KEY_FEATURE_EMBEDDED_SYNTHESIS)
         return out
     }
+    // The same key, for the same reason, on the voice the platform reads instead: suppressed on this function only.
+    @Suppress("DEPRECATION")
     override fun onGetVoices(): MutableList<Voice> {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onGetVoices" }
         if (calledFromOwnClient("onGetVoices")) return mutableListOf()
