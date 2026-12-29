@@ -4206,6 +4206,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     if (stopGenerationWhenThisBegan >= myGeneration) {
                         // This utterance's own stop: ends here, thread released, and a line at INFO. CODE_NOTES, SERVICE SLICE IS.
                         EasyVoiceLogger.info(EasyVoiceLogger.TAG, "stopped before it began: not spoken, gen " + myGeneration)
+                        // THE CLIENT IS TOLD, SO THE UTTERANCE IS NOT LEFT OPEN (2026-12-29). This branch used to return
+                        // with the callback neither started nor finished. AOSP finishes an utterance itself after we
+                        // return only when the callback had already been started, so one that was never started was
+                        // never completed either: the client waited on a sentence that would never end. The finish
+                        // helper already knows this case - it sees the stop we saw and answers with done(), telling the
+                        // client nothing it did not already know.
+                        // LATENT, NOT THE HOLD: speakpipe never takes this branch - zero times in 200000 scenarios at
+                        // 732b6b9b - so this fixes nothing measurable and is not claimed to. The hold is the paragraph
+                        // beside lastStoppedGeneration; this is a path that would have left a client waiting had any
+                        // scenario reached it.
+                        finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS)
                         synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
                         return
                     }
