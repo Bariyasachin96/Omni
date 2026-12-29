@@ -97,9 +97,7 @@ object EngineFinder {
         } catch (ex: Exception) {
             EasyVoiceLogger.errorWithStack(EasyVoiceLogger.TAG, "Error in service discovery", ex)
         }
-        // SET BOTH WAYS (2026-12-23): the first version only ever set it to true, so one throw in a process made
-        // every later decline line claim the query had thrown. A diagnostic that goes stale is how this
-        // afternoon was spent.
+        // SET BOTH WAYS: one throw used to make every later decline line claim the query had thrown. CODE_NOTES, ENGINEFINDER SLICE AEZ.
         queryThrewLastTime = !answered
         return if (answered) out else null
     }

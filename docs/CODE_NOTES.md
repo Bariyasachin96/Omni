@@ -12896,3 +12896,10 @@ was a comment. One behaviour - one reader for all three sliders, under one lock.
 - The three one-at-a-time slider accessors that stood here (speedFor, volumeFor, pitchFor) are gone (2026-12-25): nothing called
   them, and voiceParamsFor below is the only reader of the sliders -- one lock for all three. onIsLanguageAvailable /
   onIsValidVoiceName's question: an entry with that code that is not disabled.
+
+ENGINEFINDER SLICE AEZ (2026-12-29): EngineFinder.kt, the record over the decline line's flag. 1 comment block, 3 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - a diagnostic that cannot go stale.
+
+- SET BOTH WAYS (2026-12-23): the first version only ever set it to true, so one throw in a process made every later decline
+  line claim the query had thrown. A diagnostic that goes stale is how this afternoon was spent.
