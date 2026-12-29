@@ -13097,3 +13097,47 @@ check. With the publish moved above it on purpose, invariants.sh answers
 THE SENTENCE, for whoever writes the next comment in that shape: "idempotent, so harmless" is a claim about a
 race, and a race stays harmless only until the code around it changes. If the comment can already name the fix,
 the fix is cheap enough to write.
+
+## NOTHING IN THE UTTERANCE (2026-12-29)
+
+The owner, twice in one evening: *"the notification list, ISO maps, all these things should not come in the utterance.
+Why should that come in the utterance? There is no need for it at all. The user has already added the languages,
+enabled the language, and set the TTS in the language list"*, and then *"when the user is setting it, that is the
+time"*. This is a design decision, not a measurement, and it is right whether or not a millisecond moves.
+
+**The anchors, in the order they matter.** The primary one is the change: `LangStore.ensureList` is what every screen
+that writes a language calls, and it now tells the service instead of pushing from the screen's thread
+(`EasyVoiceTtsService.languageStateChanged`). The second is engine start, and it is a NECESSITY rather than a design
+anchor: a new process has to get the list from somewhere before it can speak at all. `ensureLanguageState(why)` does
+the load, the ISO map and `pushLanguageSets`; its re-arm condition is `LangStore.listVersion`, which moves only when
+the list's derived content really differs (`replaceAll`'s `sameDerivedContent`) or when an attached entry's iso3,
+engine or disabled flag is written. A screen resume, a repeated scan, a no-op read: none of them move it.
+
+**One latch, not a loop.** `awaitLanguageState()` is the utterance's whole share: a `CountDownLatch`, open in steady
+state, released by `ensureLanguageState`, by the first applied scan (the fresh-install case `awaitFirstScan` used to
+wait for inside the utterance) and in `onDestroy` so nothing waits on a dead instance. Its bound is
+`RESTORE_INIT_BOUND_MS`, the constant `awaitFirstScan` already used, so THE WORST CASE IS THE ONE THE UTTERANCE ALREADY
+HAD rather than a new one - the latch replaces two waits with one. It falls through rather than hanging, and logs which
+happened.
+
+**The pushes defer while speaking.** The detector's sets are read by the chunker, so a push from a collector could land
+under a running synthesis. `ScanYield.runWhenSilent` parks it in the slot the utterance-end hook and the `onDestroy`
+drain already empty; the step is state-based, so the latest wins and running it once is the same as running both.
+
+**A defect fixed on the way (2026-12-29).** `LangStore.readFailed` was set on a failed read and never cleared, so ONE
+transient IOException refused every settings write for the life of the process: a switch the user turned went back to
+its old position the next time a screen was opened, and only killing the app cleared it. It is cleared by the next
+successful read now. It also mattered for latency: with the list empty, `reloadLanguagesIfMissing`'s guard
+(`!languagesLoaded || LangStore.languages.isEmpty()`) re-entered on EVERY utterance and did a `runBlocking` DataStore
+read on the synthesis thread - a blocking disk read per swipe for as long as the file stayed unreadable. That retry now
+lives in `onCreate` on the IO dispatcher, widening from 1 s to 60 s, and ends the moment the read succeeds.
+
+**The notification is settled once.** The foreground retry is real - Android 15 refuses a foreground start when the
+screen reader is what started us, and the utterance is when our uid is active and it is allowed - but it is a
+recovery, not a per-utterance check. `notificationSettled` is set when the start succeeds, is refused, or the setting
+is off, and only a real change of the setting arms it again (`LangStore.loadFlags` compares before and after).
+
+**What this does not claim.** The pause may not move on a warm process: the work here was already once per process
+there, and the honest expectation is that the first utterance after a restart improves and a steady-state swipe does
+not. If the pause stays, the remainder is Piper's first chunk and the framework's dispatch, which is the latency
+lane's question and needs a phone measurement, not this change.

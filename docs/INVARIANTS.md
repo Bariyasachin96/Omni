@@ -90,6 +90,7 @@ The table is the translation. Read a citation against the left column, then find
 | #75 | #75 | A request that is dropped is answered, never left silent |
 | #76 | #76 | The per-stage marks are written, reported and printed |
 | #77 | #77 | A notification's small icon is the app's own drawable |
+| #78 | #78 | No language, ISO-map or notification work in the utterance |
 
 Three checker labels have no entry in this document at all - the advanced-detection default, the baseline rows, and a
 language turned back on clearing both carriers. They are rules the gate enforces and this list does not describe, which
@@ -3395,3 +3396,24 @@ play triangle, from a set drawn for a different purpose) until 2026-12-29.
 the proof is the shade on a device: an icon cannot have a harness case, and the check says so rather than pretending a
 grep is the whole standard.
 
+
+## 78. No language, ISO-map or notification work in the utterance
+
+**Rule.** `onSynthesizeTextImpl` does not load the language list, wait for a scan, build the ISO map, push the
+detector's sets or check the foreground notification. It waits on one latch (`awaitLanguageState`), and the
+notification's foreground retry is behind the one-shot `notificationSettled` latch, so it settles once and then does
+nothing until the setting itself changes.
+
+**Why.** The owner, twice: *"the notification list, ISO maps, all these things should not come in the utterance ...
+the user has already added the languages, enabled the language, and set the TTS in the language list."* He is right on
+the design whether or not a millisecond moves: the work belongs to the moment he set the language up, and the cold
+start is a necessity rather than a home for it.
+
+**Where it lives now.** `ensureLanguageState(why)` does the load, the ISO map and `pushLanguageSets`. It is called
+from the change - `LangStore.ensureList`, which is what every screen that writes a language calls, and which reaches
+the service as `languageStateChanged` - and from engine start, where a new process has to get the list from somewhere.
+Its re-arm condition is `LangStore.listVersion`, which moves only when the list's derived content really differs.
+
+**Gated by:** `tools/check/invariants.sh` #78 (the body of `onSynthesizeTextImpl` may not contain any of the six calls,
+and `startForegroundIfPossible` may only appear behind `!notificationSettled`). The mutation that proves it: put
+`reloadLanguagesIfMissing()` back into the utterance and #78 fails by name.

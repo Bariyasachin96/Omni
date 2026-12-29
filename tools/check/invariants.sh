@@ -91,9 +91,16 @@ def after(b, first, then):
     return r >= 0 and b.find(then, r + len(first)) >= 0
 svc = os.path.join(kt, "EasyVoiceTtsService.kt"); ls = os.path.join(kt, "LangStore.kt")
 miss = []
-if not after(body(ls, "fun ensureList("), "replaceAll(", "pushLanguageSets()"): miss.append("ensureList")
+# 2026-12-29: a rebuild no longer pushes from the screen's thread. It asks the service to bring its language state up
+# to date (languageStateChanged -> ensureLanguageState), which pushes the sets and the hints when listVersion really
+# moved - and replaceAll only moves it when the content differs, so a rebuild that changed nothing pushes nothing.
+# Either token satisfies the rule; what the rule is about is that no rebuild is left with nothing told.
+PUSH = ("pushLanguageSets()", "languageStateChanged(", "ensureLanguageState(")
+def pushed(b, first):
+    return any(after(b, first, tok) for tok in PUSH)
+if not pushed(body(ls, "fun ensureList("), "replaceAll("): miss.append("ensureList")
 if not after(body(svc, "fun reloadLanguagesIfMissing("), "loadLanguages(", "pushLanguageSets()"): miss.append("reloadLanguagesIfMissing")
-if not after(body(svc, "override fun onCreate("), "loadAllSettings(", "pushLanguageSets()"): miss.append("onCreate")
+if not pushed(body(svc, "override fun onCreate("), "loadAllSettings("): miss.append("onCreate")
 for name in sorted(os.listdir(kt)):
     if not name.endswith(".kt"): continue
     path = os.path.join(kt, name); text = open(path, encoding="utf-8").read()
@@ -2098,6 +2105,29 @@ f77=$(grep -rn --include='*.kt' -e 'setSmallIcon(android\.R\.drawable\.' app/src
 [ -z "$f77" ] \
   && ok "#77 every notification's small icon is the app's own drawable, never a framework one" \
   || bad "#77 a notification uses a framework drawable as its small icon: $f77"
+
+# --- 78. no language, ISO-map or notification work in the utterance (2026-12-29) ---
+# The owner, twice: "the notification list, ISO maps, all these things should not come in the utterance ... the user
+# has already added the languages, enabled the language, and set the TTS in the language list". What used to run in
+# onSynthesizeText - reloadLanguagesIfMissing, awaitFirstScan, initIsoMaps, refreshEnabledLangs - now runs from
+# ensureLanguageState, anchored at the moment the user's setup changes (LangStore.ensureList, via listVersion) and,
+# for a new process, once at start. The utterance waits on a latch and does nothing else.
+#
+# THIS IS THE POINT OF THE CHECK: a gate that passed because the work was fast would be worthless, and the work
+# coming back is invisible in a green build - it only shows as a pause on a phone. The mutation that proves it: put
+# reloadLanguagesIfMissing() back into onSynthesizeTextImpl and this fails by name.
+f78=""
+SV78=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+body78=$(awk '/private fun onSynthesizeTextImpl\(/{f=1} f{print} /"onSynthesizeText ended"/{if(f){exit}}' $SV78 | sed 's://.*::')
+for tok in 'reloadLanguagesIfMissing(' 'awaitFirstScan(' 'initIsoMaps(' 'refreshEnabledLangs(' 'pushLanguageSets(' 'pushDetectSetsOnly(' 'LangStore.loadLanguages(' 'LangStore.prefs(' 'LangStore.ensureList('; do
+  printf '%s\n' "$body78" | grep -qF "$tok" && f78="$f78 ${tok%(}-is-back-in-the-utterance;"
+done
+# The notification's foreground retry may stay, but only behind the one-shot latch that settles it.
+printf '%s\n' "$body78" | grep -qF 'startForegroundIfPossible(' && ! printf '%s\n' "$body78" | grep -qF '!notificationSettled' \
+  && f78="$f78 the-notification-retry-is-not-behind-its-latch;"
+[ -z "$f78" ] \
+  && ok "#78 the utterance does no language, ISO-map or notification work: it waits on one latch, and the notification retry is one-shot" \
+  || bad "#78 the utterance path has work back on it:$f78"
 
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"

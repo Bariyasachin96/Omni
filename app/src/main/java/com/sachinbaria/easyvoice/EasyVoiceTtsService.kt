@@ -178,11 +178,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // mid-walk. CODE_NOTES, SERVICE SLICE EZ.
     private var walkList: ArrayList<String> = ArrayList()
     // TRUE only once setIsoMap has reached EngineSettings, which is what the port reads; the emptiness of a scratch map was wrong twice. CODE_NOTES, SERVICE SLICE ZQ.
-    @Volatile private var isoMapPushed = false
+    // THE MAP IS THE PROCESS'S, NOT THE INSTANCE'S (2026-12-29): EngineSettings is a native library loaded once per
+    // process, so a service re-created inside a running process was pushing the same map again for nothing. The flag
+    // lives beside the thing it describes now, in the companion, where every instance reads the same answer.
     // Set in onCreate before the startup walk begins: an engine missing from the pool before then is not missing, the walk has not built it yet. CODE_NOTES, SERVICE SLICE ZR.
     var initDone = false
     // AutoTtsService.w: set once the language list has actually been read.
     @Volatile private var languagesLoaded = false
+    // The listVersion ensureLanguageState last brought the state up to date for; -1 means never. CODE_NOTES, "nothing in the utterance".
+    @Volatile private var ensuredListVersion = -1L
     private val FOREGROUND_NOTIFICATION_ID = 136549
     private val FOREGROUND_CHANNEL_ID = "tts_channel"
     @Volatile private var lastEnginePkg = ""
@@ -473,7 +477,32 @@ class EasyVoiceTtsService : TextToSpeechService() {
         try { if (showNotificationFlag) startForegroundIfPossible() } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: ex.toString()) }
         // Asked again in every process: Android drops the request with the process that made it.
         try { PhoneSpeakerRoute.sync(applicationContext) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker route failed: " + ex.toString()) }
-        try { pushLanguageSets() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "pushLanguageSets failed: " + ex.toString()) }
+        // THE LANGUAGE STATE IS BUILT HERE, ONCE (2026-12-29): the load, the ISO map and the detector's sets, all of
+        // them at start instead of in the first utterance. An utterance that arrives before this finishes waits on the
+        // latch rather than doing the work itself.
+        try { ensureLanguageState("engine start") } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "language state failed: " + ex.toString()) }
+        // THE SCAN RELEASES THE LATCH TOO: on a fresh install the stored list can be empty and the scan is what fills
+        // it, which is exactly what awaitFirstScan waited for inside the utterance until 2026-12-29.
+        try {
+            backgroundWork.launch {
+                try { EngineFinder.scanState.first { it.applied > 0 }; languageReady.countDown() } catch (_: Throwable) { }
+            }
+        } catch (_: Throwable) { }
+        // THE SETTINGS READ IS RETRIED HERE, NOT IN AN UTTERANCE (2026-12-29). When the settings file could not be
+        // read the list is empty, and every utterance used to redo a runBlocking DataStore read on the synthesis
+        // thread - a blocking disk read per swipe for as long as the file stayed unreadable. The retry widens, lives
+        // on the IO dispatcher, and ends the moment the read succeeds (LangStore clears its flag on success).
+        try {
+            backgroundWork.launch {
+                var wait = 1000L
+                while (!destroyed && LangStore.settingsReadFailed()) {
+                    try { kotlinx.coroutines.delay(wait) } catch (_: Throwable) { return@launch }
+                    if (destroyed) return@launch
+                    try { ensureLanguageState("retry after a failed settings read") } catch (_: Throwable) { }
+                    wait = minOf(wait * 2L, 60000L)
+                }
+            }
+        } catch (_: Throwable) { }
         // The detector's library loads at start, not on first use: dlopen and the table warm used to land on the first utterance, and the answer is logged. CODE_NOTES, SERVICE SLICE ZZ.
         try {
             val cld2Loaded = Cld2Bridge.ensureLoaded()
@@ -489,6 +518,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
 
     @Volatile private var keptStarted = false
+    // TRUE once the foreground notification has settled for this instance: started, refused, or switched off. Only a
+    // real change of the setting (LangStore.loadFlags, compared there) arms it again. CODE_NOTES, "nothing in the utterance".
+    @Volatile private var notificationSettled = false
     @Volatile private var keepStartTries = 0
     // The first reason a deferred recall is waiting for, reported at the walk's
     // end so a field log says which event it was.
@@ -2804,32 +2836,64 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // THE LIST IS RELOADED AT THE POINT OF USE (AutoTtsService.P() parity): loaded once in onCreate and never looked again, a
     // service that started before the scan wrote anything kept an empty list for life. The guard is read under the list monitor
     // and the reload runs outside it, or the two lock orders deadlock. CODE_NOTES, SLICE BN.
-    // THE FIRST UTTERANCE WAITS FOR THE FIRST SCAN, BOUNDED (owner's outcome, 2026-12-26): the scan's result is the event, it waits
-    // on the synthesis thread, the bound is RESTORE_INIT_BOUND_MS, and it falls through with a -4 rather than hanging: SLICE BO.
-    private fun awaitFirstScan() {
-        if (!synchronized(LangStore.languages) { LangStore.languages.isEmpty() }) return
-        if (!EngineFinder.scanOwed()) return
-        val before = EngineFinder.scanState.value.applied
-        // scanIfOwed hands itself to the main thread, where every caller of it already is.
-        try { EngineFinder.scanIfOwed(applicationContext, "an utterance came before any scan") } catch (_: Throwable) { }
-        val began = android.os.SystemClock.uptimeMillis()
-        val applied = try {
-            kotlinx.coroutines.runBlocking {
-                kotlinx.coroutines.withTimeoutOrNull(RESTORE_INIT_BOUND_MS) {
-                    EngineFinder.scanState.first { it.applied > before }.applied
+    // THE FIRST UTTERANCE WAITS FOR THE FIRST SCAN, BOUNDED (owner's outcome, 2026-12-26), AND SINCE 2026-12-29 IT
+    // WAITS ON A LATCH RATHER THAN IN A LOOP OF ITS OWN: the scan's apply releases it (onCreate's collector), the bound
+    // is still RESTORE_INIT_BOUND_MS, and it falls through rather than hanging - the same guarantee, with the waiting
+    // moved out of the utterance's body into one countdown it shares with the load. SLICE BO.
+    // THE ONE PLACE THE LANGUAGE STATE IS BROUGHT UP TO DATE (2026-12-29). Called at engine start and when the list
+    // really changes, never from an utterance. The version guard IS the re-arm condition, and it cannot be true by
+    // accident: LangStore.listVersion moves only when the list's derived content really differs (replaceAll's
+    // sameDerivedContent) or when an attached entry's iso3, engine or disabled flag is written.
+    private fun ensureLanguageState(why: String) {
+        try {
+            val version = LangStore.listVersion.get()
+            if (languagesLoaded && isoMapPushed && LangStore.languages.isNotEmpty() && version == ensuredListVersion) {
+                languageReady.countDown()
+                return
+            }
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "language state: " + why }
+            // The load is inline: an utterance may be waiting on the latch for exactly this, and on a cold start there
+            // is nothing speaking yet for it to disturb. Perfetto sees it where it always did.
+            traced("EV.langload") { reloadLanguagesIfMissing() }
+            // AN ENGINE INSTALLED BEFORE ITS SCREEN WAS OPENED STILL SPEAKS (on a fresh install nothing has scanned, so
+            // the stored list wins when it exists). When it does not, the scan is what fills it: ask for one here rather
+            // than waiting for it inside an utterance - the latch is released by the scan's apply (onCreate's
+            // collector), so the first utterance waits on the event instead of on a loop of its own.
+            if (LangStore.languages.isEmpty() && EngineFinder.scanOwed()) {
+                try { EngineFinder.scanIfOwed(applicationContext, "the language state was needed before any scan") } catch (_: Throwable) { }
+            }
+            languageReady.countDown()
+            // The pushes are the part that must not land under a running synthesis (the detector's sets are read by the
+            // chunker), so they ride the same yield the scan uses. The latch is already open by then: it is about the
+            // list being loaded, not about the sets being pushed.
+            ScanYield.runWhenSilent {
+                try {
+                    initIsoMaps()
+                    // Both, and each for its own reason: pushLanguageSets carries the language HINTS, which is the
+                    // only way a language the user has just enabled reaches the port, and refreshEnabledLangs keeps
+                    // the detect-set push that every rebuild made before this change.
+                    pushLanguageSets()
+                    refreshEnabledLangs()
+                    ensuredListVersion = version
+                } catch (ex: Throwable) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "language state (" + why + "): " + ex.toString())
                 }
             }
-        } catch (_: Throwable) { null }
-        val waited = android.os.SystemClock.uptimeMillis() - began
-        if (applied != null && synchronized(LangStore.languages) { LangStore.languages.isNotEmpty() }) {
-            // Only the scan's own apply rebuilds the list, and a wait that ended on the event still has to check it:
-            // the counter moving is the scan finishing, not the list arriving.
-            reloadLanguagesIfMissing()
-            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "no language list yet at the first utterance: the scan applied after " + waited + " ms")
-        } else {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "no language list yet at the first utterance: gave up after " + waited +
-                " ms, so this utterance ends with a code rather than a hang")
+        } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "language state (" + why + "): " + ex.toString())
+            languageReady.countDown()
         }
+    }
+    // THE UTTERANCE'S WHOLE SHARE OF THE LANGUAGE WORK (2026-12-29): a latch read, open in steady state, and in the
+    // cold case the same RESTORE_INIT_BOUND_MS awaitFirstScan already used - so the worst case is the one the utterance
+    // already had, not a new one. It falls through rather than hanging, and says which happened.
+    private fun awaitLanguageState() {
+        if (languageReady.count == 0L) return
+        val began = android.os.SystemClock.uptimeMillis()
+        val open = try { languageReady.await(RESTORE_INIT_BOUND_MS, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: Throwable) { false }
+        val waited = android.os.SystemClock.uptimeMillis() - began
+        if (!open) EasyVoiceLogger.info(EasyVoiceLogger.TAG, "language state not ready after " + waited + " ms: speaking with what is loaded")
+        else if (waited >= 50L) EasyVoiceLogger.info(EasyVoiceLogger.TAG, "language state ready after " + waited + " ms")
     }
     private fun reloadLanguagesIfMissing() {
         val missing = synchronized(LangStore.languages) {
@@ -2923,17 +2987,28 @@ class EasyVoiceTtsService : TextToSpeechService() {
             (request?.params?.getString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID) ?: "none") +
             ", callback " + (callback?.javaClass?.simpleName ?: "none"))
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "\n-------------------------------\nonSynthesizeText" }
-        traced("EV.langload") { reloadLanguagesIfMissing() }
-    // AN ENGINE INSTALLED BEFORE ITS SCREEN WAS OPENED STILL SPEAKS: on a fresh install nothing has scanned, so the stored list wins when it exists - which is why this comes after it. CODE_NOTES, SERVICE SLICE ABT.
-        awaitFirstScan()
+        // NO LANGUAGE WORK IN THE UTTERANCE (2026-12-29, owner: "the notification list, ISO maps, all these things
+        // should not come in the utterance ... the user has already added the languages"). What used to run here -
+        // reloadLanguagesIfMissing, awaitFirstScan, initIsoMaps, refreshEnabledLangs - runs once at engine start and
+        // again only when LangStore.listVersion really moves (ensureLanguageState). This is the whole of it now: a
+        // latch that is open in steady state, bounded by the same RESTORE_INIT_BOUND_MS the scan wait used, so the
+        // worst case is the one the utterance already had rather than a new one. CODE_NOTES, "nothing in the utterance".
+        awaitLanguageState()
         // The start onCreate asked for, once more if it has not arrived (a volatile read once it has): a screen reader
         // speaking through us means our uid is active, which is when Android allows it.
         if (!keptStarted) keepStarted("utterance")
-        if (showNotificationFlag && !isForegroundActive()) {
-            if (!foregroundRefused) startForegroundIfPossible()
-        } else if (!showNotificationFlag && foregroundStarted) {
-            // The flag, not isForegroundActive(): no binder call per utterance. CODE_NOTES, SERVICE SLICE IQ.
-            stopForegroundNow()
+        // THE NOTIFICATION IS SETTLED ONCE, NOT CHECKED EVERY UTTERANCE (2026-12-29): the recovery is real - Android
+        // 15 refuses a foreground start when the screen reader is what started us, and the utterance is when our uid
+        // is active and it is allowed - but it is a recovery, not a per-utterance check. Once the start has succeeded
+        // or been refused, or the notification is off, nothing here runs again until the setting itself changes.
+        if (!notificationSettled) {
+            if (showNotificationFlag && !isForegroundActive()) {
+                if (!foregroundRefused) startForegroundIfPossible()
+            } else if (!showNotificationFlag && foregroundStarted) {
+                // The flag, not isForegroundActive(): no binder call per utterance. CODE_NOTES, SERVICE SLICE IQ.
+                stopForegroundNow()
+            }
+            notificationSettled = foregroundStarted || foregroundRefused || !showNotificationFlag
         }
         // Identity taken with the flags reset, in one monitor entry; stoppedBeforeStart answers in speakChunk. CODE_NOTES, SERVICE SLICE IJ.
         val myGeneration: Int
@@ -2988,8 +3063,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val fallbacks = fallbacksFor(readingMode)
         val latinFallback = fallbacks.latin
         val nonLatinFallback = fallbacks.nonLatin
-        initIsoMaps()
-        refreshEnabledLangs()
         val chunks = mutableListOf<TextChunk>()
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Speak: " + EasyVoiceLogger.shape(trimmedText) + " id: " + utteranceId }
         var requestedLang = request?.language ?: ""
@@ -4315,6 +4388,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // Every client the pool still holds, not only the ready ones: a wrapper at -1 can still hold the client that failed,
         // and shutdown() is what releases its session with the system's TTS manager.
         destroyed = true
+        // Nothing waits on a dead instance (2026-12-29): an utterance already parked on the latch goes on at once.
+        try { languageReady.countDown() } catch (_: Throwable) {}
         try { engineSettled() } catch (_: Throwable) {}
         // Nothing will be spoken by this instance any more: a parked background scan step goes on now instead of waiting for
         // an utterance end.
@@ -4346,6 +4421,20 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // THE RUNNING SERVICE, WEAKLY, for the settings scan: weak and cleared in onDestroy, so it never keeps the
         // service alive. CODE_NOTES, SERVICE SLICE EQ.
         @Volatile private var running: java.lang.ref.WeakReference<EasyVoiceTtsService>? = null
+        // THE ISO MAP IS THE PROCESS'S (2026-12-29): see initIsoMaps.
+        @Volatile private var isoMapPushed = false
+        // ONE LATCH, RELEASED BY THE LOAD OR BY THE SCAN, NEVER BY AN UTTERANCE (2026-12-29). The utterance used to
+        // load the language list, wait for the first scan, build the ISO map and push the detector's sets itself; the
+        // owner's instruction is that none of that belongs in the utterance (he has set the languages already). The
+        // work happens once, at engine start and when the list really changes, and the utterance waits on this - which
+        // is open in steady state. Released in onDestroy too, so nothing waits on a dead instance.
+        private val languageReady = java.util.concurrent.CountDownLatch(1)
+        /** The list changed, or a screen rebuilt it: bring the language state up to date, off the utterance path. */
+        @JvmStatic
+        fun languageStateChanged(why: String) { running?.get()?.ensureLanguageState(why) }
+        /** The notification's one-shot retry is armed again, and only by a real change of the setting. */
+        @JvmStatic
+        fun rearmNotification() { running?.get()?.notificationSettled = false }
         // THE TEST BUTTON WAITS ON ITS OWN SCREEN (2026-12-11): a tick every time an engine answers, collected by
         // Voice setup, so the synthesis thread never waits. CODE_NOTES, SERVICE SLICE EK.
         private val engineEventsFlow = kotlinx.coroutines.flow.MutableStateFlow(0L)

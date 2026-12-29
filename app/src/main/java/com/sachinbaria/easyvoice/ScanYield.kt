@@ -92,15 +92,31 @@ class ScanYield(
 
         /** Set by the service: is an utterance being synthesised right now? */
         @JvmStatic @Volatile var speechInFlight: () -> Boolean = { false }
+
+        // A STEP THAT IS NOT A SCAN, AND THE SAME YIELD (2026-12-29). The language pushes are state-based and idempotent
+        // - they read listVersion and send what is there - so one parked step is enough and the LATEST wins: parking a
+        // second one replaces the first, and running it once after speech is the same as running both. It rides the
+        // utterance-end hook and the onDestroy drain that already exist, so nothing new is posted anywhere.
+        private val parkedStep = java.util.concurrent.atomic.AtomicReference<(() -> Unit)?>(null)
+
+        /** Runs the work now, or parks it until no utterance is in flight. Main thread, or any thread. */
+        @JvmStatic fun runWhenSilent(work: () -> Unit) {
+            if (!speechInFlight()) { work(); return }
+            parkedStep.set(work)
+        }
         // At most one parked step per scan (a walk has one next step).
         private val parked = LinkedHashMap<ScanYield, () -> Unit>()
 
         /** Is a step waiting? (So an utterance end posts nothing when none is.) */
-        @JvmStatic fun hasParked(): Boolean = synchronized(parked) { parked.isNotEmpty() }
+        @JvmStatic fun hasParked(): Boolean = synchronized(parked) { parked.isNotEmpty() } || parkedStep.get() != null
 
         /** An utterance ended: the parked steps run, unless another began. Main thread. */
         @JvmStatic fun speechEnded() {
             if (speechInFlight()) return
+            // The non-scan step first: it is the one an utterance-end hook was posted for when nothing was scanning.
+            try { parkedStep.getAndSet(null)?.invoke() } catch (ex: Throwable) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "parked language step: " + ex.toString())
+            }
             val steps = synchronized(parked) { val list = parked.map { it.key to it.value }; parked.clear(); list }
             for ((scan, run) in steps) {
                 try { scan.step(run) } catch (ex: Throwable) {

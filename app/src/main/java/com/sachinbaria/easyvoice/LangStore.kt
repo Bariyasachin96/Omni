@@ -86,16 +86,26 @@ object LangStore {
     const val SCAN_NAME = "easy_voice_scan"
     // The settings snapshot; a failed read emits empty and writes nothing. CODE_NOTES, LANGSTORE SLICE NS.
     @Volatile private var readFailed = false
+    // A READ THAT SUCCEEDS CLEARS THE REFUSAL (2026-12-29, defect). It used to be set and never reset, so ONE transient
+    // IOException refused every settings write for the life of the process: a switch the user turned went back to its
+    // old position the next time a screen was opened, and the only way out was to kill the app. The flag now means
+    // "the last read failed", which is what its reader assumes.
+    @JvmStatic
+    fun settingsReadFailed(): Boolean = readFailed
     @JvmStatic
     fun prefs(ctx: Context): Preferences = runBlocking {
-        ctx.applicationContext.settingsStore.data
+        var failed = false
+        val got = ctx.applicationContext.settingsStore.data
             .catch { ex ->
                 if (ex !is IOException) throw ex
+                failed = true
                 readFailed = true
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "settings could not be read -- using defaults, saving nothing: $ex")
                 emit(emptyPreferences())
             }
             .first()
+        if (!failed) readFailed = false
+        got
     }
     // Read ahead off the main thread, and the saved scan comes back with it. CODE_NOTES, LANGSTORE SLICE NT.
     private val preloads = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -306,10 +316,11 @@ object LangStore {
             listBuiltFrom = inputs
             persistLanguages(ctx, later = true)
         }
-        // Told every time, as every rebuild told it: a language selected or disabled since changes the detector's
-        // hints, and they reach EngineSettings, which the port reads, only here (s0(), see pushLanguageSets). An
-        // unchanged set costs no call.
-        EasyVoiceTtsService.pushLanguageSets()
+        // THE REBUILD IS THE CHANGE SIGNAL (2026-12-29): a language selected, disabled or given another engine moves
+        // listVersion, and this is where the service is told. It is a version compare inside ensureLanguageState, so a
+        // rebuild that changed nothing costs one read - and the detector's sets are pushed there, off the utterance
+        // path, which is what pushLanguageSets() used to do from the utterance on every one of these.
+        EasyVoiceTtsService.languageStateChanged("the list was rebuilt")
     }
     // What the Voice configuration tab and Voice setup show, in list order; a row's index here is its `lang_index`. CODE_NOTES, LANGSTORE SLICE AER.
     @JvmStatic
@@ -809,9 +820,14 @@ object LangStore {
         val storedNotification = settings[booleanPreferencesKey("show_notification")]
         val notificationChosen = settings[booleanPreferencesKey(NOTIFICATION_CHOSEN_KEY)] ?: false
         val unDecided = storedNotification == false && !notificationChosen
+        val notificationBefore = EasyVoiceTtsService.showNotificationFlag
         EasyVoiceTtsService.showNotificationFlag =
             if (unDecided) EasyVoiceTtsService.notificationDefaultOn()
             else (storedNotification ?: EasyVoiceTtsService.notificationDefaultOn())
+        // ARMED ONLY BY A REAL CHANGE (2026-12-29): the utterance's notification retry is one-shot per instance, so
+        // something has to arm it again when the user turns the setting on or off - and only then, which is why this
+        // compares instead of arming on every settings emission.
+        if (notificationBefore != EasyVoiceTtsService.showNotificationFlag) EasyVoiceTtsService.rearmNotification()
         // Written back once, so the migration is a one-time event and not a rule that keeps overriding a value.
         if (unDecided && EasyVoiceTtsService.showNotificationFlag) {
             writeLater(ctx) { it[booleanPreferencesKey("show_notification")] = true }
