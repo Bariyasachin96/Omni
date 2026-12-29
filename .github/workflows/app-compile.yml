@@ -104,6 +104,10 @@ jobs:
           python3 tools/check/ktcheck.py
           python3 tools/check/ktresolve.py
           python3 tools/check/ktimports.py
+          # EVERY SOURCE THE REPO SHIPS MUST AT LEAST PARSE (2026-12-29): the 115 tracked Python files and the 149
+          # shell scripts had no check at all, so a syntax error in one of them was found by whoever next ran it.
+          # It has its own falsifier - tools/check/sources-parse.sh --selftest plants a broken file of each kind.
+          bash tools/check/sources-parse.sh
           python3 tools/check/xmlcheck.py
           bash tools/check/deprecated.sh
           bash tools/check/frozen-inputs.sh
