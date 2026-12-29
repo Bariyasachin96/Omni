@@ -150,7 +150,12 @@ def lift(path, cls):
     # block as the wake, speakChunk reads it with `===` and clears it, and every write of it is inside lifted
     # code - so it is COPIED as the app declares it, and it is never a reason to drop endSynthesis or speakChunk
     # from the list above.
-    for fld in ("callbackRate", "callbackDirect", "callbackCarriesAudio", "stopsAtUtteranceStart", "endedByEngine"):
+    # THE STOP'S GENERATION (2026-12-29, run 52554333540). 0061 replaced the first chunk's probe with the generation
+    # onStop records, and that field is written by the lifted onStop and read by the lifted first-chunk block, so the
+    # lift has to carry it: "Check.kt:3097:17: error: unresolved reference 'lastStoppedGeneration'". It is copied as
+    # the app declares it, with the app's own -1, not a stand-in - nothing here may change what the code compares.
+    for fld in ("callbackRate", "callbackDirect", "callbackCarriesAudio", "stopsAtUtteranceStart", "endedByEngine",
+                "lastStoppedGeneration"):
         m = re.search(r"(?m)^    (?:@Volatile )?private var " + fld + r"[^\n]*$", t)
         if m: members = members + "\n    " + m.group(0).strip().replace("private ", "")
     # A NEW CLASS FIELD IN THE SERVICE IS THIS HARNESS'S SHARPEST EDGE (2026-12-26). The lift is a NAMED SET: the
