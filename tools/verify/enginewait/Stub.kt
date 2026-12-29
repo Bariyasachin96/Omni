@@ -116,13 +116,25 @@ open class World(val model: EngineModel) {
     // THE LATCH AND THE TIMEOUT ARE THE APP'S OWN TEXT NOW (2026-12-29), lifted by gen.py: takeOver() from
     // EngineFinder.kt and the Runnable it arms with postDelayed. These are the fallbacks for the pinned ref, which
     // predates them - so the old side still compiles and the harness says which side it is running.
-    open fun takeOver(): Boolean { if (handled) return false; handled = true; return true }
+    // THE LATCH THE APP USES NOW (2026-12-29): EngineFinder.kt holds a CompletableDeferred and takeOver() is its
+    // complete(Unit). The stand-in below has the same two members and the same rule - complete once, the first
+    // caller wins - so the lifted takeOver() compiles and stays the app's text. What this proves is the PROTOCOL;
+    // the library's own atomicity is the library's, and the app-side comment says so.
+    class Answered {
+        private val done = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun complete(u: Unit): Boolean = done.compareAndSet(false, true)
+        val isCompleted: Boolean get() = done.get()
+    }
+    var answered = Answered()
+    open fun takeOver(): Boolean = answered.complete(Unit)
     open fun runTimeout() {}
     var timeout: Runnable = Runnable { }   // replaced by arm(); takeOver() removes it either way
     var armedAt = 0L
     val boundMs = ScanYield.PER_ENGINE_BUDGET_MS
     // The app arms the timeout at the moment the attempt starts; the harness does the same and can then decide
     // whether the answer or the timeout gets there first.
+    // The app arms the bound as a coroutine that takes the latch and then acts; this models that decision rule
+    // (take it, then act) on the harness's clock, because a virtual clock cannot drive withTimeoutOrNull.
     fun arm() {
         armedAt = mainHandler.now
         timeout = Runnable { runTimeout() }
@@ -142,6 +154,7 @@ open class World(val model: EngineModel) {
         binds++
         cell[0] = model.newClient()
         handled = false
+        answered = Answered()
         readStarted = false
         read(cell[0]?.voices)
     }

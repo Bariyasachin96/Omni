@@ -66,11 +66,23 @@ def lift_timeout(text):
     body = text[i+1:k].replace("return@Runnable", "return")
     return "\n    fun runTimeout() {" + body + "}"
 
+# THE BOUND'S BODY HAS TWO SHAPES AND BOTH ARE LIFTED (2026-12-29): the tree names it onBound() and calls it from
+# the coroutine that holds withTimeoutOrNull; the pinned ref has it inside the Runnable armed by postDelayed.
+# Whichever the file has, the harness runs the app's own body.
+def timeout_half(text):
+    decided = lift_optional(text, "onBoundDecided")
+    if decided:
+        # Both halves are the app's: the decision (take the latch, then act) and the act.
+        act = lift_optional(text, "onBound")
+        return decided.replace("fun onBoundDecided(", "fun runTimeout(") + ("\n    " + act if act else "")
+    named = lift_optional(text, "onBound")
+    return named.replace("fun onBound(", "fun runTimeout(") if named else lift_timeout(text)
+
 def two(path):
     t = open(path).read()
     # THE TWO LIFTED HALVES OVERRIDE THE STUB'S FALLBACKS, so they carry `override` here rather than in
     # EngineFinder.kt: the app has no supertype to override, and the harness does.
-    return (lift(t, "retryOrFail") + "\n" + lift(t, "applyRead") + "\n" + lift_optional(t, "clearUnavailable") + "\n" + lift_optional(t, "takeOver") + lift_timeout(t)).replace("fun takeOver(", "override fun takeOver(").replace("fun runTimeout(", "override fun runTimeout(")
+    return (lift(t, "retryOrFail") + "\n" + lift(t, "applyRead") + "\n" + lift_optional(t, "clearUnavailable") + "\n" + lift_optional(t, "takeOver") + timeout_half(t)).replace("fun takeOver(", "override fun takeOver(").replace("fun runTimeout(", "override fun runTimeout(")
 
 template = open(stub).read()
 parts = template.split("LIFTED")

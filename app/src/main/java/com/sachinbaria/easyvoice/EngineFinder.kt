@@ -12,7 +12,14 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -722,6 +729,11 @@ object EngineFinder {
         val retried = HashSet<Int>()
         val succeeded = HashSet<Int>()
         val mainHandler = androidx.core.os.HandlerCompat.createAsync(android.os.Looper.getMainLooper())
+        // THE SCAN'S OWN SCOPE (2026-12-29): Main.immediate, so a per-engine timeout lands on the same looper every
+        // callback and every applyRead already runs on, and the whole attempt stays single-threaded. That is what
+        // makes "exactly one of them decides" true rather than hopeful: two events on one looper cannot interleave.
+        // CODE_NOTES, ENGINEFINDER SLICE AFW.
+        val scanScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         var index = 0
         // ONCE: the watchdog finalizes a walk still going, and the walk used to finalize it again. CODE_NOTES, ENGINEFINDER SLICE AFB.
         var finalized = false
@@ -859,6 +871,8 @@ object EngineFinder {
             finalized = true
             // removeCallbacks, NOT removeCallbacksAndMessages(null): the handler is shared. CODE_NOTES, ENGINEFINDER SLICE AFC.
             myTimeout[0]?.let { globalTimeoutHandler.removeCallbacks(it) }
+            // The scan's scope goes with it: a per-engine timeout still waiting has nothing left to time out. CODE_NOTES, ENGINEFINDER SLICE AFW.
+            scanScope.cancel()
             walk.finish()
             // The walk is over: an engine it never reached (the watchdog ended it)
             // will not be read by it, so a change to that engine is owed again.
@@ -916,7 +930,11 @@ object EngineFinder {
             // The client this attempt is reading: its own, or the service's lent one. CODE_NOTES, SERVICE SLICE MY.
             var liveClient: TextToSpeech? = null
             var readStarted = false
-            var handled = false
+            // THE ATTEMPT IS DECIDED ONCE, AND THE LIBRARY DOES THE DECIDING (2026-12-29). The answer, a callback
+            // that beat the unbind, and the bound all race to complete this, and a CompletableDeferred completes
+            // exactly once: the first caller gets true and everyone after gets false. It replaces a hand-written
+            // boolean check-then-act plus a Handler Runnable armed by hand. CODE_NOTES, ENGINEFINDER SLICE AFW.
+            val answered = CompletableDeferred<Unit>()
 
             // Off the main thread: shutdown() waits on the same lock a stuck
             // getVoices() holds (see engineCalls).
@@ -926,21 +944,23 @@ object EngineFinder {
             }
             // The walk takes this attempt's result exactly once: the answer, or
             // the timeout, whichever comes first.
-            lateinit var timeout: Runnable
+            // A BLOCK BODY ON PURPOSE: the harness's generator lifts this function by matching braces, and an
+            // expression body makes it swallow the next block in the file. CODE_NOTES, ENGINEFINDER SLICE AFW.
             fun takeOver(): Boolean {
-                if (handled) return false
-                handled = true
-                mainHandler.removeCallbacks(timeout)
-                return true
+                return answered.complete(Unit)
             }
 
             // THE BOUND THIS ATTEMPT USED: the line printed the CONSTANT, not the wait that happened. CODE_NOTES, ENGINEFINDER SLICE AFD.
             val boundMs = ScanYield.PER_ENGINE_BUDGET_MS
             val armedAt = android.os.SystemClock.uptimeMillis()
-            timeout = Runnable {
-                if (handled) return@Runnable
-                handled = true
-                // A SILENT ENGINE IS NOT AN ANSWER (J-22): it keeps the bound, and the bound says so in the log. CODE_NOTES, ENGINEFINDER SLICE AFN.
+            // THE BOUND IS THE LIBRARY'S TIMEOUT, NOT A HANDLER POST (2026-12-29). withTimeoutOrNull waits on the
+            // same deferred the answer completes: the answer resuming it ends the wait, the bound running out
+            // returns null, and whichever gets there first takes the latch with answered.complete(Unit) - so the
+            // answer and the timeout can never both act, and neither can act twice. CODE_NOTES, ENGINEFINDER SLICE AFW.
+            // A SILENT ENGINE IS NOT AN ANSWER (J-22): it keeps the bound, and the bound says so in the log. CODE_NOTES, ENGINEFINDER SLICE AFN.
+            // A NAMED FUNCTION, not a lambda: the harness lifts this body by name, so the text it proves is this
+            // text. CODE_NOTES, ENGINEFINDER SLICE AFW.
+            fun onBound() {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG,
                     "Scan of " + pkg + ": no answer in " + (android.os.SystemClock.uptimeMillis() - armedAt) +
                         " ms (the bound was " + boundMs + " ms) -- this scan leaves it unread")
@@ -948,7 +968,17 @@ object EngineFinder {
                 failed.add(myIndex)
                 scanNextEngine()
             }
-            mainHandler.postDelayed(timeout, boundMs)
+            // THE DECISION AND THE ACT, as one named function: it takes the latch and only then acts, so a late
+            // answer and a fired bound cannot both act. It is named because the harness lifts it - the coroutine
+            // wrapper below is the only part a JVM harness cannot compile. CODE_NOTES, ENGINEFINDER SLICE AFW.
+            fun onBoundDecided() {
+                if (!answered.complete(Unit)) return
+                onBound()
+            }
+            scanScope.launch {
+                if (withTimeoutOrNull(boundMs) { answered.await() } != null) return@launch
+                onBoundDecided()
+            }
 
             // One retry, then this scan gives the engine up; the 30 s timeout does not retry. CODE_NOTES, SERVICE SLICE MZ.
             fun retryOrFail(why: String): Boolean {
@@ -963,7 +993,7 @@ object EngineFinder {
             }
             fun applyRead(engineVoices: Set<android.speech.tts.Voice>?, attempt: Int = 0, threw: String? = null) {
                 // The per-engine timeout owns the step when it got there first. CODE_NOTES, SERVICE SLICE NA.
-                if (handled) return
+                if (answered.isCompleted) return
                 if (attempt == 0) {
                     if (readStarted) return
                     readStarted = true
@@ -1032,7 +1062,7 @@ object EngineFinder {
                 scanNextEngine()
             }
             fun onInitMain(status: Int) {
-                if (handled) {
+                if (answered.isCompleted) {
                     // A callback that beat the unbind. It belongs to an engine the
                     // walk has already left, so it must not touch `failed` and must
                     // not advance the walk -- just let its client go.
