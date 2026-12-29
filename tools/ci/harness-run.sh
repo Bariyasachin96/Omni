@@ -51,6 +51,15 @@
 #            figure invented here would be the thing that rule exists to stop. It moves to PUSH_SET in the commit
 #            that carries its first CI run's number. Its breaks (EV_NEG=hindi|noapp|disable) mutate the routing
 #            decision and each must fail by name; they are not run on a push.
+#   held out 2026-12-30  downloadgate, AND THE REASON IS THAT IT HAS NEVER RUN IN CI: the mobile-data gate - whether a
+#            tap asks before 60 MB goes out over mobile data, whether a yes is remembered, whether the 5 MB line is
+#            where the app says it is, and whether the phone is really online. It lifts download/downloadAnyway/
+#            dismissMetered/the marker and the online answer from PiperVoices.kt, stubs the link (the platform's own
+#            metered answer) and start (the transport), and sweeps 4 sizes x metered x marker, with a yes and a no
+#            after every question it raises. 24 cases plus the four online answers; 0.2 s of java, 7 s end to end on
+#            the box it was written on - a LOCAL figure, not a list number. Its breaks (EV_NEG=noask|yesforgot|
+#            boundary|novalidated) mutate the gate and each must fail by name; they are not run on a push. It moves to
+#            PUSH_SET in the commit that carries its first CI run's number, for the reason the route line above gives.
 #   added 2026-12-27  endsynth, 13 s at its default 1000 cases (200 rounds of each of its five), green: the answer
 #            before the release in endSynthesis, over a real FileChannel, and the tail's own answer to a stopped
 #            utterance. It is here in the commit that adds it for
@@ -240,7 +249,7 @@ export EV_APP_CP
 #            symbol). It fetches two voices from our own catalogue into tools/.cache, as hebrewlatin does.
 PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chars chunkiso3 cld2tables coldstart datespeak endsynth enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick hebrew hebrewlatin inappplayer invert isocache japanese keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch readymarker rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily scriptroute segmenter sender setters settingsread sortkeys speakpipe speechtext stopexec streamclock streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
-HELD_OUT="allscripts autottslog icuwords oldnewreplay registernatives route ttslatency voicecatalogue"
+HELD_OUT="allscripts autottslog downloadgate icuwords oldnewreplay registernatives route ttslatency voicecatalogue"
 # icuwords IS HELD OUT, NOT FORGOTTEN (2026-12-27, harness compile on 1521dd17). It was in no list at all, and it
 # also printed no HARNESS VERDICT line and had no EV_COMPILE_ONLY guard, so the gate built it, would have RUN it,
 # and the run job called it a set error. The guard is added above; the list entry says out loud what was true
