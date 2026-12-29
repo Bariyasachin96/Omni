@@ -2170,6 +2170,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // it is the engine hook AOSP's own onGetVoices default implementation calls to fill each Voice's feature set - and
     // no public non-deprecated constant carries this key, so the deprecated constant is still the correct symbol for
     // it. Suppressed here, on this function, and recorded in tools/check/deprecated-allowlist.txt.
+    // No reader we can name reads this for an engine that is not Google's - TalkBack returns false for every other
+    // engine before it looks at any feature - and it is here because it is true.
     @Suppress("DEPRECATION")
     override fun onGetFeaturesForLanguage(lang: String?, country: String?, variant: String?): MutableSet<String> {
         val out = HashSet<String>()
