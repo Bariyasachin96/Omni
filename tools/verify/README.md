@@ -48,6 +48,30 @@ when they fail in a run that has to be read and diagnosed. So: let them fail
 loudly, name the missing thing, and do not paper over either one with a looser
 check.
 
+## The fields a lift carries, and the values it chooses
+
+A lifted body that reads a class field needs that field in the harness, and each harness carries fields as a NAMED
+SET: a tuple in `gen.py`, a declaration line copied from the app, or a line in the driver's template. A field the app
+adds is invisible to that set until someone adds it by hand, which on 2026-12-29 cost three harnesses in one evening
+(0070's own field, speakpipe's 0138, langstore's `TextToSpeech` shim).
+
+`tools/ci/liftfields.sh` reads the harness's own `gen.py`, takes the same spans it lifts (a function by name, or the
+region between two `t.index(...)` anchors), and fails when a field that code reads is neither carried nor excused. It
+needs `python3` and nothing else, so it runs in seconds before any build.
+
+Two lines answer it, and both live in the harness's `gen.py` beside the code they are about:
+
+    # LIFTFIELDS-EXEMPT: someField -- why the lifted region cannot act on it
+    # LIFTFIELDS-STANDIN: someField -- what this value cannot change, and what proves the behaviour instead
+
+The second is the one to think about. A number the harness chose is the harness answering for the app, so it says at
+the point of use what it cannot affect; a value taken from the platform needs no reason at all.
+
+**What it does not do.** It does not replace `liftcheck.sh`, which asks whether the lift uses something nothing
+provides. This asks whether the harness is still the program it says it is. A harness the check cannot see is named
+as `NO LIFT FOUND` rather than passed, because a check that cannot see its subject and says "clean" is the fault
+both files exist for.
+
 ## Running one by hand
 
 CI is the reference: `tools/ci/harness-compile.sh` builds every `run.sh` it

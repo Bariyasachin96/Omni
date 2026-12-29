@@ -31,11 +31,23 @@ for name in $harnesses; do
   # app's own source for the code being lifted declares", so the app files are the ones this harness's gen.py
   # names -- passing every file made a member of another class (ready on the service, add on a list) look like a
   # name the lift was missing.
+  # THE APP FILES THIS HARNESS LIFTS FROM, AND NOTHING ELSE (2026-12-29). This read gen.py alone and, finding no
+  # file name there, fell back to EngineFinder.kt - and speakpipe's gen.py takes the app file as an argument and
+  # names none (its run.sh does), so the check was aimed at EngineFinder.kt while speakpipe's generated file was
+  # made from EasyVoiceTtsService.kt. A check aimed at the wrong file is the same fault as a check that cannot
+  # fail. So: gen.py, run.sh and the harness's other python; and when none of them names a file this tree has, say
+  # so and check nothing, because checking something else is worse than checking nothing.
   appsfiles=""
-  for f in $(grep -ohE '"[A-Za-z]+[A-Za-z0-9]*\.kt"' "$ROOT/tools/verify/$name/gen.py" 2>/dev/null | tr -d '"' | sort -u); do
+  for f in $( ( grep -ohE '"[A-Za-z]+[A-Za-z0-9]*\.kt"' "$ROOT/tools/verify/$name/gen.py" 2>/dev/null | tr -d '"'
+                [ -f "$ROOT/tools/verify/$name/run.sh" ] && grep -ohE '[A-Za-z]+[A-Za-z0-9]*\.kt' "$ROOT/tools/verify/$name/run.sh" 2>/dev/null
+                grep -ohE '"[A-Za-z]+[A-Za-z0-9]*\.kt"' "$ROOT/tools/verify/$name"/*.py 2>/dev/null | tr -d '"'
+              ) | sort -u); do
     [ -f "$APP/$f" ] && appsfiles="$appsfiles --app $APP/$f"
   done
-  [ -z "$appsfiles" ] && appsfiles="--app $APP/EngineFinder.kt"
+  if [ -z "$appsfiles" ]; then
+    echo "$name: lifts no app file this tree has -- not checked (no gen.py, run.sh or python of its own names one)"
+    continue
+  fi
   # AND EVERY OTHER APP FILE COUNTS AS PROVIDED (2026-12-23): support code the harness compiles or takes from a
   # collection -- IsoCodes, LangStore -- is code it HAS. Only the names in the files it lifts from must be
   # provided by the harness itself, which is exactly the fault this looks for.

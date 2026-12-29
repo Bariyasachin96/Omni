@@ -36,6 +36,8 @@ on:
       - 'app/**'
       - 'tools/verify/**'
       - 'tools/ci/harness-compile.sh'
+      - 'tools/ci/liftfields.sh'      # 0140: the field check this job runs before the build
+      - 'tools/ci/liftfields.py'
       - 'tools/ci/app-classpath.sh'
       - 'tools/ci/harness-run.sh'
       - 'tools/ci/harness-inputs.sh'
@@ -167,6 +169,14 @@ jobs:
           key: harness-inputs-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'tools/verify/libjar.sh') }}
       - name: the harnesses' inputs
         run: bash tools/ci/harness-inputs.sh
+      # EVERY FIELD A LIFT READS IS CARRIED OR EXCUSED, AND EVERY STAND-IN HAS A REASON BESIDE IT (2026-12-29).
+      # It runs BEFORE the build on purpose: it needs python3 and nothing else, it takes about five seconds, and
+      # the fault it finds otherwise arrives as a kotlinc error about a name nobody has heard of, twenty minutes
+      # into a build, reading like a bug in the app. Three harnesses lost time to that on 2026-12-29. A harness
+      # listed as gated in tools/ci/liftfields.sh fails this step when it is flagged; the ones not yet gated print
+      # their findings and are named in the same output, so neither list can rot quietly.
+      - name: every field a lift reads is carried or excused
+        run: bash tools/ci/liftfields.sh
       - name: build every harness, run none
         run: bash tools/ci/harness-compile.sh
       # THE APP AGAINST minSdk's OWN android.jar, AFTER THE HARNESS BUILD RATHER THAN BEFORE IT (2026-12-29). The

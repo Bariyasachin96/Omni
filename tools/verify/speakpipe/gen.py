@@ -174,6 +174,7 @@ def lift(path, cls):
     # copy the field as the app declares it (callbackRate and its two neighbours above), or inject it with a
     # constant ONLY when a comment here says what that constant cannot change and which emulator run proves the
     # behaviour instead (probeTrackRate below).
+    # LIFTFIELDS-STANDIN: probeTrackRate -- the app reads it from AudioManager, which this model does not have, so no platform value is available to copy. The number cannot change anything this harness measures: the fake SynthesisCallback answers start() on STOPPED alone, as AOSP does, so no case turns on the value. A case that ever does must take the rate from the platform (AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE) rather than choose one.
     # THE PROBE'S OWN TRACK RATE (2026-12-25): the app reads it from AudioManager, which this model does not have,
     # and the number cannot change anything it measures -- the fake SynthesisCallback answers start() on STOPPED
     # alone, as AOSP does -- so the lifted loop is given the field with a constant body instead of the platform read.
