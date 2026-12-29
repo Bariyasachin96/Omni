@@ -88,7 +88,7 @@
 #   * -Wl,--pack-dyn-relocs=android: the library carries 1,039,344 bytes of
 #     .rela.dyn (5.3% of it), almost all RELATIVE relocations for vtables and
 #     static pointers. Android packs those into a compressed table that the
-#     loader reads from API 23 up (minSdk is 24), which is what the app's own
+#     loader reads from API 23 up (minSdk is 26), which is what the app's own
 #     native core already does (2026-11-06). No code changes; one pass over a
 #     table at load.
 # NOT taken, and why: --disable_exceptions (it would turn every ONNX Runtime
