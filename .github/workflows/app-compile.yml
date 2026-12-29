@@ -164,6 +164,19 @@ jobs:
           restore-keys: |
             ort-aar-${{ runner.os }}-
 
+      # A BUILD THAT CANNOT FINISH IS NOT A BUILD (2026-12-29). This job's budget is 45 minutes; a source build of
+      # ONNX Runtime is 50 to 70. A run with no prebuilt for its key therefore spends the whole budget compiling and
+      # is killed before the compile it exists to run - and GitHub records that as "cancelled", which reads like a
+      # collision and is not one. d14a796c did exactly that: [943/1062] objects, then "The operation was canceled."
+      # at 45m21s. So the question is asked first and answered plainly, and the answer "no" stops the job.
+      #
+      # IT IS NOT continue-on-error AND IT DOES NOT WARN AND CARRY ON. The step below tolerates a build that fails,
+      # because falling back to the official package is a real outcome; this step tolerates nothing, because there is
+      # nothing to fall back to but a green badge on a gate that never ran. The prebuilt is in the repository, so
+      # "there is none for this key" is a fact a reader can check and a seed run can fix.
+      - name: The prebuilt ONNX Runtime for this key, or a stop that names the key
+        run: bash tools/ci/ort/prebuilt.sh require
+
       - name: The smaller ONNX Runtime, the prebuilt for this key or a source build
         id: ort-build
         continue-on-error: true

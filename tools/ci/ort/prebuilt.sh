@@ -113,6 +113,38 @@ status() {
   fi
 }
 
+# A GATING RUN ASKS BEFORE THE CLOCK STARTS (2026-12-29). build.sh builds from source when the key has no prebuilt,
+# which is right on a maintainer's machine and wrong in a job that has 45 minutes: the source build is 50 to 70, so
+# the run is killed mid-compile, the compile it exists to run never happens, and GitHub records the death as
+# "cancelled" -- which reads as a concurrency collision and is not one. This subcommand is that question asked before
+# anything expensive starts, and it answers by FAILING: no verified prebuilt for this key, here is the key, here is
+# the command that makes one. It is not a skip and it does not warn and carry on, because a gate that cannot run must
+# be red rather than absent - the same rule "a skip is not a pass" was written for.
+require() {
+  local k d
+  k=$(key)
+  d=$PREBUILT/$k
+  if [ -d "$d" ] && verify "$d" >/dev/null 2>&1; then
+    echo "prebuilt: ${d#"$ROOT"/} is present and every file matches its sha256"
+    return 0
+  fi
+  {
+    echo "prebuilt: FAILED -- there is no verified prebuilt ONNX Runtime for this key."
+    echo "prebuilt: key $k"
+    if [ -d "$d" ]; then
+      echo "prebuilt: ${d#"$ROOT"/} exists but does not verify, so build.sh would rebuild it from source"
+    else
+      echo "prebuilt: ${d#"$ROOT"/} does not exist, so build.sh would build it from source"
+    fi
+    echo "prebuilt: that build is 50 to 70 minutes and this job's budget is 45, so it would be killed before the"
+    echo "prebuilt: compile it exists to run. A gate that did not run is not a gate that passed."
+    echo "prebuilt: make one and commit it:"
+    echo "prebuilt:     bash tools/ci/ort/prebuilt.sh regenerate"
+    echo "prebuilt: or commit tools/ci/ort/prebuilt/SEED and let the seed step in build.yml make and commit it."
+  } >&2
+  return 1
+}
+
 # THE ABIs A RECORDED ARTIFACT HOLDS, AND build.sh HAS THE SAME LIST (2026-12-29). A record that dropped
 # one of them would make the next run's prebuilt path copy fewer libraries than the plan says it holds, so
 # the lists have to agree; they cannot be shared because this file must stay runnable on its own, and the
@@ -203,6 +235,7 @@ case "${1:-}" in
   key)         key ;;
   dir)         dir_for ;;
   status)      status ;;
+  require)     require ;;
   verify)      shift; verify "${1:-}" ;;
   record)      shift; record "$@" ;;
   regenerate)  shift; regenerate "${1:-}" ;;
