@@ -16,9 +16,29 @@ GRADLE="$ROOT/gradlew"
 GV=$(sed -n 's|^distributionUrl=.*gradle-\([0-9.]*\)-bin\.zip$|\1|p' "$ROOT/gradle/wrapper/gradle-wrapper.properties")
 DIST=$(ls -d "${GRADLE_USER_HOME:-$HOME/.gradle}"/wrapper/dists/gradle-"$GV"-bin/*/gradle-"$GV" 2>/dev/null | head -1)
 export ANDROID_HOME="$CACHE/android-sdk"
-[ -n "$DIST" ] && [ -d "$ANDROID_HOME/platforms" ] || {
-  echo "lint  SKIPPED -- Gradle $GV (the wrapper's) or the Android SDK is missing; run tools/bootstrap.sh"
-  exit 0; }
+# A SKIP IS NOT A PASS (2026-12-29), and lint is the widest check in the repository: a skip that exits 0 makes "this
+# tree has no lint findings" and "lint never ran" the same green badge. The shape is minsdk-api.sh's, copied rather
+# than invented: a skip is a ::warning:: so it is visible on the run page, and --require (or EV_REQUIRE_GRADLE=1) turns
+# it into a failure for a job that installs the SDK and therefore has no excuse. A local box without the SDK can still
+# run tools/check-all.sh and see a warning instead of a red.
+REQUIRE=${EV_REQUIRE_GRADLE:-0}
+for arg in "$@"; do
+  case "$arg" in
+    --require) REQUIRE=1 ;;
+    *) echo "lint: unknown argument '$arg'" >&2; exit 2 ;;
+  esac
+done
+if [ -z "$DIST" ] || [ ! -d "$ANDROID_HOME/platforms" ]; then
+  if [ "$REQUIRE" = 1 ]; then
+    echo "::error::lint could not run and was required to: Gradle $GV (the wrapper's) or the Android SDK is missing"
+    echo "lint  FAILED -- it could not run: Gradle $GV (the wrapper's) or the Android SDK is missing, and --require"
+    echo "  was given. A skip is not a pass: this check measured nothing about the tree. Run tools/bootstrap.sh, or"
+    echo "  drop --require on a box that legitimately has no SDK."
+    exit 1
+  fi
+  echo "::warning::lint SKIPPED, NOT A PASS -- Gradle $GV (the wrapper's) or the Android SDK is missing; run tools/bootstrap.sh"
+  exit 0
+fi
 
 LOG=${TMPDIR:-/tmp}/ev-lint.log
 REPORT="$ROOT/app/build/reports/lint-results-debug.txt"

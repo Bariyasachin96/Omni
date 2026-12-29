@@ -30,9 +30,26 @@ GRADLE="$ROOT/gradlew"
 GV=$(sed -n 's|^distributionUrl=.*gradle-\([0-9.]*\)-bin\.zip$|\1|p' "$ROOT/gradle/wrapper/gradle-wrapper.properties")
 DIST=$(ls -d "${GRADLE_USER_HOME:-$HOME/.gradle}"/wrapper/dists/gradle-"$GV"-bin/*/gradle-"$GV" 2>/dev/null | head -1)
 export ANDROID_HOME="$CACHE/android-sdk"
-[ -n "$DIST" ] && [ -d "$ANDROID_HOME/platforms" ] || {
-  echo "gradle-compile  SKIPPED -- Gradle $GV (the wrapper's) or the Android SDK is missing; run tools/bootstrap.sh"
-  exit 0; }
+# A SKIP IS NOT A PASS (2026-12-29). Same shape as minsdk-api.sh and lint.sh: a skip is a ::warning::, and --require
+# (or EV_REQUIRE_GRADLE=1) makes it a failure for a job that installs the SDK. Without the SDK this check compiles
+# nothing, so exit 0 is the one answer it must not give quietly.
+REQUIRE=${EV_REQUIRE_GRADLE:-0}
+for arg in "$@"; do
+  case "$arg" in
+    --require) REQUIRE=1 ;;
+    *) echo "gradle-compile: unknown argument '$arg'" >&2; exit 2 ;;
+  esac
+done
+if [ -z "$DIST" ] || [ ! -d "$ANDROID_HOME/platforms" ]; then
+  if [ "$REQUIRE" = 1 ]; then
+    echo "::error::gradle-compile could not run and was required to: Gradle $GV (the wrapper's) or the Android SDK is missing"
+    echo "gradle-compile  FAILED -- it could not run: Gradle $GV (the wrapper's) or the Android SDK is missing, and"
+    echo "  --require was given. A skip is not a pass: this check compiled nothing. Run tools/bootstrap.sh."
+    exit 1
+  fi
+  echo "::warning::gradle-compile SKIPPED, NOT A PASS -- Gradle $GV (the wrapper's) or the Android SDK is missing; run tools/bootstrap.sh"
+  exit 0
+fi
 
 LOG=${TMPDIR:-/tmp}/ev-gradle-compile.log
 n=0
