@@ -276,9 +276,7 @@ object EngineFinder {
                     Intent.ACTION_PACKAGE_ADDED -> !replacing && isTtsEngine(ctx, changed)
                     else -> isTtsEngine(ctx, changed)
                 }
-                // THE SERVICE'S HALF OF THE SAME BROADCAST (the restore it gives back),
-                // through the running instance. It used to be a second receiver
-                // registered for these same four actions.
+                // THE SERVICE'S HALF OF THE SAME BROADCAST, through the running instance; once a second receiver. CODE_NOTES, ENGINEFINDER SLICE AFG.
                 EasyVoiceTtsService.enginePackageEvent(intent)
                 if (isEngine) engineChanged(ctx, changed, "package " + changed + ": " + intent.action?.substringAfterLast('_')?.lowercase())
             } catch (ex: Throwable) {
