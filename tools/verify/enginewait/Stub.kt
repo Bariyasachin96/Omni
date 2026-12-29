@@ -35,6 +35,9 @@ object LangStore {
 // android.os.SystemClock.elapsedRealtime(), which does not exist on the JVM; the harness drives time
 // through its Handler, so the stand-in shares that clock. gen.py rewrites the call to this object.
 object SystemClock { var now = 0L; fun uptimeMillis() = now; fun elapsedRealtime() = now }
+// The per-engine bound the app reads from ScanYield; a value here, not the constant's home, because a JVM
+// harness cannot compile the Android module.
+object ScanYield { const val PER_ENGINE_BUDGET_MS = 2000L }
 
 class Handler {
     private var seq = 0
@@ -110,7 +113,22 @@ open class World(val model: EngineModel) {
     var unavailableVersion = 0
     fun bumpUnavailableVersion() { unavailableVersion++ }
     fun release() { cell[0]?.shutdown(); cell[0] = null }
-    fun takeOver(): Boolean { if (handled) return false; handled = true; return true }
+    // THE LATCH AND THE TIMEOUT ARE THE APP'S OWN TEXT NOW (2026-12-29), lifted by gen.py: takeOver() from
+    // EngineFinder.kt and the Runnable it arms with postDelayed. These are the fallbacks for the pinned ref, which
+    // predates them - so the old side still compiles and the harness says which side it is running.
+    open fun takeOver(): Boolean { if (handled) return false; handled = true; return true }
+    open fun runTimeout() {}
+    var timeout: Runnable = Runnable { }   // replaced by arm(); takeOver() removes it either way
+    var armedAt = 0L
+    val boundMs = ScanYield.PER_ENGINE_BUDGET_MS
+    // The app arms the timeout at the moment the attempt starts; the harness does the same and can then decide
+    // whether the answer or the timeout gets there first.
+    fun arm() {
+        armedAt = mainHandler.now
+        timeout = Runnable { runTimeout() }
+        mainHandler.postDelayed(timeout, boundMs)
+    }
+    fun fireTimeout() { while (mainHandler.runNext()) {} }
     fun scanNextEngine() { advanced++ }
     fun iso3Of(l: java.util.Locale): String = l.isO3Language
     fun mergeVoice(entries: MutableList<String>, rows: MutableMap<String, String>, pkg: String,

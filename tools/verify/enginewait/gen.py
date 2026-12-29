@@ -41,9 +41,36 @@ def lift_optional(text, name):
     except SystemExit:
         return ""
 
+
+# THE WEDGED ENGINE'S TWO HALVES ARE LIFTED TOO (2026-12-29): takeOver() is the latch the scan takes exactly once,
+# and the Runnable the app arms with postDelayed is what happens when an engine never answers. Both are the app's
+# own text, so a replacement (withTimeoutOrNull) is judged against what the app does today rather than against a
+# copy of it written here. Either may be absent in the pinned ref, which is why both go through lift_optional.
+def lift_timeout(text):
+    m = re.search(r"timeout = Runnable \{", text)
+    if not m: return ""
+    i = text.index("{", m.start())
+    k = i; d = 0
+    while True:
+        c = text[k]
+        if c == "{": d += 1
+        elif c == "}":
+            d -= 1
+            if d == 0: break
+        elif c == '"':
+            k += 1
+            while text[k] != '"':
+                if text[k] == "\\": k += 1
+                k += 1
+        k += 1
+    body = text[i+1:k].replace("return@Runnable", "return")
+    return "\n    fun runTimeout() {" + body + "}"
+
 def two(path):
     t = open(path).read()
-    return lift(t, "retryOrFail") + "\n" + lift(t, "applyRead") + "\n" + lift_optional(t, "clearUnavailable")
+    # THE TWO LIFTED HALVES OVERRIDE THE STUB'S FALLBACKS, so they carry `override` here rather than in
+    # EngineFinder.kt: the app has no supertype to override, and the harness does.
+    return (lift(t, "retryOrFail") + "\n" + lift(t, "applyRead") + "\n" + lift_optional(t, "clearUnavailable") + "\n" + lift_optional(t, "takeOver") + lift_timeout(t)).replace("fun takeOver(", "override fun takeOver(").replace("fun runTimeout(", "override fun runTimeout(")
 
 template = open(stub).read()
 parts = template.split("LIFTED")
