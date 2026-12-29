@@ -67,6 +67,13 @@ fun main(args: Array<String>) {
         // than a fact: this line is what says which chunk sizes the comparison ran with (2026-12-29).
         println("streamed: ${texts.size} texts in ${sizes.size} chunks, chunk sizes ${sizes.distinct()}, " +
             "each text's first chunk ${firsts.distinct()} samples")
+        // WHAT THIS LINE DOES NOT CERTIFY (2026-12-29). The chunk plan is pinned by gen.py, so this compares the
+        // chunked decode path against Piper's own split at one fixed plan - it is not a verdict on the app's adaptive
+        // chunk sizing (StreamClock.firstFrames/laterFrames and the heavy-decoder fallback), which depends on decode
+        // speed and is measured on a device, not here. Said in the output rather than in a commit message, because a
+        // green from this harness reads as "streaming is verified" to everyone who sees it.
+        println("streamed: the chunk plan is PINNED, so this certifies the chunked decode path at that plan and NOT " +
+            "the app's adaptive chunk sizing")
     }
 }
 

@@ -235,6 +235,10 @@ done
 fi
 
 # --- 3. a voice split for streaming (PiperSplit) and streamed chunk by chunk
+#     THE CHUNK PLAN IS PINNED (2026-12-29, gen.py): the app sizes each chunk from System.nanoTime() against the
+#     measured decode speed, so the plan - and the streamed residual - moved with the machine (4.74e-06 and 0.000566
+#     on the same model and inputs). This section now compares the chunked decode path at ONE fixed plan. It does not
+#     certify the adaptive sizing, and the log says so on its own line.
 #     (PiperEngine.streamPiece), noise 0: the split against Piper's own
 #     split_voice_for_streaming at the same latent, and the streamed sound
 #     against the whole model. Voices of every shape the catalog has: medium
