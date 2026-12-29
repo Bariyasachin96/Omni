@@ -106,20 +106,6 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      # THE SEGMENTER IS THE PATH THE SMART-NUMBER KEYWORD CACHE SITS ON (J-48,
-      # 2026-12-23). Its harness builds AutoTTS's own Java, compiles our slice of
-      # tts_engine_core.cpp with g++, and diffs both over 202,176 cases - so it needs a
-      # JDK and goes straight after this step, before the SDK, the NDK and Gradle. It is
-      # the proof that keying the keyword cache on the hints moved no segmentation, and
-      # it is the only proof of that path: no other workflow runs it.
-      - name: The segmenter still matches AutoTTS over 200,000 cases
-        timeout-minutes: 15
-        # TEE'D FOR THE SAME REASON as the smart-number step above - and with pipefail, because a tee'd run
-        # reports TEE's exit status: without it a failing harness reads as a green step (2026-12-29, the same
-        # shape that let the reduced-runtime harness fail silently in ort-reduced-proof.yml).
-        run: bash -o pipefail -c 'bash tools/verify/segmenter/run.sh 2>&1 | tee "$EV_STEP_LOG"'
-
-
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
@@ -184,6 +170,28 @@ jobs:
             echo "== $h"
             bash "tools/verify/$h/run.sh" 2>&1 | tee -a "$EV_STEP_LOG"
           done
+
+      # THE SEGMENTER COMES AFTER THE BOOTSTRAP, AND THAT IS DELIBERATE (2026-12-29). It is the path the
+      # smart-number keyword cache sits on (J-48): its harness builds AutoTTS's own Java, compiles our segmenter
+      # from the app's own sources and diffs both over 202,176 cases, and it is the only proof of that path.
+      # It needs kotlinc, which nothing installs until the step above runs tools/bootstrap.sh --harness-tools;
+      # tools/.cache is gitignored, so on a fresh runner this step exited 2 at `[ -x "$KOTLINC" ]` before a
+      # kotlinc existed. It used to sit above the SDK, the NDK and Gradle, straight after Setup Java 21, and it
+      # never once passed there: its run was `... | tee`, so the step reported TEE's exit status and a harness
+      # that exited 2 read as a green. 0089's pipefail is what finally said so, and the harness was fine all
+      # along - 202,176 cases at 9a1e4d27's own sources, identical to AutoTTS except the 7,272 by-design
+      # clock-time differences and the 270 known pound-sign cases.
+      # THE COST, WRITTEN DOWN SO IT IS NOT "OPTIMISED" BACK UP: a segmenter failure now surfaces after the
+      # SDK, the NDK, CLD2, eSpeak and the ONNX Runtime work instead of before it, so a broken segmenter costs
+      # a long run rather than a short one. That is acceptable because this is a correctness gate, not a smoke
+      # test, and the alternative - bootstrapping the harness tools above the SDK - installs a toolchain
+      # earlier on every run of this workflow and gives the fault more places to surprise us.
+      - name: The segmenter still matches AutoTTS over 200,000 cases
+        timeout-minutes: 15
+        # TEE'D FOR THE SAME REASON as the smart-number step above - and with pipefail, because a tee'd run
+        # reports TEE's exit status: without it a failing harness reads as a green step (2026-12-29, the same
+        # shape that let the reduced-runtime harness fail silently in ort-reduced-proof.yml).
+        run: bash -o pipefail -c 'bash tools/verify/segmenter/run.sh 2>&1 | tee "$EV_STEP_LOG"'
 
       - name: Fetch eSpeak NG and build its data
         timeout-minutes: 15
