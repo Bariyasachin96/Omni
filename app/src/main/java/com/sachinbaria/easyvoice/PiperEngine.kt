@@ -651,11 +651,7 @@ object PiperEngine {
         ESPEAK_FAULT,   // eSpeak NG itself: its tables would not start, or a call into it faulted
         COMPILE,        // its compiler returned non-zero for the dictionary
         COMPILE_BYTES,  // the dictionary compiled, and was not the one the build compiled
-        // THE SOURCES WERE TAKEN BETWEEN THE FETCH AND THE COMPILE (2026-12-24). Not a failure: awaitLanguage
-        // turns it into one re-fetch and one retry, which is what a cold install would have done, and only a
-        // second one in the same attempt reaches the record. It exists because a language's sources can be
-        // deleted by ANOTHER language's install between the moment its own fetch checked them and the moment
-        // its compile is handed them - which is the ENOENT that took four runs to name.
+        // THE SOURCES WERE TAKEN BETWEEN THE FETCH AND THE COMPILE (2026-12-24): not a failure - awaitLanguage turns it into one re-fetch and one retry, which is what a cold install would have done, and only a second one in the same attempt reaches the record. CODE_NOTES, PIPERENGINE SLICE ADQ.
         SOURCES_GONE,
     }
 

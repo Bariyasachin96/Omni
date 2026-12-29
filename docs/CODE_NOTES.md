@@ -12564,3 +12564,12 @@ behaviour - what a run that can be stopped is given, and what giveBack needs.
 - `giveBack`: the session's kept working memory goes back to the kernel when this run ends. Only a session made with
   keepWorkingMemory has that arena, and ONNX Runtime REFUSES THE RUN otherwise - so giveBack is false for every session but a
   split voice's decoder.
+
+PIPERENGINE SLICE ADQ (2026-12-29): PiperEngine.kt, the record over the SOURCES_GONE reason. 1 comment block, 5 comment lines
+out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - a source file that vanished between the fetch and the compile is retried, not reported.
+
+- THE SOURCES WERE TAKEN BETWEEN THE FETCH AND THE COMPILE (2026-12-24). Not a failure: awaitLanguage turns it into one re-fetch
+  and one retry, which is what a cold install would have done, and only a second one in the same attempt reaches the record.
+- It exists because a language's sources can be deleted by ANOTHER language's install between the moment its own fetch checked
+  them and the moment its compile is handed them - which is the ENOENT that took four runs to name.
