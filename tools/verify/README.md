@@ -47,3 +47,47 @@ Both are cheap when they fail loudly at the moment of the change, and expensive
 when they fail in a run that has to be read and diagnosed. So: let them fail
 loudly, name the missing thing, and do not paper over either one with a looser
 check.
+
+## Running one by hand
+
+CI is the reference: `tools/ci/harness-compile.sh` builds every `run.sh` it
+finds, and `tools/ci/harness-run.sh` runs the ones on its list. A by-hand run is
+worth doing before a push, and it only means something if it is called the way
+CI calls it.
+
+**Install the harness tools first.** `kotlinc` is not on a bare machine's PATH.
+It lives in `tools/.cache/kotlinc/bin/kotlinc`, which is where
+`bash tools/bootstrap.sh --harness-tools` puts it, at the version
+`gradle/libs.versions.toml` names. A run started without that step stops with
+`kotlinc: command not found` before it compiles anything - a missing tool, not a
+harness fault - and `harness-run.sh` says so in its own words when
+`tools/.cache/kotlinc/bin/kotlinc` is absent.
+
+**Then call the harness's own `run.sh` from the repo root.** It is the only
+entry point worth calling:
+
+    bash tools/bootstrap.sh --harness-tools      # once per machine
+    set -euo pipefail
+    tools/verify/enginefinder/run.sh
+
+Three conditions, and each of them has produced a green that the workflow then
+contradicted when it was left out. `set -euo pipefail` in the calling shell,
+because a harness that tolerates an unset variable by hand is a harness the
+workflow will fail. The real `run.sh`, not its body lifted into a shell function,
+because a function inherits the caller's options and working directory and a
+`run.sh` does not. And the repo root as the working directory, because the
+harness reads app source through `git -C "$ROOT"` and a `REF` of the app's older
+tree.
+
+The cache needs no clearing: each `run.sh` deletes its own work directory
+(`rm -rf "$WORK"`) before it compiles, so a by-hand run starts cold by
+construction. `tools/.cache` is the other kind of cache - the `kotlinc` and the
+jars that a run needs in order to start - and it should stay.
+
+**What this does not check.** `bootstrap.sh --harness-tools` proves that a `java`
+is on PATH and nothing more: the comment at line 27 says java 17+, and the check
+is `command -v java`, so a JDK 11 satisfies it and then fails inside `kotlinc`
+with an error that reads like a fault in the harness. It is documented here
+rather than enforced. `tools/ci/harness-compile.sh` does compare the major
+version and names it in the failure, so a run in CI is covered; by hand,
+`java -version` before the run is the whole workaround.
