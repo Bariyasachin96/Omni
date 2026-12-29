@@ -183,11 +183,23 @@ def lift(path, cls):
     # reaches them. The declaration is one lazy builder in both trees, so the same shape is copied for both arms.
     m = re.search(r"(?m)^    private val accessibilitySpeech: AudioAttributes by lazy \{.*?\n    \}\n", t, re.S)
     if not m: sys.exit("accessibilitySpeech not found in " + path)
-    members = members + "\n" + m.group(0).replace("    private val", "    val", 1)
-    # THE MEDIA PAIR, THE SWITCH'S ON POSITION (2026-12-30, 0157): the in-app path is handed this one when the switch is
-    # on, so the lift has to carry it the same way it carries the accessibility object.
-    m = re.search(r"(?m)^    private val mediaSpeech: AudioAttributes by lazy \{.*?\n    \}\n", t, re.S)
-    if m: members = members + "\n" + m.group(0).replace("    private val", "    val", 1)
+    # THE PRELUDE MAY ALREADY CARRY IT (2026-12-30): the lifted region is a slice of the file, and a helper that sits
+    # between the flush and the speak path is inside it. Copying it again is a conflicting-overloads error, and it is the
+    # same declaration either way, so the region's copy wins and the member is skipped.
+    if m.group(0).strip() not in prelude and m.group(0).strip() not in region:
+        members = members + "\n" + m.group(0).replace("    private val", "    val", 1)
+    # THE PAIR NOW HAS ONE OWNER (2026-12-30, 0157b): the service delegates to SpeechRoute, so the harness lifts the
+    # owner itself - the same object the app compiles, not a stand-in that answers for it. A missing owner file stops the
+    # harness loudly instead of silently giving the pair a second definition.
+    # The OLD arm has no owner file and its service declares the pair itself, so the owner is lifted when it is there.
+    # A tree that delegates to SpeechRoute without shipping it does not compile in the harness either, which is the loud
+    # failure this needs - not a silent second definition.
+    owner = os.path.join(os.path.dirname(path), "SpeechRoute.kt")
+    if os.path.isfile(owner) and "object SpeechRoute {" not in prelude and "object SpeechRoute {" not in region:
+        o = open(owner, encoding="utf-8").read()
+        m = re.search(r"(?ms)^object SpeechRoute \{.*?^\}\n", o)
+        if not m: sys.exit("SpeechRoute object not found in " + owner)
+        members = members + "\n" + m.group(0)
     # THE IN-APP PATH'S OWN ANSWER (2026-12-30, 0157). This is the second stand-in the same break found: the driver
     # answered inAppAttributes() with the accessibility object, so a change to what the in-app path hands its engine
     # moved nothing in the harness - measured, not guessed: the break to USAGE_MEDIA left attrWrong at 0. When the app
@@ -195,10 +207,29 @@ def lift(path, cls):
     # three-branch form still needs the stand-in: it reads requestParams through BundleCompat, which this model has no
     # equivalent for, and it is not the arm under test.
     m = re.search(r"(?m)^    private fun inAppAttributes\(\): AudioAttributes = [^\n]*\n", t)
-    if m: members = members + "\n    // copied as the app declares it, so the in-app path's answer is the app's:\n" + m.group(0)
+    # THE DECISION IS MADE AFTER THE BODY IS BUILT (2026-12-30): the lifted region and prelude are slices of the same
+    # file and a helper that sits between them lands in both, so "is it already there" can only be asked once the body
+    # exists. Two copies is a conflicting-overloads error, and they are the same function - the app's own either way.
+    inapp_chunk = m.group(0) if m else None
     if "probeTrackRate" in region:
         members = members + "\n    val probeTrackRate = 16000\n"
     body = prelude + "\n        //REST//\n" + region
+    # THE PRELUDE AND THE REGION ARE SLICES THAT CAN OVERLAP (2026-12-30). In this tree the flush and the speak loop are
+    # contiguous and the route helpers sit between them, so the same three declarations appear twice in the body and
+    # Kotlin refuses two identical members. They are the same code either way, so the second copy is dropped - by name,
+    # for these declarations only, so nothing else is silently deduplicated.
+    _seen = set(); _out = []
+    for _ln in body.split("\n"):
+        _k = _ln.strip()
+        if _k.startswith(("private fun inAppAttributes():", "private val mediaSpeech:", "private val accessibilitySpeech:")):
+            if _k in _seen: continue
+            _seen.add(_k)
+        _out.append(_ln)
+    body = "\n".join(_out)
+    # NOTHING IS COPIED: in this tree the declaration is inside the lifted slice itself (it sits between the flush and the
+    # speak loop), so the body already carries the app's own function. Copying it again was a conflicting-overloads error,
+    # and a members copy would also shadow the one the region needs. The template's stand-in is dropped by svc() below,
+    # which is what keeps the new arm from having two answers.
     for s, r in [("android.os.Bundle", "Bundle"), ("android.speech.tts.Voice", "Voice"), ("android.media.AudioManager", "AudioManager"),
                  ("android.util.Log.w", "FakeLog.w"), ("android.media.AudioFormat.ENCODING_PCM_16BIT", "2"),
                  ("java.util.Locale", "Locale")]:
@@ -379,7 +410,7 @@ def svc(name, members, body, end_fn):
     t = t.replace("        //OLDFLAGS-REST//", ("        val isForceAccessibility = forceAccessibilityFlag\n        val isStripAudioAttr = stripAudioAttrFlag" if is_old else ""))
     # the stand-in goes when the lift carried the app's own no-argument inAppAttributes (2026-12-30, 0157): two of them
     # in one class would not compile, and keeping the stand-in is what made the in-app path's attributes unobservable.
-    if "private fun inAppAttributes(): AudioAttributes =" in members:
+    if "private fun inAppAttributes(): AudioAttributes =" in (members + body):
         t = t.replace("    fun inAppAttributes(): AudioAttributes = accessibilitySpeech\n", "")
     return t
 src = src.replace("//SERVICES//", svc("OldSvc", om, ob, oend) + "\n" + svc("NewSvc", nm, nb, nend))

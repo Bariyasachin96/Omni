@@ -57,9 +57,14 @@ class AudioAttributes(val usage: Int = 0, val contentType: Int = 0, val legacySt
 // service: the app says AudioManager.STREAM_ACCESSIBILITY and gen.py maps the class onto this object.
 object AudioManager { const val STREAM_ACCESSIBILITY = 10 }
 class Voice(val name: String, val locale: Locale)
+class FakePackageManager { fun getPackagesForUid(uid: Int): Array<String>? = null }
 object FakeLog { fun w(t: String, m: String, e: Throwable?) {} }
 class SynthesisRequest(val charSequenceText: CharSequence, val params: Bundle?) {
     val speechRate = 100; val pitch = 100; val language = ""; val country = ""; val variant = ""
+    // THE CALLER'S UID (2026-12-30): a real SynthesisRequest carries it (getCallerUid, API 24) and the service's
+    // callerPackageOf reads it. -1 is the platform's own "no uid", which is the answer a request built without one
+    // gives - so the caller is never guessed from it.
+    val callerUid = -1
 }
 // WHAT THIS FAKE MODELS, AND WHAT IT DOES NOT (2026-12-26). MODELLED: AOSP's stop semantics - start() and done()
 // answer -1 once stop() has set STOPPED, stop() does nothing to a finished callback, and hasStarted/hasFinished
@@ -662,6 +667,10 @@ class XSvc(val run: Run) : Svc {
     var utteranceId = ""
     var requestRate = 1f; var requestPitch = 1f; var requestVolume = 1f
     var requestParams: Bundle? = null
+    // THE PLATFORM'S ANSWER TO "WHICH PACKAGE OWNS THIS UID" (2026-12-30): the lifted region now carries
+    // callerPackageOf, which reads it. Every request this harness builds carries uid -1, so the service returns before
+    // it reads this - the stand-in exists so the lifted code compiles, not to answer a question it is never asked.
+    val packageManager = FakePackageManager()
     val modeInt = run.sc.mode
     val dualLang = run.sc.dualLang
     val numberSpecificLang = run.sc.numberLang

@@ -2247,18 +2247,25 @@ grep -q 'list.isNullOrEmpty() -> null' $SV84 || f84="$f84 an-empty-list-is-read-
 # in, and replacing it is a call the platform has. BOTH DIRECTIONS ARE CHECKED, because a switch whose ON position does
 # not reach media is a switch that lies, and this group had NO case for any of it until the same commit.
 grep -q 'private fun applyAudioAttributes(wrapper: EngineWrapper, client: TextToSpeech?)' $SV84 || f84="$f84 the-switch-is-not-applied-to-the-client;"
-grep -q 'val pair = if (stripAudioAttrFlag) mediaSpeech else accessibilitySpeech' $SV84 || f84="$f84 the-on-position-does-not-ask-for-media;"
+grep -q 'val pair = SpeechRoute.forStrip(stripAudioAttrFlag)' $SV84 || f84="$f84 the-switch-does-not-decide-the-route;"
 grep -q 'if (wrapper.audioAttrFor == stripAudioAttrFlag) return' $SV84 || f84="$f84 the-client-is-told-again-on-every-utterance;"
 grep -q 'client?.setAudioAttributes(pair)' $SV84 || f84="$f84 the-route-is-not-what-is-applied;"
-grep -q 'setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)' $SV84 || f84="$f84 the-usage-is-not-the-platforms-constant;"
-grep -q 'setUsage(AudioAttributes.USAGE_MEDIA)' $SV84 || f84="$f84 the-media-route-is-not-named;"
-grep -q 'setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)' $SV84 || f84="$f84 the-content-type-is-not-the-platforms-constant;"
+SR84=app/src/main/java/com/sachinbaria/easyvoice/SpeechRoute.kt
+grep -q 'setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)' $SR84 || f84="$f84 the-usage-is-not-the-platforms-constant;"
+grep -q 'setUsage(AudioAttributes.USAGE_MEDIA)' $SR84 || f84="$f84 the-media-route-is-not-named;"
+grep -q 'setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)' $SR84 || f84="$f84 the-content-type-is-not-the-platforms-constant;"
+grep -q 'fun forStrip(stripOn: Boolean): AudioAttributes' $SR84 || f84="$f84 there-is-no-single-place-that-answers-for-the-switch;"
 grep -q 'params.remove("audioAttributes")' $SV84 || f84="$f84 the-callers-attributes-are-not-removed;"
 # the utterance itself must stay clean
 grep -q 'params.putParcelable("audioAttributes"' $SV84 && f84="$f84 the-attributes-are-back-on-the-utterance;"
 grep -q 'params.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM' $SV84 && f84="$f84 the-stream-key-is-back-on-the-utterance;"
 # and the force switch stays gone
 grep -q 'forceAccessibilityFlag' $SV84 && f84="$f84 the-force-switch-is-back;"
+# ONE OWNER FOR THE PAIR (2026-12-30). It was built in two files - the service and AppSpeech - agreeing only because
+# nobody had changed either. With the switch deciding which pair is applied, a second copy is how the Test sentence gets
+# routed differently from the reader's own speech and nobody hears it as a bug. Every build site must be SpeechRoute.kt.
+pair_sites=$(grep -rn 'setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)\|setUsage(AudioAttributes.USAGE_MEDIA)\|setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)' $KT/*.kt | grep -v '/SpeechRoute.kt:' || true)
+[ -z "$pair_sites" ] || f84="$f84 the-speech-pair-is-built-in-a-second-file:$pair_sites;"
 # THE SWITCH IS APPLIED TO THE CLIENT, ONCE (2026-12-30, his decision through main: "everything through the platform,
 # nothing of ours in between", and "once per engine client"). A client told again on every utterance is the per-utterance
 # reconfigure this rule exists to prevent, so the guard is checked rather than assumed.

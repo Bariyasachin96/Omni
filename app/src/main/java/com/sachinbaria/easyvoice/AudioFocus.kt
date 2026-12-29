@@ -189,12 +189,6 @@ class AudioFocus(
 // How far a sample goes down under another app's prompt: it stays audible, which is what a ducking request asks for. CODE_NOTES, "the focus this app takes".
 private const val DUCKED = 0.2f
 
-// The attributes of the speech this app makes itself: the same pair the service builds, so a Test sentence is routed like the reader's own speech. CODE_NOTES, "the focus this app takes".
-object AppSpeech {
-    val accessibility: AudioAttributes by lazy {
-        AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-            .build()
-    }
-}
+// AppSpeech IS GONE (2026-12-30): it was the second copy of the pair, and the Test sentence and the voice sample now
+// read SpeechRoute.accessibility like everything else. One definition, one place, and invariants.sh fails if a second
+// file names either constant again.

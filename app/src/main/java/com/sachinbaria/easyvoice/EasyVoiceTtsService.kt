@@ -413,7 +413,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // switch that has not changed costs no call at all - and nothing has to be repaired when it has.
     private fun applyAudioAttributes(wrapper: EngineWrapper, client: TextToSpeech?) {
         if (wrapper.audioAttrFor == stripAudioAttrFlag) return
-        val pair = if (stripAudioAttrFlag) mediaSpeech else accessibilitySpeech
+        val pair = SpeechRoute.forStrip(stripAudioAttrFlag)
         try {
             client?.setAudioAttributes(pair)
             wrapper.audioAttrFor = stripAudioAttrFlag
@@ -424,23 +424,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "unlockSynthesis #" + n }
         synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
     }
-    private val accessibilitySpeech: AudioAttributes by lazy {
-        AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-            .build()
-    }
+    // THE PAIR IS DEFINED ONCE, IN SpeechRoute (2026-12-30): this name stays because the lifted harness code and the
+    // call sites read it, but it is a delegation and not a second definition.
+    private val accessibilitySpeech: AudioAttributes by lazy { SpeechRoute.accessibility }
     // The bundle key is @hide: "audioAttributes" on the request, merged in by the
     // reader's own client. See docs/CODE_NOTES.md, "The speech service".
     // THE OTHER ROUTE, NAMED EXPLICITLY (owner, 2026-12-30, through main: "if the switch is on then absolutely media, if
     // it is off then accessibility, just that much"). USAGE_MEDIA is the platform's own constant, not a number of ours and
     // not "whatever the engine happens to default to" - the switch asks for media, so media is what is asked for.
-    private val mediaSpeech: AudioAttributes by lazy {
-        AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-            .build()
-    }
+    private val mediaSpeech: AudioAttributes by lazy { SpeechRoute.media }
     // ONE ANSWER, EVERY PATH, ONE SWITCH (2026-12-30, his decision): the in-app player and the platform engines get the
     // accessibility attributes unless the one surviving switch takes them off. There is no third answer.
     private fun inAppAttributes(): AudioAttributes = if (stripAudioAttrFlag) mediaSpeech else accessibilitySpeech

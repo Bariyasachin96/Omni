@@ -39,7 +39,7 @@ class VoiceSetupActivity : EvActivity() {
             inFront = { inFront }
         )
     }
-    private val testFocus by lazy { AudioFocus(this, AppSpeech.accessibility, sentence) }
+    private val testFocus by lazy { AudioFocus(this, SpeechRoute.accessibility, sentence) }
     private var testTts: android.speech.tts.TextToSpeech? = null
     // State now, not a local, so Previous/Next can move within this one screen.
     private var langIndex by mutableIntStateOf(-1)
@@ -63,7 +63,7 @@ class VoiceSetupActivity : EvActivity() {
         LangStore.currentVoiceRows = emptyList()
         testTts = android.speech.tts.TextToSpeech(this, { testClientReady.value = true }, BuildConfig.APPLICATION_ID)
         // The Test speaks with the reader's own attributes, so it is heard where the reader is (2026-12-22). CODE_NOTES, VOICESETUP SLICE RK.
-        try { testTts?.setAudioAttributes(AppSpeech.accessibility) }
+        try { testTts?.setAudioAttributes(SpeechRoute.accessibility) }
         catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "test client attributes: " + ex.toString()) }
         // The audio goes back on every ending, or a finished request keeps the next app's music ducked. CODE_NOTES, VOICESETUP SLICE RS.
         try {

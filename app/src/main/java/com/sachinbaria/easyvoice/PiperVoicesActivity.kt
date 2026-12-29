@@ -103,7 +103,7 @@ class PiperVoicesActivity : EvActivity() {
         }
     }
     private var noisyRegistered = false
-    private val focus by lazy { AudioFocus(this, AppSpeech.accessibility, sample) }
+    private val focus by lazy { AudioFocus(this, SpeechRoute.accessibility, sample) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -186,7 +186,7 @@ class PiperVoicesActivity : EvActivity() {
             // Accessibility speech, not media: the sample is the voice the screen
             // reader will use, so it is routed to the same device the reader's
             // voice goes to (AppSpeech says why that matters).
-            mp.setAudioAttributes(AppSpeech.accessibility)
+            mp.setAudioAttributes(SpeechRoute.accessibility)
             mp.setDataSource(url)
             mp.setOnPreparedListener { if (player === it) it.start() }
             mp.setOnCompletionListener { if (player === it) stopPreview() }
