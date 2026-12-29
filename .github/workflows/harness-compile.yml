@@ -179,6 +179,15 @@ jobs:
         run: bash tools/ci/liftfields.sh
       - name: build every harness, run none
         run: bash tools/ci/harness-compile.sh
+      # ROUTE, UNGATED, ONCE (2026-12-30). The harness has never run where the code lands: every figure it has
+      # produced is local and nowhere else, so the first thing this buys is a compile and a run on the runner's own
+      # JVM 17 - the box that produced its figures has JVM 11 and compiled it with a flag CI does not need. UNGATED
+      # ON PURPOSE: it is here to produce a verdict line and a runtime, not to gate, and no row compares its figures.
+      # No continue-on-error, so a red is seen rather than absorbed. No `if: always()`: a red build step above leaves
+      # no kotlinc in tools/.cache, and this step would only add a second red for the same cause.
+      - name: route, ungated, once
+        timeout-minutes: 10
+        run: bash tools/verify/route/run.sh
       # THE APP AGAINST minSdk's OWN android.jar, AFTER THE HARNESS BUILD RATHER THAN BEFORE IT (2026-12-29). The
       # check found two NoClassDefFoundErrors nothing else in the project could see - AudioFocusRequest and
       # NotificationChannel, both API 26, called from a minSdk 24 app - and it had no CI step at all: tools/check-all.sh
