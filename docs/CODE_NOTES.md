@@ -12910,3 +12910,10 @@ a package manager that could not answer is not evidence of anything.
 
 - KNOWN GONE, not "not installed": a package manager that could not answer is not evidence the running scan covers this
   change, and reading it as covered would swallow an update silently (2026-12-24).
+
+ENGINEFINDER SLICE AFB (2026-12-29): EngineFinder.kt, the record over finalizing once. 1 comment block, 3 comment lines out,
+1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour -
+the watchdog and the walk cannot both finalize the same scan.
+
+- ONCE. The 180 s watchdog finalizes a scan whose walk is still going, and the walk used to reach its own end later and
+  finalize a second time -- saving again and calling the caller back twice.

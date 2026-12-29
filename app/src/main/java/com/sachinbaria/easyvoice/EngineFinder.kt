@@ -735,9 +735,7 @@ object EngineFinder {
         val succeeded = HashSet<Int>()
         val mainHandler = androidx.core.os.HandlerCompat.createAsync(android.os.Looper.getMainLooper())
         var index = 0
-        // ONCE. The 180 s watchdog finalizes a scan whose walk is still going, and
-        // the walk used to reach its own end later and finalize a second time --
-        // saving again and calling the caller back twice.
+        // ONCE: the watchdog finalizes a walk still going, and the walk used to finalize it again. CODE_NOTES, ENGINEFINDER SLICE AFB.
         var finalized = false
         fun publishScan() {
             // Cleared when the result is applied, not when the scan starts. CODE_NOTES, SERVICE SLICE MN.
