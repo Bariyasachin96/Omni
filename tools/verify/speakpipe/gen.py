@@ -1,7 +1,3 @@
-# LIFTFIELDS-SPANS: dualLoadLang, effectiveLangOf, callbackId
-# THE THREE THE LOOP ASKS FOR BY NAME, stated here because tools/ci/liftfields.py will not guess a name out of a
-# tuple: the loop calls them and they are lifted just above, so a field they read is a field this harness must
-# carry. A harness whose gen.py names its lift in a shape no check can read says so on a line like this one.
 # Lifts the REAL speaking machinery of EasyVoiceTtsService.kt -- the whole speak
 # loop of onSynthesizeTextImpl (from releaseWaitWithoutSpeaking to the first
 # speakChunk), the empty-text flush before it, onStop(), onEngineProcessGone,
@@ -369,3 +365,12 @@ with open(out, "w", encoding="utf-8") as f:
     # at the END, because the driver's own imports must stay at the top of the file
     f.write("\n// APP_LOGS: whether the tree this harness lifts calls EasyVoiceLogger.debug at all - written by gen.py\n")
     f.write("const val APP_LOGS = " + ("true" if app_logs else "false") + "\n")
+    # THE STAND-IN, WHERE THE READER IS (2026-12-29). probeTrackRate is a number this harness chose, so it says so
+    # here, in the file it writes, where tools/ci/liftfields.py and any person reading the generated Kotlin will
+    # find it - not only in the generator they would have to think to open.
+    f.write("\n// LIFTFIELDS-STANDIN: probeTrackRate -- the app reads it from AudioManager, which this model does not "
+            "have, so no platform value is available to copy.\n")
+    f.write("// The number cannot change anything this harness measures: the fake SynthesisCallback answers start() on "
+            "STOPPED alone, as AOSP does, so no case turns on the value.\n")
+    f.write("// A case that ever does must take the rate from the platform (AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE) "
+            "rather than choose one.\n")

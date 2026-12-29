@@ -1,6 +1,3 @@
-# LIFTFIELDS-SPANS: SetupFailure, Setup, SetupReason, awaitLanguage
-# THE FOUR IT LIFTS, stated here because they live in a tuple of names and tools/ci/liftfields.py will not guess a
-# name out of one: a tuple is as often a list of negative controls as a list of functions.
 # Lifts awaitLanguage out of PiperEngine.kt for a JVM harness: the ONE RE-FETCH AND ONE RETRY is a rule about how a
 # failed language install recovers, and until this file it was measured by nothing - espeakunpack lifts the two halves
 # (fetchLanguage, compileLanguage) but not the suspend function that decides whether to call them again, because it

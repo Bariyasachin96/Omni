@@ -55,30 +55,27 @@ SET: a tuple in `gen.py`, a declaration line copied from the app, or a line in t
 adds is invisible to that set until someone adds it by hand, which on 2026-12-29 cost three harnesses in one evening
 (0070's own field, speakpipe's 0138, langstore's `TextToSpeech` shim).
 
-`tools/ci/liftfields.sh` reads the harness's own `gen.py`, takes the same spans it lifts (a function by name, or the
-region between two `t.index(...)` anchors), and fails when a field that code reads is neither carried nor excused. It
-needs `python3` and nothing else, so it runs in seconds before any build.
+`tools/ci/liftfields.sh` runs each harness's own `run.sh` with `EV_COMPILE_ONLY=1`, which writes the generated Kotlin,
+and then reads **that file**. It asks the compiler's question one step early: a name the file uses that is one of the
+app class's fields, and that nothing in the file, the harness's other sources or its locals declares, is a field the
+harness is missing. It needs `python3` and nothing else, so it runs in seconds before any build.
 
-The check reads the harness's **generated** Kotlin file, not its `gen.py`: whatever that file reads and declares
-nowhere is a field the harness is missing, and `kotlinc` would stop on it one step later. A harness that cannot
-produce its file on the machine running the check is reported as not checked, with the reason, and never as clean.
+Two lines answer it, and both must be **emitted by `gen.py` into the file it writes**, so the claim sits beside the
+code it is about in the file a reader opens:
 
-Two lines answer it, and both live in the harness's `gen.py` beside the code they are about:
-
-    # LIFTFIELDS-EXEMPT: someField -- why the lifted region cannot act on it
-    # LIFTFIELDS-STANDIN: someField -- what this value cannot change, and what proves the behaviour instead
-
-An exemption is read from the **generated file's** text, so a `gen.py` that means it must write the line into what it
-produces. The claim then sits beside the code it is about, in the file a reader opens, rather than in a generator
-they never look at.
+    // LIFTFIELDS-EXEMPT: someField -- why the lift cannot carry it
+    // LIFTFIELDS-STANDIN: someField -- what this value cannot change, and what proves the behaviour instead
 
 The second is the one to think about. A number the harness chose is the harness answering for the app, so it says at
 the point of use what it cannot affect; a value taken from the platform needs no reason at all.
 
+**Three verdicts are not a pass.** A harness whose `gen.py` cannot run on this machine (a pinned ref it does not
+have, a missing input) is reported as NOT GENERATED with the reason. A generated file with none of the app class's
+fields in it is NOT CHECKED, because it is not the lift: it is the old arm's dump or a generation that stopped
+early. A crash in the check itself is named as the check failing, never as a finding about the app.
+
 **What it does not do.** It does not replace `liftcheck.sh`, which asks whether the lift uses something nothing
-provides. This asks whether the harness is still the program it says it is. A harness the check cannot see is named
-as `NO LIFT FOUND` rather than passed, because a check that cannot see its subject and says "clean" is the fault
-both files exist for.
+provides. This asks whether the harness is still the program it says it is.
 
 ## Running one by hand
 

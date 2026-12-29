@@ -1,6 +1,3 @@
-# LIFTFIELDS-WHOLE-FILE: this harness compiles IsoCodes.kt itself, whole, with the two JVM shims named below and
-# nothing else changed, so every field it reads is the app's own declaration and there is no named field set here
-# to fall behind. That is a fact about this harness, and it is why tools/ci/liftfields.py has nothing to ask it.
 # LIFT THE REAL IsoCodes.kt FOR THE JVM, MECHANICALLY, AND SAY WHAT WAS CHANGED.
 #
 #   gen.py <IsoCodes.kt> <UnicodeTables.kt> <out.kt>
