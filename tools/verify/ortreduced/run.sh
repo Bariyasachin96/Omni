@@ -51,6 +51,7 @@ if [ ! -f "$LIB" ]; then
   (cd "$WORK/src" && "$PY" tools/ci_build/build.py --build_dir "$WORK/build" --config Release \
     --build_shared_lib --skip_tests --parallel --cmake_generator Ninja --cmake_path "$CMAKE_BIN/cmake" \
     --disable_ml_ops --no_telemetry --include_ops_by_config "$ROOT/tools/ci/ort/ops.config" \
+    --enable_reduced_operator_type_support \
     --allow_running_as_root --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF \
       onnxruntime_DISABLE_DEVICE_DISCOVERY=ON onnxruntime_DISABLE_STREAM=ON \
       onnxruntime_DISABLE_SPARSE_TENSORS=ON onnxruntime_DISABLE_OPTIONAL_TYPE=ON \
