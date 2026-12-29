@@ -12667,3 +12667,13 @@ One behaviour - the temp keeps the .ort suffix, because the parser is chosen by 
   ORT-format flatbuffer called `....ort.part` was handed to the protobuf reader, which failed with ORT_INVALID_PROTOBUF -
   measured on the emulator (run 52228695265) and then reproduced on a desktop JVM with the same jar: `enc.part` fails to load,
   `enc.part.ort` loads, and so does the same file after it is moved to `enc.ort`. The write was never broken; the name was.
+
+PIPERVOICES SLICE ADZ (2026-12-29): PiperVoices.kt, the record over the setup-failure map. 1 comment block, 6 comment lines
+out, 4 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - the screen says one sentence, the record says which of six things it was.
+
+- WHICH HALF OF THE SETUP FAILED, beside the sentence the person is shown (2026-12-24). piper_failed_setup is one sentence for
+  six different things - a file that never arrived, wrong bytes, a compiler that refused, a dictionary that compiled into
+  something else, the build's manifest, eSpeak NG itself - and the screen is right to say the same thing about all of them.
+- This is the record for everything that is not a person: a test says which half failed instead of "could not be set up", and
+  nothing is written to a log to get it (PiperEngine.SetupFailure).
