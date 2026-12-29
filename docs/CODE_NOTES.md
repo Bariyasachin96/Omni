@@ -12835,3 +12835,11 @@ comment. One behaviour - the statics are re-read here even when another path loa
 
 - Every screen reaches here, so every screen knows which engines are the phone's built-in one and ours, even when the statics
   were loaded earlier by another path.
+
+LANGSTORE SLICE AER (2026-12-29): LangStore.kt, the record over the list order the screens share. 1 comment block, 3 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - one definition of the order, where three walks used to repeat it.
+
+- What the System voice configuration tab and Voice setup show, in list order: the selected languages (Google mode: those the
+  built-in engine speaks); in Dual languages mode the two it reads. The index a row has here is the `lang_index` Voice setup is
+  opened with - one definition where three walks used to repeat it.

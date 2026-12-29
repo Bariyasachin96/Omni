@@ -310,9 +310,7 @@ object LangStore {
         // hints, and they reach the native core only here (s0(), see pushLanguageSets). An unchanged set costs no call.
         EasyVoiceTtsService.pushLanguageSets()
     }
-    // What the System voice configuration tab and Voice setup show, in list order: the selected languages (Google
-    // mode: those the built-in engine speaks); in Dual languages mode the two it reads. The index a row has here is
-    // the `lang_index` Voice setup is opened with - one definition where three walks used to repeat it.
+    // What the Voice configuration tab and Voice setup show, in list order; a row's index here is its `lang_index`. CODE_NOTES, LANGSTORE SLICE AER.
     @JvmStatic
     fun voiceView(modeInt: Int): List<LangEntry> = synchronized(languages) {
         val builtIn = EngineFinder.builtInEngine
