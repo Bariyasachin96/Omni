@@ -4203,7 +4203,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // route to. The field comment beside lastStoppedGeneration carries the whole finding, including
                     // the harness figures that removed 0070's flag. This comparison is what is left, and it answers
                     // the case it can answer: a stop that interrupted THIS generation.
-                    if (stopGenerationWhenThisBegan >= myGeneration) {
+                    // WE DO NOT DECIDE WHICH UTTERANCE A STOP BELONGS TO (owner, 2026-12-29, through main): everything
+                    // comes from the platform - if the platform says yes then yes, if it says no then no. The stop
+                    // arrives, it is taken as it comes, and what falls out of the platform's own semantics is what the
+                    // person hears. What replaces the generation comparison is the fact the platform already gave us:
+                    // stopsSeen moved since the last end.
+                    //   WHAT IT COSTS, measured at e664021a over 200000 speakpipe scenarios, same harness and same old
+                    //   arm on both sides: held 8149 -> 0 (worst wait 9033 ms -> none, mean 2576 ms -> none), and the
+                    //   drops rise 647 -> 8926 - 8279 utterances whose word is not spoken where the old arm spoke one.
+                    //   differ 8796 -> 8926, newLonger 9008 -> 9019, startsLater 16254 -> 16267, startsNew 9685 -> 9701,
+                    //   anchorMissed 19344 both. The rise is the platform's answer with its size recorded beside it.
+                    if (stoppedBeforeStart) {
                         // This utterance's own stop: ends here, thread released, and a line at INFO. CODE_NOTES, SERVICE SLICE IS.
                         EasyVoiceLogger.info(EasyVoiceLogger.TAG, "stopped before it began: not spoken, gen " + myGeneration)
                         // THE CLIENT IS TOLD, SO THE UTTERANCE IS NOT LEFT OPEN (2026-12-29). This branch used to return
