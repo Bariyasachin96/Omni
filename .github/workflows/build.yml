@@ -1119,10 +1119,15 @@ jobs:
       # variant and runs beside the baseline-profile job, so the APK is not held
       # up by it; like the accessibility checks below, a failure fails the run.
       # The text report is printed when it fails, so the log names each issue.
+      #
+      # AND SO IT IS AN ANNOTATION, NOT JUST A LOG (2026-12-29). Printing the report is right and stays; what was
+      # missing is that the run page showed only "process exited with 1" and the reason sat in a log that needs a token
+      # to read. annotate.sh (0123) prints everything unchanged and adds ONE ::error:: carrying the check's last line,
+      # so the lint finding that failed the run is visible where the failure is. Same tasks, same reports, no widening.
       - name: Lint (Android and AndroidX rules)
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          bash tools/ci/gradle-retry.sh lintDebug || { cat app/build/reports/lint-results-debug.txt sender/build/reports/lint-results-debug.txt 2>/dev/null; exit 1; }
+          bash tools/check/annotate.sh lint bash -c 'bash tools/ci/gradle-retry.sh lintDebug || { cat app/build/reports/lint-results-debug.txt sender/build/reports/lint-results-debug.txt 2>/dev/null; exit 1; }'
 
       - name: Run accessibility checks on an emulator
         uses: reactivecircus/android-emulator-runner@v2
