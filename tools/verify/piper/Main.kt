@@ -63,7 +63,10 @@ fun main(args: Array<String>) {
                 for (sound in pieces) { out.writeInt(sound.size); for (x in sound) out.writeFloat(x) }
             }
         }
-        println("streamed: ${texts.size} texts in ${sizes.size} chunks; each text's first chunk ${firsts.distinct()} samples")
+        // THE PLAN IS IN THE LOG, because it is now pinned and a pinned plan that nobody prints is a claim rather
+        // than a fact: this line is what says which chunk sizes the comparison ran with (2026-12-29).
+        println("streamed: ${texts.size} texts in ${sizes.size} chunks, chunk sizes ${sizes.distinct()}, " +
+            "each text's first chunk ${firsts.distinct()} samples")
     }
 }
 

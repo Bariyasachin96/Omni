@@ -363,6 +363,22 @@ with open(out, encoding="utf-8") as fh:
     _text = fh.read()
 _text = _text.replace("Config(JSONObject(configJson))", "Config(" + CONFIG_FROM + ")")
 _text = _text.replace('Config(JSONObject().put("audio", JSONObject().put("sample_rate", 22050)))', "Config(" + CONFIG_LITERAL + ")")
+# A FIXED CHUNK PLAN, BECAUSE THE PLAN WAS THE THING THAT MOVED (2026-12-29). The app's StreamClock sizes each next
+# chunk from System.nanoTime() against the voice's measured decode speed, which is right for a phone playing audio and
+# wrong for a comparison: the chunk boundaries - and so the streamed residual - depend on how fast the machine is. Two
+# runs of the same model on the same inputs, same 21 pieces, same 4,195,328 samples, read 4.74e-06 and 0.000566. The
+# harness's subject is the sound the chunked path makes, not the sizing policy, so the plan is pinned to the largest
+# chunk the app allows: fewest seams, so the residual measures the decode path rather than the seam count, and the same
+# comparison on every machine. What this stops measuring is the adaptive sizing itself - it is exercised on a device,
+# not here, and a test that changes its own inputs is worse than a test that measures less.
+_PINNED = re.compile(r"        fun nextFrames\(remaining: Int\): Int \{.*?\n        \}\n", re.S)
+_PLAN = """        fun nextFrames(remaining: Int): Int = minOf(STREAM_MAX_CHUNK_FRAMES, remaining)
+"""
+_text, _n = _PINNED.subn(_PLAN, _text)
+if _n != 1:
+    sys.exit("gen.py: StreamClock.nextFrames not found exactly once in the lifted text (found %d); the plan cannot be "
+             "pinned, and a timing-dependent plan is a comparison that moves with the machine" % _n)
+
 with open(out, "w", encoding="utf-8") as fh:
     fh.write(_text)
 
