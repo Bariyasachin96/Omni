@@ -318,31 +318,26 @@ python3 "$ROOT/tools/check/minsdk-guards.py" "$SRC" "$WORK/hits_raw.txt" > "$WOR
   echo "minsdk-api  FAILED -- the guard filter did not run"; echo "::error::minsdk-api  FAILED -- the guard filter did not run"; exit 1; }
 
 echo "minsdk-api  compiled against API $MIN, $(wc -l < "$WORK/hits.txt") symbol(s) above it"
-sed -E 's/[[:space:]]*#.*//; /^[[:space:]]*$/d' "$ALLOW" | sort -u > "$WORK/allow.txt"
-NEW=$(comm -23 "$WORK/hits.txt" "$WORK/allow.txt")
-STALE=$(comm -13 "$WORK/hits.txt" "$WORK/allow.txt")
-# A ROW THAT MATCHES NOTHING IS A RED (2026-12-29). "harmless, tidy when convenient" is how EasyVoiceTtsService.kt:2820
-# sat in the list while the guard it described had moved to 2903: a commit inserted 91 lines, the row stopped matching,
-# nothing said so, and the check failed on the line the row should have covered. The row is the record that a person
-# looked at a guard, so a row that no longer names a real hit is a record that has gone out of date - and a line number
-# in a text file is exactly the kind of fact a commit can invalidate without anyone noticing. The fix is one of two
-# things and both are cheap: renumber the row, or delete it because the guard moved or went away.
-if [ -n "$STALE" ]; then
-  echo "  STALE ALLOWLIST ENTRIES -- rows that match no hit in this tree:"
-  echo "$STALE" | sed 's/^/    /'
-  echo "  A row is the record that someone read a guard. One that matches nothing is out of date: renumber it to the"
-  echo "  line the hit is on now, or delete it if the guard moved into a shape the filter reads or the code is gone."
-  STALE_VERDICT="$(echo "$STALE" | head -1) matches no hit in this tree: the row is out of date, so renumber or delete it"
-  FAILED=1
-fi
-if [ -n "$NEW" ]; then
-  echo "  NOT ALLOWLISTED -- these run above API $MIN with no reviewed guard:"
-  echo "$NEW" | sed 's/^/    /'
-  echo "  Each one is a NoClassDefFoundError or NoSuchMethodError on a real"
-  echo "  device unless a Build.VERSION.SDK_INT guard keeps it from executing."
-  echo "  Add the guard, then add the line to tools/check/minsdk-allowlist.txt."
+# ROWS ARE KEYED BY FILE AND SYMBOL, NOT BY LINE (2026-12-29). The comm compare that used to live here needed a row
+# to carry the exact line its hit was on, so every commit that inserted lines above a row turned a correct record into
+# a red: 2820 -> 2903 -> stale within the hour, and the same again for the foreground-service row. minsdk-rows.py
+# matches on file+symbol and checks the row's guard text AT the hit, so an insertion costs nothing and a new unguarded
+# use of the same symbol in the same file is still caught. It prints its own report and names the row or the hit.
+ROWS_OUT="$WORK/rows.txt"
+ROWS_RC=0
+python3 "$ROOT/tools/check/minsdk-rows.py" "$SRC" "$WORK/hits.txt" "$ALLOW" > "$ROWS_OUT" 2>&1 || ROWS_RC=$?
+sed 's/^/  /' "$ROWS_OUT"
+NEW=0
+STALE=0
+if [ "$ROWS_RC" -ne 0 ]; then
+  NEW=$(grep -c 'NOT ALLOWLISTED' "$ROWS_OUT" || true)
+  STALE=$(grep -c -E 'STALE|GONE' "$ROWS_OUT" || true)
+  echo "  Each uncovered hit is a NoClassDefFoundError or NoSuchMethodError on a real device unless a"
+  echo "  Build.VERSION.SDK_INT guard keeps it from executing. Add the guard, then a row in"
+  echo "  tools/check/minsdk-allowlist.txt naming the symbol and the guard's own text; a row that no longer"
+  echo "  matches anything is out of date and is either re-keyed to the guard or deleted."
   show_compiler_output
-  VERDICT="$(echo "$NEW" | head -1) is not allowlisted: it is above API $MIN with no reviewed guard"
+  VERDICT="$(grep -m1 -E 'NOT ALLOWLISTED|STALE|GONE' "$ROWS_OUT" | sed 's/^[[:space:]]*//')"
   FAILED=1
 fi
 # THE FIRST COMPILE'S VERDICT IS A VERDICT (2026-12-29). It was computed and then only printed: the exit at the bottom

@@ -53,6 +53,7 @@ on:
       - 'tools/check/genr.py'
       - 'tools/check/minsdk-allowlist.txt'
       - 'tools/check/minsdk-guards.py'
+      - 'tools/check/minsdk-rows.py'  # 0135: the matcher minsdk-api.sh calls. A file the gate reads that does not start the gate is the defect this list exists to stop, one layer down.
   # A DISPATCH CAN ASK FOR THE NIGHTLY SET (2026-12-24). The set was derived from the event name alone, so a
   # dispatch ran the push set and the nightly set could only ever run from the cron - the one set that had never
   # executed could not be made to execute on demand either. A dispatch that cannot ask the question reads as

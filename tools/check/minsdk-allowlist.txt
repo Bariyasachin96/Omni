@@ -1,35 +1,36 @@
 # Every android.* symbol the app uses that does not exist at minSdk, with the
 # guard that makes it safe. Reviewed by hand -- a compiler cannot tell a guarded
 # call from an unguarded one, so this file is the record that someone looked.
-# Format: <File.kt>:<LINE>:<Symbol>, the shape minsdk-api prints a hit in and the
-# shape minsdk-guards.py hands back for every hit it cannot read a guard for.
 #
-# Reviewed 2026-09-10, when this check was written and found two real crashes.
-# Re-reviewed line by line 2026-12-29, when the hits began carrying a line: every
-# row below was rewritten from <File.kt>:<Symbol> to match, and the rows that
-# were already covered by a guard the filter reads are retired in the block at the
-# bottom. A line number is only as true as the source under it: an edit above a
-# row shifts it, the checker then prints that row as stale, and the fix is to read
-# the source again, not to re-type the number.
+# FORMAT: <File.kt>:<Symbol>   # guard: <the guard's own text>   |   # const: <why it needs none>
 #
-# THE TEN HITS THAT ARE NOT GUARDED CALLS (2026-12-29). None of these needs a new
-# guard and none is a crash on a device we support. Five are the guard itself: the
-# hit line is the SDK_INT comparison, and the call that comparison protects sits
-# inside its branch or after its return -- minsdk-guards.py reads `>=`, `>` and
-# `==` on the hit line, so a `<` comparison, which is the guard, reads as a hit
-# with no guard. The other five are `static final int` / `static final String`
-# constants, which kotlinc inlines as literals: no field is looked up at run time,
-# so there is nothing on Android 7 to fail to resolve.
-AdvancedScreen.kt:397:TIRAMISU                      # the hit line IS the guard: `if (SDK_INT < TIRAMISU)` at 397; the message it holds back is at 398
-EasyVoiceTtsService.kt:2903:S                       # the hit line IS the guard: the early return in reportSynthesisWork at 2903; reportWork31 is called at 2904. RENUMBERED 2026-12-29 from 2820, which was right at d14a796: 4a0fd7c added 91 lines above it, the row stopped matching, and nothing said so until the check failed on the line it should have covered.
-EasyVoiceTtsService.kt:444:FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK  # static final int (29), inlined; handed to androidx ServiceCompat.startForeground, which forwards the type only on 29+; @SuppressLint("InlinedApi") on startForegroundIfPossible at 435
-InAppPlayer.kt:487:S                                # the hit line IS the guard: `playFrames < capacity && SDK_INT < S` at 487; the silence fill is inside it
-MainActivity.kt:88:POST_NOTIFICATIONS               # static final String (33), inlined; asked only when NotificationManagerCompat.areNotificationsEnabled() is false at 84; @SuppressLint("InlinedApi") at 87
-MainActivity.kt:96:POST_NOTIFICATIONS               # the same constant, in the denial handler for the request launched at 89
-MainActivity.kt:167:POST_NOTIFICATIONS              # the same constant, behind the same areNotificationsEnabled() check at 165
-PhoneSpeakerRoute.kt:222:TYPE_BLE_HEADSET           # static final int (31), inlined; one arm of the `when` in deviceName() at 213, which turns a device type into words
-PhoneSpeakerRoute.kt:222:TYPE_BLE_SPEAKER           # the other half of that same arm
-PhoneSpeakerRoute.kt:47:TIRAMISU                    # the hit line IS the guard: `if (SDK_INT < TIRAMISU) return` at the top of sync(); sync33 is @RequiresApi(TIRAMISU) and is called at 48
+# NO LINE NUMBERS (2026-12-29). A row used to read `EasyVoiceTtsService.kt:2903:S`. It was written at 2820, renumbered
+# to 2903 when a commit inserted 91 lines above it, and stale again within the hour when the app changed underneath
+# it - three times in one day, and each time the red was about the row rather than about the code. A line number is a
+# fact a commit can invalidate without anyone noticing; a symbol is not.
+#
+#   guard: the text must appear ON the hit line. Not near it: a two-line window let a guard on the line above cover an
+#          unguarded use of the same symbol on the next line, and the matcher's own selftest caught that.
+#   const: the symbol is a `static final` value the compiler inlines, so no field is looked up at run time and there is
+#          nothing on an old device to fail to resolve. The reason names the value and where it goes.
+#
+# minsdk-rows.py judges every hit against these rows and fails on three things: a hit no row covers, a row that matches
+# no hit (STALE), and a row whose guard text is nowhere in its file any more (GONE). A row is the record that a person
+# read the code, and a record that no longer describes this tree is worse than no record.
+#
+# THE TEN HITS THAT ARE NOT GUARDED CALLS (2026-12-29). Five are the guard itself: the hit line is the SDK_INT
+# comparison and the call it protects sits inside its branch or after its return -- minsdk-guards.py reads `>=`, `>`
+# and `==` on the hit line, so a `<` comparison, which IS the guard, reads as a hit with no guard. The other five are
+# the inlined constants below.
+
+AdvancedScreen.kt:TIRAMISU                      # guard: SDK_INT < Build.VERSION_CODES.TIRAMISU | the message it holds back is the next line
+EasyVoiceTtsService.kt:S                        # guard: SDK_INT < android.os.Build.VERSION_CODES.S | the early return at the top of reportSynthesisWork; reportWork31 is @RequiresApi(S) and is called on the next line
+EasyVoiceTtsService.kt:FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK  # const: static final int (29), inlined; handed to androidx ServiceCompat.startForeground, which forwards the type only on 29+; @SuppressLint("InlinedApi") on startForegroundIfPossible
+InAppPlayer.kt:S                                # guard: SDK_INT < Build.VERSION_CODES.S | inside `playFrames < capacity && ...`; the silence fill is inside that branch
+MainActivity.kt:POST_NOTIFICATIONS              # const: static final String (33), inlined; asked only when NotificationManagerCompat.areNotificationsEnabled() is false, at three sites; @SuppressLint("InlinedApi") on the first
+PhoneSpeakerRoute.kt:TYPE_BLE_HEADSET           # const: static final int (31), inlined; one arm of the `when` in deviceName(), which turns a device type into words
+PhoneSpeakerRoute.kt:TYPE_BLE_SPEAKER           # const: static final int (31), inlined; the other half of that same arm
+PhoneSpeakerRoute.kt:TIRAMISU                   # guard: SDK_INT < Build.VERSION_CODES.TIRAMISU | the early return at the top of sync(); sync33 is @RequiresApi(TIRAMISU) and is called on the next line
 
 # ---------------------------------------------------------------------------
 # RETIRED 2026-12-29: rows in the old <File.kt>:<Symbol> shape. Every one named a
