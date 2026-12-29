@@ -768,9 +768,7 @@ object LangStore {
         val joined = next.sorted().joinToString(",")
         writeLater(ctx) { it[stringPreferencesKey(BACKUP_KEY)] = joined }
     }
-    // ANNOUNCEMENTS FROM THE DEVELOPER (owner, 2026-12-16; Announcements.kt). The switch (on by default) is a static
-    // like every other setting and is also written at once, because an arriving announcement may start a process that
-    // loaded no settings; "applied" is what the topic was last brought to, "asked" that the permission was asked once.
+    // ANNOUNCEMENTS FROM THE DEVELOPER: the switch is written at once, because an announcement may start a process. CODE_NOTES, LANGSTORE SLICE AEW.
     const val ANNOUNCEMENTS_KEY = "announcements"
     private const val ANNOUNCEMENTS_APPLIED_KEY = "announcements_applied"
     private const val ANNOUNCEMENTS_ASKED_KEY = "announcements_asked"
