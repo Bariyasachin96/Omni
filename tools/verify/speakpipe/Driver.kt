@@ -1522,7 +1522,14 @@ fun main(args: Array<String>) {
     // player's own track, which is the other thing the app does with the same chunk.
     val tuned = APP_PITCH != 100
     val sinkBlind = if (piperExpected && sinkChunks == 0 && !tuned) 1 else 0
-    if (sinkBlind > 0) println("  IN-APP CALLBACK: FAIL - no in-app chunk reached the client's callback in " + cases + " scenarios, so this path was not measured")
+    if (sinkBlind > 0) {
+        println("  IN-APP CALLBACK: FAIL - no in-app chunk reached the client's callback in " + cases + " scenarios, so this path was not measured")
+        // A CHECK THAT CAN FAIL ONLY IN THE LOG IS HALF A CHECK (2026-12-29, 0149). harness-run.sh's annotation for this
+        // harness quotes the verdict line, and the verdict line carries no in-app key - so a run whose newest red was
+        // this one was annotated as the held defect and nothing else, and a reader could not see the second reason.
+        // This line is the annotation, with the count in it so a reader can tell when it changes.
+        println("::error::speakpipe: IN-APP CALLBACK FAIL - no in-app chunk reached the client's callback in " + cases + " scenarios, so this path was not measured")
+    }
     if (tuned) {
         println("  IN-APP CALLBACK, tuned pitch " + APP_PITCH + "%: " + sinkChunks + " chunk(s) on the client's callback in " + sinkScenarios + " scenario(s)")
         if (sinkChunks > 0) println("  IN-APP CALLBACK: FAIL - a tuned pitch must send the chunk to the player's own track, and " + sinkChunks + " went to the client's callback")
