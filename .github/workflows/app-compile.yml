@@ -84,6 +84,12 @@ jobs:
       # check-all.sh are NOT here on purpose: minsdk-api and lift-compile exit 0 when they cannot run at all (no
       # android.jar, no git history) and cpp-syntax needs the CLD2 clone and include/jni.h, which harness-compile
       # has. They are named here, not quietly dropped.
+      # AND WHAT ONE OF THOSE FIGURES IS WORTH (2026-12-29). ktresolve's 0 is not a compile verdict. On the tree
+      # where Gradle said "Argument type mismatch: actual type is 'JSONObject', but 'PiperConfigJson' was expected" at
+      # PiperVoices.kt:207, ktresolve printed 0 and was right to: it checks arity, named arguments and required
+      # parameters, and a type is none of those. It stays because it catches the class of bug a regex can catch
+      # soundly - the trailing-lambda rebinding its own header is about - and a green from it means the calls' shapes
+      # fit, not that the tree compiles. Only the compiler says that, and it is the step below this one.
       # The step sits after the checkout and before the invariants step. That is not a claim that these matter more:
       # it is where the hunk is independent of the one 0074 adds after the invariants step, and a tree that fails
       # any of these has failed before the ONNX Runtime download either way.

@@ -252,7 +252,13 @@ def main():
     codes = {f: ktscan.code_only(open(os.path.join(SRC, f), encoding='utf-8').read())
              for f in files}
     problems = check(codes)
-    print('signature mismatches at call sites:', len(problems))
+    # WHAT THIS FIGURE IS WORTH, IN THE LINE ITSELF (2026-12-29). On the tree where Gradle said "Argument type
+    # mismatch: actual type is 'JSONObject', but 'PiperConfigJson' was expected" at PiperVoices.kt:207, this printed 0
+    # and was right to: it checks arity, named arguments and required parameters, and a type is none of those. The
+    # number read like a compile verdict, so the line now says what it checked instead of leaving the reader to assume
+    # the rest. The prefix is unchanged, so anything that matches on it still matches.
+    print('signature mismatches at call sites:', len(problems),
+          "(arity, named arguments and required parameters; types are the compiler's)")
     for p in problems:
         print('   %-26s %4d  %-24s %s' % p)
     return 1 if problems else 0
