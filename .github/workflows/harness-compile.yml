@@ -39,6 +39,7 @@ on:
       - 'tools/ci/liftfields.sh'      # 0140: the field check this job runs before the build
       - 'tools/ci/liftfields.py'
       - 'tools/ci/standins.sh'        # 0161b: the check that a stand-in cannot carry the real file's name in silence
+      - 'tools/ci/screenswitch.py'    # 0163: which setting each screen control writes, and whether anything reads it
       - 'tools/ci/app-classpath.sh'
       - 'tools/ci/harness-run.sh'
       - 'tools/ci/harness-inputs.sh'
@@ -187,6 +188,14 @@ jobs:
       # failed check. The route step below is after the build and is unrelated to this one.
       - name: every stand-in says it is a stand-in
         run: bash tools/ci/standins.sh
+      # A SCREEN'S CONTROL MUST WRITE THE SETTING IT IS LABELLED WITH (2026-12-30, 0163). No harness drives a click -
+      # there is no emulator here and no Compose test runtime - so what is read is the source the click runs: which
+      # setting each control writes, whether that is the one its label names (for the controls recorded in the table),
+      # and whether anything outside the screens reads it at all. A switch wired to the wrong setting compiles and
+      # ships; a switch wired to something nothing reads changes nothing, which is worse because there is nothing to
+      # see. It needs python3 and nothing else, so it runs here before the build like the two checks above.
+      - name: every screen control writes its own setting
+        run: python3 tools/ci/screenswitch.py
       - name: build every harness, run none
         run: bash tools/ci/harness-compile.sh
       # ROUTE, UNGATED, ONCE (2026-12-30). The harness has never run where the code lands: every figure it has
