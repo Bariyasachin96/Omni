@@ -198,7 +198,11 @@ jobs:
         # touched no guard. A noisy failure in place of a check nobody reads is the better trade, and the fix is to
         # re-review the row rather than to silence the step. It is still not continue-on-error: a tree that does not
         # compile fails this step, and so does a check that could not run at all.
-        run: bash tools/check/minsdk-api.sh
+        # THROUGH THE WRAPPER (2026-12-29): this step's own ::error:: covers a compile failure and the five setup
+        # failures, but the skip path - no kotlinc in tools/.cache - still exited 1 with three plain lines and no
+        # annotation, and that is the red a fresh runner actually hits. The wrapper annotates the check's own last
+        # line, whichever branch failed.
+        run: bash tools/check/annotate.sh minsdk-api bash tools/check/minsdk-api.sh
 
   # A HARNESS NOTHING RUNS IS INDISTINGUISHABLE FROM ONE THAT PASSES (2026-12-24). The job above proves every
   # harness still BUILDS; it says nothing about whether any of them is right. Three were in that state until

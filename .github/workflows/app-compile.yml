@@ -101,13 +101,18 @@ jobs:
         timeout-minutes: 10
         run: |
           set -e
-          python3 tools/check/ktcheck.py
-          python3 tools/check/ktresolve.py
-          python3 tools/check/ktimports.py
+          # EACH CHECK GOES THROUGH annotate.sh SO A RED SAYS WHY (2026-12-29). Only ::error:: lines become
+          # annotations, so before this every failure in this step read as "Process completed with exit code 1" and
+          # its reason sat in a log. The wrapper prints the check's output unchanged and adds one ::error:: with the
+          # check's own last line when it fails; a check that fails having printed nothing is annotated as such.
+          # Its selftest covers all three cases, so the megaphone is known to work.
+          bash tools/check/annotate.sh ktcheck        python3 tools/check/ktcheck.py
+          bash tools/check/annotate.sh ktresolve      python3 tools/check/ktresolve.py
+          bash tools/check/annotate.sh ktimports      python3 tools/check/ktimports.py
           # EVERY SOURCE THE REPO SHIPS MUST AT LEAST PARSE (2026-12-29): the 115 tracked Python files and the 149
           # shell scripts had no check at all, so a syntax error in one of them was found by whoever next ran it.
           # It has its own falsifier - tools/check/sources-parse.sh --selftest plants a broken file of each kind.
-          bash tools/check/sources-parse.sh
+          bash tools/check/annotate.sh sources-parse  bash tools/check/sources-parse.sh
           python3 tools/check/xmlcheck.py
           bash tools/check/deprecated.sh
           bash tools/check/frozen-inputs.sh
