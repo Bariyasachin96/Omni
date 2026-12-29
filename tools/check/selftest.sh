@@ -260,8 +260,21 @@ run "#30 never ask the callback about a stop that came before" "#30" \
 # own. Same rule (#30, "an interrupt reaches the utterance it was meant for"), same outcome if it slips through -
 # an utterance the reader stopped gets spoken anyway - proved against this tree: the rule prints "a stop before the
 # utterance is not decided by generation at the first chunk" with the break and nothing without it.
+# RE-PLANTED AGAIN (2026-12-29, run 52583699104, tip ea525cac). 0154 took the generation comparison out of the
+# first chunk, so the break above matched no line and this case reported THE BREAK CHANGED NOTHING while the rule
+# was alive - the second time tonight a break pointed at a line that no longer exists, 0061 being the first and its
+# note just above. The selftest caught it on its own line instead of passing quietly, which is the job: a break that
+# matches nothing must fail loudly, never succeed by finding nothing to break.
+#   THE RULE THAT FOLLOWS: an invariant and the break that proves it are ONE artefact. When the rule changes the
+#   break moves in the same commit, or the check has no proof and nobody notices, and the next reader reads a green
+#   selftest as evidence it does not have.
+#   THE BREAK NAMES THE INDENTED FIRST-CHUNK OCCURRENCE, not the first match: `if (stoppedBeforeStart) {` appears
+#   twice in the service - once at the top where the counter is read, once at the first chunk where the decision is
+#   made - and breaking the top proves a different rule while this one stays green.
+# The break before this one, kept as the history of the choice:
+#     perl -0pi -e 's/if \\(stopGenerationWhenThisBegan >= myGeneration\\) \\{/if (false) {/' $K/EasyVoiceTtsService.kt
 run "#30 speak a stopped utterance anyway" "#30" \
-    "perl -0pi -e 's/if \\(stopGenerationWhenThisBegan >= myGeneration\\) \\{/if (false) {/' $K/EasyVoiceTtsService.kt"
+    "perl -0pi -e 's/                    if \\(stoppedBeforeStart\\) \\{/                    if (false) {/' $K/EasyVoiceTtsService.kt"
 # THE SAME LINE EXISTS TWICE NOW (2026-12-27). Two sites answer a late error of an older utterance's chunk,
 # and this break used to rewrite only the FIRST occurrence (no /g), so the rule - which asked whether a guarded
 # form existed anywhere - still found the second and reported NOT CAUGHT while nothing had been proved. The
