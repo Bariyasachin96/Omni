@@ -12996,3 +12996,10 @@ One behaviour - a fire means the walk did not finish, and the engine it was on i
 
 - WHAT IT CUT SHORT, before it finalises (J-23): the budget is derived now, so a fire here means the walk really did not
   finish, and the engine it was on is the one whose voices this scan will not have.
+
+ENGINEFINDER SLICE AFN (2026-12-29): EngineFinder.kt, the record over a silent engine. 1 comment block, 3 comment lines out,
+1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour -
+a silent engine keeps its bound, and the log says so.
+
+- A SILENT ENGINE IS THE ONE CASE THAT IS NOT AN ANSWER (J-22): it keeps the bound, and the bound now says so in the log
+  instead of dropping the engine with no trace.

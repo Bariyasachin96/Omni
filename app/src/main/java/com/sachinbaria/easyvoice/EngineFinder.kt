@@ -940,9 +940,7 @@ object EngineFinder {
             timeout = Runnable {
                 if (handled) return@Runnable
                 handled = true
-                // A SILENT ENGINE IS THE ONE CASE THAT IS NOT AN ANSWER (J-22): it
-                // keeps the bound, and the bound now says so in the log instead of
-                // dropping the engine with no trace.
+                // A SILENT ENGINE IS NOT AN ANSWER (J-22): it keeps the bound, and the bound says so in the log. CODE_NOTES, ENGINEFINDER SLICE AFN.
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG,
                     "Scan of " + pkg + ": no answer in " + (android.os.SystemClock.uptimeMillis() - armedAt) +
                         " ms (the bound was " + boundMs + " ms) -- this scan leaves it unread")
