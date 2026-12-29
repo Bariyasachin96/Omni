@@ -346,6 +346,11 @@ class Run(val sc: Scenario, val negLabel: String) {
     val uttEnd = HashMap<Int, Double>()
     val interruptAt = HashMap<Int, Double>()
     val callbacks = HashMap<Int, SynthesisCallback>()
+    // WHAT THE CLIENT'S OWN CALLBACK CARRIED (2026-12-29, 0076). The app hands an in-app chunk to the client's
+    // SynthesisCallback only on the direct path (EasyVoiceTtsService: `direct` -> sink -> writeToCallback), and this
+    // harness never called that sink, so a whole path was invisible to it: a change that sent an in-app chunk out on
+    // Piper's own track instead of the callback moved nothing here. A blind spot found by reading, not by a red.
+    var sinkChunks = 0; var sinkFrames = 0; var sinkRefused = 0
     // AOSP's SynthHandler runs one utterance at a time: the next waits until
     // onSynthesizeText of the one before has returned.
     var waitingStart = -1
@@ -1107,6 +1112,7 @@ fun main(args: Array<String>) {
     // tied to that moment comes sooner too
     var raceSooner = 0; var raceSoonerCuts = 0; var afterSooner = 0; var cutWhilePlaying = 0
     var newNotes = 0
+    var sinkScenarios = 0; var sinkChunks = 0; var sinkFrames = 0; var sinkRefused = 0
     var race3Skipped = 0
     for (seed in 1..n) {
         val sc = Scenario(seed)
@@ -1122,6 +1128,8 @@ fun main(args: Array<String>) {
         val w = runOne(Scenario(seed), true)
         EasyVoiceLogger.loggingOn = true
         cases++
+        if (w.sinkChunks > 0) sinkScenarios++
+        sinkChunks += w.sinkChunks; sinkFrames += w.sinkFrames; sinkRefused += w.sinkRefused
         if (o.anchorNeverReached || w.anchorNeverReached) anchorMissed++
         if (sc.appSetup != null) appScenarios++
         startsOld += o.callbacks.values.sumOf { it.starts }; startsNew += w.callbacks.values.sumOf { it.starts }
@@ -1485,10 +1493,21 @@ fun main(args: Array<String>) {
             " differences (" + Math.round(1000.0 * topKind.value / differ) / 10.0 + "%) are one reason: '" + topKind.key +
             "' - read the reason before the count, because an instrument can produce a number like this on its own")
     }
+    // IN-APP AUDIO ON THE CLIENT'S CALLBACK (2026-12-29, 0076). Named, and it fails the run in both directions:
+    // a chunk offered to the callback and refused, and a whole run in which no in-app chunk reached it at all - the
+    // second is the blind spot itself coming back, which would otherwise read as a green with fewer measurements.
+    val piperExpected = System.getenv("EV_PIPER") != "0"
+    println("  in-app audio on the client's callback (new arm): " + sinkChunks + " chunk(s) in " + sinkScenarios +
+        " scenario(s), " + sinkFrames + " frame(s), " + sinkRefused + " refused")
+    val sinkFails = if (sinkRefused > 0) 1 else 0
+    if (sinkFails > 0) println("  IN-APP CALLBACK: FAIL - " + sinkRefused + " chunk(s) the app handed to the client's callback were refused")
+    val sinkBlind = if (piperExpected && sinkChunks == 0) 1 else 0
+    if (sinkBlind > 0) println("  IN-APP CALLBACK: FAIL - no in-app chunk reached the client's callback in " + cases + " scenarios, so this path was not measured")
     val emptyPoolFails = emptyPoolCases()
     val red = emptyPoolFails > 0 || differ > 0 || wrongNew > 0 || hangNew > hangOld || newLonger > 0 || startsLater > 0 ||
               selfCheckFails > 0 || budgetFails > 0 ||
-              cutLaterNew > 0 || startsNew > 0 || heldNew > 0 || raceNewHeard.sum() > 0 || endedEarlyNew > 0
+              cutLaterNew > 0 || startsNew > 0 || heldNew > 0 || raceNewHeard.sum() > 0 || endedEarlyNew > 0 ||
+              sinkFails > 0 || sinkBlind > 0
     println("seam portSeam records=" + PortDirect.portRecords + " windowed=" + PortDirect.portWindowed + " fold=" + PortDirect.portFold)
     println("HARNESS VERDICT: " + (if (red) "FAIL" else "PASS") + " speakpipe emptyPoolFails=$emptyPoolFails differ=$differ wrongNew=$wrongNew " +
             "newLonger=$newLonger startsLater=$startsLater startsNew=$startsNew heldNew=$heldNew " +
@@ -1507,6 +1526,11 @@ object PiperVoices {
 // startHeld, a taken-back one (cancel) or a stopped one (stop by order) is
 // dropped, its sound cut if it plays. The callbacks run on the play thread, as
 // the real player's do: directly, no binder.
+// THE STAND-IN VOICE'S OWN RATE (2026-12-29, 0076): the app takes an in-app voice's rate from the voice config
+// (PiperEngine.kt, `val sampleRate: Int = json.audio.sampleRate`). The sim has no config to read, so it carries the
+// same kind of value here, once, and only the callback delivery uses it.
+private const val VOICE_RATE = 22050
+
 object PiperEngine {
     // THE SINK THE APP'S REQUEST HAS (2026-12-23): PiperEngine.Request carries a sink -
     // the lambda the engine writes a chunk's sound through - and the lifted speaking
@@ -1605,6 +1629,16 @@ class PiperSim(val run: Run) {
             val spec = run.sc.utts.flatMap { it.chunks }.first { it.text == j.r.text }
             val start = run.now
             val end = start + spec.dur
+            // THE CLIENT'S OWN CALLBACK (2026-12-29, 0076): a request carries a sink only when the app took the direct
+            // path, and then the sound has to arrive there. VOICE_RATE is the stand-in voice's own rate, the value the
+            // app would take from the voice config; it is this harness's only rate and it is never used for anything
+            // else, so nothing here decides a rate the app would have decided.
+            val sink = j.r.sink
+            if (sink != null) {
+                val frames = ShortArray(maxOf(1, (spec.dur * VOICE_RATE / 1000.0).toInt()))
+                val took = try { sink(frames, VOICE_RATE) } catch (_: Throwable) { false }
+                if (took) { run.sinkChunks++; run.sinkFrames += frames.size } else run.sinkRefused++
+            }
             val p = Play(j.gen, j.utt, PiperVoices.ENGINE, j.r.text, j.r.rate, j.r.pitch, j.r.volume, j.r.key.removePrefix("piper-"), start, end)
             run.plays.add(p); j.play = p; playing = j
             run.noteLate(j.utt, j.spokeAfter)

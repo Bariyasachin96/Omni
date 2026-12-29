@@ -208,7 +208,14 @@ def stub_app(body):
 ob = stub_app(ob)
 nb = stub_app(nb)
 before = (nm, nb)
-if NEG == "noflushgen":
+if NEG == "nosink":
+    # THE IN-APP CALLBACK PATH, TURNED OFF ON PURPOSE (2026-12-29, 0076). The app hands an in-app chunk to the
+    # client's callback only when it sets the sink, so removing the sink is the one mutation that makes the harness's
+    # new named check fail by itself: "no in-app chunk reached the client's callback". Without this control the check
+    # could pass for the wrong reason - the sim calling a sink the app never set - and nothing would say so.
+    nm = nm.replace("if (direct) sink = { pcm, rate -> writeToCallback(callback, pcm, rate, voiceGain) }",
+                    "if (false) sink = { pcm, rate -> writeToCallback(callback, pcm, rate, voiceGain) }", 1)
+elif NEG == "noflushgen":
     # the stop rule without the flushed-generation test: always skip a spent order
     nm = nm.replace("if (forGeneration >= 0 && flushedGeneration > forGeneration) {",
                     "if (forGeneration >= 0 && forGeneration != synthesisGeneration) {", 1)
