@@ -91,3 +91,41 @@ with an error that reads like a fault in the harness. It is documented here
 rather than enforced. `tools/ci/harness-compile.sh` does compare the major
 version and names it in the failure, so a run in CI is covered; by hand,
 `java -version` before the run is the whole workaround.
+
+## When the working copy comes back wrong
+
+A lane that resumes after a sandbox restart can find its checkout unusable in
+two shapes. They look different and have the same answer.
+
+- **Most of the tree is missing.** `git status` reports thousands of deletions
+  and the files it names are not on disk. The sparse checkout never completed.
+- **`not a GIT packfile`.** Anything that opens an object dies with
+  `fatal: ... not a GIT packfile`, or the index itself will not read. The pack
+  the clone wrote is truncated.
+
+Neither is repaired in place. `git checkout -- .`, `git reset --hard` and
+`git fsck --full` all read the pack that is already broken, and a pack rebuilt
+by hand is a tree nobody can vouch for. Clone again, and do not clone the whole
+history: a full network clone does not finish inside the minutes one call
+allows.
+
+    git clone --no-checkout --depth 1 --branch <branch> <url> <dir>   # about 5s
+    cd <dir>
+    git read-tree HEAD
+    git checkout-index -a -f
+
+`--no-checkout` fetches the pack and nothing else; `read-tree` fills the index
+from the commit; `checkout-index` writes the working copy from the index. Each
+of the last two is a fraction of a second on a disk that is working, and both of
+them still work when a first checkout did not.
+
+**Verify the tree before you patch it.** Every tracked file has to hash to the
+blob the index names for it - `git ls-files -s` gives the blob, `git hash-object`
+the file. A mismatch is a clone that failed quietly, and a patch applied to a
+tree that is not what the branch says is worse than no patch.
+
+**If the reads themselves fail** with `Input/output error`, or a git command
+dies on a bus error, the volume under the working copy is having a bad minute.
+That is transient and it is not the pack's fault: wait, and put the clone on
+local disk rather than on the shared volume. Three lanes lost time to this in
+one day, and every one of them lost it by retrying on the same volume.
