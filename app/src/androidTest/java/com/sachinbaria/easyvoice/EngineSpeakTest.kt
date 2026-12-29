@@ -128,6 +128,146 @@ class EngineSpeakTest {
         assertTrue("no engine was found, so this test proved nothing", engines.isNotEmpty())
     }
 
+    // ======================================================================
+    //  THE BURST: WHAT AN ENGINE DOES WHEN THE READER FLUSHES FASTER THAN IT
+    //  CAN SPEAK (2026-12-29).
+    //
+    //  The owner's report is that a fast swipe drops elements - a word never
+    //  spoken, not a word delayed. Two questions hide in that and this test
+    //  separates them. The framework answers the first: on QUEUE_FLUSH it stops
+    //  the caller's current item and marks queued ones flushed, and a flushed
+    //  item is stopped before play() - so an element swiped past before its turn
+    //  never reaches ANY engine, ours or Google's. What the framework does not
+    //  answer is whether our engine, once an utterance IS handed to it, gives
+    //  that utterance up more readily than a native one does.
+    //
+    //  So: the same burst at the same cadence, on every engine the app lists -
+    //  including ourselves, which is the point - and a count of who started and
+    //  who never made a sound. The comparison is the measurement; the absolute
+    //  numbers on an emulator mean little.
+    //
+    //  BURST pkg=<pkg> cadence_ms=<n> sent=<n> started=<k> done=<d> errors=<e>
+    //        stopped=<s> silent=<n-k> last_started=yes|no
+    //
+    //  last_started IS THE ONE THE OWNER ASKED ABOUT: the element he lands on is
+    //  the last utterance of the burst, and if THAT one is silent the fault is
+    //  ours, not the framework's flush. silent counts the elements in between,
+    //  which a fast swipe is expected to skip.
+    //
+    //  It asserts almost nothing, like its neighbour: the rig owns the verdict.
+    //  Its one assertion is that at least one engine was measured.
+    // ======================================================================
+    @Test
+    fun burstOfFlushesPerEngine() {
+        val args = InstrumentationRegistry.getArguments()
+        assumeTrue("this test runs only when the rig asks for it", args.getString("evBurst") == "1")
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        // OURSELVES INCLUDED, unlike the speak test: the question is whether our engine behaves like the
+        // others under the same burst, so leaving ourselves out would leave out the subject.
+        val engines = EngineFinder.installedEngines(ctx)
+        val count = (args.getString("evBurstCount") ?: "8").toIntOrNull()?.coerceIn(2, 40) ?: 8
+        val cadences = (args.getString("evBurstCadences") ?: "300,120")
+            .split(",").mapNotNull { it.trim().toLongOrNull() }.filter { it > 0L }
+            .ifEmpty { listOf(300L, 120L) }
+        val tailMs = (args.getString("evBurstTailMs") ?: "6000").toLongOrNull() ?: 6_000L
+        line("BURST begin engines=" + engines.size + " count=" + count +
+            " cadences=" + cadences.joinToString(",") + " tail_ms=" + tailMs)
+        for (engine in engines) {
+            for (cadence in cadences) {
+                val r = burst(ctx, engine.pkg, count, cadence, tailMs)
+                line("BURST pkg=" + engine.pkg +
+                    " cadence_ms=" + cadence +
+                    " sent=" + r.sent +
+                    " started=" + r.started +
+                    " done=" + r.done +
+                    " errors=" + r.errors +
+                    " stopped=" + r.stopped +
+                    " silent=" + (r.sent - r.started) +
+                    " last_started=" + (if (r.lastStarted) "yes" else "no") +
+                    (r.detail?.let { " detail=" + it.replace(' ', '_') } ?: ""))
+            }
+        }
+        line("BURST end")
+        assertTrue("no engine was found, so this test proved nothing", engines.isNotEmpty())
+    }
+
+    private class BurstResult(
+        val sent: Int,
+        val started: Int,
+        val done: Int,
+        val errors: Int,
+        val stopped: Int,
+        val lastStarted: Boolean,
+        val detail: String?
+    )
+
+    // One client, `count` utterances at a fixed gap, every one of them with QUEUE_FLUSH - which is what the
+    // reader sends. Counted by utterance id, so an id that never reports anything is visible as itself.
+    private fun burst(ctx: Context, pkg: String, count: Int, cadenceMs: Long, tailMs: Long): BurstResult {
+        val inited = CountDownLatch(1)
+        val initCode = AtomicInteger(Int.MIN_VALUE)
+        val startedIds = java.util.Collections.synchronizedSet(HashSet<String>())
+        val doneIds = java.util.Collections.synchronizedSet(HashSet<String>())
+        val errorIds = java.util.Collections.synchronizedSet(HashSet<String>())
+        val stoppedIds = java.util.Collections.synchronizedSet(HashSet<String>())
+        var detail: String? = null
+        var client: TextToSpeech? = null
+        var sent = 0
+        try {
+            client = TextToSpeech(ctx.applicationContext, { status ->
+                initCode.set(status)
+                inited.countDown()
+            }, pkg)
+            if (!inited.await(initTimeoutMs, TimeUnit.MILLISECONDS)) {
+                return BurstResult(0, 0, 0, 0, 0, false, "no init callback in " + initTimeoutMs + " ms")
+            }
+            if (initCode.get() != TextToSpeech.SUCCESS) {
+                return BurstResult(0, 0, 0, 0, 0, false, "the engine did not initialise")
+            }
+            val tts = client
+            tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) { utteranceId?.let { startedIds.add(it) } }
+                override fun onDone(utteranceId: String?) { utteranceId?.let { doneIds.add(it) } }
+                // onStop is the answer a flushed utterance gets, and it is why a stopped id must be counted
+                // apart from a silent one: stopped means the reader's flush reached us, silent means nothing did.
+                override fun onStop(utteranceId: String?, interrupted: Boolean) { utteranceId?.let { stoppedIds.add(it) } }
+                @Suppress("OVERRIDE_DEPRECATION")
+                override fun onError(utteranceId: String?) { utteranceId?.let { errorIds.add(it) } }
+                override fun onError(utteranceId: String?, code: Int) { utteranceId?.let { errorIds.add(it) } }
+            })
+            val locale = tts.voices?.firstOrNull()?.locale ?: Locale.US
+            val langResult = tts.setLanguage(locale)
+            if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                detail = "setLanguage(" + locale + ") answered " + langResult
+            }
+            val ids = ArrayList<String>(count)
+            for (i in 0 until count) {
+                val id = "burst-" + cadenceMs + "-" + i
+                ids.add(id)
+                tts.speak(phrase, TextToSpeech.QUEUE_FLUSH, Bundle(), id)
+                sent++
+                if (i < count - 1) Thread.sleep(cadenceMs)
+            }
+            // The tail: the last utterance is the one the owner landed on, and it needs time to be spoken or
+            // to be flushed by nothing. No latch on purpose - a burst's last item may legitimately never report.
+            Thread.sleep(tailMs)
+            val last = ids.lastOrNull()
+            return BurstResult(
+                sent = sent,
+                started = startedIds.size,
+                done = doneIds.size,
+                errors = errorIds.size,
+                stopped = stoppedIds.size,
+                lastStarted = last != null && startedIds.contains(last),
+                detail = detail
+            )
+        } catch (ex: Throwable) {
+            return BurstResult(sent, startedIds.size, doneIds.size, errorIds.size, stoppedIds.size, false, ex.toString())
+        } finally {
+            try { client?.shutdown() } catch (_: Throwable) { }
+        }
+    }
+
     private class Result(
         val init: String,
         val spoke: String,
