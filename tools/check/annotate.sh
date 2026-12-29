@@ -14,6 +14,11 @@
 # ::error:: of its own is left alone: one failure, one annotation, and the one that names the verdict wins. The exit
 # status is the command's.
 #
+# AND IT SAYS WHEN IT STARTED. Capturing the output to annotate it means the step prints nothing until the command
+# finishes, and a twelve-minute check then reads as a hung one - which is what happened to minsdk-api tonight. So the
+# run is bracketed in a log group with one line saying it began. The trade is stated: this wrapper buys a readable
+# verdict with live progress, and the group is what makes that trade visible rather than confusing.
+#
 # WHAT IT DOES NOT DO: it does not judge, retry or reformat anything, and it cannot make a check that passes say
 # anything - a green step gains no annotation from this. It is a megaphone, not a check, and it has its own selftest
 # so the megaphone is known to work in all three cases.
@@ -22,8 +27,15 @@ set -uo pipefail
 run_annotated() {  # <name> <command...>
   local name=$1; shift
   local out rc last
+  # A WRAPPED CHECK MUST LOOK ALIVE WHILE IT RUNS (2026-12-29). Capturing the output to annotate it made the step
+  # silent for its whole life: harness compile's minsdk step showed three lines and no output for twelve minutes and a
+  # reader concluded it had hung. It had not. So the run is bracketed in a log group with one line saying it started -
+  # and that line says what the silence means, because the next person will read the same silence.
+  echo "::group::$name"
+  echo "$name: running - its output is printed when it finishes, so silence here is a check that started, not a hang"
   out=$("$@" 2>&1); rc=$?
   printf '%s\n' "$out"
+  echo "::endgroup::"
   [ "$rc" -eq 0 ] && return 0
   # A WRAPPER MUST NOT SPEAK OVER THE CHECK IT WRAPS (2026-12-29). This was written to make a silent failure speak;
   # by 0129 the checks had learned to speak for themselves, and run 52534012168 shows the result: two annotations for
@@ -59,9 +71,14 @@ selftest() {
   [ "$(printf '%s\n' "$out" | grep -c '::error::')" -eq 1 ] || { echo "  FAIL  a check that annotated itself got a second annotation: $out"; rc=1; }
   case $out in *"::error::speaks: the actual verdict"*) ;; *) echo "  FAIL  the check's own annotation did not survive: $out"; rc=1 ;; esac
   case $out in *"::error::speaks failed (exit 5)"*) echo "  FAIL  the wrapper spoke over the check"; rc=1 ;; esac
+  # 5. the wrapper says it started, so a long check is not read as a hang.
+  out=$(bash "$0" started bash -c 'echo done; exit 0') || true
+  case $out in *"started: running"*) ;; *) echo "  FAIL  the wrapper did not say it had started: $out"; rc=1 ;; esac
+  case $out in *"::group::started"*) ;; *) echo "  FAIL  the run was not bracketed in a log group: $out"; rc=1 ;; esac
+  case $out in *"::endgroup::"*) ;; *) echo "  FAIL  the log group was never closed: $out"; rc=1 ;; esac
   # 4. the exit status must be the command's own, not the wrapper's.
   bash "$0" status bash -c 'exit 7' >/dev/null 2>&1; [ $? -eq 7 ] || { echo "  FAIL  the exit status was not the command's own"; rc=1; }
-  [ "$rc" -eq 0 ] && echo "  ok    the selftest: success is silent, a failure is annotated with its own line once, a silent failure is annotated as such, a check that annotates itself is not annotated again, and the exit status is the command's"
+  [ "$rc" -eq 0 ] && echo "  ok    the selftest: success is silent, a failure is annotated with its own line once, a silent failure is annotated as such, a check that annotates itself is not annotated again, the run is announced and grouped, and the exit status is the command's"
   return $rc
 }
 
