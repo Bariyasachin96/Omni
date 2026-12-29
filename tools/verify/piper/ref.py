@@ -134,12 +134,19 @@ elif sys.argv[1] == "split":
         v = struct.unpack_from(">" + fmt * n, data, at); at += struct.calcsize(">" + fmt * n); return v
     worst_z = worst_a = worst_s = 0.0
     pieces_n = samples = 0
-    for text in texts_of(texts_path):
+    # WHERE THE WORST SAMPLE IS, AND HOW MANY ARE OVER A THRESHOLD (2026-12-29). "at most 0.000566" twice, from two
+    # different chunk plans, is not what drift looks like: drift accumulates and lands somewhere slightly different
+    # each time. One identical maximum smells like a single sample at a single place, and that is a different finding
+    # from a decode path that differs everywhere. So the line now names the text, the piece and the sample offset of
+    # the worst one, and counts how many samples are over 1e-5 - one number for "a spike" and another for "a floor".
+    worst_s_at = None
+    over_1e5 = 0
+    for text_i, text in enumerate(texts_of(texts_path), 1):
         (n_app,) = take("i")
         made = pieces(voice.phonemize(text), cfg.phoneme_id_map, max_ids, max_sentence_ids, phonemes_to_ids)
         if n_app != len(made):
             print("split: pieces differ", n_app, len(made)); sys.exit(1)
-        for ids in made:
+        for piece_i, ids in enumerate(made, 1):
             (m,) = take("i")
             streamed = np.array(take("f", m), dtype=np.float32)
             feed = {"input": np.array([ids], dtype=np.int64), "input_lengths": np.array([len(ids)], dtype=np.int64),
@@ -156,10 +163,16 @@ elif sys.argv[1] == "split":
             whole = np.asarray(voice.phoneme_ids_to_audio(ids, syn), dtype=np.float32).reshape(-1)
             if len(whole) != len(streamed):
                 print("split: lengths differ", len(whole), len(streamed)); sys.exit(1)
-            worst_s = max(worst_s, float(np.max(np.abs(whole - streamed))))
+            diff = np.abs(whole - streamed)
+            over_1e5 += int(np.count_nonzero(diff > 1e-5))
+            if float(diff.max()) > worst_s:
+                worst_s = float(diff.max())
+                worst_s_at = (text_i, piece_i, int(diff.argmax()), int(whole.size))
             pieces_n += 1; samples += len(whole)
+    where = (f"; worst at text {worst_s_at[0]} piece {worst_s_at[1]} sample {worst_s_at[2]} of {worst_s_at[3]}, "
+             f"{over_1e5} sample(s) over 1e-5" if worst_s_at else "")
     print(f"split vs Piper's own: {pieces_n} pieces; latent differs by at most {worst_z:.3g}, decoder sound by {worst_a:.3g}; "
-          f"streamed vs whole model: {samples} samples, at most {worst_s:.3g}")
+          f"streamed vs whole model: {samples} samples, at most {worst_s:.3g}{where}")
     limit = 2e-3 if any(t.data_type == 10 for t in onnx.load(model).graph.initializer[:8]) else 1e-4
     if worst_z > limit or worst_a > limit or worst_s > limit:
         print(f"split DIFFERS (limit {limit})"); sys.exit(1)
