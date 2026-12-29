@@ -113,6 +113,12 @@ jobs:
           # shell scripts had no check at all, so a syntax error in one of them was found by whoever next ran it.
           # It has its own falsifier - tools/check/sources-parse.sh --selftest plants a broken file of each kind.
           bash tools/check/annotate.sh sources-parse  bash tools/check/sources-parse.sh
+          # THE MANIFEST AND THE BUILD SCRIPTS HAD NO CHECK AT ALL (2026-12-29): a component with an <intent-filter>
+          # and no android:exported is a build error from targetSdk 31, a component naming a class that is not there
+          # installs and then throws when the platform starts it, and a libs.* accessor with no catalog entry fails
+          # the build in a stack trace that names the accessor rather than the file that typed it. Each of those is
+          # in its own --selftest, so a green here is a green that can go red.
+          bash tools/check/annotate.sh manifest-gradle python3 tools/check/manifest-gradle.py
           python3 tools/check/xmlcheck.py
           bash tools/check/deprecated.sh
           bash tools/check/frozen-inputs.sh

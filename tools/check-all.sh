@@ -53,6 +53,8 @@ step "minSdk API usage"        bash    tools/check/minsdk-api.sh
 step "workflow shell"          bash    tools/check/workflow-shell.sh
 step "every source parses"     bash    tools/check/sources-parse.sh
 step "every source parses selftest" bash tools/check/sources-parse.sh --selftest
+step "manifest and build scripts" python3 tools/check/manifest-gradle.py
+step "manifest and build scripts selftest" python3 tools/check/manifest-gradle.py --selftest
 step "harness work directories" bash   tools/check/harness-workdirs.sh
 # THE HARNESSES WHOSE NAMED LISTS THE CHANGE TOUCHED COMPILE HERE, BEFORE THE PUSH (2026-12-27). A harness lifts a
 # NAMED list of app files, so a file the subject starts calling has to be added by hand -- and until now the only
