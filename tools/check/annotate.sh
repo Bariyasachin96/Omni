@@ -10,7 +10,9 @@
 #
 # Runs the command, prints its output exactly as it came - the log is unchanged - and when the command exits non-zero
 # emits ONE ::error:: naming <name> and the last line it printed. A command that fails having printed nothing gets an
-# annotation that says exactly that, because a silent failure is its own finding. The exit status is the command's.
+# annotation that says exactly that, because a silent failure is its own finding. A command that has ALREADY emitted an
+# ::error:: of its own is left alone: one failure, one annotation, and the one that names the verdict wins. The exit
+# status is the command's.
 #
 # WHAT IT DOES NOT DO: it does not judge, retry or reformat anything, and it cannot make a check that passes say
 # anything - a green step gains no annotation from this. It is a megaphone, not a check, and it has its own selftest
@@ -23,6 +25,14 @@ run_annotated() {  # <name> <command...>
   out=$("$@" 2>&1); rc=$?
   printf '%s\n' "$out"
   [ "$rc" -eq 0 ] && return 0
+  # A WRAPPER MUST NOT SPEAK OVER THE CHECK IT WRAPS (2026-12-29). This was written to make a silent failure speak;
+  # by 0129 the checks had learned to speak for themselves, and run 52534012168 shows the result: two annotations for
+  # one failure, the check's own ("EasyVoiceTtsService.kt:509:R matches no hit in this tree...") and this one repeating
+  # it inside "minsdk-api failed (exit 1): ::error::...". One failure, one annotation, and the one that names the
+  # verdict wins.
+  if printf '%s\n' "$out" | grep -q '^::error::'; then
+    return "$rc"
+  fi
   last=$(printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | tail -1 | tr -d '\r' | sed 's/^[[:space:]]*//')
   if [ -z "$last" ]; then
     echo "::error::$name failed (exit $rc) and printed nothing: that is the defect this wrapper exists for"
@@ -44,9 +54,14 @@ selftest() {
   # 3. a command that fails having printed nothing must still be annotated, and say so.
   out=$(bash "$0" silent bash -c 'exit 4') || true
   case $out in *"::error::silent failed (exit 4) and printed nothing"*) ;; *) echo "  FAIL  a silent failure produced no annotation: $out"; rc=1 ;; esac
+  # 5. a command that already emitted its own ::error:: must not get a second one, and its own must survive.
+  out=$(bash "$0" speaks bash -c 'echo "::error::speaks: the actual verdict"; echo a trailing explanation line; exit 5') || true
+  [ "$(printf '%s\n' "$out" | grep -c '::error::')" -eq 1 ] || { echo "  FAIL  a check that annotated itself got a second annotation: $out"; rc=1; }
+  case $out in *"::error::speaks: the actual verdict"*) ;; *) echo "  FAIL  the check's own annotation did not survive: $out"; rc=1 ;; esac
+  case $out in *"::error::speaks failed (exit 5)"*) echo "  FAIL  the wrapper spoke over the check"; rc=1 ;; esac
   # 4. the exit status must be the command's own, not the wrapper's.
   bash "$0" status bash -c 'exit 7' >/dev/null 2>&1; [ $? -eq 7 ] || { echo "  FAIL  the exit status was not the command's own"; rc=1; }
-  [ "$rc" -eq 0 ] && echo "  ok    the selftest: success is silent, a failure is annotated with its own line once, a silent failure is annotated as such, and the exit status is the command's"
+  [ "$rc" -eq 0 ] && echo "  ok    the selftest: success is silent, a failure is annotated with its own line once, a silent failure is annotated as such, a check that annotates itself is not annotated again, and the exit status is the command's"
   return $rc
 }
 
