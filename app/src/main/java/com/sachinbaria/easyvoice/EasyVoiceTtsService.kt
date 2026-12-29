@@ -2713,11 +2713,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // THE LANGUAGE THE CALLER ASKED FOR, as a Locale (2026-12-29): SynthesisRequest carries language, country and
     // variant, and they are the platform's answer to "what is this utterance in". The phone's locale is only the
     // fallback, for a caller that names nothing.
+    // Built through IsoCodes.localeOf (2026-12-29), the tree's one place that knows this deprecation: Locale.of on
+    // API 36 and the constructor below it, which is the only way to build a Locale from the ISO-3 parts engines send
+    // (Locale.Builder rejects a three-letter country such as "USA", and the caller's country here is exactly that).
+    // Nothing about what is built changes - same parts, same permissiveness, same guard.
     private fun requestLocaleOf(request: SynthesisRequest?): java.util.Locale {
         val lang = request?.language ?: ""
         if (lang.isEmpty()) return java.util.Locale.getDefault()
         return try {
-            java.util.Locale(lang, request?.country ?: "", request?.variant ?: "")
+            localeOf(lang, request?.country ?: "", request?.variant ?: "")
         } catch (_: Throwable) { java.util.Locale.getDefault() }
     }
     private fun localeIso3(locale: java.util.Locale = java.util.Locale.getDefault()): String {
