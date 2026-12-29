@@ -813,12 +813,11 @@ object PiperVoices {
     }
 
     // THE ONE PLACE A DOWNLOAD IS FINISHED, and it runs on every process start: the androidx.startup initializer calls
-    // it (LangStore.SettingsPreload), so a phone where Easy Voice is not the default engine still installs a voice
-    // whose download finished while nothing of ours was running. A staged folder is resolved from the downloader's
-    // own rows, never from a record of ours: both files must have a finished row behind them; a folder with a live
-    // row is left alone; one with no finished row behind it is deleted, because it cannot be checked against anything.
-    // One at a time, but a call that finds a pass running is NOT DROPPED: its snapshot of the rows may predate what
-    // just happened, so the running pass goes once more when it ends (reconcileAgain) - the event is never lost.
+    // it, so a phone where Easy Voice is not the default engine still installs a voice whose download finished while
+    // nothing of ours was running. A staged folder is resolved from the downloader's own rows, never from a record of
+    // ours - both files must have a finished row behind them, a folder with a live row is left alone, and one with no
+    // finished row is deleted because it cannot be checked against anything. A pass that finds one running is NOT
+    // DROPPED: it goes once more when that pass ends (reconcileAgain). CODE_NOTES, PIPERVOICES SLICE ADU.
     @JvmStatic fun reconcile(context: Context) {
         val ctx = context.applicationContext
         // A pass at process start is also the first thing this process does about downloads:

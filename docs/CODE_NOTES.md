@@ -12610,3 +12610,16 @@ One behaviour - how those voices are adopted, and when the code retires. The sec
   which time every installation that could hold those folders has updated twice. The evidence is the debug line below - nothing
   adopted for months means the code is dead and the folders are gone; something still adopted moves the date, with the reason
   written here rather than silently.
+
+PIPERVOICES SLICE ADU (2026-12-29): PiperVoices.kt, the record over reconcile. 1 comment block, 7 comment lines out, 6 in,
+no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour - what
+a staged folder is judged by, and that no pass is dropped.
+
+- THE ONE PLACE A DOWNLOAD IS FINISHED, and it runs on every process start: the androidx.startup initializer calls it
+  (LangStore.SettingsPreload), so a phone where Easy Voice is not the default engine still installs a voice whose download
+  finished while nothing of ours was running.
+- A staged folder is resolved from the downloader's own rows, never from a record of ours: both files must have a finished row
+  behind them; a folder with a live row is left alone; one with no finished row behind it is deleted, because it cannot be
+  checked against anything.
+- One at a time, but a call that finds a pass running is NOT DROPPED: its snapshot of the rows may predate what just happened, so
+  the running pass goes once more when it ends (reconcileAgain) - the event is never lost.
