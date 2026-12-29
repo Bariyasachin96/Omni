@@ -93,6 +93,7 @@ The table is the translation. Read a citation against the left column, then find
 | #78 | #78 | No language, ISO-map or notification work in the utterance |
 | #79 | #79 | Whose stop it was is decided by generation, never by asking the client |
 | #80 | #80 | The engine says what it can do offline, the platform's way |
+| #81 | #81 | Whether we are in the foreground is asked, not remembered |
 
 Three checker labels have no entry in this document at all - the advanced-detection default, the baseline rows, and a
 language turned back on clearing both carriers. They are rules the gate enforces and this list does not describe, which
@@ -3451,3 +3452,15 @@ not the voice he hears.
 
 **Gated by:** `tools/check/invariants.sh` #80. The mutation that proves it: put `HashSet<String>()` back into
 `onGetVoices` and it fails by name.
+
+## 81. Whether we are in the foreground is asked, not remembered
+
+**Rule.** On API 29+ `isForegroundActive()` asks `Service.getForegroundServiceType()`; below 29 it returns the
+`foregroundStarted` flag, which stays for the versions that cannot be asked.
+
+**Why.** The flag is a record of the last call we made, and it is wrong the moment Android refuses one - Android 15
+refuses a foreground start when the screen reader is what started us. The user's cost of the wrong answer is a
+notification that never appears and a service that is then killed, which he hears as silence until he opens a screen.
+
+**Gated by:** `tools/check/invariants.sh` #81. The mutation that proves it: make `isForegroundActive()` return
+`foregroundStarted` again and it fails by name.

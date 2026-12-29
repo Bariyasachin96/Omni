@@ -420,7 +420,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
     @Volatile private var foregroundStarted = false
     // The flag alone, never activeNotifications(): that binder call ran on every utterance while the switch was on and the
     // start had been refused (owner, 2026-09-30: "bulane mein der").
-    private fun isForegroundActive(): Boolean = foregroundStarted
+    // THE SYSTEM'S ANSWER, NOT OUR MEMORY OF WHAT WE DID (2026-12-29). getForegroundServiceType() is API 29+ and
+    // returns 0 when this service is not in the foreground state - it is the only way to ask, and the flag below is
+    // what we had instead: a record of the last call we made, which is wrong the moment Android refuses one (Android
+    // 15 refuses a start when the screen reader is what started us) and stays wrong until something clears it. Below
+    // 29 there is no such call, so the flag stands there and is NOT deleted.
+    private fun isForegroundActive(): Boolean =
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            try { getForegroundServiceType() != 0 } catch (_: Throwable) { foregroundStarted }
+        } else foregroundStarted
     // A refused start is not retried from an utterance: from the background Android 12+ refuses it every time.
     @Volatile private var foregroundRefused = false
     private fun stopForegroundNow() {

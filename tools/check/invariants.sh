@@ -2166,6 +2166,21 @@ grep -q 'HashSet(features)' $SV80 || f80="$f80 the-voices-carry-an-empty-feature
   && ok "#80 the engine advertises embedded synthesis through onGetFeaturesForLanguage and through every Voice" \
   || bad "#80 the engine does not tell the platform it can speak offline:$f80"
 
+# --- 81. whether we are in the foreground is asked, not remembered (2026-12-29) ---
+# Service.getForegroundServiceType() (API 29+) is the system's answer; foregroundStarted was ours - a record of the last
+# call we made, wrong the moment Android refuses one. The pre-29 path keeps the flag, and the check requires both: the
+# API-29 branch asks, and the flag is still there for the versions that cannot be asked.
+#
+# The mutation that proves it: make isForegroundActive() return foregroundStarted again and this fails by name.
+f81=""
+SV81=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+fg81=$(grep -A 4 'private fun isForegroundActive()' $SV81)
+printf '%s\n' "$fg81" | grep -q 'getForegroundServiceType()' || f81="$f81 the-foreground-state-is-remembered-not-asked;"
+printf '%s\n' "$fg81" | grep -q 'foregroundStarted' || f81="$f81 the-pre-29-path-is-gone;"
+[ -z "$f81" ] \
+  && ok "#81 whether the service is in the foreground is asked of the system on 29+, and the flag still answers below" \
+  || bad "#81 the foreground state is not asked of the platform:$f81"
+
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"
