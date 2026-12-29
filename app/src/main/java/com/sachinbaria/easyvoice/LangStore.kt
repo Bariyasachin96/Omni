@@ -181,9 +181,7 @@ object LangStore {
             }
         }
     }
-    // A WRITE THAT WILL NOT HAPPEN IS SAID OUT LOUD, ONCE (2026-12-24): the refusal is right - a process that could
-    // not read the settings file must not overwrite it - but it was silent, so the change was heard to take and was
-    // gone after a restart. Once per process, because every later tap is refused for the same reason.
+    // A WRITE THAT WILL NOT HAPPEN IS SAID OUT LOUD, ONCE: a process that could not read it must not overwrite it. CODE_NOTES, LANGSTORE SLICE AEJ.
     private fun refusedAfterFailedRead(ctx: Context?): Boolean {
         if (!readFailed) return false
         if (ctx != null) warnWriteRefused(ctx)
