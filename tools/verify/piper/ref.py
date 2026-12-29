@@ -147,7 +147,8 @@ elif sys.argv[1] == "split":
     # number was this session's thread count and not the app's arithmetic: the chunked decode and the split graphs
     # add nothing measurable at that scale, and the run where the two counts happened to agree read 4.74e-06. The
     # app's side of this comparison runs on speakingThreads(), so this side does too, and a runner with a different
-    # core count no longer changes the verdict.
+    # core count no longer changes the verdict. What the episode was, in one line: this comparison was measuring two
+    # thread counts and calling the difference a code defect.
     so.intra_op_num_threads = threads
     so.inter_op_num_threads = 1
     def session(m):

@@ -166,4 +166,10 @@ java -Donnxruntime.native.path="$NATIVE" -cp "$T:$ORT" Open $models "$T/det.onnx
 # PIPER BUILDS IN THIS HARNESS'S OWN DIRECTORY, NOT IN ITS OWN (2026-12-24): the compile gate builds the
 # harnesses in parallel, and a second piper build in /tmp/ev-verify-piper is the same shared-directory race that
 # put a linker error in run 51610413773 (see tools/check/harness-workdirs.sh).
+# WHAT THIS PROOF INHERITS FROM THE PIPER HARNESS (2026-12-29). The piper harness's streamed comparison used to run
+# the app's side on a literal 4 intra-op threads while the app speaks on availableProcessors().coerceIn(1, 4), so on
+# the low-core phones the reduced runtime exists for, the app speaks on 2 or 3 and this proof measured 4. Every verdict
+# this file has reported about the reduced runtime was measured on a thread count no user has. Fixed in the piper
+# harness (it now lifts the app's own speakingThreads()), and this file needed no change of its own because it inherits
+# that harness rather than keeping a second copy of the rule. A second copy is what went wrong in the first place.
 EV_WORK="$WORK/piper" EV_ORT_NATIVE="$NATIVE" bash "$ROOT/tools/verify/piper/run.sh"
