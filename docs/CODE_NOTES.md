@@ -12866,3 +12866,10 @@ comment. One behaviour - what onGetVoices and CheckVoiceData are answered with, 
 - The three-letter codes of every language whose row is not disabled, in list order: what this engine offers Android
   (onGetVoices, CheckVoiceData). It took an engine filter and could build "Name (code)" labels; no caller passed either
   (owner, 2026-11-20: nothing unused kept).
+
+LANGSTORE SLICE AEV (2026-12-29): LangStore.kt, the record over the logging switch. 1 comment block, 3 comment lines out, 1 in,
+no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour - the
+switch is written at once and read before anything else.
+
+- THE LOGGING SWITCH is the one setting saved the moment it changes, as AutoTTS's logger (c3.p) does, and read before anything
+  else -- first in the service's onCreate and in MainActivity's -- to seed EasyVoiceLogger.

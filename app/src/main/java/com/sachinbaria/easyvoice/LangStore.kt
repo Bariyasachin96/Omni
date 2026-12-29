@@ -698,9 +698,7 @@ object LangStore {
             "none" -> 0; "dual" -> 1; "auto" -> 2; "google" -> 3; "mix" -> 4; "multilingual" -> 5; else -> 2
         }
     }
-    // THE LOGGING SWITCH is the one setting saved the moment it changes, as
-    // AutoTTS's logger (c3.p) does, and read before anything else -- first in
-    // the service's onCreate and in MainActivity's -- to seed EasyVoiceLogger.
+    // THE LOGGING SWITCH is saved the moment it changes and read first, to seed EasyVoiceLogger. CODE_NOTES, LANGSTORE SLICE AEV.
     @JvmStatic
     fun loggingEnabled(settings: Preferences): Boolean = (settings[booleanPreferencesKey("logging_enabled")] ?: false)
     @JvmStatic
