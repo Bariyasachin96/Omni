@@ -42,7 +42,6 @@ import okio.ByteString.Companion.toByteString
 import okio.Path.Companion.toOkioPath
 import okio.blackholeSink
 import okio.buffer
-import org.json.JSONObject
 
 // ==========================================================================
 //  THE INBUILT PIPER VOICES: which exist, and which are on the phone. The catalogue is one asset,
@@ -204,7 +203,7 @@ object PiperVoices {
         val stamp = file.length().toString() + "@" + file.lastModified()
         phonemeTypes[key]?.let { if (it.first == stamp) return it.second }
         return try {
-            val type = phonemeType(JSONObject(file.readText()))
+            val type = phonemeType(piperConfig(file.readText()))
             phonemeTypes[key] = Pair(stamp, type)
             type
         } catch (_: Exception) { null }
