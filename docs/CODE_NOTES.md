@@ -12881,3 +12881,10 @@ why this switch is written at once, and what its two markers mean.
 - ANNOUNCEMENTS FROM THE DEVELOPER (owner, 2026-12-16; Announcements.kt). The switch (on by default) is a static like every
   other setting and is also written at once, because an arriving announcement may start a process that loaded no settings;
   "applied" is what the topic was last brought to, "asked" that the permission was asked once.
+
+LANGSTORE SLICE AEX (2026-12-29): LangStore.kt, the record over keeping the object a content-equal list matches. 1 comment
+block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line
+was a comment. One behaviour - the service's cache is keyed by identity, so an equal list is not a new list.
+
+- A content-equal list keeps the OBJECT the service already holds (owner, 2026-10-01): the service caches its parsed voice list
+  by identity, so a fresh but equal ArrayList on every onPause made the next language switch re-split hundreds of entries.

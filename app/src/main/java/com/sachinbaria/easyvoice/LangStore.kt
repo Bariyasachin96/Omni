@@ -1133,9 +1133,7 @@ object LangStore {
         if (engines != null) publishEngines(engines)
         if (voices != null) publishVoices(voices)
     }
-    // A content-equal list keeps the OBJECT the service already holds (owner, 2026-10-01): the service caches its
-    // parsed voice list by identity, so a fresh but equal ArrayList on every onPause made the next language switch
-    // re-split hundreds of entries.
+    // A CONTENT-EQUAL LIST KEEPS THE OBJECT the service already holds - it caches its voice list by identity. CODE_NOTES, LANGSTORE SLICE AEX.
     private fun publishEngines(engines: ArrayList<String>) {
         if (engines != EasyVoiceTtsService.engineList) EasyVoiceTtsService.engineList = engines
     }
