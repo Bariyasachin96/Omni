@@ -168,6 +168,26 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // So it is removed rather than left as a comment claiming a mechanism exists, and the rule is the one below: the
     // stop stops what is running, and whether it belonged to an utterance that had not started yet is not answerable
     // from here. That is a limitation written down where the next person looks, not a mechanism.
+    // WHAT THE LIMITATION COST, AND WHAT WAS DECIDED ABOUT IT (2026-12-29). While the generation comparison was here it
+    // cost the HOLD: a stop that landed on silence was attributed to the utterance before, so the pending utterance was
+    // spoken, its sound ran to the end, and the reader's next sentence queued behind it - the delay the owner hears as
+    // the first sentence still playing while the second never starts. It was this mechanism and not a queue of ours:
+    // AOSP's synthesis thread is blocked inside onSynthesizeText until we return, because playImpl calls it inline.
+    //   Measured at e664021a over 200000 speakpipe scenarios: 8149 cases held, worst single wait 9033 ms, mean 2576 ms,
+    //   20995086 ms across the corpus. The first one, seed 32 (mode 4, fallback true): the stop runs with no speaking
+    //   package and a last-stopped generation of 0, the first chunk resets to generation 1, the comparison finds the
+    //   stop older, and the utterance is spoken.
+    //   THE DECISION (owner, 2026-12-29, through main), in his words: everything comes from the platform - if the
+    //   platform says yes then yes, if it says no then no. So we do not decide which utterance a stop belongs to any
+    //   more. The generation comparison is removed, a stop that arrived between the last end and this start means this
+    //   utterance does not speak, and whatever falls out of the platform's own semantics is what the person hears.
+    //   THE COST, measured the same way, and recorded as the platform's answer rather than as a trade: held 8149 -> 0,
+    //   worst wait 9033 ms -> none, mean 2576 ms -> none; and the drops rise 647 -> 8926, i.e. 8279 utterances whose
+    //   word is not spoken where the old arm spoke one. That rise is the price of the rule, and it is stated with its
+    //   size so nobody rediscovers it as a surprise.
+    //   The two shapes that were on the table, kept as the history of the choice rather than as options:
+    //     ONE, keep the comparison and accept the hold: 8149 of 200000 held, worst 9033 ms.
+    //     TWO, take the platform's stop at face value: 0 held, drops 647 -> 8926. CHOSEN, 2026-12-29.
     // stopsAtUtteranceStart is this utterance's own stop count, not stopsAtLastEnd: CODE_NOTES, SERVICE SLICE B.
     private var stopsAtUtteranceStart = 0L
     // ---- WHICH UTTERANCE A CALLBACK BELONGS TO: bumped once per onSynthesizeText and read by every callback that
