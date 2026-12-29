@@ -1227,12 +1227,9 @@ object PiperVoices {
         kotlin.coroutines.coroutineContext.ensureActive()
         // eSpeak NG's data for this voice's language, without which a voice of eSpeak phonemes cannot speak: its
         // language file and dictionary come from eSpeak NG's own repository and are checked here, so "Downloaded" is
-        // never said of a voice that cannot speak yet (PiperEngine.ensureLanguage). English comes with every language,
-        // because eSpeak speaks an English word inside another language only while English's dictionary is there.
-        // THE HEBREW VOICE IS ONE OF THEM, WITH ENGLISH RATHER THAN HEBREW (2026-12-27). Until today it was left
-        // out entirely, because its phonemes never reach eSpeak - true, and no longer the whole story: a Latin word
-        // inside its text is said by eSpeak's English voice (PiperEngine.espeakRun), so English's data is what this
-        // voice needs, and Hebrew's dictionary is still the download that would change nothing.
+        // never said of a voice that cannot speak yet - and English comes with every language. THE HEBREW VOICE IS ONE
+        // OF THEM, WITH ENGLISH RATHER THAN HEBREW: its phonemes never reach eSpeak, but a Latin word inside its text is
+        // said by eSpeak's English voice. CODE_NOTES, PIPERVOICES SLICE AEE.
         val espeak = config.espeak?.voice.orEmpty()
         if (type != "text") {
             val wanted = if (type == "hebrew") "en" else espeak.ifEmpty { voice.code.substringBefore('_').lowercase() }

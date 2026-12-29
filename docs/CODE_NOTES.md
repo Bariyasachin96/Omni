@@ -12725,3 +12725,16 @@ removed line was a comment. One behaviour - the download is invisible in the dow
   voice's rows finished SUCCESSFUL.
 - What it takes away is the announcement that opened Downloads instead of Easy Voice, and the list that made every voice look
   like a file in the user's Downloads folder, where none of them are: the destination below is app-specific storage.
+
+PIPERVOICES SLICE AEE (2026-12-29): PiperVoices.kt, the record over the eSpeak data a voice installs with. 1 comment
+block, 8 comment lines out, 5 in, no code line touched: stripped of comments the file is unchanged, and every removed line
+was a comment. Two behaviours - what is fetched beside the voice, and why the Hebrew voice takes English.
+
+- eSpeak NG's data for this voice's language, without which a voice of eSpeak phonemes cannot speak: its language file and
+  dictionary come from eSpeak NG's own repository and are checked here, so "Downloaded" is never said of a voice that cannot
+  speak yet (PiperEngine.ensureLanguage). English comes with every language, because eSpeak speaks an English word inside
+  another language only while English's dictionary is there.
+- THE HEBREW VOICE IS ONE OF THEM, WITH ENGLISH RATHER THAN HEBREW (2026-12-27). Until today it was left out entirely, because
+  its phonemes never reach eSpeak - true, and no longer the whole story: a Latin word inside its text is said by eSpeak's
+  English voice (PiperEngine.espeakRun), so English's data is what this voice needs, and Hebrew's dictionary is still the
+  download that would change nothing.
