@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -97,7 +96,16 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
             //   2. on the way back, the list is SCROLLED to that key's index first, because requesting focus on a row
             //      that is not composed does nothing at all;
             //   3. and only then is focus requested on it. If the key is gone - the language was deleted while the
-            //      screen was away - focus goes to the list itself rather than to nowhere.
+            //      screen was away - the list goes back to the top and focus lands on its FIRST ROW, so the reader
+            //      is on something with a name. It used to land on the list itself, which needed
+            //      Modifier.focusable() on the LazyColumn: that made the list an accessibility node with no text
+            //      and no name, a stop a screen reader could reach and hear nothing from (ATF's
+            //      SpeakableTextPresentCheck caught it on an empty list, 2026-12-29; the same node was in the tree
+            //      on a populated one, where ATF declines to focus a container that has important descendants).
+            //      DO NOT put the modifier back to match a comment, and do not name the container instead: the
+            //      list already has a heading above it, and a name here would be the duplicate-speakable-text
+            //      defect INVARIANTS #6 and #18 exist for. An empty list has nothing to focus, and the screen
+            //      says so in text above it.
             // THERE IS NO PLATFORM SHORTCUT, and that is written down rather than assumed: Modifier.focusRestorer()
             // restores focus when a composable leaves and re-enters composition, which is navigation INSIDE one
             // composition. This defect is after the screen is rebuilt, where the composition is new and there is
@@ -105,12 +113,16 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
             val listState = rememberLazyListState()
             var focusedKey by rememberSaveable { mutableStateOf<String?>(null) }
             val rowFocus = remember { HashMap<String, FocusRequester>() }
-            val listFocus = remember { FocusRequester() }
             LaunchedEffect(rowKeys) {
                 val key = focusedKey ?: return@LaunchedEffect
                 val index = rowKeys.indexOf(key)
                 if (index < 0) {
-                    listFocus.requestFocus()
+                    // Nothing to focus on an empty list: the empty text above is what that screen says.
+                    if (rowKeys.isEmpty()) return@LaunchedEffect
+                    // scrollToItem first, for the same reason as below: a row that is not composed has no
+                    // requester to request focus on.
+                    listState.scrollToItem(0)
+                    rowFocus[rowKeys[0]]?.requestFocus()
                     return@LaunchedEffect
                 }
                 listState.scrollToItem(index)
@@ -118,7 +130,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
             }
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxWidth().weight(1f).focusRequester(listFocus).focusable(),
+                modifier = Modifier.fillMaxWidth().weight(1f),
                 contentPadding = PaddingValues(bottom = 88.dp)
             ) {
                 items(count = labels.size, key = { index -> rowKeys[index] }) { index ->
