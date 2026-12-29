@@ -1457,16 +1457,12 @@ object PiperVoices {
         return false
     }
 
-    // THE ONE PLACE THE VOICE LIST IS REFRESHED, AND WHY IT IS ENOUGH (2026-12-27). Every route that puts a finished
-    // voice on disk ends here: the app's own downloader (the finalize renames voice.json into place and calls this on
-    // the next line), the system downloader's completion and its process-restart reconcile (both go through the same
-    // finalize), delete, and adopt. The flow is set FIRST, before EngineFinder is told, so the cache is correct before
-    // anything else in here can fail.
-    // THE GUARANTEE RESTS ON ONE FACT OUTSIDE THIS FILE: there is no android:process anywhere in AndroidManifest.xml,
-    // so the UI, the TTS service and the downloader share one process and one flow. If a downloader process is ever
-    // split out, this function stops being reached in the service's process and the service goes on answering from a
-    // list that will never change - hasVoices false for a voice that is on disk. Split the process and this breaks
-    // silently, which is why it is written here rather than left to be re-derived.
+    // THE ONE PLACE THE VOICE LIST IS REFRESHED, AND WHY IT IS ENOUGH: every route that puts a finished voice on disk
+    // ends here, and the flow is set FIRST, before EngineFinder is told. THE GUARANTEE RESTS ON ONE FACT OUTSIDE THIS
+    // FILE - there is no android:process anywhere in AndroidManifest.xml, so the UI, the TTS service and the downloader
+    // share one process and one flow; split the downloader process out and this stops being reached, and the service
+    // answers from a list that never changes, hasVoices false for a voice on disk, silently.
+    // CODE_NOTES, PIPERVOICES SLICE ADS.
     private fun changed(ctx: Context) {
         installedFlow.value = readInstalled(ctx)
         EngineFinder.inAppVoicesChanged(ctx)

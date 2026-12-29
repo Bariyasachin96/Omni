@@ -12582,3 +12582,17 @@ the line is a contract with the emulator harness, so it is not removable.
   bytes never reaches here, so the presence of this line IS the fetch and its absence IS the proof that none happened.
 - The emulator harness stages a language's data before the test and then asserts this line appears zero times; a silent success
   was the one thing that could not be told apart from a step that bought nothing.
+
+PIPERVOICES SLICE ADS (2026-12-29): PiperVoices.kt, the record over the voice list's refresh. 1 comment block, 10 comment
+lines out, 6 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - why `changed` is enough, and the one outside fact it rests on.
+
+- THE ONE PLACE THE VOICE LIST IS REFRESHED, AND WHY IT IS ENOUGH (2026-12-27). Every route that puts a finished voice on disk
+  ends here: the app's own downloader (the finalize renames voice.json into place and calls this on the next line), the system
+  downloader's completion and its process-restart reconcile (both go through the same finalize), delete, and adopt. The flow is
+  set FIRST, before EngineFinder is told, so the cache is correct before anything else in here can fail.
+- THE GUARANTEE RESTS ON ONE FACT OUTSIDE THIS FILE: there is no android:process anywhere in AndroidManifest.xml, so the UI, the
+  TTS service and the downloader share one process and one flow. If a downloader process is ever split out, this function stops
+  being reached in the service's process and the service goes on answering from a list that will never change - hasVoices false
+  for a voice that is on disk. Split the process and this breaks silently, which is why it is written here rather than left to be
+  re-derived. THE POINTER AT THE SITE KEEPS THIS FACT AND THE CONCLUSION.
