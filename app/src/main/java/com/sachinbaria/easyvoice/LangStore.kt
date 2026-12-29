@@ -366,9 +366,7 @@ object LangStore {
     fun entriesOnEngine(enginePkg: String): List<LangEntry> = synchronized(languages) {
         indexed().byEngine[enginePkg]?.toList() ?: emptyList()
     }
-    // THE DISK WRITE HAPPENS OUTSIDE THE LIST MONITOR (owner, 2026-10-01): `languages` is the leaf lock the service's
-    // binder and synthesis threads take on every utterance, and edit(commit = true) is a SYNCHRONOUS write to flash.
-    // Values are copied under the monitor and written after it, in the same order (tools/verify/persist/run.sh).
+    // THE DISK WRITE HAPPENS OUTSIDE THE LIST MONITOR (owner, 2026-10-01): copied under it, written after, in order. CODE_NOTES, LANGSTORE SLICE AET
     private class Persisted(val iso3: String, val speed: Int, val volume: Int, val pitch: Int, val variant: String, val disabled: Boolean)
     private fun snapshot(): List<Persisted> = synchronized(languages) {
         val out = ArrayList<Persisted>(languages.size)

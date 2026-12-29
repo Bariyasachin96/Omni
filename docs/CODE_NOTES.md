@@ -12850,3 +12850,11 @@ One behaviour - what an undo removes, and what a later re-tick starts from.
 
 - Everything set up for one language in one app, undone (the app screen's Delete configuration, which then takes the language
   off the app's list as the main one does). Ticked again later, it starts with nothing of its own.
+
+LANGSTORE SLICE AET (2026-12-29): LangStore.kt, the record over where the disk write happens. 1 comment block, 3 comment lines
+out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - the leaf lock is never held across a synchronous write to flash, and the writes keep their order.
+
+- THE DISK WRITE HAPPENS OUTSIDE THE LIST MONITOR (owner, 2026-10-01): `languages` is the leaf lock the service's binder and
+  synthesis threads take on every utterance, and edit(commit = true) is a SYNCHRONOUS write to flash. Values are copied under
+  the monitor and written after it, in the same order (tools/verify/persist/run.sh).
