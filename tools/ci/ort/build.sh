@@ -98,7 +98,7 @@
 # -Oz (measured WORSE than -Os for the app's own library, 2026-11-06), -Os (it
 # would trade the phone's synthesis speed for size; measured and reported
 # separately, not applied).
-# Measured (2026-12-10, NDK 30): arm64-v8a 36,307,776 -> 19,658,016 bytes,
+# Measured (2026-12-10, NDK 30, unstripped libraries in the package): arm64-v8a 36,307,776 -> 19,658,016 bytes,
 # armeabi-v7a 25,791,800 -> 13,354,652 (21,434,304 and 14,545,100 with telemetry). Every node of every catalog model, as
 # loaded and as ORT_ENABLE_ALL optimizes it, has a kernel in the reduced build
 # (40,205 nodes, 0 missing; a config without CumSum is caught).
@@ -131,6 +131,20 @@ NDK_VERSION=$(catalog ndk)
 CMAKE_VERSION=$(catalog cmake)
 MIN_SDK=$(sed -n 's/^ *minSdk = \([0-9]*\)$/\1/p' "$ROOT/app/build.gradle.kts" | head -1)
 PREBUILT_ROOT=$ROOT/tools/ci/ort/prebuilt
+
+# THE ABIs THIS BUILD MAKES, IN ONE PLACE (2026-12-29). The two an APK ships, and x86_64 so that a device
+# test can install an APK whose ONNX Runtime is ours: the emulator jobs run x86_64, and until this ABI
+# existed, -PevOrtRepo together with -PevEmulatorAbis=x86_64 produced an APK with NO ONNX Runtime native
+# library for the emulator at all (the repackaged package deliberately carried only the ABIs built here).
+# That is why no test had ever loaded the reduced runtime on Android. x86_64 is for the proof, not for an
+# APK that ships: app/build.gradle.kts adds that ABI only under -PevEmulatorAbis/-PevLatencyX86, so the
+# release APK still carries the two arm libraries and its size is unchanged.
+#
+# THIS LIST IS PART OF THE PREBUILT KEY, so adding an ABI invalidates every prebuilt in the tree and the next
+# run that builds the runtime compiles ALL THREE from source (50-70 minutes each). The order that avoids paying
+# that inside a gating job: run this script once, take the command `tools/ci/ort/prebuilt.sh record` prints,
+# commit the new key, and only then let a workflow pass -PevOrtRepo.
+ABIS="armeabi-v7a arm64-v8a x86_64"
 
 # THE ONE DEFINITION OF THE build.py COMMAND LINE, for both ABIs and for the key.
 # The key (tools/ci/ort/key.sh) is a hash of what `--plan` prints, so this
@@ -182,7 +196,7 @@ if [ "${1:-}" = --plan ]; then
     'pip=flatbuffers==25.12.19' \
     "ops.config=$(sha256sum "$ROOT/tools/ci/ort/ops.config" | cut -d' ' -f1)" \
     "make_ops_config.py=$(sha256sum "$ROOT/tools/ci/ort/make_ops_config.py" | cut -d' ' -f1)"
-  for abi in armeabi-v7a arm64-v8a; do
+  for abi in $ABIS; do
     printf '%s\n' "abi=$abi"
     build_args "$abi" "<build>/$abi" | sed "s|^$ROOT/|<repo>/|"
   done
@@ -296,7 +310,7 @@ if [ "${EV_ORT_PREBUILT:-on}" != off ] && [ -d "$pdir" ]; then
 fi
 
 if [ "$prebuilt_ok" = yes ]; then
-  for abi in armeabi-v7a arm64-v8a; do
+  for abi in $ABIS; do
     mkdir -p "$WORK/jni/$abi"
     cp "$pdir/$abi/libonnxruntime.so" "$pdir/$abi/libonnxruntime4j_jni.so" "$WORK/jni/$abi/"
     ls -l "$WORK/jni/$abi"
@@ -384,7 +398,7 @@ build_abi() {
   (cd "$WORK/src" && "$WORK/venv/bin/python" tools/ci_build/build.py "${args[@]}")
 }
 mkdir -p "$WORK/audit"
-for abi in armeabi-v7a arm64-v8a; do
+for abi in $ABIS; do
   echo "== ONNX Runtime $VERSION for $abi"
   abi_started=$SECONDS
   log="$WORK/build-$abi.log"

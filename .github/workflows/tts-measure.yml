@@ -11,6 +11,13 @@ name: TTS measurement on an emulator
 # WHAT IT IS NOT. It changes no production behaviour, no page warming and no preload; it publishes,
 # tags and uploads nothing but its own test report. Its numbers are EMULATOR EVIDENCE, not a phone.
 #
+# WHAT ITS GREEN MEANS SINCE 2026-12-29, NOW THAT IT BUILDS THE APK ON OUR OWN ONNX RUNTIME: the reduced
+# operator set is complete for every voice model this test speaks through, the app loaded OUR library under
+# a real Android linker, and the run produced audio inside the asserted bounds. What it does NOT mean: that
+# the arm64 library the release ships behaves the same, because these are x86_64 kernels - a different
+# implementation of the same operator set, pruned by the same ops.config. The arm64 artefact's evidence is
+# the owner's own device and the release APK's size, not this job.
+#
 # WHY A PUSH TO ONE BRANCH STARTS IT. A workflow_dispatch workflow is only listed in the Actions tab
 # once it exists on the default branch, and main carries no app code; piper-compat.yml has the same
 # constraint and the same answer. The branch is the opt-in.
@@ -85,10 +92,84 @@ jobs:
       #
       # x86_64 on top of the two shipped ABIs, for this build only: without it the engine's own
       # libraries are not in the APK on an x86_64 device and the test could not run at all.
+      # THIS JOB'S SUBJECT IS THE RUNTIME ITSELF, SO IT MUST BE OURS AND A FALLBACK IS A FAILURE (2026-12-29).
+      # The release path takes the reduced ONNX Runtime whenever tools/ci/ort/build.sh produced it, and until now
+      # nothing in the tree installed an APK carrying it on a device: the emulator jobs ran x86_64, the
+      # repackaged package deliberately held only the ABIs that build made, so -PevOrtRepo plus
+      # -PevEmulatorAbis=x86_64 gave an APK with no ONNX Runtime native library at all. That is the gap this
+      # closes. A warning here would repeat run 51824857463, where a swallowed failure shipped Microsoft's
+      # binary and the job still went green.
+      - name: Build the smaller ONNX Runtime, and fail if it is not there
+        run: |
+          set -euo pipefail
+          repo=${{ runner.temp }}/ort-repo
+          log=${{ runner.temp }}/ort-build.log
+          bash tools/ci/ort/build.sh "$repo" 2>&1 | tee "$log"
+          # WHICH PATH THIS TOOK, IN THE LOG (2026-12-29). build.sh uses the prebuilt recorded for the current
+          # key -- about a minute -- and compiles from source only when that key has no prebuilt yet, which is
+          # 50-70 minutes per ABI and three ABIs now. A source build here is legitimate the first time the ABI
+          # list changes and it must be visible in the log rather than looking like a hang. The landing order
+          # that avoids it: run tools/ci/ort/build.sh once, take the command prebuilt.sh record prints, commit
+          # the new key, and only then let this workflow pass the flag.
+          grep -E 'PREBUILT PATH|FROM-SOURCE PATH' "$log" || echo "ort: build.sh did not say which path it took"
+          aar=$(ls "$repo"/com/microsoft/onnxruntime/onnxruntime-android/*/onnxruntime-android-*.aar 2>/dev/null | head -1)
+          if [ -z "$aar" ]; then
+            echo "::error::tools/ci/ort/build.sh produced no ONNX Runtime package, and this job exists to run the app on OURS: a green from the official package would be a statement about Microsoft's binary"
+            exit 1
+          fi
+          echo "the runtime under test: $aar"
+          echo "EV_ORT_ARG=-PevOrtRepo=$repo" >> "$GITHUB_ENV"
+          echo "EV_ORT_REPO=$repo" >> "$GITHUB_ENV"
+
       - name: Build the debug APK with the host ABI
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          bash tools/ci/gradle-retry.sh :app:assembleDebug -PevEmulatorAbis=x86_64
+          bash tools/ci/gradle-retry.sh :app:assembleDebug -PevEmulatorAbis=x86_64 $EV_ORT_ARG
+
+      # THE APK MUST CARRY THE LIBRARY WE BUILT, AND THIS IS A HARD FAIL (2026-12-29). Identity is established by
+      # the EXPORTED DYNAMIC SYMBOLS, not by size: AGP strips native libraries when it packages them (the AAR's
+      # library is 19,658,016 bytes unstripped and 13,988,544 in the APK), so a size or hash comparison would fail
+      # for a reason that has nothing to do with which runtime is in there. .dynsym survives stripping, so the
+      # exported set is the same bytes in the AAR and in the APK when the APK carries ours, and differs when it
+      # carries Microsoft's. The NNAPI export is the one symbol that names the difference outright: ours has no
+      # such entry point, theirs does. Sizes are printed beside each comparison so a mismatch is legible, and they
+      # are not what the step decides on.
+      - name: The APK must carry OUR ONNX Runtime, x86_64 included
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          [ -f "$apk" ] || { echo "::error::no APK at $apk"; exit 1; }
+          aar=$(ls "$EV_ORT_REPO"/com/microsoft/onnxruntime/onnxruntime-android/*/onnxruntime-android-*.aar | head -1)
+          work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+          unzip -q -o "$aar" 'jni/x86_64/*' -d "$work/aar"
+          unzip -q -o "$apk" 'lib/x86_64/*' -d "$work/apk"
+          nm=$(command -v llvm-nm || true)
+          if [ -z "$nm" ]; then nm=$(ls "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/*/bin/llvm-nm 2>/dev/null | head -1 || true); fi
+          [ -n "$nm" ] || { echo "::error::llvm-nm not found, so this step cannot say whether the library is the reduced one"; exit 1; }
+          exports() { "$nm" -D --defined-only "$1" | awk 'NF >= 2 { print $NF }' | sort -u; }
+          for lib in libonnxruntime.so libonnxruntime4j_jni.so; do
+            a=$work/aar/jni/x86_64/$lib; b=$work/apk/lib/x86_64/$lib
+            [ -f "$a" ] || { echo "::error::the package we built has no jni/x86_64/$lib"; exit 1; }
+            [ -f "$b" ] || { echo "::error::the APK has no lib/x86_64/$lib, so ONNX Runtime cannot load on the emulator at all"; exit 1; }
+            echo "$lib: ours $(wc -c < "$a") bytes, in the APK $(wc -c < "$b") bytes (sizes differ by stripping; the symbols are what this step compares)"
+            exports "$a" > "$work/want"; exports "$b" > "$work/got"
+            if ! cmp -s "$work/want" "$work/got"; then
+              echo "::error::the APK's $lib does not export what the library this run built exports, so the APK is not carrying our ONNX Runtime"
+              diff "$work/want" "$work/got" | head -20
+              exit 1
+            fi
+            echo "  $(wc -l < "$work/got") exported dynamic symbols, identical to ours"
+          done
+          if exports "$work/apk/lib/x86_64/libonnxruntime.so" | grep -qx OrtSessionOptionsAppendExecutionProvider_Nnapi; then
+            echo "::error::the APK's libonnxruntime.so exports NNAPI, so it is Microsoft's package and not the one this run built"
+            exit 1
+          fi
+          echo "the APK carries our x86_64 ONNX Runtime: same exported symbols as the library built here, and no NNAPI entry point"
+
+      # THE APP'S OWN JNI LIBRARIES, ON THIS ABI TOO (2026-12-29): the same rule build.yml holds them to, run
+      # here because x86_64 is an ABI the release APK never carries and this is the only job that builds it.
+      - name: The app's JNI libraries export only what the VM resolves by name
+        run: bash tools/check/native-exports.sh app/build/outputs/apk/debug/app-debug.apk
 
       # 34: the API every other emulator job in this repository uses, so the numbers sit beside the
       # latency work already measured at 34. The emulator keeps its audio: the label's timing is the

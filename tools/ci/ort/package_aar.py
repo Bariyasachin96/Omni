@@ -4,8 +4,12 @@
 # every entry of the official AAR as Microsoft published it (its Java API, its
 # manifest, its headers), with jni/<abi>/libonnxruntime.so and
 # libonnxruntime4j_jni.so replaced by ours for the ABIs we built, and the native
-# libraries of the ABIs we did not build (x86, x86_64; the app ships neither)
-# left out. Written into a Maven repository layout under the official
+# libraries of the ABIs we did not build (x86, and anything else build.sh does
+# not make) left out - x86_64 IS built since 2026-12-29, for the emulator proof
+# that runs the app on this runtime, so it is carried like the arm ABIs; the
+# release APK still holds only armeabi-v7a and arm64-v8a, because
+# app/build.gradle.kts adds x86_64 only under -PevEmulatorAbis/-PevLatencyX86.
+# Written into a Maven repository layout under the official
 # coordinates, beside the official POM, so Gradle takes it exactly where it would
 # take the official one (settings.gradle.kts, -PevOrtRepo).
 #

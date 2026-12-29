@@ -24,7 +24,8 @@
 #   PLAN                the exact build.py command line it was made with
 #                       (`build.sh --plan`, byte for byte)
 #   armeabi-v7a/        libonnxruntime.so, libonnxruntime4j_jni.so -- the two
-#   arm64-v8a/          libraries build.sh copies out of ONNX Runtime's build
+#   arm64-v8a/          libraries build.sh copies out of ONNX Runtime's build,
+#   x86_64/             one directory per ABI it built (x86_64 is the emulator's)
 #   audit/<abi>.sources the source files that ABI's build compiled, as the audit
 #                       read them out of its ninja file: the evidence that this is
 #                       the phone-only build, re-checked on every run that reuses it
@@ -112,13 +113,20 @@ status() {
   fi
 }
 
+# THE ABIs A RECORDED ARTIFACT HOLDS, AND build.sh HAS THE SAME LIST (2026-12-29). A record that dropped
+# one of them would make the next run's prebuilt path copy fewer libraries than the plan says it holds, so
+# the lists have to agree; they cannot be shared because this file must stay runnable on its own, and the
+# key already covers what the build compiled. A missing library below stops the record instead of writing
+# an artifact with a hole in it.
+ABIS=${EV_ORT_ABIS:-armeabi-v7a arm64-v8a x86_64}
+
 record() {  # record <jni dir> <audit dir>
   local jni=${1:?usage: prebuilt.sh record <jni dir> <audit dir>}
   local audit=${2:?usage: prebuilt.sh record <jni dir> <audit dir>}
   local d k abi f
   k=$(key)
   d=$PREBUILT/$k
-  for abi in armeabi-v7a arm64-v8a; do
+  for abi in $ABIS; do
     for f in libonnxruntime.so libonnxruntime4j_jni.so; do
       [ -f "$jni/$abi/$f" ] || { echo "record: $jni/$abi/$f is missing -- not writing an artifact" >&2; return 1; }
     done
@@ -128,7 +136,7 @@ record() {  # record <jni dir> <audit dir>
   done
   rm -rf "$d"
   mkdir -p "$d/audit"
-  for abi in armeabi-v7a arm64-v8a; do
+  for abi in $ABIS; do
     mkdir -p "$d/$abi"
     cp "$jni/$abi/libonnxruntime.so" "$jni/$abi/libonnxruntime4j_jni.so" "$d/$abi/"
     cp "$audit/$abi.sources" "$audit/$abi.flags" "$audit/$abi.log" "$d/audit/"

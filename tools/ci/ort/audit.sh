@@ -188,8 +188,8 @@ lib_report() {  # lib_report <path to a built library>
   fi
 }
 
-forbid_report() {  # forbid_report <file of paths relative to the ORT tree>
-  local rel=$1
+forbid_report() {  # forbid_report <file of paths relative to the ORT tree> <abi>
+  local rel=$1 abi=${2:?forbid_report needs the ABI: one rule below is ABI-specific}
   echo "== what must NOT be compiled in"
   # Three third-party files are compiled on every platform and carry no code on
   # Android; they are named here rather than silently passing, because a check
@@ -216,7 +216,16 @@ forbid_report() {  # forbid_report <file of paths relative to the ORT tree>
   forbid "Windows"                          '(^|/)(win|windows|winapi)/|windows\.(cc|c|h)$|_win32\.|win32_'
   forbid "macOS / iOS / Apple / CoreML"     '(^|/)(darwin|apple|ios|objc|objcxx|macos|coreml)/|_apple\.|_objc\.'
   forbid "WebAssembly / Emscripten"         '(wasm|webassembly|emscripten)'
-  forbid "desktop CPU (x86/x64/AVX/SSE/Power/RVV)" '^onnxruntime/core/mlas/lib/(x86|x64|amd64|power|rvv)/|_(avx|avx2|avx512|sse|sse2|sse4|power10|rvv)\.'
+  # THE DESKTOP CPU RULE IS THE INVERSE FOR x86_64 (2026-12-29). The rule exists because a library for a
+  # phone must not carry desktop kernels: arm64-v8a and armeabi-v7a reach theirs through NEON. The x86_64
+  # build exists so an emulator can run OUR runtime, and on x86_64 those MLAS sources ARE the kernels, so
+  # failing them would fail the build for being exactly what it is. Skipped only for that ABI, and said in
+  # the output rather than passed over quietly: it is the only rule x86_64 skips.
+  if [ "$abi" = x86_64 ]; then
+    printf '   %-52s not applicable to x86_64 (its kernels are the desktop ones)\n' "desktop CPU (x86/x64/AVX/SSE/Power/RVV)"
+  else
+    forbid "desktop CPU (x86/x64/AVX/SSE/Power/RVV)" '^onnxruntime/core/mlas/lib/(x86|x64|amd64|power|rvv)/|_(avx|avx2|avx512|sse|sse2|sse4|power10|rvv)\.'
+  fi
   forbid "CUDA / TensorRT / ROCm"           '(cuda|tensorrt|rocm)/|_cuda\.|_tensorrt\.'
   forbid "desktop EPs (DNNL/OpenVINO/MIGraphX/CANN/Azure)" '/providers/(dnnl|openvino|migraphx|cann|azure|vitisai|rknpu|snpe)/'
   forbid "mobile EPs this app does not use" '/providers/(nnapi|xnnpack|webgpu|qnn|coreml)/'
@@ -258,7 +267,7 @@ if [ "$MODE" = source ]; then
     printf '%s %s\n' "$(grep -c -- "$flag" "$ninja")" "$flag" >> "$work/flags"
   done < <(flag_defs)
   flag_report "$work/flags"
-  forbid_report "$work/rel"
+  forbid_report "$work/rel" "$(basename "$BUILD")"
 
   if [ -n "$RECORD" ]; then
     abi=$(basename "$BUILD")
@@ -291,7 +300,7 @@ else
       lib_report "$lib"
     done
     flag_report "$PDIR/audit/$abi.flags"
-    forbid_report "$PDIR/audit/$abi.sources"
+    forbid_report "$PDIR/audit/$abi.sources" "$abi"
   done
   if [ "$found" -eq 0 ]; then
     echo "audit: no ABI directories in $PDIR -- nothing checked" >&2
