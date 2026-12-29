@@ -128,4 +128,11 @@ with open(out, "w", encoding="utf-8") as f:
  fun setLanguageHints(a: Array<String>) { hintSends++; coreHints = a.copyOf() }
 }
 ''')
+    # THE LIFTED SERVICE NAMES A PLATFORM CONSTANT (2026-12-29, run 52564341564). The voice list puts
+    # TextToSpeech.Engine.KEY_FEATURE_EMBEDDED_SYNTHESIS on every Voice it builds, and this harness compiles with no
+    # android.jar, so Check.kt stopped at "Check.kt:434:22: error: unresolved reference 'TextToSpeech'" and langstore
+    # and its three negative controls measured nothing. The shim carries AOSP's own value (TextToSpeech.java:654,
+    # Engine.KEY_FEATURE_EMBEDDED_SYNTHESIS = "embeddedTts"), not a stand-in: the feature set is compared to what the
+    # app builds, so a different string here would make the comparison say something the app does not.
+    f.write('object TextToSpeech { object Engine { const val KEY_FEATURE_EMBEDDED_SYNTHESIS = "embeddedTts" } }\n')
     f.write(open(driver, encoding="utf-8").read())
