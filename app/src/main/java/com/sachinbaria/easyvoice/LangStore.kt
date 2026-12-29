@@ -697,9 +697,7 @@ object LangStore {
         EasyVoiceTtsService.modeInt = index
         EasyVoiceTtsService.localeSpansFlag = (settings[booleanPreferencesKey("locale_spans")] ?: false)
     }
-    // The reading mode by the name the screens use. It lives in the static the
-    // service reads (EasyVoiceTtsService.modeInt) and reaches the file with the
-    // other settings, in persistMode / persistAll.
+    // The reading mode by the name the screens use; it reaches the file with the other settings. CODE_NOTES, LANGSTORE SLICE AEM.
     @JvmStatic
     fun readingMode(): String = when (EasyVoiceTtsService.modeInt) {
         0 -> "none"; 1 -> "dual"; 2 -> "auto"; 3 -> "google"; 4 -> "mix"; 5 -> "multilingual"; else -> "auto"

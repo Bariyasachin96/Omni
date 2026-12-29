@@ -12799,3 +12799,10 @@ comments the file is unchanged. Recorded here so the deletion is not an accident
   at PIPERVOICES SLICE ADS. The evidence: the sentence describes exactly what `changed` does, the second line is the call
   inside `changed` (EngineFinder.inAppVoicesChanged(ctx)), and the pair sat above `hebrewInstalled`, which they do not
   describe. Deleted rather than rewritten: reconstructing the sentence would be inventing it.
+
+LANGSTORE SLICE AEM (2026-12-29): LangStore.kt, the record over the reading mode. 1 comment block, 3 comment lines out, 1 in,
+no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One behaviour -
+where the mode lives and how it reaches the file.
+
+- The reading mode by the name the screens use. It lives in the static the service reads (EasyVoiceTtsService.modeInt) and
+  reaches the file with the other settings, in persistMode / persistAll.
