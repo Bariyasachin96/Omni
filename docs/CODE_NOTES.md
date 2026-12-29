@@ -12924,3 +12924,11 @@ comment. One behaviour - one scan's watchdog cancel does not touch another's.
 
 - removeCallbacks, NOT removeCallbacksAndMessages(null): the handler is shared, and clearing it wholesale cancelled the OTHER
   scan's watchdog too.
+
+ENGINEFINDER SLICE AFD (2026-12-29): EngineFinder.kt, the record over the timeout line's numbers. 1 comment block, 3 comment
+lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment.
+One behaviour - the log states the wait that happened, not the constant.
+
+- THE BOUND THIS ATTEMPT ACTUALLY USED, and when it was armed (2026-12-24). The line below printed the CONSTANT, so a 3.9 s
+  wait was reported as "no answer in 30000 ms" - a witness that states a wait that never happened, in the code that reports
+  what happened. Both numbers now come from the attempt.

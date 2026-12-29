@@ -952,9 +952,7 @@ object EngineFinder {
                 return true
             }
 
-            // THE BOUND THIS ATTEMPT ACTUALLY USED, and when it was armed (2026-12-24). The line below printed the
-            // CONSTANT, so a 3.9 s wait was reported as "no answer in 30000 ms" - a witness that states a wait that
-            // never happened, in the code that reports what happened. Both numbers now come from the attempt.
+            // THE BOUND THIS ATTEMPT USED: the line printed the CONSTANT, not the wait that happened. CODE_NOTES, ENGINEFINDER SLICE AFD.
             val boundMs = ScanYield.PER_ENGINE_BUDGET_MS
             val armedAt = android.os.SystemClock.uptimeMillis()
             timeout = Runnable {
