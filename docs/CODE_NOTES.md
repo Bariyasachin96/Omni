@@ -12982,3 +12982,10 @@ comment. One behaviour - a decline that cannot be mistaken for a dead scan.
 - WHY IT DECLINED, IN WORDS (owner via main, 2026-12-23). A floor that declines silently is indistinguishable from a scan that
   never finished -- that is exactly how a correct rule (an engine signed with our key IS us) looked like a dead scan for a
   whole afternoon.
+
+ENGINEFINDER SLICE AFL (2026-12-29): EngineFinder.kt, the record over the richer answer. 1 comment block, 3 comment lines
+out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a comment. One
+behaviour - two different problems are told apart.
+
+- THE RICHER ANSWER, WHERE IT CHANGES WHAT A READER IS TOLD (2026-12-23): "not installed" and "installed but disabled" are
+  different problems with different fixes, and the boolean could only say the first.

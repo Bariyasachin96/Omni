@@ -765,9 +765,7 @@ object EngineFinder {
                 val declined = when {
                     named.isNullOrEmpty() -> "no engine is named at all"
                     isSelfEngine(named) -> "the engine named is THIS APP ITSELF (" + named + ", signed with this app's key)"
-                    // THE RICHER ANSWER, WHERE IT CHANGES WHAT A READER IS TOLD (2026-12-23): "not installed" and
-                    // "installed but disabled" are different problems with different fixes, and the boolean
-                    // could only say the first.
+                    // THE RICHER ANSWER: "not installed" and "disabled" are different problems, different fixes. CODE_NOTES, ENGINEFINDER SLICE AFL.
                     presenceOf(ctx, named) == EnginePresence.NOT_INSTALLED -> "the engine named is not installed (" + named + ")"
                     presenceOf(ctx, named) == EnginePresence.INSTALLED_BUT_DISABLED -> "the engine named is installed but DISABLED (" + named + ")"
                     presenceOf(ctx, named) == EnginePresence.INSTALLED_NOT_A_TTS_ENGINE -> "the engine named is installed but the package manager lists no enabled TTS service for it (" + named + ")"
