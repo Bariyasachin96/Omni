@@ -1,0 +1,7 @@
+1250 -DANDROID
+1250 -fexceptions
+1119 -fno-rtti
+1250 -ffunction-sections
+1250 -fdata-sections
+1 -Wl,-O2
+1 --pack-dyn-relocs=android
