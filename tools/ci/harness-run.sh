@@ -483,7 +483,18 @@ done
 # A NEGATIVE IS GOOD WHEN IT FAILS AND SAYS SO, and the exit status alone cannot tell that. A break that did not apply
 # - gen.py's own assert, or portdrop's "changed nothing" - also exits non-zero and would read as a healthy negative. So
 # the test is the harness's verdict line: it must have run far enough to print HARNESS VERDICT: FAIL.
-NEGATIVES=${EV_HARNESS_NEGATIVES:-"langstore:portdrop langstore:noinvalidate langstore:noversion"}
+# endsynth's two joined the set on 2026-12-29 (main's call, after ten runs each at 11fa16f). endsynth is in
+# PUSH_SET, so a green there is read as evidence - and its own header said releasefirst "is the control and is not run
+# here", which left that green proving the harness passes and nothing about whether it can fail. Measured here:
+# releasefirst 9 s, tailmute 10 s.
+#
+# THE RELEASEFIRST COUNT MOVES BETWEEN RUNS, AND THAT IS THE RACE RATHER THAN FLAKINESS: over ten runs fails= was
+# 1936-1964 and wrong= 388-394, every one of them FAIL, because the close landing under an answer is a real race and
+# each run samples a different schedule. tailmute is exact - 600/1000/200, ten times out of ten. What this gate reads
+# is the VERDICT and never the count, so a moving count cannot drift the control green; for a run to pass, the harness
+# would have to catch none of a race it caught 388 times, which would mean the case had stopped running. SO IF A RUN
+# EVER COMES BACK PASS, that is a finding to report, not a flake to retry.
+NEGATIVES=${EV_HARNESS_NEGATIVES:-"langstore:portdrop langstore:noinvalidate langstore:noversion endsynth:releasefirst endsynth:tailmute"}
 for spec in $NEGATIVES; do
   nh=${spec%%:*}
   nn=${spec#*:}
