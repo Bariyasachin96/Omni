@@ -182,10 +182,12 @@ jobs:
       # along - 202,176 cases at 9a1e4d27's own sources, identical to AutoTTS except the 7,272 by-design
       # clock-time differences and the 270 known pound-sign cases.
       # THE COST, WRITTEN DOWN SO IT IS NOT "OPTIMISED" BACK UP: a segmenter failure now surfaces after the
-      # SDK, the NDK, CLD2, eSpeak and the ONNX Runtime work instead of before it, so a broken segmenter costs
-      # a long run rather than a short one. That is acceptable because this is a correctness gate, not a smoke
-      # test, and the alternative - bootstrapping the harness tools above the SDK - installs a toolchain
-      # earlier on every run of this workflow and gives the fault more places to surprise us.
+      # SDK, the NDK, the CLD2 clone and the harness-tools bootstrap that installs its kotlinc - and BEFORE
+      # eSpeak and the ONNX Runtime work, which come later in this job - so a broken segmenter costs those
+      # four rather than one short step, but it never costs the long runtime build. That is acceptable
+      # because this is a correctness gate, not a smoke test, and the alternative - bootstrapping the harness
+      # tools above the SDK - installs a toolchain earlier on every run of this workflow and gives the fault
+      # more places to surprise us.
       - name: The segmenter still matches AutoTTS over 200,000 cases
         timeout-minutes: 15
         # TEE'D FOR THE SAME REASON as the smart-number step above - and with pipefail, because a tee'd run
