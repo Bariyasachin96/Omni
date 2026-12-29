@@ -5,8 +5,8 @@
 #
 # Builds tools/ci/ort's operator set for this desktop (Linux x86_64) with ONNX
 # Runtime's own build.py -- the flags of tools/ci/ort/build.sh (no telemetry
-# included) without the Android ones and without LTO, which changes no kernel --
-# and then:
+# included) without the Android ones and without LTO. Which flags that leaves out, and
+# what each one costs this proof, is set out below. It then:
 #   1. the voices tools/verify/piper uses open on it, and an operator outside
 #      the set (Det) is refused with ORT_NOT_IMPLEMENTED: the library in use IS the
 #      reduced one;
@@ -17,6 +17,39 @@
 # Measured 2026-12-10 (on a build with telemetry still compiled in -- telemetry is
 # no kernel): ALL PASS, sound IDENTICAL (hi rohan 4,195,328 samples, en kathleen
 # 2,941,440), split and streamed differences equal to the official run's.
+#
+# WHICH OF build.sh's FLAGS THIS HARNESS DOES NOT PASS, AND WHAT EACH ONE COSTS THE
+# PROOF (2026-12-29). The two command lines are meant to be read side by side, so the
+# difference is stated here rather than left to a diff.
+#   --android, --android_*      the host build is for the machine it runs on, which is
+#                               the point: it cannot speak for bionic, the NDK or the
+#                               phone's page size, and it does not pretend to.
+#   --build_java                the OFFICIAL release's JNI library is used against our
+#                               core through ONNX Runtime's versioned C API (libjar.sh),
+#                               so the Java side is the one that ships.
+#   --disable_generation_ops    ops.config keeps no generation operator, so there is
+#                               nothing there for a voice to need; it does compile out
+#                               generation support, which no catalogue model reaches.
+#   --disable_rtti              size and metadata, not which code runs; ONNX Runtime
+#                               supports both and its Android build uses this one.
+#   -ffunction-sections, -fdata-sections, -Wl,-O2, --pack-dyn-relocs=android
+#                               size, layout, and Android's relocation packing, which
+#                               the host linker does not offer at all.
+#   --enable_lto                A KNOWN, STATED GAP AND NOT AN OVERSIGHT. LTO can change
+#                               generated code, so a library built without it is not the
+#                               shipped one, and a difference LTO caused in the sound
+#                               would not be caught here. Closing it means passing
+#                               --enable_lto for the host too (it is supported off
+#                               Android) and paying a much longer build, or a device run
+#                               of the arm64 library. Until one of those happens, read a
+#                               pass as "the operator set, the types and the feature
+#                               flags are right", never as "the shipped binary computes
+#                               what this one does".
+# WHAT IT NOW MATCHES, so a reader knows what the run does cover: --include_ops_by_config
+# (the operator set), --enable_reduced_operator_type_support (the types, added here on
+# 2026-12-29 after it was found in build.sh and missing here, which had made this
+# harness build a library nobody installs), --disable_ml_ops, --no_telemetry, --config
+# Release, --build_shared_lib, and the seven onnxruntime_DISABLE_* defines.
 #
 #   ORT_HOST_WORK=<dir>     where the build goes (default tools/.cache/ort-host);
 #                           an existing build is reused
