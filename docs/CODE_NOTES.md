@@ -12699,3 +12699,16 @@ behaviour - which folders go at service start, and why a downloading voice is sa
   voices list, so no Delete could reach it - and was never removed.
 - A voice being downloaded right now is never touched: the decision and the deletion are one step under filesLock, which a
   download takes to register itself before its first file.
+
+PIPERVOICES SLICE AEC (2026-12-29): PiperVoices.kt, the record over two comments above roomFor. 1 comment block of two
+facts, 8 comment lines out, 5 in, no code line touched: stripped of comments the file is unchanged, and every removed line
+was a comment. Two behaviours - the order of cancel, and the space check before a fetch.
+
+- The job first, then the connection: a fetch that registers after this read finds the job cancelled when it checks, right
+  after registering; one that registered before is closed. Android's HttpURLConnection is OkHttp's, whose disconnect() closes
+  the raw socket (HttpEngine.cancel -> StreamAllocation.cancel -> RealConnection.cancel), so the read fails at once. It is done
+  off the caller's thread: Cancel is a tap on the main thread.
+- ROOM FOR THE VOICE, ASKED BEFORE IT IS FETCHED (2026-12-16): a phone without the space downloaded for minutes and failed at
+  the end with "Check the internet connection", the wrong advice. StorageManager's getAllocatableBytes (API 26, its own
+  documented pre-flight use) counts the cache the system may clear, and allocateBytes clears it; below 26, the file system's
+  usable space; no answer at all is no verdict, and the download meets the disk itself.

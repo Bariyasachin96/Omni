@@ -615,13 +615,10 @@ object PiperVoices {
     }
 
     // The job first, then the connection: a fetch that registers after this read finds the job cancelled when it
-    // checks, right after registering; one that registered before is closed. Android's HttpURLConnection is OkHttp's,
-    // whose disconnect() closes the raw socket (HttpEngine.cancel -> StreamAllocation.cancel -> RealConnection.cancel),
-    // so the read fails at once. It is done off the caller's thread: Cancel is a tap on the main thread.
-    // ROOM FOR THE VOICE, ASKED BEFORE IT IS FETCHED (2026-12-16): a phone without the space downloaded for minutes and
-    // failed at the end with "Check the internet connection", the wrong advice. StorageManager's getAllocatableBytes
-    // (API 26, its own documented pre-flight use) counts the cache the system may clear, and allocateBytes clears it;
-    // below 26, the file system's usable space; no answer at all is no verdict, and the download meets the disk itself.
+    // checks, one registered before is closed (HttpURLConnection is OkHttp's; disconnect() closes the raw socket), and
+    // it runs off the caller's thread because Cancel is a tap on the main one. ROOM FOR THE VOICE, ASKED BEFORE IT IS
+    // FETCHED: a phone without the space used to download for minutes and then say "Check the internet connection",
+    // the wrong advice. CODE_NOTES, PIPERVOICES SLICE AEC.
     private fun roomFor(ctx: Context, bytes: Long): Boolean {
         if (bytes <= 0L) return true
         val dir = root(ctx)
