@@ -873,9 +873,7 @@ object EngineFinder {
             // Once: the 180 s watchdog and the walk's own end can both get here.
             if (finalized) return
             finalized = true
-            // removeCallbacks, NOT removeCallbacksAndMessages(null): the handler
-            // is shared, and clearing it wholesale cancelled the OTHER scan's
-            // watchdog too.
+            // removeCallbacks, NOT removeCallbacksAndMessages(null): the handler is shared. CODE_NOTES, ENGINEFINDER SLICE AFC.
             myTimeout[0]?.let { globalTimeoutHandler.removeCallbacks(it) }
             walk.finish()
             // The walk is over: an engine it never reached (the watchdog ended it)

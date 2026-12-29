@@ -12917,3 +12917,10 @@ the watchdog and the walk cannot both finalize the same scan.
 
 - ONCE. The 180 s watchdog finalizes a scan whose walk is still going, and the walk used to reach its own end later and
   finalize a second time -- saving again and calling the caller back twice.
+
+ENGINEFINDER SLICE AFC (2026-12-29): EngineFinder.kt, the record over how the watchdog is cancelled. 1 comment block, 3
+comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line was a
+comment. One behaviour - one scan's watchdog cancel does not touch another's.
+
+- removeCallbacks, NOT removeCallbacksAndMessages(null): the handler is shared, and clearing it wholesale cancelled the OTHER
+  scan's watchdog too.
