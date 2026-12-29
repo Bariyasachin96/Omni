@@ -80,11 +80,30 @@ mkdir -p "$WORK"
 mirror=()
 [ -n "${ORT_DEPS_MIRROR:-}" ] && mirror=(--cmake_deps_mirror_dir "$ORT_DEPS_MIRROR")
 LIB=$WORK/build/Release/libonnxruntime.so
+# WARNINGS ARE NOT ERRORS IN THIS BUILD, ON PURPOSE (2026-12-29). The first CI run of
+# this harness died at compile step 664 of 1362 on -Werror=maybe-uninitialized inside
+# GCC 15's own <unicode>, pulled in by ONNX Runtime's logging.cc: a warning in the
+# standard library's header stopped the library. --compile_no_warning_as_error is
+# build.py's own answer (build_args.py: "Prevent warnings from being treated as errors
+# during compile"), and build.py passes --compile-no-warning-as-error to cmake when it
+# is given; what turns -Werror on in the first place is ORT's dev mode, which this flag
+# turns off.
+# WHY IT CANNOT HIDE A REAL FAILURE: this is the HOST build, and its whole job is a
+# library with the right operator set, the right types and the right feature flags, so
+# the app's own Piper code can be compared against Piper on the official runtime. A
+# compiler warning cannot change any of those three. An ERROR still fails the build,
+# because this demotes warnings and not errors. And the artifact that ships is built by
+# the NDK's clang, which nothing here reaches.
+# THE TYPE-REDUCTION FIX IS VISIBLE IN THIS BUILD'S OWN LOG: build.py prints its
+# Namespace, and the 2026-12-29 run showed enable_reduced_operator_type_support=True,
+# include_ops_by_config=<repo>/tools/ci/ort/ops.config, enable_lto=False and
+# disable_generation_ops=False, which is what the header above says this harness does.
 if [ ! -f "$LIB" ]; then
   (cd "$WORK/src" && "$PY" tools/ci_build/build.py --build_dir "$WORK/build" --config Release \
     --build_shared_lib --skip_tests --parallel --cmake_generator Ninja --cmake_path "$CMAKE_BIN/cmake" \
     --disable_ml_ops --no_telemetry --include_ops_by_config "$ROOT/tools/ci/ort/ops.config" \
     --enable_reduced_operator_type_support \
+    --compile_no_warning_as_error \
     --allow_running_as_root --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF \
       onnxruntime_DISABLE_DEVICE_DISCOVERY=ON onnxruntime_DISABLE_STREAM=ON \
       onnxruntime_DISABLE_SPARSE_TENSORS=ON onnxruntime_DISABLE_OPTIONAL_TYPE=ON \
