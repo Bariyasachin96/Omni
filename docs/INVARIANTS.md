@@ -96,6 +96,7 @@ The table is the translation. Read a citation against the left column, then find
 | #81 | #81 | Whether we are in the foreground is asked, not remembered |
 | #82 | #82 | Which app is in front is asked of the caller before the usage history |
 | #83 | #83 | The reading key is built from the caller's language, not the phone's |
+| #84 | #84 | A reader is identified by the platform's record, not by the attributes it sent |
 
 Three checker labels have no entry in this document at all - the advanced-detection default, the baseline rows, and a
 language turned back on clearing both carriers. They are rules the gate enforces and this list does not describe, which
@@ -3499,3 +3500,25 @@ once; alternating languages pay one settings write per switch.
 
 **When two blocks append at the same anchor (2026-12-29).** Both survive, in numeric order - this is how #79 from
 0061 and #80 from 0062 merged, in the table row, the rule section and the checker, and the numbers gate agreed.
+
+## 84. A reader is identified by the platform's record, not by the attributes it sent
+
+**Rule.** "Is the caller a screen reader" is answered from `Settings.Secure.ACCESSIBILITY_ENABLED` and
+`ENABLED_ACCESSIBILITY_SERVICES` (matched by package). Only a positive "not a reader" lets the caller be taken as the
+app in front: when the record cannot be read, or its shape is not recognised, the caller is treated as a reader and
+the app in front comes from the usage history, which is the path that existed before 0064. Accessibility off is the
+one definite "no" (no service can be running), and it is the only one; a record that says on and lists no service has
+failed to answer rather than answered no. The forcing decision keeps
+the AudioAttributes inference, so no caller's stream changes. An unreadable list must never be able to switch a
+feature off silently.
+
+**Why.** Since 0064 that answer decides whether per-app voice looks past the caller: a wrong "no" makes the caller's
+own package the app in front, which finds no per-app setup and silently turns the feature off for that reader's
+utterances - the silent failure, under a shipped feature. `AccessibilityManager` would answer the same question and
+cannot be used: `android.view.*` is forbidden by INVARIANTS #26, and the setting is the platform's own record of the
+same fact.
+
+**Gated by:** `tools/check/invariants.sh` #84 (the declaration, the setting read, the record at the call site, the
+positive-false branch, the forcing decision still on the attributes, and no `android.view.` reference). The mutations
+that prove it, each failing by name: delete the declaration, pass the attributes instead of the record, flip the
+branch to `!= true`, or move the forcing decision onto the record.

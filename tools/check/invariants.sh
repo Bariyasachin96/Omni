@@ -2191,8 +2191,8 @@ printf '%s\n' "$fg81" | grep -q 'foregroundStarted' || f81="$f81 the-pre-29-path
 f82=""
 SV82=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
 grep -q 'fun callerPackageOf(request: SynthesisRequest?)' $SV82 || f82="$f82 the-caller-is-never-asked;"
-grep -q 'appInFrontForVoice(callerPkg, callerIsReader)' $SV82 || f82="$f82 the-app-in-front-ignores-the-caller;"
-grep -q 'if (!callerIsReader && callerPkg != null && callerPkg != packageName) return callerPkg' $SV82 || f82="$f82 the-caller-does-not-win-when-it-is-not-a-reader;"
+grep -q 'appInFrontForVoice(callerPkg, callerReaderRecord)' $SV82 || f82="$f82 the-app-in-front-ignores-the-caller;"
+grep -q 'if (callerIsReader == false && callerPkg != null && callerPkg != packageName) return callerPkg' $SV82 || f82="$f82 the-caller-does-not-win-when-it-is-not-a-reader;"
 [ -z "$f82" ] \
   && ok "#82 which app is in front comes from the caller's uid first, and from the usage history only for a reader" \
   || bad "#82 the app in front is guessed when the platform could answer:$f82"
@@ -2213,6 +2213,39 @@ with83=$(grep -c 'tellCoreReading(.*readingLocale)' $SV83)
 [ -z "$f83" ] \
   && ok "#83 every reading key is built from the language the caller asked for, with the phone's as the fallback" \
   || bad "#83 the reading key is built from the wrong locale:$f83"
+
+# --- 84. a reader is identified by the platform's record, and an unreadable record is never "not a reader" ---
+# Since 0064 the answer to "is the caller a screen reader" decides whether per-app voice looks past the caller at all,
+# so a wrong "no" silently turns per-app voice off for that caller's utterances. The attributes are a guess and the
+# legacy stream path sends none at all. The platform's own record is Settings.Secure.ACCESSIBILITY_ENABLED plus
+# ENABLED_ACCESSIBILITY_SERVICES, read by package. Not AccessibilityManager: android.view.* is forbidden by
+# INVARIANTS #26, and the setting answers the same question.
+#
+# Two parts of the rule are as load-bearing as the read itself: only a POSITIVE "not a reader" may take the new
+# branch (null takes the reader's path, the usage history, which is what existed before 0064), and the forcing
+# decision keeps the attribute inference so that no caller's stream changes.
+#
+# The mutations that prove it, each failing by name: deleting the declaration, passing the attributes instead of the
+# record, flipping the branch to "!= true", or moving the forcing decision onto the record.
+f84=""
+SV84=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+grep -q 'private fun callerIsEnabledReader(callerPkg: String?): Boolean?' $SV84 || f84="$f84 the-reader-is-not-asked-of-the-platform;"
+grep -q 'Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES' $SV84 || f84="$f84 the-enabled-services-record-is-not-read;"
+grep -q 'appInFrontForVoice(callerPkg, callerReaderRecord)' $SV84 || f84="$f84 the-attributes-are-used-instead-of-the-record;"
+grep -q 'if (callerIsReader == false && callerPkg != null && callerPkg != packageName) return callerPkg' $SV84 || f84="$f84 an-unreadable-record-is-read-as-not-a-reader;"
+grep -q 'list.isNullOrEmpty() -> null' $SV84 || f84="$f84 an-empty-list-is-read-as-not-a-reader;"
+grep -q 'forceAccessibilityFlag && (isStripAudioAttr || !readerAsksAccessibility(requestParams))' $SV84 || f84="$f84 the-forcing-decision-moved-off-the-attributes;"
+# The match is on strings from two sources, and must stay that way: resolving an entry through PackageManager would put
+# package visibility (Android 11+) between us and the answer, and a name in the enabled list is not guaranteed
+# resolvable. Only the body of the predicate is checked, because callerPackageOf legitimately turns a uid into a
+# package - that is the platform answering who called, not a lookup of a name we were handed.
+BODY84=$(awk '/private fun callerIsEnabledReader\(/,/^    }$/' $SV84)
+printf '%s' "$BODY84" | grep -Eq 'packageManager|resolveService|getPackageInfo|PackageManager' && f84="$f84 the-list-entry-is-resolved-through-package-manager;"
+# a real reference, not the sentence in the comment above that explains why there is none
+grep -Eq 'android\.view\.[A-Za-z]|import android\.view\.' $SV84 && f84="$f84 an-android-view-reference-came-back;"
+[ -z "$f84" ] \
+  && ok "#84 a reader is identified by the platform's record; an unreadable record is never 'not a reader'" \
+  || bad "#84 the reader is guessed from the attributes:$f84"
 
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"

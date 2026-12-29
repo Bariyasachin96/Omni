@@ -399,13 +399,61 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (uid < 0) return null
         return try { packageManager.getPackagesForUid(uid)?.firstOrNull() } catch (_: Throwable) { null }
     }
-    // WHICH APP IS IN FRONT, ASKED WHERE IT CAN BE (2026-12-29). A caller that is not a screen reader IS the app in
-    // front, and its uid answers exactly: no usage-history read, nothing stale. A screen reader's caller is the reader
-    // itself, so the app in front still has to be discovered, and UsageStats is the only public answer there is. The
-    // reader test is the attributes the request carries, which is the signal this file already trusted.
-    private fun appInFrontForVoice(callerPkg: String?, callerIsReader: Boolean): String? {
-        if (!callerIsReader && callerPkg != null && callerPkg != packageName) return callerPkg
+    // WHICH APP IS IN FRONT, ASKED WHERE IT CAN BE (2026-12-29). A caller the platform's record positively says is
+    // NOT an enabled accessibility service IS the app in front, and its uid answers exactly: no usage-history read,
+    // nothing stale. A screen reader's caller is the reader itself, so the app in front still has to be discovered,
+    // and UsageStats is the only public answer there is. A record that could not be read is not evidence that the
+    // caller is not a reader: it takes the reader's path, because an unreadable list must never be able to switch
+    // per-app voice off silently. Only a positive "not a reader" takes the new branch.
+    private fun appInFrontForVoice(callerPkg: String?, callerIsReader: Boolean?): String? {
+        if (callerIsReader == false && callerPkg != null && callerPkg != packageName) return callerPkg
         return foregroundAppPackage(this)
+    }
+    // IS THE CALLER AN ENABLED ACCESSIBILITY SERVICE? Asked of the platform's own record (2026-12-29), not of the
+    // attributes the caller happened to send. The attributes are a guess and the hole is wide: a client on the legacy
+    // stream path (setStream) sends no attributes at all, and the framework builds them from the stream afterwards,
+    // so the bundle this file reads has none and the guess answers "not a reader". Since 0064 that answer decides
+    // whether per-app voice looks past the caller at all, so a wrong "no" switches the feature off silently for that
+    // caller's own utterances. The list here is the system's stored record of enabled services and may trail a toggle.
+    // android.provider.Settings.Secure, not AccessibilityManager: both constants are public String settings
+    // (ACCESSIBILITY_ENABLED, ENABLED_ACCESSIBILITY_SERVICES), and reaching for the manager would put an
+    // android.view.* reference in the tree, which INVARIANTS #26 forbids.
+    // THE MATCH IS ON STRINGS, AND THAT IS THE POINT: the caller's package comes from the uid the platform handed us,
+    // the list is a settings value of component names, and nothing on either side is resolved through PackageManager.
+    // Under package visibility an entry in that list may not be a package we can see, and resolving it would be
+    // asking a question the comparison never needs answered. Two strings, one comparison.
+    // Null means it could not be read, and the caller decides what that means - see appInFrontForVoice: an
+    // unreadable list must never be able to switch a feature off silently.
+    private fun callerIsEnabledReader(callerPkg: String?): Boolean? {
+        if (callerPkg == null) return null
+        return try {
+            val cr = contentResolver
+            val on = android.provider.Settings.Secure.getInt(
+                cr, android.provider.Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
+            val list = if (on) android.provider.Settings.Secure.getString(
+                cr, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) else null
+            when {
+                // ACCESSIBILITY OFF IS A DEFINITE STATE, NOT AN UNREADABLE ONE, and it is false on purpose. With the
+                // master switch off no accessibility service can be running, so the caller cannot be one. It is also
+                // the common case by a wide margin, and 0064's whole gain is that the usage-history read stops
+                // happening per utterance: null here would send every user without accessibility back to that read
+                // on every utterance, to protect a caller who cannot exist. The one window where it is wrong is the
+                // second or two after a reader is switched on, while the record still says off - bounded, corrected
+                // on the next utterance, and a smaller harm than every utterance of every user paying a read forever.
+                !on -> false
+                // ON WITH NOTHING LISTED is an inconsistent record, not an answer: it has not told us the caller is
+                // not a reader, it has failed to tell us anything, so it takes the reader's path like any other
+                // record we could not read. Reading it as false is the same silent switch-off, through a new branch.
+                list.isNullOrEmpty() -> null
+                // The stored value is ComponentName strings, "pkg/cls", separated by ':'. A shape we do not recognise
+                // is not an answer: fall back rather than read it as "not a reader".
+                else -> {
+                    val entries = list.split(':').filter { it.isNotEmpty() }
+                    if (entries.any { !it.contains('/') }) null
+                    else entries.any { it.substringBefore('/').trim() == callerPkg }
+                }
+            }
+        } catch (_: Throwable) { null }
     }
     private fun readerAsksAccessibility(params: android.os.Bundle?): Boolean = try {
         params != null && androidx.core.os.BundleCompat.getParcelable(params, "audioAttributes", AudioAttributes::class.java)
@@ -3144,6 +3192,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val readingMode = when (modeInt) { 1 -> "dual"; 2 -> "auto"; 3 -> "google"; 4 -> "mix"; 5 -> "multilingual"; else -> "none" }
         val isStripAudioAttr      = stripAudioAttrFlag
         // Forces our attributes only when the reader has not asked for that stream. CODE_NOTES, FIFTH SLICE.
+        // WHO IS ASKING, ONCE (2026-12-29): the platform's own record of the enabled accessibility services, asked
+        // one time. Null (unreadable, or a shape we do not recognise) is never read as "not a reader" - that answer
+        // is what switches per-app voice off silently - and appInFrontForVoice takes the reader's path on null.
+        val callerPkg = callerPackageOf(request)
+        val callerReaderRecord = callerIsEnabledReader(callerPkg)
+        // The forcing question is about the attributes themselves, so it keeps the attribute inference exactly as it
+        // was: this change may not alter which stream any caller's speech goes out on.
         val isForceAccessibility  = forceAccessibilityFlag && (isStripAudioAttr || !readerAsksAccessibility(requestParams))
         val fallbacks = fallbacksFor(readingMode)
         val latinFallback = fallbacks.latin
@@ -3155,11 +3210,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // PER-APP VOICE (owner, 2026-11-10): the app in front and the languages set up for it there, resolved once per utterance; the switch off, no Usage Access, the Test button's own text, or an app with nothing set up leave it null, and then nothing below differs from the path without the feature - no query runs either. CODE_NOTES, SERVICE SLICE ABZ.
         // THE CALLER FIRST, THE USAGE HISTORY ONLY FOR A READER (2026-12-29): the uid the platform hands us answers
         // "which app asked" exactly, and only a screen reader's caller has to be looked past.
-        val callerPkg = callerPackageOf(request)
-        val callerIsReader = readerAsksAccessibility(requestParams)
         val appSetup: LangStore.AppSetup? =
             if (!bypassPrefix && perAppVoiceFlag && perAppSetups.isNotEmpty() && hasUsageAccess(this))
-                appInFrontForVoice(callerPkg, callerIsReader)?.let { perAppSetups[it] }?.takeIf { it.langs.isNotEmpty() }
+                appInFrontForVoice(callerPkg, callerReaderRecord)?.let { perAppSetups[it] }?.takeIf { it.langs.isNotEmpty() }
             else null
         // One decision per language, so the first load and the forcing cannot disagree. CODE_NOTES, SERVICE SLICE JH.
         val appVoiceMemo = HashMap<String, LangStore.AppLangVoice?>()
