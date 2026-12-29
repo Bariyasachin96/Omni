@@ -253,9 +253,7 @@ object EngineFinder {
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             try {
-                // THE ENGINE'S VOICES CHANGED: its own broadcast, with no package name in
-                // it. The service's half (every client's answer may have changed) is the
-                // same hand-over as below.
+                // THE ENGINE'S VOICES CHANGED: its own broadcast, with no package name in it. CODE_NOTES, ENGINEFINDER SLICE AFE.
                 if (intent?.action == android.speech.tts.TextToSpeech.Engine.ACTION_TTS_DATA_INSTALLED) {
                     EasyVoiceTtsService.voiceDataInstalledFromSystem()
                     return

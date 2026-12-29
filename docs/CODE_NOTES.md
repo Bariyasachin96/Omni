@@ -12932,3 +12932,10 @@ One behaviour - the log states the wait that happened, not the constant.
 - THE BOUND THIS ATTEMPT ACTUALLY USED, and when it was armed (2026-12-24). The line below printed the CONSTANT, so a 3.9 s
   wait was reported as "no answer in 30000 ms" - a witness that states a wait that never happened, in the code that reports
   what happened. Both numbers now come from the attempt.
+
+ENGINEFINDER SLICE AFE (2026-12-29): EngineFinder.kt, the record over the engine's own voices-changed broadcast. 1 comment
+block, 3 comment lines out, 1 in, no code line touched: stripped of comments the file is unchanged, and every removed line
+was a comment. One behaviour - the broadcast carries no package name, so it is answered as a whole.
+
+- THE ENGINE'S VOICES CHANGED: its own broadcast, with no package name in it. The service's half (every client's answer may
+  have changed) is the same hand-over as below.
