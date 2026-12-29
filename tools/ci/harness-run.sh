@@ -51,14 +51,18 @@
 #            figure invented here would be the thing that rule exists to stop. It moves to PUSH_SET in the commit
 #            that carries its first CI run's number. Its breaks (EV_NEG=hindi|noapp|disable) mutate the routing
 #            decision and each must fail by name; they are not run on a push.
-#   held out 2026-12-30  inappvoices, AND THE REASON IS THAT IT HAS NEVER RUN IN CI: the generation -> order -> stop
-#            contract - InAppVoices.stop, InAppPlayer's stopped/markStopped and the service's orderOf - which no harness
-#            executed at all, because eight harnesses declare their own stand-in carrying the real file's name. Four
-#            questions a person with a Stop button asks (stop before start, stop with nothing playing, stop then next,
-#            two stops) plus two service instances; 6 cases, 0.2 s of java, 6 s end to end on the box it was written
-#            on - a LOCAL figure, not a list number. Its breaks (EV_NEG=allgens|nomax|noserial) mutate the contract and
-#            each must fail by name; they are not run on a push. It moves to PUSH_SET in the commit that carries its
-#            first CI run's number, for the reason the route line above gives.
+#   MOVED TO PUSH_SET 2026-12-30  inappvoices. It was held out because it had never run in CI, and holding it out was
+#            the one thing that guaranteed it never would. The subject: the generation -> order -> stop contract -
+#            InAppVoices.stop, InAppPlayer's stopped/markStopped and the service's orderOf - which no harness executed
+#            at all, because eight harnesses declare their own stand-in carrying the real file's name. Four questions a
+#            person with a Stop button asks (stop before start, stop with nothing playing, stop then next, two stops)
+#            plus two service instances; 6 cases, 0.2 s of java, 6 s end to end on the box it was written on - a LOCAL
+#            figure, and it stays labelled local here until the run this commit produces writes its first CI number
+#            into this line. Its breaks (EV_NEG=allgens|nomax|noserial) mutate the contract and each must fail by name;
+#            they are not run on a push.
+#            IT DOES NOT NEED THE BUILD JOB'S 21: it lifts Kotlin source and compiles against no app bytecode, so the
+#            push job's 17 builds and runs it. Held out, it was compiled by the compile job and run by nothing - the
+#            orphan shape the set check below exists to prevent, one list entry away.
 #   held out 2026-12-30  downloadgate, AND THE REASON IS THAT IT HAS NEVER RUN IN CI: the mobile-data gate - whether a
 #            tap asks before 60 MB goes out over mobile data, whether a yes is remembered, whether the 5 MB line is
 #            where the app says it is, and whether the phone is really online. It lifts download/downloadAnyway/
@@ -68,14 +72,15 @@
 #            the box it was written on - a LOCAL figure, not a list number. Its breaks (EV_NEG=noask|yesforgot|
 #            boundary|novalidated) mutate the gate and each must fail by name; they are not run on a push. It moves to
 #            PUSH_SET in the commit that carries its first CI run's number, for the reason the route line above gives.
-#   held out 2026-12-30  stoppath, AND THE REASON IS THAT IT HAS NEVER RUN IN CI: the service's stop path - the
-#            generation onStop captures under the lock, which engine it stops, and the order it hands that engine, which
-#            nothing executed before. Four cases (native speaker with a Piper chunk queued ahead, an in-app speaker,
-#            nothing speaking, and the next utterance arriving mid-stop); 4 cases, 0.2 s of java, 6 s end to end on the
-#            box it was written on - a LOCAL figure, not a list number. Its breaks (EV_NEG=fresh|every|noinapp) mutate
-#            the service and each must fail by name; they are not run on a push. The speak path's two stop sites are
-#            NOT covered here and are named as owed in the harness; it moves to PUSH_SET in the commit that carries
-#            its first CI run's number, for the reason the route line above gives.
+#   MOVED TO PUSH_SET 2026-12-30  stoppath, for the same reason inappvoices moves in the same commit: held out, it
+#            had never run in CI and never could. The subject: the service's stop path - the generation onStop captures
+#            under the lock, which engine it stops, and the order it hands that engine, which nothing executed before.
+#            Four cases (native speaker with a Piper chunk queued ahead, an in-app speaker, nothing speaking, and the
+#            next utterance arriving mid-stop); 4 cases, 0.2 s of java, 6 s end to end on the box it was written on -
+#            a LOCAL figure, and it stays labelled local until this commit's run writes its first CI number here. Its
+#            breaks (EV_NEG=fresh|every|noinapp) mutate the service and each must fail by name; they are not run on a
+#            push. The speak path's two stop sites are NOT covered here and are named as owed in the harness.
+#            IT DOES NOT NEED 21 either: it lifts the service's own source, not its bytecode.
 #   held out 2026-12-30  notices, AND THE REASON IS THAT IT HAS NEVER RUN IN CI: the download notice - what the phone
 #            shows while a voice downloads, and that it goes away when the download ends however it ends, which is the
 #            one thing every failure path shares. Nothing in tools/verify executed VoiceDownloadNotice.kt before this.
@@ -189,14 +194,18 @@ export EV_APP_CP
 #            missing, or a source tree at a different commit, FAILS the run rather than measuring nothing. Its
 #            negatives are EV_NEG=expect (an expected IPA altered) and EV_NEG=langs (the chunker's own language
 #            assignment broken), and both must fail by name.
-#   WHAT HELD_OUT MEANS, since 2026-12-26 it is one thing: THE SET THAT RUNS ON THE BUILD JOB'S JDK 21.
-#            The push and compile jobs stay on 17 deliberately - unicode2's reference is pinned to Temurin 17
-#            and Java 17 carries Unicode 13 where 21 carries 15, so a blanket move to 21 would red every
-#            JDK-derived reference in the tree for a reason that is not a defect. A harness that needs
-#            Locale.of (the API 36 factory) therefore cannot build on those jobs at all, and being absent
-#            there is not the same as being unrun: build.yml's build job runs this set on its own 21.
-#            Every entry below is in this list for a reason that names its job, and green means green where
-#            it can run, not absent.
+#   WHAT HELD_OUT MEANS, MEASURED 2026-12-30 (and the sentence that stood here was false): NOT "the set that runs on
+#            the build job's JDK 21". build.yml's build job runs three harnesses NAMED IN THE STEP ITSELF - allscripts,
+#            autottslog, oldnewreplay, the same three harness-compile.sh calls JDK21_SET - and no CI job runs any other
+#            name in this list. A name in here is compiled on 17 by the compile job and RUN BY NOBODY, which is the
+#            orphan shape the set check below refuses when a harness is in no list at all: one list entry away, and
+#            silent. So this list is a queue, and its direction of travel is into PUSH_SET with a first CI number
+#            written beside the entry.
+#            THE THREE THAT NEED 21 STAY: the push and compile jobs stay on 17 deliberately - unicode2's reference is
+#            pinned to Temurin 17 and Java 17 carries Unicode 13 where 21 carries 15, so a blanket move to 21 would red
+#            every JDK-derived reference in the tree for a reason that is not a defect - and a harness that needs
+#            Locale.of (the API 36 factory) cannot build on 17 at all. Being in this list is a statement about which
+#            job can build the harness, and never a statement that some job runs it.
 #
 #   held out allscripts, with its reason (2026-12-26): its re-point made it compile the app's IsoCodes.kt,
 #            which calls Locale.of - the API 36 path - so the compile and push jobs' 17 cannot build it
@@ -271,9 +280,9 @@ export EV_APP_CP
 #            routed English voice makes it audible. Two controls, both red as they must be: EV_NEG=drop (the run
 #            answered by nothing) and EV_NEG=mergeipa (eSpeak's IPA merged into the pinyin voice, which has no such
 #            symbol). It fetches two voices from our own catalogue into tools/.cache, as hebrewlatin does.
-PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chars chunkiso3 cld2tables coldstart datespeak endsynth enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick hebrew hebrewlatin inappplayer invert isocache japanese keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch readymarker rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily scriptroute segmenter sender setters settingsread sortkeys speakpipe speechtext stopexec streamclock streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
+PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chars chunkiso3 cld2tables coldstart datespeak endsynth enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick hebrew hebrewlatin inappplayer inappvoices invert isocache japanese keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch readymarker rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily scriptroute segmenter sender setters settingsread sortkeys speakpipe speechtext stopexec stoppath streamclock streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
-HELD_OUT="allscripts autottslog downloadgate icuwords inappvoices notices oldnewreplay registernatives route stoppath ttslatency voicecatalogue"
+HELD_OUT="allscripts autottslog downloadgate icuwords notices oldnewreplay registernatives route ttslatency voicecatalogue"
 # icuwords IS HELD OUT, NOT FORGOTTEN (2026-12-27, harness compile on 1521dd17). It was in no list at all, and it
 # also printed no HARNESS VERDICT line and had no EV_COMPILE_ONLY guard, so the gate built it, would have RUN it,
 # and the run job called it a set error. The guard is added above; the list entry says out loud what was true
