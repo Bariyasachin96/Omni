@@ -69,15 +69,31 @@ _libjar_verify() {
   fi
   got=$(_libjar_digest "$file" "$algo")
   if [ "$got" != "$want" ]; then
-    echo "libjar: $what is NOT the published artifact: $algo of the file is $got, the repository publishes $want ($url). Refusing to put it on a classpath - a jar that is not the published one makes every comparison that links it a comparison against something else." >&2
+    echo "libjar: $what is NOT the published artifact: $algo of the file is $got, the repository publishes $want ($url)." >&2
     rm -f "$side"
-    return 1
+    # 2, NOT 1: the bytes are wrong, which the caller may be able to fix by fetching the jar again. 1 stays "there
+    # is nothing to check against", which no amount of refetching will change.
+    return 2
   fi
   return 0
 }
 
+# FETCH, CHECK, PLACE. <url> <jar file> <sidecar> <what>. One attempt: a mismatch here is the repository's answer,
+# so it fails rather than retrying itself.
+_libjar_fetch() {
+  local url=$1 f=$2 side=$3 what=$4 tmp
+  tmp="$f.tmp.$$"
+  curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 300 -o "$tmp" "$url" \
+    || { rm -f "$tmp"; echo "libjar: could not fetch $what" >&2; return 1; }
+  [ -s "$tmp" ] || { rm -f "$tmp"; echo "libjar: fetched an empty $what" >&2; return 1; }
+  _libjar_verify "$tmp" "$url" "$side" "$what" || { rm -f "$tmp"; return 1; }
+  mv -f "$tmp" "$f" 2>/dev/null || { rm -f "$tmp"; echo "libjar: could not place $what" >&2; return 1; }
+  [ -s "$f" ] || { echo "libjar: could not place $what" >&2; return 1; }
+  return 0
+}
+
 libjar() {
-  local key=$1 repo=$2 gpath=$3 art=$4 root v f side url
+  local key=$1 repo=$2 gpath=$3 art=$4 root v f side url rc
   root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
   v=$(sed -n "s/^$key *= *\"\([^\"]*\)\".*/\1/p" "$root/gradle/libs.versions.toml")
   [ -n "$v" ] || { echo "libjar: the catalog has no version '$key'" >&2; return 1; }
@@ -93,18 +109,20 @@ libjar() {
   # directory. Found on langview's ICU4J fetch, which had the same defect on its own line; this one is shared by every harness
   # that needs a library jar, so it is fixed here once.
   mkdir -p "$root/tools/.cache"
-  if [ ! -s "$f" ]; then
-    local tmp="$f.tmp.$$"
-    curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 300 -o "$tmp" "$url" || { rm -f "$tmp"; echo "libjar: could not fetch $art $v" >&2; return 1; }
-    [ -s "$tmp" ] || { rm -f "$tmp"; echo "libjar: fetched an empty $art $v" >&2; return 1; }
-    _libjar_verify "$tmp" "$url" "$side" "$art $v" || { rm -f "$tmp"; return 1; }
-    mv -f "$tmp" "$f" 2>/dev/null || rm -f "$tmp"
-    [ -s "$f" ] || { echo "libjar: could not place $art $v" >&2; return 1; }
-  else
-    # THE CACHED JAR IS CHECKED TOO. The cache is exactly where a bad jar would sit and be reused by
-    # every harness for the rest of the day, so "it is already here" is not a reason to skip the check.
-    _libjar_verify "$f" "$url" "$side" "$art $v" || return 1
+  if [ -s "$f" ]; then
+    # THE CACHED JAR IS CHECKED TOO. The cache is exactly where a bad jar would sit and be reused by every
+    # harness for the rest of the day, so "it is already here" is not a reason to skip the check.
+    _libjar_verify "$f" "$url" "$side" "$art $v" && { echo "$f"; return 0; }
+    rc=$?
+    [ "$rc" -eq 2 ] || return 1
+    # A CACHED JAR THAT IS NOT THE PUBLISHED ONE IS REPLACED, NOT FATAL (2026-12-29). One bad jar in a cache
+    # entry - a half-restored cache, an entry that belonged to another artifact - otherwise reads as a permanent
+    # red that names nothing, and the fix is to fetch the jar again. Once: if the fresh copy is wrong too, the
+    # repository is the problem and looping would only make the failure slower.
+    echo "libjar: the cached $art $v is not the published jar; fetching it again and checking the fresh copy" >&2
+    rm -f "$f" "$side"
   fi
+  _libjar_fetch "$url" "$f" "$side" "$art $v" || return 1
   echo "$f"
 }
 lib_collection() { libjar collection https://dl.google.com/android/maven2 androidx/collection collection-jvm; }
