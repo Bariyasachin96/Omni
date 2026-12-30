@@ -106,6 +106,14 @@ fun main(args: Array<String>) {
         event("switch on") { PhoneSpeakerRoute.sync(ctx) }
         if (rnd.nextInt(4) != 0) event("bt on") { Broker.bluetooth(true) }
         for (s in 0 until steps) {
+            // THE SERVICE'S DEVICE LIST COMES UP A FEW EVENTS IN (2026-12-30): that is what the fourteen seconds at
+            // startup were. When it does, the device callbacks fire exactly as the client's port cache filling fires
+            // them on a phone, and whatever the tree does with that event is what the model then measures.
+            if (!Broker.serviceReady && s == 3) event("device list ready") {
+                Broker.serviceReady = true
+                val now = Broker.outputs.toTypedArray()
+                for (cb in Broker.deviceCallbacks.toList()) Q.post { cb.onAudioDevicesAdded(now) }
+            }
             val o = others[rnd.nextInt(others.size)]
             when (rnd.nextInt(17)) {
                 0 -> event("bt on") { Broker.bluetooth(true) }

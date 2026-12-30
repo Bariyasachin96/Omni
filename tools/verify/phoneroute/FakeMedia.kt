@@ -170,11 +170,18 @@ object Broker {
     val playbackCallbacks = ArrayList<AudioManager.AudioPlaybackCallback>()
     val recordingCallbacks = ArrayList<AudioManager.AudioRecordingCallback>()
     var ourRequests = 0
+    // THE SERVICE'S OWN DEVICE LIST IS NOT READY AT STARTUP (2026-12-30, from his log of build 1407). AudioService
+    // resolves the port id we hand it in ITS list and answers false while that list does not know the id ("invalid
+    // portID", AudioService.java 7010-7017), which is what refused every sentence for fourteen seconds on his phone.
+    // setSpeakerphoneOn never passes a port id - the broker builds AudioDeviceAttributes(DEVICE_OUT_SPEAKER, "") from a
+    // type (AudioDeviceBroker.java 311-318) - so it is not affected, and that difference is what this flag measures.
+    var serviceReady = false
     // Sim's look at each request our app makes (who asked, and while what).
     var onOurRequest: () -> Unit = {}
 
     fun reset(v: Int, counted: Boolean) {
         version = v; keeperCounted = counted
+        serviceReady = false
         clients.clear(); players.clear(); recordings.clear(); pendingChecks.clear()
         mode = AudioManager.MODE_NORMAL; modeOwnerUid = 0
         outputs.clear(); outputs.add(AudioDeviceInfo(AudioDeviceInfo.TYPE_BUILTIN_EARPIECE)); outputs.add(AudioDeviceInfo(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER))
@@ -272,6 +279,8 @@ class AudioManager {
         get() = Broker.recordings.map { AudioRecordingConfiguration(it.source) }
     fun getDevices(flags: Int): Array<AudioDeviceInfo> = Broker.outputs.toTypedArray()
     fun setCommunicationDevice(device: AudioDeviceInfo): Boolean {
+        // Refused while the service's list is not ready: the id we pass does not resolve there.
+        if (!Broker.serviceReady) return false
         Broker.ourRequests++
         Broker.onOurRequest()
         Broker.add(this, Broker.APP_UID, device.type, false)
