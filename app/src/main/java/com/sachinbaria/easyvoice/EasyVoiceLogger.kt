@@ -7,6 +7,7 @@ import java.io.File
 import java.io.FileWriter
 import java.io.IOException
 import java.util.Locale
+import okio.buffer
 import okio.utf8Size
 import okio.Path.Companion.toOkioPath
 object EasyVoiceLogger {
@@ -121,7 +122,9 @@ object EasyVoiceLogger {
         if (!file.exists() || file.length() < MAX_LOG_BYTES) return
         closeWriter()
         val parent = file.parent ?: return
-        File(parent, "easy_voice.log.3").let { if (it.exists()) it.delete() }
+        // The delete is okio's too, beside the moves (2026-12-31): delete(mustExist = false) is the same
+        // "remove it if it is there" the exists() test and File.delete() spelled out.
+        okio.FileSystem.SYSTEM.delete(File(parent, "easy_voice.log.3").toOkioPath())
         for (idx in 2 downTo 1) {
             val src = File(parent, "easy_voice.log.$idx")
             if (src.exists()) move(File(parent, "easy_voice.log.${idx + 1}"), src)
@@ -159,7 +162,12 @@ object EasyVoiceLogger {
         if (parts.size == 1 && parts[0] == file) return file
         val joined = File(file.parentFile, SHARE_FILE)
         return try {
-            java.io.FileOutputStream(joined, false).use { sink -> for (part in parts) java.io.FileInputStream(part).use { it.copyTo(sink) } }
+            // OKIO JOINS THEM (2026-12-31): its sink truncates the joined file and its source reads a part, the
+            // same two calls the platform's FileOutputStream and FileInputStream made, in the library the app
+            // already ships and the one its rotation uses.
+            okio.FileSystem.SYSTEM.sink(joined.toOkioPath()).buffer().use { sink ->
+                for (part in parts) okio.FileSystem.SYSTEM.source(part.toOkioPath()).buffer().use { sink.writeAll(it) }
+            }
             joined
         } catch (ex: Throwable) {
             Log.e("TtsLogger", "Failed to join the log files", ex)
@@ -171,7 +179,7 @@ object EasyVoiceLogger {
         val parts = partsOldestFirst() ?: return null
         val text = try {
             val out = StringBuilder()
-            for (part in parts) out.append(part.readText())
+            for (part in parts) out.append(okio.FileSystem.SYSTEM.read(part.toOkioPath()) { readUtf8() })
             out.toString()
         } catch (ex: Throwable) {
             Log.e("TtsLogger", "Failed to read the log for Copy", ex)
@@ -190,10 +198,11 @@ object EasyVoiceLogger {
         closeWriter()
         // The rotated files and the joined copy go too (2026-11-21): Share sends them, and "Clear logs" used to leave them behind. CODE_NOTES, LOGGER SLICE.
         file.parentFile?.let { parent ->
-            for (idx in 1..3) try { File(parent, "easy_voice.log.$idx").delete() } catch (_: Throwable) {}
-            try { File(parent, SHARE_FILE).delete() } catch (_: Throwable) {}
+            for (idx in 1..3) try { okio.FileSystem.SYSTEM.delete(File(parent, "easy_voice.log.$idx").toOkioPath()) } catch (_: Throwable) {}
+            try { okio.FileSystem.SYSTEM.delete(File(file.parentFile, SHARE_FILE).toOkioPath()) } catch (_: Throwable) {}
         }
         if (!file.exists()) return
-        try { FileWriter(file, false).close() } catch (ex: IOException) { Log.e("TtsLogger", "Failed to clear log", ex) }
+        // The empty file is okio's sink opened and closed: the same truncate FileWriter(file, false).close() made.
+        try { okio.FileSystem.SYSTEM.sink(file.toOkioPath()).close() } catch (ex: IOException) { Log.e("TtsLogger", "Failed to clear log", ex) }
     }
 }
