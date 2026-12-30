@@ -394,6 +394,7 @@ class Run(val sc: Scenario, val negLabel: String) {
     // would have held had not started. That population is the trade the owner accepted when the hold came out, and
     // the classification in main says what became of it.
     var stopOnSilence = false
+    var rebuildRequests = 0
     val callbacks = HashMap<Int, SynthesisCallback>()
     // WHAT THE CLIENT'S OWN CALLBACK CARRIED (2026-12-29, 0076). The app hands an in-app chunk to the client's
     // SynthesisCallback only on the direct path (EasyVoiceTtsService: `direct` -> sink -> writeToCallback), and this
@@ -867,6 +868,11 @@ class XSvc(val run: Run) : Svc {
         if (pendingTail == null) { run.uttEnd[index] = run.now }
     }
     override fun stopNow() { svcOnStop() }
+    // THE REBUILD IS NOT MODELLED (2026-12-30): speakpipe has no TextToSpeech client to construct, so the app's
+    // restoreEngine is a COUNTED stand-in. The harness can say the rebuild was requested at the release, and nothing
+    // about whether the new client ever answered - a scenario that needs the rebuilt client to SPEAK is not expressible
+    // here, and that is the state this harness cannot reach.
+    fun restoreEngine(pkg: String, why: String, viaSystem: Boolean = false, quiet: Boolean = false) { run.rebuildRequests++ }
     // THE DEATH AXIS (2026-12-24): the app's handler is now fed by the client's own answers, not by a service
     // connection - the harness drives it directly, which is exactly what the app does when getVoices answers nothing.
     override fun death(raw: String) { onEngineProcessGone(raw) }

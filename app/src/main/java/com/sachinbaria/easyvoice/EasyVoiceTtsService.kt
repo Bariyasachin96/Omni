@@ -380,6 +380,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 if (!w.releaseWanted) continue
                 w.releaseWanted = false
                 releaseHeldEngine(w.rawPkg, "released now that its sentence has ended")
+                // AND THE REPLACEMENT STARTS HERE (owner, 2026-12-30, through main). The sentence that was speaking has
+                // ended, so nothing is waiting: this is the one place a rebuild costs nobody anything, and it is why the
+                // rebuild belongs at the release rather than at the next utterance. Without it the wrapper stays empty
+                // until a swipe finds it, and that swipe takes the :4254 path - another engine, or -4 for a label he
+                // never hears. AOSP has no blocking construct-then-init (the client answers onInit on the main thread),
+                // so the window is not zero: it ENDS ON ITS OWN here, instead of waiting for an utterance to find it.
+                try { restoreEngine(w.rawPkg, "rebuilt as its sentence ended") } catch (ex: Throwable) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "deferred rebuild: " + ex.toString())
+                }
             }
         } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "deferred release: " + ex.toString()) }
     // THE RECOVERY A FAILED LOAD DEFERRED happens here, once, and not before the sentence it would have cut: a failure set aside for the sentence and then forgotten is worse than the tear-down it replaced, so it runs on the same main thread the immediate path used. CODE_NOTES, SERVICE SLICE ABQ.
@@ -1055,6 +1064,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // An empty list is the one piece of evidence: let go of the engine before deciding anything else, because a client rebuilt over a connection we never dropped is what kept Google dead behind a live binder. CODE_NOTES, SERVICE SLICE M.
                     if (releaseHeldEngine(wrapper.rawPkg, "setLanguage(" + locale + ") refused and the engine lists" +
                             " NO voices at all (voices = 0)")) {
+                        // AND THE REPLACEMENT STARTS NOW (owner, 2026-12-30, through main). The release above shut the old
+                        // connection down INLINE (w.shutdown(), :929) before this line, so the constructor below opens a
+                        // fresh connection and is not the shape his 1215 log condemned - that finding was a client
+                        // REFRESHED over a connection nobody dropped, and restoreEngineMain closes first for exactly that
+                        // reason (:1829-1830). Without this line nothing ever rebuilds a language the engine refused, so
+                        // every later swipe for it finds no client and ends -4 in silence.
+                        try { restoreEngine(wrapper.rawPkg, "rebuilt after a refused language") } catch (_: Throwable) { }
                         wrapper.refusedLocale = locale.toString()
                         wrapper.refusedLasting = false
                         wrapper.refusedIso3 = try { locale.cachedIso3Language() } catch (_: Throwable) { null }
@@ -1127,6 +1143,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (client != null && voices != null && voices.isEmpty()) {
                 releaseHeldEngine(wrapper.rawPkg, "setVoice(" + voice.name + ") refused and the engine lists NO" +
                     " voices at all (voices = 0)")
+                // and the replacement starts now, for the same reason as the setLanguage site above (2026-12-30)
+                try { restoreEngine(wrapper.rawPkg, "rebuilt after a refused voice") } catch (_: Throwable) { }
                 return false
             }
         } catch (_: Throwable) {}
