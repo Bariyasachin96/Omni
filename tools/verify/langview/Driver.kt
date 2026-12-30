@@ -90,6 +90,10 @@ fun main() {
         // The app opens on the Modes tab: the old app's rebuild of every language for
         // the mode, the new app's first ensureList.
         fun modesTab() {
+            // FIVE ARGUMENTS ON THE OLD SIDE AND FOUR ON THE NEW (2026-12-30). The pinned reference ec3b874 still has
+            // dualLang in requiredLangs; the tree dropped it when dual mode went. This call is the OLD one, so it keeps
+            // the fifth argument - the harness exists to compare the two, and pretending they have the same signature
+            // would compare nothing.
             val needed = OldLS.requiredLangs(mode, EasyVoiceTtsService.autoLang, EasyVoiceTtsService.dualLang,
                 EasyVoiceTtsService.mixLatinLang, EasyVoiceTtsService.mixNonLatinLang)
             visits++; oldRebuilds++
@@ -170,7 +174,7 @@ fun main() {
             }
             // the kept list against a fresh rebuild for what it is now built from
             if (NewLS.listBuiltFrom != null) {
-                val req = NewLS.requiredLangs(NewLS.listBuiltFrom!!.modeInt, EasyVoiceTtsService.autoLang, EasyVoiceTtsService.dualLang,
+                val req = NewLS.requiredLangs(NewLS.listBuiltFrom!!.modeInt, EasyVoiceTtsService.autoLang,
                     EasyVoiceTtsService.mixLatinLang, EasyVoiceTtsService.mixNonLatinLang)
                 val inputsNow = NewLS.listBuiltFrom!!.copy(voices = EngineFinder.lastScanVoices, required = req,
                     displayLocale = Locale.getDefault(Locale.Category.DISPLAY).toLanguageTag(), defaultLocale = Locale.getDefault().toLanguageTag())
