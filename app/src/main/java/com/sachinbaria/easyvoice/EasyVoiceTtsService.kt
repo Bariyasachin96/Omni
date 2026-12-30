@@ -3351,7 +3351,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val runLangMemo = RunLangMemo()
                 // The segmenter's settings, handed to the core only when they
                 // changed (tellCoreReading).
-                tellCoreReading(latinFallback, nonLatinFallback, "mix", requestedLang, detect = true, singleStops = quick, readingLocale)
+                // NO DETECTOR IN MIXED MODE (owner, 2026-12-30, through main: "स्वाइप वाले में हर स्वाइप पे जो डिटेक्टर आ
+                // रहा है वो हटा दो ... कहीं पर भी हो, स्वाइप स्वाइप पे कुछ भी नहीं"). Mixed mode reaches the detector through
+                // this argument and the twin below it, and through nothing else: the core stops detecting here and each
+                // run's language comes from its script slot by the enabled order (`languageForDetectedRun`'s `byScript`,
+                // :2709). WHAT IT FIXES, not only what it saves: the detector's answer survived whenever ANY engine
+                // claimed the language, so an English label CLD2 read as French was spoken in a French voice although
+                // English was the only Latin language enabled. auto/google and dual keep their own flags; the reading
+                // path in those modes is untouched.
+                tellCoreReading(latinFallback, nonLatinFallback, "mix", requestedLang, detect = false, singleStops = quick, readingLocale)
                 val joiner = ChunkJoiner(chunks)
                 for (spanChunk in localeChunks) {
                     if (isFlushed) break
@@ -3399,7 +3407,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val localeChunks = splitByLocaleSpans(rawCharSeq, rawText)
                 val quick = quickCharacterFlag
                 val runLangMemo = RunLangMemo()
-                tellCoreReading(latinFallback, nonLatinFallback, "mix", requestedLang, detect = true, singleStops = quick, readingLocale)
+                // NO DETECTOR IN MIXED MODE (owner, 2026-12-30, through main: "स्वाइप वाले में हर स्वाइप पे जो डिटेक्टर आ
+                // रहा है वो हटा दो ... कहीं पर भी हो, स्वाइप स्वाइप पे कुछ भी नहीं"). Mixed mode reaches the detector through
+                // this argument and the twin below it, and through nothing else: the core stops detecting here and each
+                // run's language comes from its script slot by the enabled order (`languageForDetectedRun`'s `byScript`,
+                // :2709). WHAT IT FIXES, not only what it saves: the detector's answer survived whenever ANY engine
+                // claimed the language, so an English label CLD2 read as French was spoken in a French voice although
+                // English was the only Latin language enabled. auto/google and dual keep their own flags; the reading
+                // path in those modes is untouched.
+                tellCoreReading(latinFallback, nonLatinFallback, "mix", requestedLang, detect = false, singleStops = quick, readingLocale)
                 val joiner = ChunkJoiner(chunks)
                 for (spanChunk in localeChunks) {
                     if (isFlushed) break
