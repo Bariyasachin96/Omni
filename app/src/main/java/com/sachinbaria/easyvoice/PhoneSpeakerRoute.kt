@@ -116,11 +116,22 @@ object PhoneSpeakerRoute {
     // WHAT IT WILL NOT DO: ask during a call (the mode guard) or over another app's voice session (the session guard);
     // both are the route-thief stop. A device change on its own only ARMS the wait, because an app asks for its device
     // just before it talks and answering at once would take that app's route - measured at 3136 overrides in the harness.
+    // WHY A RETRY CANNOT BECOME A LOOP (2026-12-30): nothing here runs on a timer. Every ask is caused by an event - a
+    // device change, a playback change, a mode change, another app's voice session ending - and a SUCCESSFUL ask ends the
+    // chain, because the next recheck finds the phone speaker already in place and returns at the first comparison. A
+    // REFUSED ask changes nothing on the platform, so it cannot produce the event that would ask again: the worst case is
+    // one ask per event. The 500 ms poll above is a log line and never asks for anything.
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun recheck(app: Context, knownType: Int?, why: String, immediate: Boolean) {
         try {
             val am = app.getSystemService<AudioManager>() ?: return
-            synchronized(lock) { if (!requested || !watching || !EasyVoiceTtsService.phoneSpeakerFlag) return }
+            // A REFUSAL IS NOT REMEMBERED AS DONE (2026-12-30, the rule the restore dropped and the owner's last report
+            // named: "occasionally the voice still goes to the Bluetooth speaker"). This used to return when !requested,
+            // so a REFUSED ask disabled the one path that could retry it, and the route stayed on Bluetooth until an
+            // unrelated event. What is required instead is that the route is still WANTED: the switch on and a Bluetooth
+            // media output connected. That keeps the retry alive after a refusal and still keeps a wired-headset user's
+            // voice on their headphones, because with no Bluetooth media output there is nothing to move.
+            synchronized(lock) { if (!watching || !EasyVoiceTtsService.phoneSpeakerFlag || !hasBluetoothMedia(am)) return }
             val type = knownType ?: am.communicationDevice?.type
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
                 val at = askedAt
@@ -130,7 +141,7 @@ object PhoneSpeakerRoute {
             }
             if (type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) return
             synchronized(lock) {
-                if (!requested || !watching || !EasyVoiceTtsService.phoneSpeakerFlag) return
+                if (!watching || !EasyVoiceTtsService.phoneSpeakerFlag) return
                 if (am.mode != AudioManager.MODE_NORMAL) {
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "phone speaker: a call or voice chat has the route now -- asked again when it ends" }
                     return
@@ -145,10 +156,13 @@ object PhoneSpeakerRoute {
                     watch?.waitForPlayback(sessionEnd = false)
                     return
                 }
+                val hadRequest = requested
                 val speaker = am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } ?: return
                 requested = am.setCommunicationDevice(speaker)
                 if (requested) askedAt = android.os.SystemClock.elapsedRealtime()
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: asked again (" + why + "; Android was using " + deviceName(type) + "): " + (if (requested) "asked" else "refused"))
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: asked again (" + why + "; Android was using " +
+                    deviceName(type) + "; " + (if (hadRequest) "a request was in place" else "NO REQUEST WAS IN PLACE - the last ask was refused") +
+                    "): " + (if (requested) "asked" else "refused"))
             }
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker recheck: " + ex.toString())

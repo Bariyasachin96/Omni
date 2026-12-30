@@ -900,6 +900,14 @@ echo "$psr" | hasp 'if (inVoiceSession(am)) {' || f36="$f36 the re-ask runs whil
 echo "$psr" | hasp 'am.addOnModeChangedListener(executor, mode)' || f36="$f36 nothing listens for the end of a call;"
 echo "$psr" | hasp 'drop("a call or voice chat took the route", now)' || f36="$f36 a call does not take the route back;"
 echo "$psr" | hasp 'else appContext?.let { sync(it) }' || f36="$f36 the route is not asked for again when a call ends;"
+# A REFUSAL IS NOT REMEMBERED AS DONE (owner, 2026-12-30, through main: "occasionally the voice still goes to the
+# Bluetooth speaker; fix only that"). The recheck used to return when !requested, so one refused ask disabled the path
+# that would retry it and the route stayed on Bluetooth until an unrelated event. Two clauses: the retry does not depend
+# on a previous request, and it still refuses to ask when no Bluetooth media output is connected (that is what keeps a
+# wired-headset user's voice on their headphones).
+rc=$(echo "$psr" | sed -n '/private fun recheck(/,/^    }$/p')
+echo "$rc" | hasp '!requested' && f36="$f36 a refusal still disables the retry;"
+echo "$rc" | hasp '!hasBluetoothMedia(am)' || f36="$f36 the retry asks with no Bluetooth output connected;"
 # ANOTHER APP'S VOICE SESSION ENDS AND WE ASK AGAIN (restored 2026-12-30 with yesterday's recheck: this is the piece
 # every build after 1407 was missing). Without it a route taken by a voice note or a VoIP call stayed taken, because the
 # playback change that follows a session ending was never armed.

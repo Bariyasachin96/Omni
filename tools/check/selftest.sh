@@ -382,6 +382,9 @@ run "#36 the re-ask fires during a call" "#36" \
     "sed -i 's/if (am.mode != AudioManager.MODE_NORMAL) {/if (false) {/' $K/PhoneSpeakerRoute.kt"
 run "#36 the re-ask fires while another app talks" "#36" \
     "sed -i 's/if (inVoiceSession(am)) {/if (false) {/' $K/PhoneSpeakerRoute.kt"
+# The refusal fix (2026-12-30): a refused ask must not disable the retry. This puts the old precondition back.
+run "#36 a refusal disables the retry" "#36" \
+    "sed -i 's/if (!watching || !EasyVoiceTtsService.phoneSpeakerFlag || !hasBluetoothMedia(am)) return/if (!requested || !watching || !EasyVoiceTtsService.phoneSpeakerFlag || !hasBluetoothMedia(am)) return/' $K/PhoneSpeakerRoute.kt"
 run "#38 the phone language's in-app voice becomes the first engine" "#38" \
     "sed -i 's/defaultEngine != \"Disable\" \&\& !InAppVoices.isInApp(defaultEngine))/defaultEngine != \"Disable\")/' $K/EasyVoiceTtsService.kt"
 run "#38 a restore may take an in-app voice into the pool" "#38" \
