@@ -1991,11 +1991,18 @@ fun main(args: Array<String>) {
     val emptyPoolFails = emptyPoolCases()
     val red = emptyPoolFails > 0 || differ > 0 || wrongNew > 0 || hangNew > hangOld || newLonger > 0 || startsLater > 0 ||
               selfCheckFails > 0 || budgetFails > 0 ||
-              cutLaterNew > 0 || startsNew > 0 || heldNew > 0 || raceNewHeard.sum() > 0 || endedEarlyNew > 0 ||
+              cutLaterNew > 0 || startsNewOnly > 0 || heldNew > 0 || raceNewHeard.sum() > 0 || endedEarlyNew > 0 ||
               sinkFails > 0 || sinkBlind > 0 || attrWrong > 0 || stripOnFails > 0 || routeWork > 0
     println("seam portSeam records=" + PortDirect.portRecords + " windowed=" + PortDirect.portWindowed + " fold=" + PortDirect.portFold)
+    // THE ROW'S NAME IS THE CONTRACT (2026-12-30). harness-baselines.tsv's `startsNew` row says "chunks the new arm
+    // starts and the old never did", and that is a SET DIFFERENCE. This line used to carry `startsNew`, which is the raw
+    // count of AudioTrack callbacks the new arm opened - 9701 against the old arm's 9700 - so the row's baseline of 0
+    // could never be satisfied by any run that starts a callback: it read red forever and named nothing. The figure the
+    // row receives is now the one its words describe, and the red decision below follows it. Nothing is lost: the raw
+    // count is still printed on the "callbacks started" line, and the declared/undeclared split stays printed beside it,
+    // because a chunk nobody declared is the finding this row exists for.
     println("HARNESS VERDICT: " + (if (red) "FAIL" else "PASS") + " speakpipe emptyPoolFails=$emptyPoolFails differ=$differ wrongNew=$wrongNew " +
-            "newLonger=$newLonger startsLater=$startsLater startsNew=$startsNew heldNew=$heldNew " +
+            "newLonger=$newLonger startsLater=$startsLater startsNew=$startsNewOnly heldNew=$heldNew " +
             "endedEarlyNew=$endedEarlyNew anchorMissed=$anchorMissed selfcheck=$selfCheckFails discardedUndeclared=$undeclared attrWrong=$attrWrong stripOnFails=$stripOnFails routeWorkDiff=$routeWork")
     if (red) kotlin.system.exitProcess(1)
 }
