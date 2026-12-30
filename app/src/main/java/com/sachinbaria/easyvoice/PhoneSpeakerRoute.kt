@@ -82,6 +82,16 @@ object PhoneSpeakerRoute {
                         (keeper?.playState ?: 0) + ") - the platform stopped it, so the route will expire")
                 }
                 val configs = am.activePlaybackConfigurations
+                // WHICH STREAM IS THE READER'S VOICE ACTUALLY ON? (2026-12-30.) Our engine service produces that playback,
+                // so its usage is visible to us: 11 is USAGE_ASSISTANCE_ACCESSIBILITY, the stream the ask moves, and 1 is
+                // USAGE_MEDIA, which no ask can separate from music. Logged whenever the set changes, because that single
+                // number decides whether the route work is even addressing the right stream.
+                val usages = configs.map { it.audioAttributes.usage }.sorted()
+                if (usages != lastUsages) {
+                    lastUsages = usages
+                    EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker watch: our playback usages are " + usages +
+                        " (11 = accessibility, the stream the ask moves; 1 = media, which no ask separates)")
+                }
                 val ours = configs.any { it.audioAttributes.usage == AudioAttributes.USAGE_ASSISTANCE_SONIFICATION }
                 if (ours != countedSeen) {
                     countedSeen = ours
@@ -165,6 +175,7 @@ object PhoneSpeakerRoute {
     // answers whether this shape works on a phone stays silent exactly when the answer is the bad one.
     private var countedSeen: Boolean? = null
     private var lastHead = -1
+    private var lastUsages: List<Int> = emptyList()
     private var stalled = 0
 
     // PLAYED ONCE, AND THE LOOP POINTS SET BEFORE IT PLAYS. The order in keeperUp is the whole safety property: write the
