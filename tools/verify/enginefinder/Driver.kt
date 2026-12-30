@@ -188,3 +188,15 @@ object InAppVoices {
         else -> null
     }
 }
+
+// THE APP ASKS THE PACKAGE MANAGER THROUGH ONE PLACE NOW (2026-12-31). PackageQueries.kt holds four calls that use the
+// typed flag object on 33+ and the plain int below it, and the lifted queryEngines calls PackageQueries.queryServices.
+// STAND-IN, NOT THE APP'S FILE: the fake PackageManager above has one queryIntentServices(i, flags) and no typed
+// ResolveInfoFlags overload, so the stand-in makes the untyped call on every version. What this harness compares is the
+// ANSWER the lift gives - which engines, in what order, with what labels - not the flag plumbing.
+// WHAT IT DOES NOT PROVE: that the app's typed call resolves on 33+, that it sits behind its guard, or that the flag
+// object is built right. Those are minsdk-api's PackageQueries.kt rows and invariants #86, which fails on any of the
+// four names outside that file.
+internal object PackageQueries {
+    fun queryServices(pm: PackageManager, intent: Intent, flags: Int) = pm.queryIntentServices(intent, flags)
+}

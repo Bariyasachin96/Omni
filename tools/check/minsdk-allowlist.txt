@@ -46,6 +46,13 @@ PhoneSpeakerRoute.kt:TIRAMISU                   # guard: SDK_INT < Build.VERSION
 # says where the guard sits. The `try {` on the hit line is what put the call there instead of under the if; below 29
 # the else returns the flag, so an API 24 device never evaluates the call.
 EasyVoiceTtsService.kt:getForegroundServiceType       # guard: try { getForegroundServiceType() != 0 } | the guard is the line ABOVE the hit: `if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {`, with the pre-29 fallback (`else foregroundStarted`) in that if's else; the `try {` on the hit line is what pushed the call off the guard's line
+# THE FOUR PACKAGE-MANAGER CALLS NOW GO THROUGH ONE FILE (2026-12-31). PackageQueries.kt picks the typed flag object
+# from 33 and the plain int below it, one if/else per call, so the typed name sits inside an SDK_INT >= TIRAMISU branch
+# with the untyped call in that if's else. minsdk-guards could not clear the flag objects itself - they are read on the
+# line after the `if`, not on it - so the two symbols are rows here, each naming the text that is certainly on the hit
+# line and saying where its guard sits. invariants #86 keeps a fifth call site from appearing outside this file.
+PackageQueries.kt:ResolveInfoFlags               # guard: ResolveInfoFlags.of( | the guard is the line ABOVE each hit: `if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)`, with the untyped call in that if's else; three sites, resolveActivity, queryActivities and queryServices
+PackageQueries.kt:ApplicationInfoFlags           # guard: ApplicationInfoFlags.of( | the same if/else in applicationInfo(): the typed call inside the if, getApplicationInfo(pkg, 0) in the else
 
 #
 # THE AUDIT OF THIS BLOCK (2026-12-30), ANSWERED PER SYMBOL, because "cleared by moving the code" and "cleared by proving
