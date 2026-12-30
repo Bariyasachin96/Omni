@@ -81,10 +81,12 @@ fi
 if pushlog | grep -q '^HARNESS VERDICT:'; then
   verdict=$(pushlog | grep -m1 '^HARNESS VERDICT:')
   cases=$(pushlog | grep -m1 '^HARNESS CASES:' || true)
-  say "A HARNESS FAILED, and the line below is its own. Read the figures against
-  tools/ci/harness-baselines.tsv: a figure above its row (or below, for a coverage row) is the red, and the
-  runner names which one moved. A harness that says CANNOT SEE, or that has no verdict line at all, measured
-  NOTHING - that is a fault in the harness, not a finding about the app."
+  # THE ADVICE IS NOT THE EVIDENCE (2026-12-30). This rule used to put its advice in the annotation and the harness's
+  # own verdict on the next line of STDOUT - the job log - so a run's summary told a reader to compare figures they
+  # could not see, and the log they were told to read needs admin rights the lane does not have (403 on the jobs API).
+  # The verdict IS the message: it names the harness and the numbers that moved. It goes in the annotation, so the
+  # summary is enough on its own.
+  say "A HARNESS FAILED, and this is its own line: $verdict -- read the figures against tools/ci/harness-baselines.tsv: a figure above its row (or below, for a coverage row) is the red, and the runner names which one moved. A harness that says CANNOT SEE, or that has no verdict line at all, measured NOTHING - that is a fault in the harness, not a finding about the app."
   printf '%s\n' "$verdict"
   [ -z "$cases" ] || printf '%s\n' "$cases"
   exit 0
