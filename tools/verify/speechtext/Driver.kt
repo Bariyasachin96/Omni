@@ -78,7 +78,7 @@ fun main(args: Array<String>) {
         if (text != raw) out.append("TEXT\t" + text + "\n")
         // buildMixChunks was handed a one-sentence vector, so the sentences list
         // holds the whole text: the same call the C++ harness made.
-        for (chunk in MixChunker.build(listOf(text), "eng", "hin", modes, "eng", 1, "", false)) {
+        for (chunk in MixChunker.build(listOf(text), "eng", "hin", modes, "eng", 1, "")) {
             out.append("CHUNK\t" + chunk.lang + "\t" + chunk.text + "\n")
             chunks++
         }

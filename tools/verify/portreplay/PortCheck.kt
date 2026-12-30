@@ -187,7 +187,7 @@ fun main(args: Array<String>) {
                     com.sachinbaria.easyvoice.ChunkResult("", it.second, it.first)
                 }
             else
-                MixChunker.build(listOf(text), "", "", ReadingModes(), "", 0, "", false)
+                MixChunker.build(listOf(text), "", "", ReadingModes(), "", 0, "")
             val chunks = ArrayList(built)
             if (chunks.isEmpty()) {
                 chunks.add(com.sachinbaria.easyvoice.ChunkResult("", text, 1))
@@ -722,7 +722,7 @@ fun main(args: Array<String>) {
                         com.sachinbaria.easyvoice.ChunkResult("", it.second, it.first)
                     }
                 else
-                    MixChunker.build(listOf(text), "", "", ReadingModes(), "", 0, "", false)
+                    MixChunker.build(listOf(text), "", "", ReadingModes(), "", 0, "")
                 val chunks = ArrayList(built)
                 if (chunks.isEmpty()) chunks.add(com.sachinbaria.easyvoice.ChunkResult("", text, 1))
                 fun joined(v: List<List<String>>): String {
@@ -1019,7 +1019,7 @@ fun main(args: Array<String>) {
                 val chunks = com.sachinbaria.easyvoice.MixChunker.build(
                     listOf(text), "en-IN", "hi-IN",
                     com.sachinbaria.easyvoice.ReadingModes(1, "num", 1, "punct", 1, "emoji", true, true, 3),
-                    "neutral", 1, state.list, false)
+                    "neutral", 1, state.list)
                 got = com.sachinbaria.easyvoice.SpanNamer.processDirectRecords(
                     chunks, false, state, recordedDet, detect = detect)
             } catch (t: Throwable) {
