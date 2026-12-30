@@ -83,15 +83,37 @@ object PhoneSpeakerRoute {
         catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker route: " + ex.toString()) }
     }
 
-    // THE ASK AT THE SENTENCE (owner, 2026-12-30, through main). TalkBack asks the selected engine for the words
-    // milliseconds before it plays them, so the engine's own onSynthesizeText is the last moment before the first
-    // syllable - and a fresh request always gets its six seconds (AOSP's CHECK_CLIENT_STATE_DELAY_MS in
-    // AudioDeviceBroker), which covers the window whatever it was that dropped the last one. NO TRACK AND NO TIMER:
-    // nothing runs between sentences, and nothing is kept alive for this.
-    // IT RUNS OFF THE SYNTHESIS THREAD: the device reads here can take milliseconds and that thread is delivering
-    // the syllable this is trying to save, so the ask is handed to one named thread and the caller returns.
-    private val asker: java.util.concurrent.ExecutorService by lazy {
-        java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "EasyVoiceRouteAsk").also { it.isDaemon = true } }
+    // THE ASK AT THE SENTENCE, AND THE WAIT (owner, 2026-12-30, through main: "ask at onSynthesizeText ... and do not
+    // call the first audioAvailable until the platform reports the speaker. Then stream as normal. The first syllable
+    // cannot go out on Bluetooth because the audio does not exist yet"). TalkBack asks us for the words before it plays
+    // them, so onSynthesizeText is the last moment we own, and it is the synthesis thread - so the ask and the wait both
+    // happen ON IT, and the wait finishes before the service writes its first chunk. That order is the whole fix: the
+    // callback's start() is what creates and plays the track (PlaybackSynthesisCallback.start enqueues the item,
+    // SynthesisPlaybackQueueItem.run creates the AudioTrack), so anything that arrives after it is too late.
+    // NO TRACK AND NO TIMER: nothing runs between sentences, and nothing is kept alive for this.
+    private const val WAIT_MS = 1500L
+    private const val WAIT_STEP_MS = 10L
+    // THE SETTLE IS A WAIT, NOT A CONFIRMATION, and that is worth saying plainly. The platform REPORTS the request one
+    // broker message before it applies it: isSpeakerphoneOn() is isDeviceOnForCommunication(BUILTIN_SPEAKER), which
+    // reads the client's stored device (AudioDeviceBroker.java line 809), and the route itself is written by the
+    // message after it, which then sleeps about twice the output latency inside AudioPolicyManager::setOutputDevices.
+    // Nothing public reports the applied route afterwards - no device callback fires for it - so this is the honest
+    // best available: wait for the report, then give the move the time the framework itself gives it.
+    private const val SETTLE_MS = 100L
+
+    // Returns how long it waited, 0 when there was nothing to wait for, and -1 when the cap ran out.
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun waitForSpeaker(am: AudioManager): Long {
+        if (am.isSpeakerphoneOn) return 0L
+        val start = android.os.SystemClock.elapsedRealtime()
+        while (android.os.SystemClock.elapsedRealtime() - start < WAIT_MS) {
+            if (am.isSpeakerphoneOn) {
+                try { Thread.sleep(SETTLE_MS) } catch (ex: InterruptedException) { Thread.currentThread().interrupt() }
+                return android.os.SystemClock.elapsedRealtime() - start
+            }
+            try { Thread.sleep(WAIT_STEP_MS) } catch (ex: InterruptedException) { Thread.currentThread().interrupt(); return -1L }
+        }
+        return -1L
     }
     // THE OLD API, ON PURPOSE (owner, 2026-12-30, through main: "if it is the old API then it will work ... do the
     // old-API route", and the new one is removed rather than kept beside it). setSpeakerphoneOn is deprecated and it
@@ -109,21 +131,17 @@ object PhoneSpeakerRoute {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val app = ctx.applicationContext
         try {
-            asker.execute {
-                try {
-                    sync33(app)
-                    val am = app.getSystemService<AudioManager>()
-                    // THE LINE HE PROVES IT WITH: the ask, whether the platform took it, and what it says now.
-                    EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker at the sentence: asked " +
-                        (if (requested) "accepted" else "not accepted") + ", the speakerphone is " +
-                        (if (am?.isSpeakerphoneOn == true) "on" else "off") + ", mode " + (am?.mode ?: -1) + ", switch " +
-                        (if (EasyVoiceTtsService.phoneSpeakerFlag) "on" else "off"))
-                } catch (ex: Throwable) {
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker at the sentence: " + ex.toString())
-                }
-            }
+            sync33(app)
+            val am = app.getSystemService<AudioManager>() ?: return
+            val waited = if (requested) waitForSpeaker(am) else 0L
+            // THE LINE HE PROVES IT WITH: what was asked, what the platform reports, and what the wait cost.
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker at the sentence: " +
+                (if (!requested) "nothing to ask" else "asked") + ", the speakerphone is " +
+                (if (am.isSpeakerphoneOn) "on" else "off") + ", waited " +
+                (if (waited < 0L) "the whole " + WAIT_MS + " ms and it never reported the speaker" else waited.toString() + " ms") +
+                ", mode " + am.mode + ", switch " + (if (EasyVoiceTtsService.phoneSpeakerFlag) "on" else "off"))
         } catch (ex: Throwable) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker ask could not be queued: " + ex.toString())
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker at the sentence: " + ex.toString())
         }
     }
 

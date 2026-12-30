@@ -1873,9 +1873,17 @@ now is the TICK: while the switch is on, a Bluetooth media output is connected, 
 interactive, the ask is repeated every four seconds, because every ask removes the old client, cancels its pending
 check (`removeMsgForCheckClientState`) and arms a fresh one (`SENDMSG_REPLACE`). Nothing runs with the screen off.
 A call is never ours to move: every ask is guarded by `MODE_NORMAL` and the mode listener gives the route back the
-moment the mode leaves it, so a call in either direction cannot land on the speaker because of us. The synthesis ask
-stays as the second trigger, which is the only coverage for speech with the screen off. Two triggers, one owner, one
-state.
+moment the mode leaves it, so a call in either direction cannot land on the speaker because of us.
+**AND THE ASK WAITS** (owner, 2026-12-30, through main: *"we own the sound, not the playback"*). The tick was built and
+rejected ("he does not like the repeated small request"), so the route is held at the only moment we own: the ask runs
+on the SYNTHESIS thread inside `onSynthesizeText`, and it does not return until the platform reports the speaker (or
+1500 ms pass). That ordering is the fix, not the ask: `PlaybackSynthesisCallback.start()` is what creates and plays the
+track (`SynthesisPlaybackQueueItem.run` -> `BlockingAudioTrack.init` -> `new AudioTrack`), and the service calls it with
+the FIRST CHUNK, after this returns, so the first syllable cannot go out on Bluetooth because the audio does not exist
+yet. The wait costs nothing when `isSpeakerphoneOn()` already reads true, and the settle after the report is 100 ms
+because the report comes one broker message before the route is written and nothing public reports the applied route
+afterwards. What this still cannot do: hold a sentence past the six seconds an ask buys, so a single utterance longer
+than that can lose the route partway; each new sentence asks again.
 
 - `PhoneSpeakerRoute` alone decides: switch on, Android 13+, and a Bluetooth media output connected -> the built-in
   speaker is the communication device (Android then routes accessibility audio there); anything else -> cleared.

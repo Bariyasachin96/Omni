@@ -3126,9 +3126,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // speaking through us means our uid is active, which is when Android allows it.
         if (!keptStarted) keepStarted("utterance")
         // THE ROUTE, AT THE MOMENT IT MATTERS (owner, 2026-12-30, through main): the reader asked us for these words
-        // milliseconds before it plays them, so this is the last moment before the first syllable. A fresh request
-        // always gets its six seconds (AOSP's CHECK_CLIENT_STATE_DELAY_MS), which covers the window whatever dropped
-        // the last one. It is queued to the route's own thread and returns at once - this is the synthesis thread.
+        // milliseconds before it plays them, so this is the last moment before the first syllable. It runs HERE, on the
+        // synthesis thread, and it WAITS for the platform to report the speaker before returning - deliberately, because
+        // the callback's start() (writeToCallback, with the first chunk) is what creates and plays the track, and the
+        // first syllable cannot go out on Bluetooth if it does not exist yet. The wait is zero when the route is already
+        // right and capped at 1500 ms when it is not.
         try { PhoneSpeakerRoute.speakNow(applicationContext) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker at the sentence: " + ex.toString()) }
         // THE NOTIFICATION IS SETTLED ONCE, NOT CHECKED EVERY UTTERANCE (2026-12-29): the recovery is real - Android
         // 15 refuses a foreground start when the screen reader is what started us, and the utterance is when our uid

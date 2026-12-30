@@ -900,6 +900,12 @@ echo "$w33" | hasp 'am.addOnModeChangedListener(executor, mode)' || f36="$f36 no
 echo "$psr" | hasp 'drop("a call or voice chat took the route", now)' || f36="$f36 a call does not take the route back;"
 echo "$psr" | hasp 'val callUp = am.mode != AudioManager.MODE_NORMAL' || f36="$f36 the ask is made during a call;"
 echo "$psr" | hasp 'if (am.isSpeakerphoneOn) return' || f36="$f36 the recheck does not read the speakerphone;"
+# THE WAIT (owner, 2026-12-30, through main: the first syllable cannot be on Bluetooth if the audio does not exist yet).
+# Three clauses: it is capped, it costs nothing when the route is already right, and it runs on the synthesis thread
+# before the first chunk - the last of those is the one that makes it work at all, so it is checked by name.
+echo "$psr" | hasp 'private const val WAIT_MS = 1500L' || f36="$f36 the wait is not capped;"
+echo "$psr" | hasp 'if (am.isSpeakerphoneOn) return 0L' || f36="$f36 the wait is not free when the route is already right;"
+echo "$psr" | hasp 'val waited = if (requested) waitForSpeaker(am) else 0L' || f36="$f36 the wait is not on the synthesis thread;"
 re=$(echo "$psr" | sed -n '/private fun recheck(/,/^    }/p')
 echo "$re" | hasp 'if (am.mode != AudioManager.MODE_NORMAL) {' || f36="$f36 it asks again during a call or voice chat;"
 echo "$re" | hasp 'if (inVoiceSession(am)) {' || f36="$f36 it asks again while another app talks;"
