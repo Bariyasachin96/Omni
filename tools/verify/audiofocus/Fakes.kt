@@ -64,6 +64,11 @@ class AudioAttributes private constructor(val usage: Int, val contentType: Int) 
     }
     companion object {
         const val USAGE_ASSISTANCE_ACCESSIBILITY = 11
+        // THE OTHER ROUTE'S CONSTANT (2026-12-30): SpeechRoute names both pairs, and this harness now lifts the owner whole
+        // instead of a copy of it, so the media usage has to exist here too - with the platform's own value (1), because a
+        // pair that reads the same number as the accessibility pair would make the two routes indistinguishable in this
+        // harness's own attribute assertions.
+        const val USAGE_MEDIA = 1
         const val CONTENT_TYPE_SPEECH = 1
     }
     override fun toString(): String = "usage=" + usage + " contentType=" + contentType

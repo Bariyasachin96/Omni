@@ -76,7 +76,7 @@ fun main(args: Array<String>) {
         val am = newManager()
         val s = RecSound()
         val sample = AudioFocus.Sample { s }
-        val focus = AudioFocus(ctx, AppSpeech.accessibility, sample)
+        val focus = AudioFocus(ctx, SpeechRoute.accessibility, sample)
         // It starts: the audio is asked for once, as a duckable transient, with
         // the app's own speech attributes, and NOT as a pause-on-duck request.
         s.isPlaying = true
@@ -84,7 +84,7 @@ fun main(args: Array<String>) {
         j.expect("sample: focus granted", granted)
         j.eq("sample: one request", 1, am.requests)
         j.eq("sample: gain", AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK, am.lastGain)
-        j.eq("sample: attributes", AppSpeech.accessibility.toString(), am.lastAttributes.toString())
+        j.eq("sample: attributes", SpeechRoute.accessibility.toString(), am.lastAttributes.toString())
         j.eq("sample: willPauseWhenDucked", false, am.lastWillPause)
         // Another app's prompt: the sample lowers itself and keeps playing.
         am.otherApp(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
@@ -124,7 +124,7 @@ fun main(args: Array<String>) {
         val am = newManager()
         val s = RecSound()
         val sample = AudioFocus.Sample { s }
-        val focus = AudioFocus(ctx, AppSpeech.accessibility, sample)
+        val focus = AudioFocus(ctx, SpeechRoute.accessibility, sample)
         s.isPlaying = true
         focus.request()
         sample.noisy()
@@ -143,7 +143,7 @@ fun main(args: Array<String>) {
     run {
         val am = newManager()
         val sp = RecSpeech()
-        val focus = AudioFocus(ctx, AppSpeech.accessibility, sp.sentence)
+        val focus = AudioFocus(ctx, SpeechRoute.accessibility, sp.sentence)
         sp.sentence.spoken("the quick brown fox")
         focus.request()
         sp.sentence.started()
@@ -168,7 +168,7 @@ fun main(args: Array<String>) {
         j.eq("sentence: one abandon", 1, am.abandons)
         // A permanent loss ends it and is not said again.
         val sp2 = RecSpeech()
-        val focus2 = AudioFocus(ctx, AppSpeech.accessibility, sp2.sentence)
+        val focus2 = AudioFocus(ctx, SpeechRoute.accessibility, sp2.sentence)
         sp2.sentence.spoken("hello")
         focus2.request()
         sp2.sentence.started()
@@ -181,7 +181,7 @@ fun main(args: Array<String>) {
         // And one that a transient loss cut is NOT said again when the screen is
         // no longer the one in front.
         val sp3 = RecSpeech()
-        val focus3 = AudioFocus(ctx, AppSpeech.accessibility, sp3.sentence)
+        val focus3 = AudioFocus(ctx, SpeechRoute.accessibility, sp3.sentence)
         sp3.sentence.spoken("again")
         focus3.request()
         sp3.sentence.started()
@@ -198,7 +198,7 @@ fun main(args: Array<String>) {
         val am = newManager()
         am.grant = false
         val s = RecSound()
-        val focus = AudioFocus(ctx, AppSpeech.accessibility, AudioFocus.Sample { s })
+        val focus = AudioFocus(ctx, SpeechRoute.accessibility, AudioFocus.Sample { s })
         s.isPlaying = true
         j.expect("refused: request answers false", !focus.request())
         j.expect("refused: the sound still plays", s.isPlaying)
@@ -219,7 +219,7 @@ fun main(args: Array<String>) {
         val am = newManager()
         Build.VERSION.SDK_INT = 24
         val s = RecSound()
-        val focus = AudioFocus(ctx, AppSpeech.accessibility, AudioFocus.Sample { s })
+        val focus = AudioFocus(ctx, SpeechRoute.accessibility, AudioFocus.Sample { s })
         s.isPlaying = true
         focus.request()
         j.eq("no legacy: one request", 1, am.requests)
@@ -240,7 +240,7 @@ fun main(args: Array<String>) {
     repeat(n) {
         val am = newManager()
         val s = RecSound()
-        val focus = AudioFocus(ctx, AppSpeech.accessibility, AudioFocus.Sample { s })
+        val focus = AudioFocus(ctx, SpeechRoute.accessibility, AudioFocus.Sample { s })
         var ended = false
         repeat(18) {
             when (rnd.nextInt(7)) {
@@ -260,14 +260,14 @@ fun main(args: Array<String>) {
         if (am.oursCount() > 1) doubleask++
         if (ended && am.oursCount() > 0) leaked++
         if (am.lastGain != 0 && am.lastGain != AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) wronggain++
-        if (am.lastAttributes != null && am.lastAttributes.toString() != AppSpeech.accessibility.toString()) wrongattrs++
+        if (am.lastAttributes != null && am.lastAttributes.toString() != SpeechRoute.accessibility.toString()) wrongattrs++
         if (s.pauses > 0) paused++
         if (s.ends > 0) endsOk++
     }
     repeat(n) {
         val am = newManager()
         val sp = RecSpeech()
-        val focus = AudioFocus(ctx, AppSpeech.accessibility, sp.sentence)
+        val focus = AudioFocus(ctx, SpeechRoute.accessibility, sp.sentence)
         var asked = false
         repeat(18) {
             when (rnd.nextInt(8)) {

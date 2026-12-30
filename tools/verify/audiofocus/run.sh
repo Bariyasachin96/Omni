@@ -30,7 +30,7 @@ WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-audiofocus${EV_NEG:+-$EV_NEG}
 rm -rf "$WORK"; mkdir -p "$WORK"
 SRC=app/src/main/java/com/sachinbaria/easyvoice/AudioFocus.kt
 python3 - "$ROOT/$SRC" "$WORK/AudioFocus.kt" "${EV_NEG:-}" <<'PY'
-import re, sys
+import os, re, sys
 src, out, neg = sys.argv[1:4]
 t = open(src, encoding="utf-8").read()
 t = re.sub(r"(?m)^(package|import) .*\n", "", t)
@@ -63,6 +63,28 @@ elif neg == "nostop":
 elif neg:
     sys.exit("unknown EV_NEG " + neg)
 if neg and t == before: sys.exit("EV_NEG " + neg + " changed nothing")
+# THE PAIR'S ONE OWNER, LIFTED BESIDE THE FOCUS CODE (2026-12-30). AppSpeech lived at the bottom of AudioFocus.kt and
+# 0157b deleted it, so this lift stopped carrying the pair while Driver.kt still named it - eleven unresolved
+# references and a harness that did not build. SpeechRoute is the owner now, lifted whole rather than stubbed: a
+# stand-in here would be a second definition of the pair inside the harness that judges which pair the app asked for.
+rt = open(os.path.join(os.path.dirname(src), "SpeechRoute.kt"), encoding="utf-8").read()
+m = re.search(r"^object SpeechRoute \{", rt, re.M)
+if not m: sys.exit("no object SpeechRoute next to " + src)
+def _blk(t, start):
+    j = t.index("{", start); depth = 0
+    while True:
+        c = t[j]
+        if c == "{": depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0: return t[start:j+1]
+        elif c == '"':
+            j += 1
+            while t[j] != '"':
+                if t[j] == "\\": j += 1
+                j += 1
+        j += 1
+t = t + "\n" + _blk(rt, m.start()).replace("android.media.AudioAttributes", "AudioAttributes") + "\n"
 open(out, "w", encoding="utf-8").write(t)
 PY
 cp "$HERE/Fakes.kt" "$HERE/Driver.kt" "$WORK/"
