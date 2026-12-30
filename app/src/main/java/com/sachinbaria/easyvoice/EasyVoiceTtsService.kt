@@ -325,7 +325,20 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (cb.start(rate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1) != TextToSpeech.SUCCESS) {
                 // A TRACK THAT WILL NOT START IS NOT A SILENCE (2026-12-25): the chunk's listener ends the utterance with an error, and
                 // this line is what says, in logcat and in the log file, why it was not heard.
-                EasyVoiceLogger.info(EasyVoiceLogger.TAG, "the callback refused to start at " + rate + " Hz: this utterance is not spoken")
+                // AND IT ENDS HERE (owner, 2026-12-30, through main: "वो जानबूझकर जो स्वीकारी गई है वो भी हटाओ"). A refused
+                // start() is the platform saying this utterance's item was already stopped - PlaybackSynthesisCallback.start()
+                // answers errorCodeOnStop when the item is STOPPED, which is the state AOSP's stopImpl leaves behind, and it is
+                // the one case where the sound genuinely cannot go out: the callback belongs to an item the reader has already
+                // moved past. What must NOT happen is the wait below holding a thread for an event no engine will ever send -
+                // that is what left an utterance hanging and the reader's NEXT label stuck behind it. So the utterance is
+                // released here, exactly as releaseWaitWithoutSpeaking releases one that never reached a chunk: the flags
+                // first, then the client's answer, then the thread is free for the label the reader actually wants. Nothing is
+                // dropped and nothing is decided by counting: the platform's own refusal is the answer, and the next utterance
+                // starts on a fresh callback and is heard.
+                EasyVoiceLogger.info(EasyVoiceLogger.TAG, "the callback refused to start at " + rate +
+                    " Hz: the platform had already stopped this utterance, so it is not spoken and it ends here")
+                synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
+                finishCallback(cb)
                 return false
             }
             callbackCarriesAudio = true
