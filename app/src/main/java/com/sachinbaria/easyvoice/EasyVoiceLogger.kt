@@ -8,6 +8,7 @@ import java.io.FileWriter
 import java.io.IOException
 import java.util.Locale
 import okio.utf8Size
+import okio.Path.Companion.toOkioPath
 object EasyVoiceLogger {
     const val TAG = "EasyVoice"
     private const val MAX_LOG_BYTES = 2L * 1024L * 1024L
@@ -111,13 +112,28 @@ object EasyVoiceLogger {
     }
     // THE BYTE COUNT IS OKIO'S, not a counter of ours (owner, 2026-11-19): String.utf8Size() is the count Okio encodes by, and DataStore already ships Okio. Byte-identical, tools/verify/logger. CODE_NOTES, LOGGER SLICE.
     private val LINE_SEPARATOR_BYTES = System.lineSeparator().utf8Size()
+    // THE MOVES ARE THE PLATFORM'S, AND A MOVE THAT FAILS SAYS SO (2026-12-30). File.renameTo answers false and
+    // nothing else, so a rotation that could not shift a part left the four files where they were and said nothing
+    // anywhere: the log the owner sends would then be missing the part the problem is in, and no line would say why.
+    // okio's atomicMove carries the platform's exception, which goes to Log.e. VoiceStaging.kt and PiperSplit.kt:194
+    // move their files this way.
     private fun rotate(file: File) {
         if (!file.exists() || file.length() < MAX_LOG_BYTES) return
         closeWriter()
         val parent = file.parent ?: return
         File(parent, "easy_voice.log.3").let { if (it.exists()) it.delete() }
-        for (idx in 2 downTo 1) { val src = File(parent, "easy_voice.log.$idx"); if (src.exists()) src.renameTo(File(parent, "easy_voice.log.${idx + 1}")) }
-        file.renameTo(File(parent, "easy_voice.log.1"))
+        for (idx in 2 downTo 1) {
+            val src = File(parent, "easy_voice.log.$idx")
+            if (src.exists()) move(File(parent, "easy_voice.log.${idx + 1}"), src)
+        }
+        move(File(parent, "easy_voice.log.1"), file)
+    }
+    private fun move(to: File, from: File) {
+        try {
+            okio.FileSystem.SYSTEM.atomicMove(from.toOkioPath(), to.toOkioPath())
+        } catch (ex: Exception) {
+            Log.e("TtsLogger", "Failed to rotate " + from.name + " to " + to.name, ex)
+        }
     }
     // THE MESSAGE IS BUILT ONLY WHEN IT WILL BE WRITTEN (owner, 2026-10-01): inline with a lambda, so nothing is joined and no lambda is allocated when logging is off. Every message expression was checked: none has a side effect. CODE_NOTES, LOGGER SLICE.
     inline fun debug(tag: String, msg: () -> String) { if (loggingOn) writeLine("D", tag, msg()) }
