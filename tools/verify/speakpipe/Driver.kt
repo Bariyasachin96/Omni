@@ -586,7 +586,7 @@ class FakeEngine(val run: Run, val raw: String, val latency: Double) {
     }
 }
 
-interface Svc {
+interface Svc : Context {
     fun startUtt(index: Int, spec: UttSpec)
     fun stopNow()
     fun death(raw: String)
@@ -2278,6 +2278,34 @@ object PortDirect {
 // it proves nothing about the route (invariants #36 and the phoneroute harness do that), it only lets the speak path be
 // compared old against new with that call present.
 object PhoneSpeakerRoute {
-    @JvmStatic fun noteUtteranceStart(ctx: android.content.Context) {}
-    @JvmStatic fun sync(ctx: android.content.Context) {}
+    @JvmStatic fun noteUtteranceStart(ctx: Context) {}
+    @JvmStatic fun sync(ctx: Context) {}
+}
+
+// THE SERVICE IS A CONTEXT, AND THE ROUTE NOW READS ONE THING FROM IT (2026-12-31). noteUtteranceStart takes the service
+// and, on a phone, reads the applied audio route from it; the stand-in above does nothing with it, because this harness
+// measures utterance timing, not the route. A JVM harness has no android.content.Context, so the type is declared here.
+// STAND-IN, NOT THE APP'S FILE. WHAT IT DOES NOT PROVE: that the read happens, what it reads, or that the route was
+// right - tools/verify/phoneroute and the route's own log line carry that.
+interface Context {
+    val applicationContext: Context get() = this
+}
+// THE SPEECH PAIR, COPIED FROM THE APP RATHER THAN INVENTED (2026-12-31). The keeper track asks SpeechRoute.forStrip for
+// the attributes it loops on, so the lift needs the object to resolve. These are the app's own expressions over this
+// harness's AudioAttributes, so the lift sees the same pair the app builds; invariants.sh keeps SpeechRoute the only
+// place they are defined.
+object SpeechRoute {
+    val accessibility: AudioAttributes by lazy {
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+    }
+    val media: AudioAttributes by lazy {
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+    }
+    fun forStrip(stripOn: Boolean): AudioAttributes = if (stripOn) media else accessibility
 }
