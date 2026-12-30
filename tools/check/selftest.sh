@@ -353,14 +353,15 @@ run "#35 the Languages search lowers and contains again" "#35" \
     "sed -i 's/val nameMatch = rememberNameMatch(labels, query)/val nameMatch = { i: Int -> labels[i].lowercase().contains(query.lowercase()) }/' $K/LanguagesActivity.kt"
 run "#32 the engine's chosen voice is read without the once-per-language guard" "#32" \
     "sed -i 's/if (recordedDefault == null) {/if (true) {/' $K/EasyVoiceTtsService.kt"
-# RETIRED AND RE-AIMED 2026-12-30 (CI health, invariant selftest 52753028150 at 52565f94). This case broke #36 by
-# adding an AudioTrack, because the rule then said the route must have no player of its own. The owner reversed that the
-# same afternoon -- "the empty track", through main -- and #36 now REQUIRES one silent static looping track, so adding a
-# track stopped being a violation and the case reported NOT CAUGHT. What the rule still refuses is a track that streams:
-# that puts the writes and the thread back, which is the work the owner refused. The case breaks that instead, and is
-# named for what it now proves.
-run "#36 the keeper is not a static track" "#36" \
-    "sed -i 's/AudioTrack.MODE_STATIC/AudioTrack.MODE_STREAM/' $K/PhoneSpeakerRoute.kt"
+# RETIRED AND RE-AIMED TWICE, MOST RECENTLY 2026-12-30 (CI health, invariant selftest 52789844647 at 5f2c08a0). This
+# case broke #36 by turning the silent keeper track from static to stream, because the rule then required one static
+# looping track. The owner removed that track the same evening ("why both things, keep the one that is working", through
+# main, commit e2f59b43), so #36 forbids an AudioTrack outright now and this break matched no line at all: the selftest
+# reported THE BREAK CHANGED NOTHING. A track coming back is covered by "a track comes back into the route" further
+# down, so this case now breaks the clause nothing else watched: the mode listener that takes the route back when a call
+# starts. It is named for what it proves.
+run "#36 a call does not take the route back" "#36" \
+    "sed -i 's/drop(\"a call or voice chat took the route\", now)/Unit/' $K/PhoneSpeakerRoute.kt"
 # RE-ANCHORED 2026-12-30 (CI health, run 52744574114 at bfc3cf0). The route was rewritten onto the legacy call --
 # setSpeakerphoneOn, the owner's call, 2026-12-30 -- and the communication-device API was removed from the app, so BOTH
 # breaks below matched no line and the selftest reported "THE BREAK CHANGED NOTHING" for #36 twice. The rule is alive;
@@ -378,9 +379,11 @@ run "#36 nothing asks for the speaker" "#36" \
 # the library-load line, which is what that class cannot lose.
 run "#36 the speaking path calls the feature" "#36" \
     "sed -i 's/^        init { System.loadLibrary(\"easyvoice\") }$/&\\n        PhoneSpeakerRoute.sync(applicationContext)/' $K/EasyVoiceTtsService.kt"
-# RE-ANCHORED 2026-12-30, the same way the case above was: the recheck those two broke is gone with the old fix, so
-# the rule they watched is gone too. They now break the two clauses that carry the silent track - the static mode and the
-# infinite loop - which is what #36 is about now.
+# RE-ANCHORED 2026-12-30, the same way the case above was: the recheck those two broke is gone with the old fix, so the
+# rule they watched is gone too. They now break the two guards in the re-ask - never during a call, never over another
+# app's voice session - which is the route-thief behaviour #36 exists to stop. Those two guards had no clause of their own
+# until now: both cases moved the tree and the rule could not fire, which is what run 52789844647 reported as NOT CAUGHT.
+# The clauses are in invariants.sh #36 beside them.
 run "#36 a track comes back into the route" "#36" \
     "sed -i 's/^    private var requested = false$/    private var requested = false\n    private var keeper: android.media.AudioTrack? = null/' $K/PhoneSpeakerRoute.kt"
 run "#36 the re-ask fires during a call" "#36" \

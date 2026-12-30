@@ -895,6 +895,11 @@ echo "$psr" | hasp 'removeOnCommunicationDeviceChangedListener' || f36="$f36 the
 echo "$psr" | hasp 'if (d != null && d.type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) waitForPlayback()' || f36="$f36 a device change is answered at once;"
 echo "$psr" | hasp 'am.registerAudioPlaybackCallback(playback, handler)' || f36="$f36 nothing waits for the next playback;"
 echo "$psr" | hasp 'private fun reask(app: Context, why: String)' || f36="$f36 there is no guarded re-ask;"
+# THE RE-ASK'S OWN TWO GUARDS ARE THE ROUTE-THIEF STOP (2026-12-30). The selftest broke both and this rule could not fire,
+# because it checked the re-ask's signature and not the two returns inside it: a re-ask that runs during a call, or over
+# another app's voice session, is exactly the steal the owner refused. Added with the two cases that break them.
+echo "$psr" | hasp 'if (am.mode != AudioManager.MODE_NORMAL) return' || f36="$f36 the re-ask runs during a call;"
+echo "$psr" | hasp 'if (inVoiceSession(am)) return' || f36="$f36 the re-ask runs while another app talks;"
 callers=$(grep -rln 'PhoneSpeakerRoute\.' "$KT" | xargs -n1 basename | grep -v '^PhoneSpeakerRoute.kt$' | sort | tr '\n' ' ')
 [ "$callers" = "AdvancedScreen.kt EasyVoiceTtsService.kt " ] || f36="$f36 called from: $callers;"
 # THE OLD FIX IS GONE, ENTIRELY (owner, 2026-12-30, through main: "remove the old fix" needs to be complete rather than
