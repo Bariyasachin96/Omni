@@ -437,6 +437,28 @@ class EasyVoiceTtsService : TextToSpeechService() {
             wrapper.audioAttrSet = !stripAudioAttrFlag
         } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.toString()) }
     }
+    // THE SWITCH ACTS WHEN IT IS FLIPPED (owner, 2026-12-30, through main: "the moment the switch is on it should be
+    // removed ... that is how it should be"). Setting the flag and waiting for the next speak is a correct description of
+    // the old code and an unacceptable answer to him: a switch that does nothing when you flip it reads as broken. This
+    // walks every live engine client and gives it the new pair now, so the next sentence is not the first one to get it.
+    // WHAT IT CANNOT DO: change a sentence already being spoken - the framework builds that track when the utterance
+    // starts - and there is no way to read a client's configured pair without speaking, which is why the proof is the
+    // line this logs rather than the usages line, which only reports what is playing at that instant.
+    private fun applyStripNow() {
+        var n = 0
+        for (w in enginePool) {
+            val c = w.tts ?: continue
+            try {
+                c.setAudioAttributes(SpeechRoute.forStrip(stripAudioAttrFlag))
+                w.audioAttrFor = stripAudioAttrFlag
+                w.audioAttrSet = !stripAudioAttrFlag
+                n++
+            } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "strip switch: " + ex.toString()) }
+        }
+        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "strip switch: " + (if (stripAudioAttrFlag) "ON, the media pair" else "OFF, the accessibility pair") +
+            " applied to " + n + " live client(s); the in-app voice picks its pair when its next track is built")
+    }
+
     private fun unlockSynthesis(n: String) {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "unlockSynthesis #" + n }
         synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
@@ -4786,6 +4808,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // it is not a decision anybody makes - the attributes are put on. The force switch that used to sit beside it
         // is gone: OFF is now the force.
         @Volatile @JvmField var stripAudioAttrFlag = false
+        // The switch calls this the moment it moves; a null instance (service not started) is not an error, the pair is
+        // applied at attach anyway.
+        @JvmStatic fun stripChanged() { running?.get()?.applyStripNow() }
         @Volatile @JvmField var perAppVoiceFlag = false
         @Volatile @JvmField var perAppSetups: Map<String, LangStore.AppSetup> = emptyMap()
 

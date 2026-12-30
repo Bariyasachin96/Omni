@@ -203,7 +203,12 @@ fun AdvancedScreen(
                 stringResource(R.string.strip_audio_attributes),
                 stringResource(R.string.strip_audio_attributes_description),
                 stripAudioAttr
-            ) { picked -> stripAudioAttr = picked; EasyVoiceTtsService.stripAudioAttrFlag = picked }
+            ) { picked ->
+                stripAudioAttr = picked; EasyVoiceTtsService.stripAudioAttrFlag = picked
+                // THE SWITCH ACTS NOW (owner, 2026-12-30, through main): the new pair goes onto every live engine client the
+                // moment it is flipped, not at the next sentence. What it cannot change is a sentence already speaking.
+                EasyVoiceTtsService.stripChanged()
+            }
             // THE KEEP-ALIVE SWITCH IS GONE (owner, 2026-12-30, through main), with the mechanism behind it. Nothing
             // here is left to turn: every utterance ends with done() alone.
             // Phone speaker route: from Android 13 the accessibility audio follows the device asked for communication; below
