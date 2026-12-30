@@ -90,7 +90,7 @@ object EngineFinder {
         val intent = Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE)
         if (onlyPkg != null) intent.setPackage(onlyPkg)
         try {
-            for (resolveInfo in pm.queryIntentServices(intent, android.content.pm.PackageManager.MATCH_ALL)) {
+            for (resolveInfo in PackageQueries.queryServices(pm, intent, android.content.pm.PackageManager.MATCH_ALL)) {
                 val service = resolveInfo.serviceInfo ?: continue
                 if (!seen.add(service.packageName)) continue
                 val appFlags = service.applicationInfo?.flags ?: 0
@@ -145,8 +145,8 @@ object EngineFinder {
         return try {
             val intent = Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE)
             val out = HashSet<String>()
-            for (info in ctx.packageManager.queryIntentServices(
-                intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)) {
+            for (info in PackageQueries.queryServices(
+                ctx.packageManager, intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)) {
                 info.serviceInfo?.packageName?.let { out.add(it) }
             }
             out
@@ -699,7 +699,7 @@ object EngineFinder {
     // One answer to what a package is, from PackageManager only; five states, not a boolean. CODE_NOTES, SERVICE SLICE MJ.
     enum class EnginePresence { NOT_INSTALLED, INSTALLED_BUT_DISABLED, INSTALLED_NOT_A_TTS_ENGINE, PRESENT_AS_TTS_ENGINE, UNKNOWN }
     @JvmStatic fun presenceOf(ctx: Context, pkg: String): EnginePresence {
-        val info = try { ctx.packageManager.getApplicationInfo(pkg, 0) }
+        val info = try { PackageQueries.applicationInfo(ctx.packageManager, pkg) }
         catch (_: android.content.pm.PackageManager.NameNotFoundException) { return EnginePresence.NOT_INSTALLED }
         catch (_: Exception) { saidInstalledUnknown(pkg); return EnginePresence.UNKNOWN }
         if (!info.enabled) return EnginePresence.INSTALLED_BUT_DISABLED

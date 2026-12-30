@@ -2342,6 +2342,32 @@ grep -Eq 'android\.view\.[A-Za-z]|import android\.view\.' $SV84 && f84="$f84 an-
   && ok "#84 the route the one switch decides is the platform's, and no caller read is back (the reader record was reversed 2026-12-30)" \
   || bad "#84 the reader is guessed from the attributes, or the route the one switch decides is not the platform's:$f84"
 
+# 86. THE PACKAGE MANAGER'S FLAGS CALLS GO THROUGH ONE PLACE (2026-12-30).
+# On API 33 the int-flags overloads of resolveActivity, queryIntentActivities, queryIntentServices and
+# getApplicationInfo were deprecated, and each gained a typed-flags one. The typed form does not exist on 26, so the
+# call is the typed one from 33 and the old one below it - in PackageQueries.kt and nowhere else. THIS IS A GREP
+# BECAUSE THE COMPILER IS SILENT HERE: those calls build with no warning and no @Suppress today, so a seventh site
+# would be green and invisible.
+f86=""
+PQ=app/src/main/java/com/sachinbaria/easyvoice/PackageQueries.kt
+[ -f "$PQ" ] || f86="$f86 there-is-no-PackageQueries;"
+grep -q 'fun resolveActivity(pm: PackageManager, intent: Intent)' $PQ || f86="$f86 resolveActivity-is-not-in-the-one-place;"
+grep -q 'fun queryActivities(pm: PackageManager, intent: Intent)' $PQ || f86="$f86 queryActivities-is-not-in-the-one-place;"
+grep -q 'fun queryServices(pm: PackageManager, intent: Intent, flags: Int)' $PQ || f86="$f86 queryServices-is-not-in-the-one-place;"
+grep -q 'fun applicationInfo(pm: PackageManager, pkg: String)' $PQ || f86="$f86 applicationInfo-is-not-in-the-one-place;"
+grep -q 'PackageManager.ResolveInfoFlags.of' $PQ || f86="$f86 the-resolve-flags-type-is-not-used;"
+grep -q 'PackageManager.ApplicationInfoFlags.of' $PQ || f86="$f86 the-application-info-flags-type-is-not-used;"
+grep -q 'Build.VERSION_CODES.TIRAMISU' $PQ || f86="$f86 the-typed-form-is-not-guarded-by-the-level-it-needs;"
+# every call site of the four, outside PackageQueries.kt, must be the helper's own name
+# ANY call of the five, not only the one-line shape: the tree had a queryIntentServices whose flags were on the next
+# line, and a regex that wants the flag beside the name would have let exactly that shape back in. The one call that is
+# not deprecated and stays where it is: Intent.resolveActivity(PackageManager), which takes one argument.
+flag_sites=$(grep -rnE '\b(queryIntentServices|queryIntentActivities|resolveActivity|getApplicationInfo|getPackageInfo)\(' $KT/*.kt | grep -v '/PackageQueries.kt:' | grep -v 'PackageQueries.resolveActivity(' | grep -vE '\.resolveActivity\([^,()]*\)' || true)
+[ -z "$flag_sites" ] || f86="$f86 the-int-flags-overload-is-called-outside-PackageQueries:$flag_sites;"
+[ -z "$f86" ] \
+  && ok "#86 the package manager's flags calls go through one place, in the form the level they run on has" \
+  || bad "#86 a package-manager flags call is outside PackageQueries, or the one place is not what it was:$f86"
+
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13, #85"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"

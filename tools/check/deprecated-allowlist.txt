@@ -46,3 +46,4 @@ tools/verify/scanmerge/Driver.kt|2|the same: the harness's copy of localeOf and 
 # PhoneSpeakerRoute.kt carries NO suppression again (restored 2026-12-30, owner: "take yesterday's build's
 # function"). The ask is setCommunicationDevice, which is not deprecated; the three suppressions this file used
 # to carry went with setSpeakerphoneOn, and this row goes with them rather than sitting here covering nothing.
+app/src/main/java/com/sachinbaria/easyvoice/PackageQueries.kt|4|the int-flags overloads of the four package-manager calls do not exist above 33, so each is the typed ResolveInfoFlags/ApplicationInfoFlags call from 33 and the old one below it (2026-12-30)

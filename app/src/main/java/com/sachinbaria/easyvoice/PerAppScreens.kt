@@ -92,8 +92,9 @@ object AppNames {
 private fun readLauncherApps(ctx: Context): List<Pair<String, String>> {
     val pm = ctx.packageManager
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    // One PackageManager call, the form that exists on every level this app installs on (2026-12-23). CODE_NOTES, PERAPP SLICE SP.
-    val found = try { pm.queryIntentActivities(intent, 0) } catch (_: Throwable) { emptyList() }
+    // One PackageManager call, through the one place that picks the platform's form for the level it is on
+    // (PackageQueries, 2026-12-30). CODE_NOTES, PERAPP SLICE SP.
+    val found = try { PackageQueries.queryActivities(pm, intent) } catch (_: Throwable) { emptyList() }
     // In the phone language's alphabetical order: java.text.Collator, as the language list is sorted (LangStore.sortedByName),
     // not lowercased text compared character by character, which put every accented or non-Latin name after "z"
     val collator = java.text.Collator.getInstance(Locale.getDefault())
@@ -108,7 +109,7 @@ private fun readLauncherApps(ctx: Context): List<Pair<String, String>> {
 // An app's name, or its package when it is not installed any more (kept in memory, see AppNames).
 fun appLabel(pm: PackageManager, pkg: String): String = AppNames.label(pm, pkg)
 private fun readAppLabel(pm: PackageManager, pkg: String): String =
-    try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (_: Throwable) { pkg }
+    try { pm.getApplicationLabel(PackageQueries.applicationInfo(pm, pkg)).toString() } catch (_: Throwable) { pkg }
 
 // A language's name: the row's (the language index), else the language's own (kept per phone language), both from
 // memory (2026-11-19); its code at worst.

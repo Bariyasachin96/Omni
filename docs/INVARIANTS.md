@@ -97,6 +97,7 @@ The table is the translation. Read a citation against the left column, then find
 | #82 | #82 | Which app is in front is the usage history, and no caller read runs on the utterance path (REVERSED 2026-12-30) |
 | #83 | #83 | The reading key is built from the caller's language, not the phone's |
 | #84 | #84 | The route the one switch decides is the platform's (the reader record this rule held was REVERSED 2026-12-30) |
+| #86 | #86 | The package manager's flags calls go through one place |
 
 Three checker labels have no entry in this document at all - the advanced-detection default, the baseline rows, and a
 language turned back on clearing both carriers. They are rules the gate enforces and this list does not describe, which
@@ -3611,3 +3612,20 @@ written in #82.
 the caller. The mutations that prove the remaining clauses, each failing by name: invert the switch, drop the put of
 our attributes, drop the removal of the caller's, hand the legacy stream key a value that is not the accessibility one,
 replace a platform constant with a number, or let the force switch come back.
+
+## 86. The package manager's flags calls go through one place
+
+**Rule.** `resolveActivity`, `queryIntentActivities`, `queryIntentServices` and `getApplicationInfo` are called through
+`PackageQueries.kt` and nowhere else. That one file takes the typed `ResolveInfoFlags` / `ApplicationInfoFlags` overload
+from API 33 and the int-flags overload below it, with the four suppressions the allowlist names.
+
+**Why.** On API 33 the int-flags overloads were deprecated and each gained a typed one
+(developer.android.com/sdk/api_diff/33/changes/android.content.pm.PackageManager). The typed form does not exist on 26,
+which is the oldest Android this app installs on, so the guarded pair is the only correct shape - and it has to be one
+shape, because the alternative is six copies of the same `if` drifting apart. Engine discovery, the per-app list, the
+install-data button and the "is this package installed" answer all depend on these calls.
+
+**Gated by:** `tools/check/invariants.sh` #86, a grep, BECAUSE THE COMPILER IS SILENT HERE: the deprecated overloads
+build with no warning and no `@Suppress` in the tree, so `allWarningsAsErrors` cannot see them and a seventh call site
+would be green and invisible. The mutation that proves it: put `pm.resolveActivity(intent, 0)` back in any screen and
+the check fails by name, naming the file and the line.

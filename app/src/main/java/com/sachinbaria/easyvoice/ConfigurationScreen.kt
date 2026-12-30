@@ -226,7 +226,7 @@ private fun voiceDataIntent(context: Context, enginePkg: String): Intent? {
     if (enginePkg.isEmpty()) return null
     val intent = Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).setPackage(enginePkg)
     return try {
-        if (context.packageManager.resolveActivity(intent, 0) != null) intent else null
+        if (PackageQueries.resolveActivity(context.packageManager, intent) != null) intent else null
     } catch (_: Exception) { null }
 }
 
