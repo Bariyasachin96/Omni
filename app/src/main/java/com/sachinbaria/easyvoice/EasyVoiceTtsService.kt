@@ -442,7 +442,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // caller is the app in front" for an ordinary app) are deleted, not merely unused: nothing on the utterance path may
     // ask who is calling. The app in front is foregroundAppPackage, the usage history, and nothing else.
     // THE TRADE, IN HIS OWN TERMS AND ON THE RECORD: an ordinary app that is not a screen reader gets the app in front's
-    // configuration instead of its own, and per-app voice no longer reads a non-reader caller's uid at all. It was his
+    // configuration instead of its own, and App voice no longer reads a non-reader caller's uid at all. It was his
     // decision, made knowingly against the cheaper version that asked the caller only when App voice was set up:
     // docs/CODE_NOTES.md, "the caller is not asked", and docs/INVARIANTS.md #82 and #84, both REVERSED that day.
     // THE NOTIFICATION IS A DOOR, NOT A BADGE (2026-12-24): tapping it reaches the app and promotes it out of

@@ -2185,7 +2185,7 @@ printf '%s\n' "$fg81" | grep -q 'foregroundStarted' || f81="$f81 the-pre-29-path
   || bad "#81 the foreground state is not asked of the platform:$f81"
 
 # --- 82. the app in front is the usage history, and the caller is not asked (REVERSED 2026-12-30) ---
-# Per-app voice needs to know which app is in front. From 2026-12-29 to 2026-12-30 the caller's uid answered it for an
+# App voice needs to know which app is in front. From 2026-12-29 to 2026-12-30 the caller's uid answered it for an
 # ordinary caller, and only a reader's caller went to UsageStats. The owner made it a rule the other way, knowingly:
 # "पर वॉइस सेट हो तब भी. कोई ज़रूरत नहीं है. यह नियम होना चाहिए." - NO caller read on the utterance path, not even when
 # App voice is set up. So the app in front is the usage history and nothing else, and the trade he accepted is that an
