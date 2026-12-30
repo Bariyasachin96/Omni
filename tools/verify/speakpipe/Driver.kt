@@ -1346,6 +1346,12 @@ fun main(args: Array<String>) {
     var wrongOld = 0; var wrongNew = 0; var fixedWrong = 0; var afterFix = 0
     var startsOld = 0; var startsNew = 0
     var attrWrong = 0; var attrFirst: String? = null; val attrPathRuns = HashMap<String, Int>()
+    // 1 when the two switch states did different amounts of work on the same scenarios (0157c). MEASURED ON EVERY RUN,
+    // not behind a switch (2026-12-30): a check that only runs when an operator sets an environment variable is a check
+    // that reads 0 in CI without ever having measured anything, and 0 is exactly what a reader takes for a pass. It runs
+    // over a bounded sample - the first minOf(n, 20000) seeds, both states - and prints that sample size and its own
+    // LIMIT line beside the figures, so the number cannot be read as covering the whole sweep.
+    var routeWork = 0
     var postsOld = 0L; var postsNew = 0L
     var queuedUsed = 0; var oldLeakHarm = 0; var stopWindow = 0; var stopWindowMs = 0.0; var maxLonger = 0.0; var idleN = 0; var idleOld = 0.0; var idleNew = 0.0
     // the windows of the speak path (2026-11-04), per kind 1..4
@@ -1370,6 +1376,15 @@ fun main(args: Array<String>) {
     var heldOld = 0; var heldOldMs = 0.0; var heldNew = 0; var heldNewMs = 0.0; var probeStarts = 0
     // WHERE A WORD WENT (2026-12-29, 0155): the four categories, and the population the hold removal trades against.
     var fate = Fate(); var fateOld = Fate(); var fateMoved = 0
+    // THE 876, BROKEN DOWN (2026-12-30): fateMoved counts scenarios where any category differs, which is a population
+    // and not a finding. Each category is counted on its own so a bad kind inside it cannot hide in the total - and so
+    // that a baseline for the population can be set knowing what is in it.
+    var fmDropped = 0; var fmCut = 0; var fmReordered = 0; var fmRefusedLost = 0; var fmHeld = 0
+    var fmNeverAsked = 0; var fmStartedSilent = 0; var fmStoppedRest = 0; var fmAskedNotHeard = 0; var fmNoVoice = 0
+    // CHUNKS THE NEW ARM STARTS AND THE OLD NEVER DID (2026-12-30): a SET difference, which is what the row always said.
+    // Subtracting totals (9701 - 9700) is not that number and never was: two arms can start the same count of different
+    // chunks.
+    var startsNewOnly = 0
     var silenceScenarios = 0; var silenceHeld = 0; var silenceDropped = 0
     var silenceHeldOld = 0; var silenceDroppedOld = 0
     // what the callback REFUSED and what rate the new arm asked for (2026-12-26): printed, not gated - see the
@@ -1442,6 +1457,20 @@ fun main(args: Array<String>) {
             val fw = classify(expected, w.plays.map { Pair(it.utt, it.text) }, refusedSet(w), askedSet(w),
                 langOf, askedLangs(w), heldMap(w), w.startedAt.keys, w.interruptAt.keys)
             fateOld.add(fo); fate.add(fw)
+            if (fo.dropped != fw.dropped) fmDropped++
+            if (fo.newlyCut != fw.newlyCut) fmCut++
+            if (fo.reordered != fw.reordered) fmReordered++
+            if (fo.refusedLost != fw.refusedLost) fmRefusedLost++
+            if (fo.heldCases != fw.heldCases) fmHeld++
+            if (fo.neverAsked != fw.neverAsked) fmNeverAsked++
+            if (fo.startedSilent != fw.startedSilent) fmStartedSilent++
+            if (fo.stoppedRest != fw.stoppedRest) fmStoppedRest++
+            if (fo.askedNotHeard != fw.askedNotHeard) fmAskedNotHeard++
+            if (fo.declaredNoVoice != fw.declaredNoVoice) fmNoVoice++
+            run {
+                val oKeys = o.plays.map { it.utt.toString() + "|" + it.text }.toSet()
+                startsNewOnly += w.plays.map { it.utt.toString() + "|" + it.text }.toSet().count { it !in oKeys }
+            }
             if (fo.dropped != fw.dropped || fo.newlyCut != fw.newlyCut || fo.reordered != fw.reordered ||
                 fo.refusedLost != fw.refusedLost || fo.heldCases != fw.heldCases ||
                 fo.neverAsked != fw.neverAsked || fo.startedSilent != fw.startedSilent ||
@@ -1815,6 +1844,9 @@ fun main(args: Array<String>) {
     println("  a stop that landed on silence: %d scenario(s); of those, new arm: %d ended held, %d with a dropped word; old arm: %d ended held, %d with a dropped word".format(
         silenceScenarios, silenceHeld, silenceDropped, silenceHeldOld, silenceDroppedOld))
     println("  scenarios where the two arms' categories differ (a population, not a split of differ): %d".format(fateMoved))
+    println("    of them, by category (a scenario can be in more than one): dropped %d, newly cut %d, reordered %d, refused and lost %d, held %d, never asked %d, began but asked for nothing %d, stopped %d, asked and not heard %d, no voice for its language %d".format(
+        fmDropped, fmCut, fmReordered, fmRefusedLost, fmHeld, fmNeverAsked, fmStartedSilent, fmStoppedRest, fmAskedNotHeard, fmNoVoice))
+    println("  chunks the new arm started and the old never did (set difference, not 9701-9700): %d (raw callback starts: old %d, new %d)".format(startsNewOnly, startsOld, startsNew))
     if (System.getenv("EV_SHOW") == "classify") for (x in fate.samples) println("  classify sample: " + x)
     println("  callbacks started by the stop check after a late stop (allowed): $probeStarts")
     println("  starts the platform refused (a stopped callback asked at the first piece): old $refusedStartsOld, new $refusedStartsNew")
@@ -1901,15 +1933,52 @@ fun main(args: Array<String>) {
     val stripOnFails = stripOnCases()
     println("  with the switch ON (3 scenarios, new arm): " + (if (stripOnFails == 0) "the client was told the platform's media pair, no request carried our key, and the in-app player was handed media" else "" + stripOnFails + " scenario(s) were not on the media route"))
     if (stripOnFails > 0) println("::error::speakpipe: STRIP SWITCH FAIL - with the switch ON, " + stripOnFails + " scenario(s) were not on the media route; first: " + (stripOnFirst ?: ""))
+    // THE ROUTE DOES NOT CHANGE THE AMOUNT OF WORK (2026-12-30, 0157c). NOT "media is not slower": this harness cannot
+    // see speed on either route, and the name says so. What it can see is that the same scenarios do the same amount of
+    // work whichever pair the client is given - the same utterance boundaries, the same chunks handed to an engine, the
+    // same speak-thread wake-ups, the same callbacks started - which is what "nothing extra on the utterance" means at
+    // the service, and what catches a change that inserts work on one route only.
+    //   THE LIMIT, SAID HERE SO NOBODY HAS TO FIND A MESSAGE TO LEARN IT: the fake engines in this harness have one
+    // latency whatever attributes they are handed, and nothing in the model reconfigures a track, so a per-boundary
+    // TIMING difference cannot appear here at all. Measuring that needs a device, or a model of the engine that does not
+    // exist yet.
+    run {
+        class RouteWork {
+            var scenarios = 0; var boundaries = 0; var chunks = 0; var posts = 0L; var callbacks = 0
+        }
+        fun workOf(r: Run, w: RouteWork) {
+            w.scenarios++
+            val byUtt = r.plays.groupBy { it.utt }
+            for (u in byUtt.keys.sorted()) if (byUtt[u + 1] != null) w.boundaries++
+            w.chunks += r.attempts.size
+            w.posts += r.speakPosts
+            w.callbacks += r.callbacks.values.sumOf { it.starts }
+        }
+        val off = RouteWork(); val on = RouteWork()
+        for (seed in 1..minOf(n, 20000)) {
+            workOf(runOne(Scenario(seed), true), off)
+            workOf(runOne(Scenario(seed, stripAttr = true), true), on)
+        }
+        println("  the route does not change the amount of work (" + off.scenarios + " scenarios, new arm, the same scenarios in both states):")
+        println("    switch OFF (accessibility): boundaries " + off.boundaries + ", chunks handed to an engine " + off.chunks + ", speak posts " + off.posts + ", callbacks started " + off.callbacks)
+        println("    switch ON  (media):         boundaries " + on.boundaries + ", chunks handed to an engine " + on.chunks + ", speak posts " + on.posts + ", callbacks started " + on.callbacks)
+        println("    LIMIT: this harness's fake engines have one latency whatever attributes they are handed, so a per-boundary TIMING difference cannot appear here; that needs a device or a model of the engine that does not exist yet")
+        val routeWorkDiff = if (off.boundaries != on.boundaries || off.chunks != on.chunks || off.posts != on.posts || off.callbacks != on.callbacks) 1 else 0
+        if (routeWorkDiff > 0) {
+            println("  ROUTE WORK: FAIL - the two routes did different amounts of work on the same scenarios")
+            println("::error::speakpipe: ROUTE WORK FAIL - boundaries " + off.boundaries + "/" + on.boundaries + ", chunks " + off.chunks + "/" + on.chunks + ", posts " + off.posts + "/" + on.posts + ", callbacks " + off.callbacks + "/" + on.callbacks + " (accessibility/media)")
+        }
+        routeWork = routeWorkDiff
+    }
     val emptyPoolFails = emptyPoolCases()
     val red = emptyPoolFails > 0 || differ > 0 || wrongNew > 0 || hangNew > hangOld || newLonger > 0 || startsLater > 0 ||
               selfCheckFails > 0 || budgetFails > 0 ||
               cutLaterNew > 0 || startsNew > 0 || heldNew > 0 || raceNewHeard.sum() > 0 || endedEarlyNew > 0 ||
-              sinkFails > 0 || sinkBlind > 0 || attrWrong > 0 || stripOnFails > 0
+              sinkFails > 0 || sinkBlind > 0 || attrWrong > 0 || stripOnFails > 0 || routeWork > 0
     println("seam portSeam records=" + PortDirect.portRecords + " windowed=" + PortDirect.portWindowed + " fold=" + PortDirect.portFold)
     println("HARNESS VERDICT: " + (if (red) "FAIL" else "PASS") + " speakpipe emptyPoolFails=$emptyPoolFails differ=$differ wrongNew=$wrongNew " +
             "newLonger=$newLonger startsLater=$startsLater startsNew=$startsNew heldNew=$heldNew " +
-            "endedEarlyNew=$endedEarlyNew anchorMissed=$anchorMissed selfcheck=$selfCheckFails discardedUndeclared=$undeclared attrWrong=$attrWrong stripOnFails=$stripOnFails")
+            "endedEarlyNew=$endedEarlyNew anchorMissed=$anchorMissed selfcheck=$selfCheckFails discardedUndeclared=$undeclared attrWrong=$attrWrong stripOnFails=$stripOnFails routeWorkDiff=$routeWork")
     if (red) kotlin.system.exitProcess(1)
 }
 
