@@ -166,7 +166,7 @@ jobs:
           # failing harness fails the step, and its own lines are in the log above the failure.
           set -o pipefail
           bash tools/bootstrap.sh --harness-tools
-          for h in allscripts autottslog oldnewreplay; do
+          for h in allscripts autottslog detectsplit oldnewreplay; do
             echo "== $h"
             bash "tools/verify/$h/run.sh" 2>&1 | tee -a "$EV_STEP_LOG"
           done

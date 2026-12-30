@@ -306,7 +306,7 @@ NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
 #                                          recording what it measures (the first-audio latency the app actually delivers).
 #   icuwords                               NOTHING, and it is broken rather than homeless: it builds on 17 and its
 #                                          run.sh exits 1 with no output at all. Being fixed; see the entry below.
-HELD_OUT="allscripts autottslog icuwords oldnewreplay registernatives ttslatency voicecatalogue"
+HELD_OUT="allscripts autottslog detectsplit icuwords oldnewreplay registernatives ttslatency voicecatalogue"
 # icuwords IS HELD OUT FOR A REASON THAT IS A DEFECT, NOT A TOOLCHAIN (measured 2026-12-30, kotlinc 17): it BUILDS -
 # its Driver.kt compiles against tools/.cache/icu4j.jar with no errors - and then its run.sh exits 1 with NO OUTPUT
 # AT ALL. No verdict line, no error, no name: a harness that fails silently is the same fault as a check that cannot

@@ -84,7 +84,7 @@ export EV_APP_CP
 # "IsoCodes.kt:123:92: error: unresolved reference 'of'", which reads as a broken app rather than as a
 # toolchain the harness needs. A harness in this set is built and run where the toolchain is; it is not
 # skipped from CI, and harness-run.sh's HELD_OUT carries the same names with the same reason.
-JDK21_SET="allscripts autottslog oldnewreplay"
+JDK21_SET="allscripts autottslog detectsplit oldnewreplay"
 
 # THE FLOOR, CHECKED WHERE IT IS USED (2026-12-23, CI health). The header above says "a JDK (17 or newer)" and
 # for an afternoon that was untrue: CI ran 21, two harnesses used Locale.of (Java 19+), and every machine at the
