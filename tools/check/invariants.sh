@@ -2364,7 +2364,7 @@ grep -q 'Build.VERSION_CODES.TIRAMISU' $PQ || f86="$f86 the-typed-form-is-not-gu
 # ANY call of the five, not only the one-line shape: the tree had a queryIntentServices whose flags were on the next
 # line, and a regex that wants the flag beside the name would have let exactly that shape back in. The one call that is
 # not deprecated and stays where it is: Intent.resolveActivity(PackageManager), which takes one argument.
-flag_sites=$(grep -rnE '\b(queryIntentServices|queryIntentActivities|resolveActivity|getApplicationInfo|getPackageInfo)\(' $KT/*.kt | grep -v '/PackageQueries.kt:' | grep -v 'PackageQueries.resolveActivity(' | grep -vE '\.resolveActivity\([^,()]*\)' || true)
+flag_sites=$(grep -rnE --include='*.kt' --include='*.java' '\b(queryIntentServices|queryIntentActivities|resolveActivity|getApplicationInfo|getPackageInfo)\(' $KT | grep -v '/PackageQueries.kt:' | grep -v 'PackageQueries.resolveActivity(' | grep -vE '\.resolveActivity\([^,()]*\)' || true)
 [ -z "$flag_sites" ] || f86="$f86 the-int-flags-overload-is-called-outside-PackageQueries:$flag_sites;"
 [ -z "$f86" ] \
   && ok "#86 the package manager's flags calls go through one place, in the form the level they run on has" \
@@ -2376,7 +2376,10 @@ flag_sites=$(grep -rnE '\b(queryIntentServices|queryIntentActivities|resolveActi
 # older, which this app can no longer install on.
 f87=""
 AN87=app/src/main/java/com/sachinbaria/easyvoice/Announcements.kt
-prio=$(grep -rn 'setPriority(\|setDefaults(' $KT/*.kt || true)
+# THE SEARCH IS THE WHOLE TREE UNDER THE PACKAGE, NOT ONE DIRECTORY'S GLOB (2026-12-31): $KT/*.kt stops at a
+# subdirectory, so a setPriority in a subpackage would be green and invisible - the same shape as the flag-on-the-next-
+# line miss in #86. Both now walk $KT with --include, so a new subpackage is covered the day it appears.
+prio=$(grep -rnE --include='*.kt' --include='*.java' 'setPriority\(|setDefaults\(' $KT || true)
 [ -z "$prio" ] || f87="$f87 a-notification-sets-its-own-priority-or-defaults:$prio;"
 grep -q 'NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)' $AN87 || f87="$f87 the-announcement-channel-is-not-important;"
 grep -q 'setSound(' $AN87 || f87="$f87 the-announcement-channel-has-no-sound;"
