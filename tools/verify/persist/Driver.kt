@@ -114,6 +114,10 @@ const val KEEPALIVE_KEY = "keep_alive_mode"
 // THE ANNOUNCEMENTS FLAG'S KEY, NAMED HERE SO A FAILURE CAN NAME IT (2026-12-24): persistFlags began writing
 // it in 4c8c9e42, and it is the one key the tip persists that the harness's October ref does not.
 const val ANNOUNCEMENTS_KEY = "announcements"
+// THE ONE KEY THE TIP NO LONGER WRITES (2026-12-30). dual_mode_language went with dual mode, in d7a175e5 ("dual and
+// multilingual modes deleted, and a stored 1 or 5 becomes mix once"). It is named here rather than excused by a
+// wildcard, and the set is asserted to be exactly this one entry below, so a SECOND key disappearing fails by name.
+const val DUAL_LANG_KEY = "dual_mode_language"
 // A VOICE SETUP ROW'S KEY. voiceRowKey builds "<pkg>#<locale>" (or "Disable#<locale>"), and with row 0 the
 // language's own key holds that row key - so a row key is one that contains '#' or whose value does.
 fun rowKeys(m: Map<String, Any>): Set<String> {
@@ -249,12 +253,20 @@ fun main() {
                 3 -> setOf(ANNOUNCEMENTS_KEY) + rowKeys(b)
                 else -> emptySet()
             }
+            // A LOST KEY IS A DEPARTURE TOO, AND IT IS COUNTED (2026-12-30). Until dual mode went, `lost` was never
+            // allowed and a single removed key turned 4000 cases red with the reason only in the dump. It is allowed
+            // now BY NAME, and the list is asserted to hold exactly that entry: if a fourth key goes, this fails on
+            // the list itself before any case is compared. A named list that cannot grow silently is a record; one
+            // that can is a place to hide - the same lesson as oldnewreplay's unclassified family.
+            val allowedLost: Set<String> = setOf(DUAL_LANG_KEY)
+            if (allowedLost.size != 1) { bad++; println("DIFF the lost-key list grew: " + allowedLost) }
+            val unexpectedLost = lost - allowedLost
             val unexpectedAdded = added - allowed
-            if (unexpectedAdded.isNotEmpty() || lost.isNotEmpty() || changed.isNotEmpty() ||
+            if (unexpectedAdded.isNotEmpty() || unexpectedLost.isNotEmpty() || changed.isNotEmpty() ||
                 oldE != EasyVoiceTtsService.engineList || oldV != EasyVoiceTtsService.voiceList) {
                 bad++
                 if (bad < 5) println("DIFF fn#$i step $step\n added $added\n unexpected $unexpectedAdded" +
-                        "\n lost $lost\n changed $changed\n old $oldMap\n new $newMap")
+                        "\n lost $lost\n unexpected lost $unexpectedLost\n changed $changed\n old $oldMap\n new $newMap")
             }
             // PERSISTALL DOES NOT WRITE THE VOICE SETUP ROWS, AND THAT IS THE ASSERTION (2026-12-24). fn#3's
             // two sides are different functions on purpose since 2026-11-20: Voice setup's own save writes the
