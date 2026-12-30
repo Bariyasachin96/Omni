@@ -38,7 +38,17 @@ fi
 # The Gradle log plus the instrument log, in that order, for the rules that can come from either.
 withinst() { cat "$LOG" 2>/dev/null; [ -n "$INST" ] && cat "$INST" 2>/dev/null; printf '\n'; }
 
-say() { echo "::warning::$1"; echo; echo "=============================================================="; echo "  $1"; echo "=============================================================="; }
+# AN ANNOTATION IS ONE LINE, AND GITHUB KEEPS ONLY ITS FIRST (2026-12-30). say() is handed one string that often runs
+# across three lines - the fallback's is "UNCLASSIFIED ... the last / 40 lines of the Gradle log are below. If it turns
+# out to be a KIND that can happen again, add its signature here." - and the annotation that reached the run ended at the
+# first newline: "the last", with the rest of the sentence and every word of the advice silently dropped. Twenty-one
+# callers pass a message shaped like that, so the annotations this script exists to write were arriving as fragments.
+# The full text still goes to the log under the banner; the ANNOTATION is collapsed to one line, which is the only shape
+# GitHub carries.
+say() {
+  local one
+  one=$(printf '%s' "$1" | tr '\n' ' ' | sed -e 's/  */ /g' -e 's/^ //' -e 's/ $//')
+  echo "::warning::$one"; echo; echo "=============================================================="; echo "  $1"; echo "=============================================================="; }
 
 # A PUBLISH THAT FAILED (2026-12-23). The producer trace's last step pushes the run's lines back onto its
 # branch. When that push is rejected the job ends red for a reason that has nothing to do with what it
