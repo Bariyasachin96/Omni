@@ -11,7 +11,9 @@
 #   * an API whose replacement does not exist on minSdk 24, used BEHIND an SDK
 #     check that takes the current call where it exists;
 #   * a method that is abstract AND deprecated, so it has to be implemented;
-#   * a framework class a tools/verify driver stands in for.
+#   * a framework class a tools/verify driver stands in for;
+#   * an API the OWNER has ordered used in place of a newer one, with his words
+#     and the date on the entry (added 2026-12-30 for setSpeakerphoneOn).
 #
 # NOT on it, on purpose: the ten overrides annotated @Deprecated("Deprecated in
 # Java") (UtteranceProgressListener.onError(String)). They are annotated, not
@@ -39,3 +41,5 @@ tools/verify/isocache/Driver.kt|1|a harness that lifts the app's own locale code
 tools/verify/scanmemory/Driver.kt|1|the harness's copy of localeOf, the same guarded fallback.
 
 tools/verify/scanmerge/Driver.kt|2|the same: the harness's copy of localeOf and the lifted main that builds locales through it.
+
+app/src/main/java/com/sachinbaria/easyvoice/PhoneSpeakerRoute.kt|2|TWO, both for setSpeakerphoneOn, and the owner ordered it in place of the newer call rather than beside it (2026-12-30, through main: "if it is the old API then it will work ... do the old-API route", and "whatever new method we adopt, the old one is removed"). The two are the ask (setSpeakerphoneOn(true) plus a read of isSpeakerphoneOn for its answer) and the give-back (setSpeakerphoneOn(false)). It is deprecated and it is NOT a shortcut: from Android 12 it reaches the same AudioDeviceBroker client stack as setCommunicationDevice, including the six-second idle re-check from Android 15, so nothing is gained by it except the API the owner asked to see. The newer call and clearCommunicationDevice are gone from the file, and invariants.sh #36 fails if either comes back.

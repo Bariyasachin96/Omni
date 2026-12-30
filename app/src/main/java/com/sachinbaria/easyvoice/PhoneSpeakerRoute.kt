@@ -17,14 +17,15 @@ import androidx.core.content.getSystemService
 // Advanced tab, tied to no other setting, called by NOTHING that speaks (owner, 2026-11-24: "Kahin per
 // bhi call mat karo ... simple Rakho"); two places start it - the switch, and the service starting,
 // because Android drops the request with the process that made it.
-// The mechanism, read in AOSP: setCommunicationDevice (no permission) sets the preferred device of the
-// ACCESSIBILITY strategy and of nothing else, so media keeps its own route; the request counts on
-// Android 13 as it is and from 14 only while our uid plays, which it does while the reader speaks.
-// Below Android 13 nothing can do this and the switch is not shown.
-// ANOTHER APP'S REQUEST HID OURS (owner, 2026-12-10): only the NEWEST request is honoured, so a voice
-// note or a VoIP call put ours behind it - and with an inactive request on top Android routes as if
-// nobody had asked. Now Android's own events decide it, with no clock, and a device change ALONE is
-// answered at the next playback change so another app's voice note never lands on the speaker.
+// The mechanism, read in AOSP and changed on the owner's word (2026-12-30, through main): setSpeakerphoneOn,
+// the deprecated call, NOT setCommunicationDevice. Both reach the same client stack in AudioDeviceBroker from
+// Android 12, and that stack sets the preferred device of the ACCESSIBILITY strategy as well as the phone one,
+// which is the whole reason the screen reader's voice moves while media keeps its own route. From Android 15
+// the stack re-checks the client after six seconds (CHECK_CLIENT_STATE_DELAY_MS) and gives an idle client's
+// route back, which is why an ask alone does not hold: see the tick below. Below Android 13 the switch is not
+// shown, and on 13 and 14 the six-second check does not exist.
+// A CALL IS NEVER OURS TO MOVE: the speakerphone is the route a call uses, so every ask is made only in
+// MODE_NORMAL and the mode listener gives the route back the moment the mode leaves it.
 // The AOSP classes, the six-second window, the empty player that was removed: CODE_NOTES, "the phone
 // speaker route".
 object PhoneSpeakerRoute {
@@ -45,7 +46,7 @@ object PhoneSpeakerRoute {
     // CHECK_CLIENT_STATE_DELAY_MS), at screen-off, or when something else takes it - three different bugs with
     // three different answers, which no amount of reading the javadoc can tell apart.
     private var watchDog: Handler? = null
-    private var lastSeen = NONE
+    private var lastSeen = -1
     // Lint follows neither control flow into an object it cannot see called nor a field's absence of a level,
     // so the annotation the guarded functions carry is repeated here: the poll only ever runs from that guarded start.
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -54,12 +55,12 @@ object PhoneSpeakerRoute {
             try {
                 val app = appContext ?: return
                 val am = app.getSystemService<AudioManager>() ?: return
-                val now = am.communicationDevice?.type ?: NONE
+                val now = if (am.isSpeakerphoneOn) 1 else 0
                 if (now != lastSeen) {
                     lastSeen = now
                     val since = if (askedAt == 0L) -1L else android.os.SystemClock.elapsedRealtime() - askedAt
-                    EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker watch: Android is on " + deviceName(now) +
-                        " (" + (if (since < 0) "no ask yet" else since.toString() + " ms after our ask") +
+                    EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker watch: the speakerphone is " + (if (now == 1) "on" else "off") +
+                        " (mode " + am.mode + "; " + (if (since < 0) "no ask yet" else since.toString() + " ms after our ask") +
                         "; switch " + (if (EasyVoiceTtsService.phoneSpeakerFlag) "on" else "off") +
                         ", our request " + (if (requested) "made" else "not made") + ")")
                 }
@@ -92,6 +93,18 @@ object PhoneSpeakerRoute {
     private val asker: java.util.concurrent.ExecutorService by lazy {
         java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "EasyVoiceRouteAsk").also { it.isDaemon = true } }
     }
+    // THE OLD API, ON PURPOSE (owner, 2026-12-30, through main: "if it is the old API then it will work ... do the
+    // old-API route", and the new one is removed rather than kept beside it). setSpeakerphoneOn is deprecated and it
+    // reaches the same client stack as setCommunicationDevice from Android 12, and the same six-second idle check from
+    // Android 15, so on a current phone it holds exactly as long and no longer: CODE_NOTES, "the phone speaker route".
+    @Suppress("DEPRECATION")
+    private fun askSpeakerphone(am: AudioManager): Boolean {
+        am.setSpeakerphoneOn(true)
+        return am.isSpeakerphoneOn
+    }
+    @Suppress("DEPRECATION")
+    private fun giveBackSpeakerphone(am: AudioManager) { am.setSpeakerphoneOn(false) }
+
     @JvmStatic fun speakNow(ctx: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val app = ctx.applicationContext
@@ -100,10 +113,10 @@ object PhoneSpeakerRoute {
                 try {
                     sync33(app)
                     val am = app.getSystemService<AudioManager>()
-                    // THE LINE HE PROVES IT WITH: the ask, the device it landed on, and whether the platform took it.
+                    // THE LINE HE PROVES IT WITH: the ask, whether the platform took it, and what it says now.
                     EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker at the sentence: asked " +
-                        (if (requested) "accepted" else "not accepted") + ", Android is on " +
-                        deviceName(am?.communicationDevice?.type ?: NONE) + ", switch " +
+                        (if (requested) "accepted" else "not accepted") + ", the speakerphone is " +
+                        (if (am?.isSpeakerphoneOn == true) "on" else "off") + ", mode " + (am?.mode ?: -1) + ", switch " +
                         (if (EasyVoiceTtsService.phoneSpeakerFlag) "on" else "off"))
                 } catch (ex: Throwable) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker at the sentence: " + ex.toString())
@@ -133,7 +146,7 @@ object PhoneSpeakerRoute {
             // The measurement runs only while there is something to measure and a log to put it in.
             if (on && EasyVoiceLogger.isLoggingEnabled()) {
                 if (watchDog == null) {
-                    lastSeen = am.communicationDevice?.type ?: NONE
+                    lastSeen = if (am.isSpeakerphoneOn) 1 else 0
                     watchDog = Handler(android.os.HandlerThread("EasyVoiceWatch").also { it.start() }.looper)
                     watchDog?.post(poll)
                 }
@@ -146,37 +159,41 @@ object PhoneSpeakerRoute {
             // a calls-only headset is not one: the speech stays where Android puts it.
             val bluetoothMedia = intArrayOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET,
                 AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_BLE_BROADCAST)
-            val want = on && am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in bluetoothMedia }
-            val speaker = if (want) am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } else null
-            if (want && !requested) {
-                if (speaker != null) {
+            // A CALL IS NEVER OURS TO MOVE (owner, 2026-12-30, through main): the speakerphone IS the route a call uses,
+            // so the ask is made only in MODE_NORMAL, and anything else takes the route back at once. The platform would
+            // protect the call anyway - the client whose uid owns the mode is the one that decides - but this is the
+            // guard that does not depend on that.
+            val callUp = am.mode != AudioManager.MODE_NORMAL
+            val want = on && !callUp && am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in bluetoothMedia }
+            if (want) {
+                if (!requested) {
                     // The route holds while we speak and nothing props it open while we are silent (owner, 2026-12-23). CODE_NOTES, PHONESPEAKER SLICE SY.
-                    requested = am.setCommunicationDevice(speaker)
+                    requested = askSpeakerphone(am)
+                    if (requested) askedAt = android.os.SystemClock.elapsedRealtime()
+                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "screen reader voice on the phone speaker: " + (if (requested) "asked" else "refused") }
                 }
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "screen reader voice on the phone speaker: " + (if (requested) "asked" else "refused") }
-            } else if (!want && requested) {
-                am.clearCommunicationDevice()
+            } else if (requested) {
+                giveBackSpeakerphone(am)
                 requested = false
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "screen reader voice on the phone speaker: given back" }
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "screen reader voice on the phone speaker: given back" + (if (callUp) " for a call" else "") }
             }
         }
     }
 
     // The device is asked only off the main thread and never under the lock; the read can wait 3 s. CODE_NOTES, PHONESPEAKER SLICE SZ.
-    // `immediate` for a voice session ending; a device change waits for the next playback or recording change. CODE_NOTES, PHONESPEAKER SLICE TA.
+    // A voice session ending is answered at once; another app's request waits for the next playback or recording change. CODE_NOTES, PHONESPEAKER SLICE TA.
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun recheck(app: Context, knownType: Int?, why: String, immediate: Boolean) {
+    private fun recheck(app: Context, why: String) {
         try {
             val am = app.getSystemService<AudioManager>() ?: return
             synchronized(lock) { if (!requested || !watching || !EasyVoiceTtsService.phoneSpeakerFlag) return }
-            val type = knownType ?: am.communicationDevice?.type
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
                 val at = askedAt
-                "phone speaker: Android uses " + deviceName(type) + " for communication, mode " + am.mode + " (" + why + "; " +
+                "phone speaker: the speakerphone is " + (if (am.isSpeakerphoneOn) "on" else "off") + ", mode " + am.mode + " (" + why + "; " +
                     (if (at == 0L) "no request made yet" else ((android.os.SystemClock.elapsedRealtime() - at) / 1000).toString() + " s after our request") +
                     "; media playing: " + (if (mediaPlaying(am)) "yes" else "no") + ")"
             }
-            if (type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) return
+            if (am.isSpeakerphoneOn) return
             synchronized(lock) {
                 if (!requested || !watching || !EasyVoiceTtsService.phoneSpeakerFlag) return
                 if (am.mode != AudioManager.MODE_NORMAL) {
@@ -188,15 +205,9 @@ object PhoneSpeakerRoute {
                     watch?.waitForPlayback(sessionEnd = true)
                     return
                 }
-                if (!immediate) {
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "phone speaker: another app asked for " + deviceName(type) + " -- the next playback decides" }
-                    watch?.waitForPlayback(sessionEnd = false)
-                    return
-                }
-                val speaker = am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } ?: return
-                requested = am.setCommunicationDevice(speaker)
+                requested = askSpeakerphone(am)
                 if (requested) askedAt = android.os.SystemClock.elapsedRealtime()
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: asked again (" + why + "; Android was using " + deviceName(type) + "): " + (if (requested) "asked" else "refused"))
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: asked again (" + why + "; mode " + am.mode + "): " + (if (requested) "asked" else "refused"))
             }
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker recheck: " + ex.toString())
@@ -231,8 +242,12 @@ object PhoneSpeakerRoute {
         private val handler = Handler(thread.looper)
         // A rejection after quitSafely() is caught by Binder and never reaches the system. CODE_NOTES, PHONESPEAKER SLICE TE.
         private val executor = androidx.core.os.ExecutorCompat.create(handler)
-        private val comm = AudioManager.OnCommunicationDeviceChangedListener { device -> again(device?.type ?: NONE, "the communication device changed", immediate = false) }
-        private val mode = AudioManager.OnModeChangedListener { now -> if (now == AudioManager.MODE_NORMAL) again(null, "the call or voice chat ended", immediate = true) }
+        // A CALL TAKES THE ROUTE AND WE GIVE IT BACK (owner, 2026-12-30, through main): leaving MODE_NORMAL clears the
+        // speakerphone at once instead of waiting for the next ask, and coming back to it asks again.
+        private val mode = AudioManager.OnModeChangedListener { now ->
+            if (now == AudioManager.MODE_NORMAL) again("the call or voice chat ended")
+            else drop("a call or voice chat took the route", now)
+        }
         // Registered only while the next playback change, or the end of another
         // app's voice session, is waited for.
         private var waiting = false
@@ -244,12 +259,10 @@ object PhoneSpeakerRoute {
         }
         fun start() {
             am.registerAudioDeviceCallback(devices, handler)
-            am.addOnCommunicationDeviceChangedListener(executor, comm)
             am.addOnModeChangedListener(executor, mode)
         }
         fun stop() {
             try { am.unregisterAudioDeviceCallback(devices) } catch (_: Throwable) {}
-            try { am.removeOnCommunicationDeviceChangedListener(comm) } catch (_: Throwable) {}
             try { am.removeOnModeChangedListener(mode) } catch (_: Throwable) {}
             handler.post { endWait() }
             thread.quitSafely()
@@ -264,19 +277,31 @@ object PhoneSpeakerRoute {
                 }
                 if (sessionEnd && !inVoiceSession(am)) {
                     endWait()
-                    again(null, "the other app's voice session ended", immediate = true)
+                    again("the other app's voice session ended")
                 }
             }
         }
         private fun sessionChanged() {
             if (!waiting || inVoiceSession(am)) return
             endWait()
-            again(null, "a playback change with no voice session", immediate = true)
+            again("a playback change with no voice session")
         }
         // The application context the route keeps (appContext), not one of its own:
         // this object lives in a static field.
-        private fun again(knownType: Int?, why: String, immediate: Boolean) {
-            appContext?.let { recheck(it, knownType, why, immediate) }
+        private fun again(why: String) {
+            appContext?.let { recheck(it, why) }
+        }
+        // The mode left MODE_NORMAL: the speakerphone goes back before anything of ours is asked again.
+        private fun drop(why: String, mode: Int) {
+            handler.post {
+                synchronized(lock) {
+                    if (requested) {
+                        appContext?.getSystemService<AudioManager>()?.let { giveBackSpeakerphone(it) }
+                        requested = false
+                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: given back (" + why + ", mode " + mode + ")")
+                    }
+                }
+            }
         }
         private fun endWait() {
             if (!waiting) return
@@ -285,20 +310,4 @@ object PhoneSpeakerRoute {
             try { am.unregisterAudioRecordingCallback(recording) } catch (_: Throwable) {}
         }
     }
-    // The listener's "no communication device" (it may hand over null).
-    private const val NONE = -1
-
-    // THE DEVICE IN WORDS (owner, 2026-12-10): the log line and the route's own lines name the
-    // device a person would name, not a number.
-    private fun deviceName(type: Int?): String = when (type) {
-        null, NONE -> "no device"
-        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "the phone speaker"
-        AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "the earpiece"
-        AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "a Bluetooth headset for calls"
-        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth audio"
-        AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER -> "Bluetooth LE audio"
-        AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "wired headphones"
-        else -> "device type " + type
-    }
-
 }

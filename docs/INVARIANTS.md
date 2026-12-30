@@ -1858,6 +1858,25 @@ S27-S30 (`nosucceed`, `anysucceed`, `noiso3`), logger (`EV_NEG=onlycurrent|keepr
 
 Owner, 2026-11-21: *"yah ek alag feature hai ... aur kisi ke sath yah link Mat Karna"*.
 
+**CHANGED 2026-12-30, ON THE OWNER'S WORD, AND THE REST OF THIS SECTION IS HISTORY UNTIL IT SAYS OTHERWISE.** Build
+1407 asked at `onSynthesizeText` with `setCommunicationDevice` and he still heard the first seconds on Bluetooth. His
+instruction, through main: *"if it is the old API then it will work ... do the old-API route"*, and *"whatever new
+method we adopt, the old one is removed"*. So the file now asks with the DEPRECATED `setSpeakerphoneOn(true)`, reads
+`isSpeakerphoneOn()`, and gives it back with `setSpeakerphoneOn(false)`; `setCommunicationDevice` and
+`clearCommunicationDevice` are gone, and invariants.sh #36 fails if either returns. The AOSP reason this is not a
+different mechanism: from Android 12 `AudioService.setSpeakerphoneOn` posts the same `CommunicationDeviceInfo` to the
+same `AudioDeviceBroker` client stack, with the same preferred-device write to the communication AND accessibility
+strategies, and from Android 15 the same `CHECK_CLIENT_STATE_DELAY_MS` six-second re-check that gives an idle
+client's route back (android-13 and android-14 have the stack without the six seconds; android-8.1 was a global
+`FORCE_SPEAKER` with nothing to re-check, which is why the old call is remembered as working). What holds the route
+now is the TICK: while the switch is on, a Bluetooth media output is connected, the mode is NORMAL and the screen is
+interactive, the ask is repeated every four seconds, because every ask removes the old client, cancels its pending
+check (`removeMsgForCheckClientState`) and arms a fresh one (`SENDMSG_REPLACE`). Nothing runs with the screen off.
+A call is never ours to move: every ask is guarded by `MODE_NORMAL` and the mode listener gives the route back the
+moment the mode leaves it, so a call in either direction cannot land on the speaker because of us. The synthesis ask
+stays as the second trigger, which is the only coverage for speech with the screen off. Two triggers, one owner, one
+state.
+
 - `PhoneSpeakerRoute` alone decides: switch on, Android 13+, and a Bluetooth media output connected -> the built-in
   speaker is the communication device (Android then routes accessibility audio there); anything else -> cleared.
   It reads and changes no other setting (not Keep alive, not the accessibility stream).

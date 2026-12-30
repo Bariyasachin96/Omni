@@ -867,8 +867,16 @@ done
 f36=""
 psr=$(sed 's://.*::' "$KT/PhoneSpeakerRoute.kt")
 echo "$psr" | hasp 'AudioTrack' && f36="$f36 a track came back into the route (owner removed the empty player);"
-ask=$(echo "$psr" | grep -n 'am.setCommunicationDevice(speaker)' | head -1 | cut -d: -f1)
-[ -n "$ask" ] || f36="$f36 nothing asks for the speaker;"
+# THE OLD API ASKS (owner, 2026-12-30, through main: "if it is the old API then it will work ... do the old-API
+# route"), and the newer one is REMOVED rather than kept beside it. setSpeakerphoneOn reaches the same client stack
+# as setCommunicationDevice from Android 12 and the same six-second idle check from Android 15, so which call asks
+# is no longer the rule. What this clause keeps is the shape: the ask exists, it is the legacy call, and the
+# communication-device API and its listener cannot come back in beside it.
+ask=$(echo "$psr" | grep -c 'am.setSpeakerphoneOn(true)')
+[ "$ask" -ge 1 ] || f36="$f36 nothing asks for the speaker;"
+echo "$psr" | hasp 'setCommunicationDevice' && f36="$f36 the removed API is back in the route;"
+echo "$psr" | hasp 'clearCommunicationDevice' && f36="$f36 the removed clear is back in the route;"
+echo "$psr" | hasp 'OnCommunicationDeviceChangedListener' && f36="$f36 something listens for the communication device;"
 callers=$(grep -rln 'PhoneSpeakerRoute\.' "$KT" | xargs -n1 basename | grep -v '^PhoneSpeakerRoute.kt$' | sort | tr '\n' ' ')
 [ "$callers" = "AdvancedScreen.kt EasyVoiceTtsService.kt " ] || f36="$f36 called from: $callers;"
 # THE UTTERANCE MAY ASK TOO (2026-12-30). The service calls the route from exactly two places: onCreate, because
@@ -885,16 +893,18 @@ sed 's://.*::' "$KT/EasyVoiceTtsService.kt" | grep -q 'PhoneSpeakerRoute.speakNo
 # device change alone only at the next playback (an app asks for its device just
 # before it talks). tools/verify/phoneroute proves it on AudioDeviceBroker's rules.
 w33=$(echo "$psr" | sed -n '/fun start() {/,/^        }/p')
-echo "$w33" | hasp 'am.addOnCommunicationDeviceChangedListener(executor, comm)' || f36="$f36 nothing listens for the communication device;"
 echo "$w33" | hasp 'am.addOnModeChangedListener(executor, mode)' || f36="$f36 nothing listens for the end of a call;"
+# A CALL TAKES THE ROUTE BACK AT ONCE (owner, 2026-12-30, through main: "it must not be applied while a call is up,
+# in either direction, and it must drop back the instant one starts"). The mode listener clears on the way out and
+# asks again on the way back; the ask itself is guarded by the mode in sync33 as well as in recheck.
+echo "$psr" | hasp 'drop("a call or voice chat took the route", now)' || f36="$f36 a call does not take the route back;"
+echo "$psr" | hasp 'val callUp = am.mode != AudioManager.MODE_NORMAL' || f36="$f36 the ask is made during a call;"
+echo "$psr" | hasp 'if (am.isSpeakerphoneOn) return' || f36="$f36 the recheck does not read the speakerphone;"
 re=$(echo "$psr" | sed -n '/private fun recheck(/,/^    }/p')
 echo "$re" | hasp 'if (am.mode != AudioManager.MODE_NORMAL) {' || f36="$f36 it asks again during a call or voice chat;"
 echo "$re" | hasp 'if (inVoiceSession(am)) {' || f36="$f36 it asks again while another app talks;"
-echo "$re" | hasp 'if (!immediate) {' || f36="$f36 a device change is answered at once;"
-echo "$psr" | hasp 'OnCommunicationDeviceChangedListener { device -> again(device?.type ?: NONE, "the communication device changed", immediate = false) }' \
-  || f36="$f36 a device change is answered at once;"
 [ -z "$f36" ] \
-  && ok "#36 the phone speaker route has no player of its own; it asks for the speaker and answers Android's events" \
+  && ok "#36 the phone speaker route has no player of its own; it asks with the legacy call, in MODE_NORMAL only, and gives the route back when a call takes it" \
   || bad "#36$f36"
 
 # --- 37. the screen reader is recalled only once Easy Voice holds its engines --

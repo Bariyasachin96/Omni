@@ -22,7 +22,9 @@
 #   * an API whose replacement does not exist on the oldest Android this app
 #     installs on (minSdk 26), used BEHIND an SDK check with the current call;
 #   * a method that is abstract AND deprecated, so it has to be implemented;
-#   * a framework class the tools/verify drivers stand in for.
+#   * a framework class the tools/verify drivers stand in for;
+#   * an API the OWNER has ordered used in place of a newer one, with his
+#     words and the date on the entry (added 2026-12-30 for setSpeakerphoneOn).
 set -u
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
