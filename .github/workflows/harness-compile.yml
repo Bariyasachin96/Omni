@@ -38,6 +38,9 @@ on:
       - 'tools/ci/harness-compile.sh'
       - 'tools/ci/liftfields.sh'      # 0140: the field check this job runs before the build
       - 'tools/ci/liftfields.py'
+      - 'tools/ci/liftcheck.py'       # 0166: the per-harness lift gate. 44 of the 97 harnesses' run.sh call it (0162, 0164,
+                                      # 0165), so this job reads it - and a gate whose own tool can change without the gate
+                                      # running is the defect this list exists to stop. workflow-paths found it missing 2026-12-30.
       - 'tools/ci/standins.sh'        # 0161b: the check that a stand-in cannot carry the real file's name in silence
       - 'tools/ci/screenswitch.py'    # 0163: which setting each screen control writes, and whether anything reads it
       - 'tools/ci/app-classpath.sh'
