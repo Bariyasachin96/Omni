@@ -866,11 +866,29 @@ done
 # (AdvancedScreen) and the service's onCreate - and nothing that speaks does.
 f36=""
 psr=$(sed 's://.*::' "$KT/PhoneSpeakerRoute.kt")
-# THE ROUTE HAS NO PLAYER OF ITS OWN (owner, 2026-12-30, through main: "दोनों चीज क्यों, जो चल रही है वही चीज रखो" - why
-# both things, keep the one that is working). The silent static track could never be created on his device - AudioTrack
-# state 2 on every attempt - so it never ran on any build, and it was removed rather than kept behind a switch. This
-# clause keeps it out, so it cannot come back as a "cleanup": the ask and the re-ask are the whole mechanism.
-echo "$psr" | hasp 'AudioTrack' && f36="$f36 a track came back into the route;"
+# THE KEEPER TRACK IS THE MECHANISM (owner, 2026-12-31: the switch is a state, not a lease). The route is held by a static
+# track of silence that keeps our uid a playing client, so the broker's six-second check never takes the route back. It
+# was removed on 2026-12-30 because it "could never be created - AudioTrack state 2 on every attempt"; that state 2 was
+# OUR OWN pre-write guard (a MODE_STATIC track is STATE_NO_STATIC_DATA until write() has given it data), not the platform.
+# So this rule now REQUIRES the track and checks the properties that make it safe, and the pre-write state guard is banned
+# by name so the same bug cannot come back. See docs/INVARIANTS.md #36 for who lost that argument and why.
+echo "$psr" | hasp 'private fun keeperUp(): Boolean' || f36="$f36 there is no keeper track;"
+echo "$psr" | hasp 'AudioTrack.MODE_STATIC' || f36="$f36 the keeper is not a static track;"
+# THE PAIR IS TAKEN FROM SpeechRoute, NOT BUILT AGAIN (#84 keeps a second copy out of the tree), so what is checked is
+# that the keeper uses that pair and that sonification cannot come back.
+echo "$psr" | hasp 'SpeechRoute.forStrip(false)' || f36="$f36 the keeper is not on the reader's accessibility pair;"
+echo "$psr" | hasp 'USAGE_ASSISTANCE_SONIFICATION' && f36="$f36 the keeper is on sonification, which the platform may suppress;"
+echo "$psr" | hasp 'setLoopPoints(0, KEEPER_FRAMES, -1)' || f36="$f36 the keeper does not loop forever;"
+echo "$psr" | hasp 'val written = track.write(ByteArray(bytes), 0, bytes)' || f36="$f36 the keeper does not test the write;"
+echo "$psr" | hasp 'if (written != bytes || track.state != AudioTrack.STATE_INITIALIZED) {' || f36="$f36 the keeper does not read the state AFTER the write;"
+echo "$psr" | hasp 'if (track.state != AudioTrack.STATE_INITIALIZED) {' && f36="$f36 the pre-write state guard is back - that is what rejected every good track;"
+[ "$(echo "$psr" | grep -c 'keeperDown()')" = 3 ] || f36="$f36 the keeper is not released at both give-back sites;"
+# NOTHING DECIDES THE ROUTE FROM THE REQUESTED DEVICE (2026-12-31, through main): with a client permanently in the stack,
+# getCommunicationDevice() and isSpeakerphoneOn() report what was REQUESTED, so a gate built on them answers "already
+# right" and never asks - 1415 with extra steps. Every judgement goes through getAudioDevicesForAttributes.
+echo "$psr" | hasp 'communicationDevice' && f36="$f36 a judgement still reads the requested device;"
+echo "$psr" | hasp 'isSpeakerphoneOn' && f36="$f36 a judgement still reads the speakerphone flag;"
+[ "$(echo "$psr" | grep -c 'strategyDevice(am)')" -ge 3 ] || f36="$f36 the applied route is not what the gates read;"
 # THE ASK IS THE ONE HIS BUILD USED (restored 2026-12-30, owner: "yesterday's build ... take yesterday's build's function").
 # Builds 1364 to 1406 all carry this exact file, and 1404 was the build he reported working at 14:07 ("अच्छा चल रहा है, बहुत
 # बढ़िया चल रहा है"). It asks with setCommunicationDevice and names the built-in speaker; the legacy setSpeakerphoneOn call
@@ -919,8 +937,16 @@ callers=$(grep -rln 'PhoneSpeakerRoute\.' "$KT" | xargs -n1 basename | grep -v '
 # arrived in build 1407 and were the only route changes between the build that worked and the ones that did not. The
 # service calls the route from exactly ONE place - onCreate, because Android drops the request with the process that
 # made it.
+# TWO CALLS, AND THE SECOND MAY NOT ASK (owner, 2026-12-31: "हर वाक्य पे कुछ भी माँगना नहीं चाहिए"). One sync from
+# onCreate, because Android drops the request with the process that made it, and one READ ONLY note per utterance that
+# says where the strategy actually was. The note is checked for a read and nothing else: an ask there is the per-sentence
+# ask the owner refused, coming back through the side door.
 svc36=$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt" | grep -c 'PhoneSpeakerRoute\.')
-[ "$svc36" = 1 ] || f36="$f36 the service calls it $svc36 time(s) (onCreate only);"
+[ "$svc36" = 2 ] || f36="$f36 the service calls it $svc36 time(s) (onCreate and the read-only note);"
+echo "$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt")" | hasp 'PhoneSpeakerRoute.noteUtteranceStart(applicationContext)' || f36="$f36 the per-utterance read is gone;"
+note=$(echo "$psr" | sed -n '/fun noteUtteranceStart(/,/^    }$/p')
+echo "$note" | hasp 'setCommunicationDevice' && f36="$f36 the per-utterance read asks for the route;"
+echo "$note" | hasp 'strategyDevice(am)' || f36="$f36 the per-utterance read does not read the strategy;"=
 for gone in speakNow waitForSpeaker WAIT_MS Thread.sleep 'fun reask'; do
   echo "$psr" | hasp "$gone" && f36="$f36 the removed fix is back: $gone;"
 done

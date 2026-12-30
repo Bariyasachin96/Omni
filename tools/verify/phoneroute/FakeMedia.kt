@@ -113,8 +113,16 @@ class Recording(val uid: Int, val source: Int)
 // volume check here is not decoration, it is the reason the app does not use 0f.
 class AudioTrack private constructor(val usage: Int) {
     constructor(attributes: AudioAttributes, format: AudioFormat, bufferSizeInBytes: Int, mode: Int, sessionId: Int)
-        : this(attributes.usage) { this.mode = mode; this.bufferBytes = bufferSizeInBytes; Broker.tracksMade++ }
+        : this(attributes.usage) {
+            this.mode = mode; this.bufferBytes = bufferSizeInBytes; Broker.tracksMade++
+            this.state = if (mode == MODE_STATIC) STATE_NO_STATIC_DATA else STATE_INITIALIZED
+        }
     private val player = Player(Broker.APP_UID, usage)
+    // THE STATE MACHINE THE PLATFORM ACTUALLY HAS (2026-12-31, and it is why the last keeper never ran): a MODE_STATIC
+    // track is STATE_NO_STATIC_DATA (2) when it is constructed, and it becomes STATE_INITIALIZED (1) inside write() once
+    // it has data. The stand-in used to report 1 from the start, so the app's pre-write state guard passed here and
+    // failed on his phone, and the harness could not see it. The mode is set by the constructor below, so the state is
+    // read after that: this field is initialised in initState() from the mode.
     var state = STATE_INITIALIZED
     // The size the platform accepted for this buffer, in frames - the number the server validates the loop window
     // against. The real one reports what it allocated; here it is what was asked for, in the track's own frame size.
@@ -130,6 +138,9 @@ class AudioTrack private constructor(val usage: Int) {
     private var looped = false
     fun setVolume(v: Float) { vol = v }
     fun write(buffer: ByteArray, offset: Int, size: Int): Int {
+        // THE WRITE IS WHAT MAKES A STATIC TRACK INITIALIZED (AudioTrack.java: MODE_STATIC stays STATE_NO_STATIC_DATA
+        // until it has data). This is the transition the app's guard has to be written against.
+        if (mode == MODE_STATIC && state == STATE_NO_STATIC_DATA) state = STATE_INITIALIZED
         Broker.keeperBytes += size
         for (i in offset until offset + size) if (buffer[i].toInt() != 0) { Broker.keeperNonZeroBytes++; break }
         return size
@@ -171,6 +182,9 @@ class AudioTrack private constructor(val usage: Int) {
     companion object {
         const val STATE_UNINITIALIZED = 0
         const val STATE_INITIALIZED = 1
+        // THE THIRD STATE, AND THE ONE THE LAST KEEPER DIED ON (2026-12-31): a MODE_STATIC track sits here from its
+        // constructor until write() gives it data. AudioTrack.java, STATE_NO_STATIC_DATA = 2.
+        const val STATE_NO_STATIC_DATA = 2
         const val PLAYSTATE_STOPPED = 1
         const val PLAYSTATE_PLAYING = 3
         const val MODE_STREAM = 1
@@ -334,6 +348,14 @@ class AudioManager {
         get() = Broker.players.filter { it.active() }.map { AudioPlaybackConfiguration(AudioAttributes.Builder().setUsage(it.usage).build()) }
     val activeRecordingConfigurations: List<AudioRecordingConfiguration>
         get() = Broker.recordings.map { AudioRecordingConfiguration(it.source) }
+    // THE APPLIED ROUTE, NOT THE REQUESTED ONE (2026-12-31, through main). The accessibility strategy's device is the one
+    // the ACTIVE communication client asked for; when no client is active - which is what the six-second check leaves
+    // behind, unless something is playing on that uid - the strategy falls back to the earpiece. Returning the requested
+    // device unconditionally would make every gate in the app answer "already right", the six-second scenario could never
+    // go red, and the sim would pass while the phone fails. This is the thing under test, so it is modelled from the
+    // broker's own rule (top() = the active client) rather than from what we wish were true.
+    fun getAudioDevicesForAttributes(attributes: AudioAttributes): List<AudioDeviceInfo> =
+        listOf(AudioDeviceInfo(Broker.commDevice()))
     fun getDevices(flags: Int): Array<AudioDeviceInfo> = Broker.outputs.toTypedArray()
     fun setCommunicationDevice(device: AudioDeviceInfo): Boolean {
         // Refused while the service's list is not ready: the id we pass does not resolve there.

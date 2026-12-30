@@ -60,6 +60,14 @@ treeheld=$(val held); treeNot=$(val notheld)
 if [ -n "${EV_NEG:-}" ]; then
   [ "${treeNot:-1}" = 0 ] || fail="$fail the-speaker-was-not-held;"
 fi
+# THE SIX-SECOND DROP ON ITS OWN (owner, 2026-12-31: the switch is a state, not a lease). Every sentence in this scenario
+# starts after six seconds of silence with nothing playing on our uid, which is exactly the moment the broker takes an idle
+# client's route back. The keeper is what stops that; without it the first buffer of that sentence is on the wrong device.
+sixheld=$(sed -n 's/^SIXSEC held=\([0-9]*\) not=\([0-9]*\).*/\1/p' "$WORK/tree.out" | tail -1)
+sixnot=$(sed -n 's/^SIXSEC held=\([0-9]*\) not=\([0-9]*\).*/\2/p' "$WORK/tree.out" | tail -1)
+sixwhy=$(sed -n 's/^SIXSEC .*first=\(.*\)/\1/p' "$WORK/tree.out" | tail -1)
+[ "${sixnot:-1}" = 0 ] || fail="$fail a-sentence-after-six-seconds-of-silence-was-not-held(${sixwhy:-unnamed});"
+[ "${sixheld:-0}" -gt 0 ] || fail="$fail the-six-second-scenario-never-ran;"
 # uncounted is the OEM risk, named in the report and measured on the phone by the route's own log line.
 [ "$(val fights)" = 0 ] || fail="$fail asked-again-while-someone-talked;"
 
@@ -73,8 +81,16 @@ kbytes=$(sed -n 's/^TRACKS bytes \([0-9]*\).*/\1/p' "$WORK/tree.out" | tail -1)
 plays=$(sed -n 's/^TRACKS .* plays \([0-9]*\),.*/\1/p' "$WORK/tree.out" | tail -1)
 # THE ROUTE KEEPS NO PLAYER OF ITS OWN (2026-12-30: the silent track could never be created on his device, so it was
 # removed). The harness reads the bytes the app writes: any track at all is the failure now.
-[ "${kbytes:-1}" = 0 ] || fail="$fail a-track-was-created-in-the-route;"
-[ "${plays:-1}" = 0 ] || fail="$fail a-track-was-played-in-the-route;"
+# THE KEEPER TRACK IS THE MECHANISM NOW (2026-12-31). It was banned while it was believed the platform could not create
+# one; the "state 2 on every attempt" was the app's own pre-write guard. So a track is expected, and what is asserted is
+# the three properties that make it safe: its bytes are all zeros (it makes no sound), it is played, and its loop points
+# are never touched while it plays.
+nonzero=$(sed -n 's/^TRACKS .*non-zero bytes \([0-9]*\).*/\1/p' "$WORK/tree.out" | tail -1)
+loopwhile=$(sed -n 's/^TRACKS .*loop points touched while playing \([0-9]*\).*/\1/p' "$WORK/tree.out" | tail -1)
+[ "${kbytes:-0}" -gt 0 ] || fail="$fail no-keeper-track-was-created;"
+[ "${nonzero:-1}" = 0 ] || fail="$fail the-keeper-track-carried-sound;"
+[ "${plays:-0}" -ge 1 ] || fail="$fail the-keeper-track-was-never-played;"
+[ "${loopwhile:-1}" = 0 ] || fail="$fail the-keeper-loop-was-moved-while-playing;"
 if [ -z "${EV_NEG:-}" ]; then
   build ref
   echo "--- $REF ---"
@@ -100,7 +116,7 @@ if [ -z "${EV_NEG:-}" ]; then
   [ "${treeheld:-0}" -ge "${refheld:-0}" ] || fail="$fail holds-fewer-sentences-than-the-reference;"
   [ "${treeNot:-0}" -le "${refnot:-0}" ] || fail="$fail more-sentences-on-the-wrong-device-than-the-reference;"
 fi
-figures="held=${treeheld:-0} notheld=${treeNot:-0} ref-held=${refheld:-0} ref-notheld=${refnot:-0}"
+figures="held=${treeheld:-0} notheld=${treeNot:-0} sixsec-held=${sixheld:-0} sixsec-not=${sixnot:-0}"
 if [ -z "$fail" ]; then
   echo "ALL PASS ($figures)"
   echo "HARNESS VERDICT: PASS phoneroute $figures"

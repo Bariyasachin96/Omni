@@ -341,6 +341,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 finishCallback(cb)
                 return false
             }
+            // ONE READ, NO ASK (owner, 2026-12-31, through main: nothing is asked per sentence): where the accessibility
+            // strategy actually was at the moment this utterance started. It asks for nothing, changes nothing and delays
+            // nothing - it is the line that lets "not one utterance started on the wrong device" be read from his log
+            // instead of believed.
+            try { PhoneSpeakerRoute.noteUtteranceStart(applicationContext) } catch (ex: Throwable) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: the utterance check failed: " + ex.toString())
+            }
             callbackCarriesAudio = true
         }
         val scaled = gain.coerceIn(0f, 1f)

@@ -1,6 +1,8 @@
 package com.sachinbaria.easyvoice
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -56,7 +58,7 @@ object PhoneSpeakerRoute {
             try {
                 val app = appContext ?: return
                 val am = app.getSystemService<AudioManager>() ?: return
-                val now = am.communicationDevice?.type ?: NONE
+                val now = strategyDevice(am)
                 if (now != lastSeen) {
                     val expired = now != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER &&
                         lastSeen == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER && requested
@@ -132,7 +134,7 @@ object PhoneSpeakerRoute {
             // media output connected. That keeps the retry alive after a refusal and still keeps a wired-headset user's
             // voice on their headphones, because with no Bluetooth media output there is nothing to move.
             synchronized(lock) { if (!watching || !EasyVoiceTtsService.phoneSpeakerFlag || !hasBluetoothMedia(am)) return }
-            val type = knownType ?: am.communicationDevice?.type
+            val type = knownType ?: strategyDevice(am)
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
                 val at = askedAt
                 "phone speaker: Android uses " + deviceName(type) + " for communication, mode " + am.mode + " (" + why + "; " +
@@ -202,7 +204,7 @@ object PhoneSpeakerRoute {
             // The measurement runs only while there is something to measure and a log to put it in.
             if (on && EasyVoiceLogger.isLoggingEnabled()) {
                 if (watchDog == null) {
-                    lastSeen = am.communicationDevice?.type ?: NONE
+                    lastSeen = strategyDevice(am)
                     watchDog = Handler(android.os.HandlerThread("EasyVoiceWatch").also { it.start() }.looper)
                     watchDog?.post(poll)
                 }
@@ -218,12 +220,13 @@ object PhoneSpeakerRoute {
             val callUp = am.mode != AudioManager.MODE_NORMAL
             val want = on && !callUp && hasBluetoothMedia(am)
             if (want) {
-                // THE ASK, AND NOTHING ELSE (owner, 2026-12-30, through main: "दोनों चीज क्यों, जो चल रही है वही चीज रखो" -
-                // why both things, keep the one that is working). The silent track is gone: on his phone it could never be
-                // created at all (AudioTrack state 2, every attempt), so it never ran on any build. Sync runs on the rare
-                // events only - the service starting, the switch, and a device coming or going. NOT A TIMER.
-                // THE ASK IS THE ONE HIS WORKING BUILDS MADE (restored 2026-12-30): setCommunicationDevice with the
-                // built-in speaker, and the platform's own answer is what the state records - not an intention.
+                // THE ASK AND THE TRACK, AND NOTHING ELSE (owner, 2026-12-31: the switch is a state, not a lease). The
+                // track keeps our uid a playing client so the ask does not expire after six seconds; the ask is
+                // setCommunicationDevice with the built-in speaker and the platform's own answer is what the state
+                // records. Sync runs on the rare events only - the service starting, the switch, and a device coming or
+                // going. NOT A TIMER. (The track was blamed in 2026-12-30 for "state 2 on every attempt" and removed; the
+                // state 2 was our own pre-write guard, not the platform. See keeperUp.)
+                keeperUp()
                 val speaker = am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
                 requested = speaker != null && am.setCommunicationDevice(speaker)
                 askedAt = android.os.SystemClock.elapsedRealtime()
@@ -240,12 +243,14 @@ object PhoneSpeakerRoute {
                 if (requested) {
                     am.clearCommunicationDevice()
                     requested = false
+                    keeperDown()
                     EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker: given back (" +
                         (if (callUp) "a call took the route" else if (!on) "the switch is off" else "no Bluetooth output is connected") + ")")
                 }
             } else if (requested) {
                 am.clearCommunicationDevice()
                 requested = false
+                keeperDown()
                 EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker: given back (" +
                     (if (callUp) "a call took the route" else if (!on) "the switch is off" else "no Bluetooth output is connected") + ")")
             }
@@ -342,6 +347,106 @@ object PhoneSpeakerRoute {
             }
         }
     }
+    // THE ONLY HONEST JUDGE OF THE ROUTE (2026-12-31, through main). With a client permanently in the stack,
+    // getCommunicationDevice() and isSpeakerphoneOn() report the device that was REQUESTED, not the one applied, so any
+    // "is it already right" gate built on them answers yes and never asks - which is how 1415 looked like the keeper had
+    // broken the route when the keeper was hiding the loss. getAudioDevicesForAttributes asks the audio policy what the
+    // strategy is actually on. Every decision in this file goes through it; nothing reads the requested device.
+    // THE READER'S OWN PAIR, FROM THE ONE PLACE IT IS BUILT (SpeechRoute; #84 keeps a second copy out of the tree). This
+    // is the pair TalkBack's playback carries, which is why it is the pair the strategy is asked about.
+    private val readerAttributes: AudioAttributes get() = SpeechRoute.forStrip(false)
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun strategyDevice(am: AudioManager): Int = try {
+        am.getAudioDevicesForAttributes(readerAttributes).firstOrNull()?.type ?: NONE
+    } catch (ex: Throwable) {
+        NONE
+    }
+
+    // THE KEEPER TRACK (owner, 2026-12-31, through main: the switch is a state, not a lease). A static track of silence,
+    // looping forever, whose only job is to keep our uid a PLAYING client: while it plays, AudioDeviceBroker's six-second
+    // check finds us active and never takes the communication route back, so the split holds with no timer and no
+    // re-assert. Nothing audible: the buffer is zeros and the volume is a thousandth.
+    // WHAT WENT WRONG THE FIRST TIME (52565f9, and this is why it never ran on his phone): keeperUp() built the track and
+    // then tested `track.state != AudioTrack.STATE_INITIALIZED` BEFORE writing. A MODE_STATIC track is
+    // STATE_NO_STATIC_DATA (2) until write() has given it data - that is the state 2 in his log - so the guard rejected
+    // every good track on every build. The write's return is the test now, and the state is read AFTER it.
+    private const val KEEPER_RATE = 8000
+    private const val KEEPER_FRAMES = 120000       // fifteen seconds of silence at 8 kHz, looped forever (240 KB)
+    private const val KEEPER_VOLUME = 0.001f
+    private var keeper: AudioTrack? = null
+    // The count of utterances that started while the strategy was not the wanted device. It should be zero; if it is
+    // not, it is small and named, and the log line beside it says which device it was.
+    @Volatile private var utterancesOnWrongDevice = 0
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun keeperUp(): Boolean {
+        keeper?.let { if (it.playState == AudioTrack.PLAYSTATE_PLAYING) return true else { it.release(); keeper = null } }
+        return try {
+            val bytes = KEEPER_FRAMES * 2                    // 16-bit mono
+            val track = AudioTrack(
+                // ACCESSIBILITY, NOT SONIFICATION (2026-12-31, through main): sonification is SUPPRESSIBLE_SYSTEM, so the
+                // platform may suppress it while another app holds focus; the player is then not active and the route
+                // drops exactly when another app is playing, the opposite of what this is for. Accessibility is
+                // SUPPRESSIBLE_NEVER and lands on the very strategy we pin. THE COST: the phone's own output stays open
+                // while the switch is on. That is the trade, stated in the commit message rather than called free.
+                // THE READER'S OWN PAIR (SpeechRoute, the one place it is built - #84 keeps a second copy out of the tree).
+                // Accessibility and not sonification, because sonification is SUPPRESSIBLE_SYSTEM and the platform may
+                // suppress it while another app holds focus - the player is then not active and the route drops exactly
+                // when another app is playing. THE COST: the phone's own output stays open while the switch is on.
+                SpeechRoute.forStrip(false),
+                AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(KEEPER_RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
+                bytes, AudioTrack.MODE_STATIC, AudioManager.AUDIO_SESSION_ID_GENERATE)
+            track.setVolume(KEEPER_VOLUME)
+            val written = track.write(ByteArray(bytes), 0, bytes)
+            if (written != bytes || track.state != AudioTrack.STATE_INITIALIZED) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: the silent track did not take its data (wrote " +
+                    written + " of " + bytes + ", state " + track.state + ")")
+                track.release()
+                return false
+            }
+            if (track.setLoopPoints(0, KEEPER_FRAMES, -1) != AudioTrack.SUCCESS) { track.release(); return false }
+            track.play()
+            keeper = track
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker: the silent track is up (" + KEEPER_FRAMES +
+                " frames of silence, looped forever, state " + track.state + ", playing " +
+                (track.playState == AudioTrack.PLAYSTATE_PLAYING) + ")")
+            true
+        } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: the silent track could not start: " + ex.toString())
+            false
+        }
+    }
+
+    private fun keeperDown() {
+        keeper?.let {
+            try { it.stop() } catch (_: Throwable) {}
+            try { it.release() } catch (_: Throwable) {}
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker: the silent track is down")
+        }
+        keeper = null
+    }
+
+    // ONE READ, NO ASK, PER UTTERANCE (owner, 2026-12-31, through main: "हर वाक्य पे कुछ भी माँगना नहीं चाहिए"): this
+    // never asks for anything and never delays a word. It exists so that afterwards the claim "not one utterance started
+    // on the wrong device" can be read from his log instead of believed.
+    @JvmStatic fun noteUtteranceStart(ctx: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (!EasyVoiceTtsService.phoneSpeakerFlag) return
+        try {
+            val am = ctx.applicationContext.getSystemService<AudioManager>() ?: return
+            val on = strategyDevice(am)
+            if (on != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
+                utterancesOnWrongDevice++
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: an utterance started while the strategy was on " +
+                    deviceName(on) + " (" + utterancesOnWrongDevice + " so far)")
+            }
+        } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: utterance check failed: " + ex.toString())
+        }
+    }
+
     // The listener's "no communication device" (it may hand over null).
     private const val NONE = -1
 

@@ -55,6 +55,9 @@ fun otherVoice(uid: Int) = Broker.players.any { it.uid == uid && it.started && i
     Broker.recordings.any { it.uid == uid && it.source == MediaRecorder.AudioSource.VOICE_COMMUNICATION }
 fun anyOtherVoice() = (OTHERS.toList() + TELECOM).any { otherVoice(it) }
 
+// The dedicated six-second scenario's own event helper: run the block and let the route's queue settle.
+fun event6(name: String, block: () -> Unit) { block(); Q.drain() }
+
 fun reasksIn(lines: List<String>) = lines.count { it.contains("phone speaker: asked again") }
 
 fun main(args: Array<String>) {
@@ -213,6 +216,44 @@ fun main(args: Array<String>) {
         EasyVoiceTtsService.phoneSpeakerFlag = false
         event("switch off") { PhoneSpeakerRoute.sync(ctx) }
     }
+    // THE SIX-SECOND DROP, ON ITS OWN (owner, 2026-12-31, through main: "the switch is a state, not a lease"). Every other
+    // scenario in this file mixes causes, so a keeper that does nothing can still look green. This one is the drop and
+    // nothing else: switch on, the ask accepted, then six seconds of silence with nothing playing on our uid - the client
+    // goes inactive and the accessibility strategy falls back - and only then does a sentence start. The FIRST buffer of
+    // that sentence must be on the phone speaker with the keeper and on the wrong device without it.
+    var dropHeld = 0; var dropNot = 0; var dropWrongName = ""
+    for (h in 0 until histories) {
+        val version = intArrayOf(33, 34, 35, 36)[h % 4]
+        android.os.Build.VERSION.SDK_INT = version
+        Q.clear(); Broker.reset(version, true); Broker.serviceReady = true; resetRoute(); EasyVoiceLogger.lines.clear()
+        EasyVoiceTtsService.phoneSpeakerFlag = true
+        event6("switch on") { PhoneSpeakerRoute.sync(ctx) }
+        event6("bt on") { Broker.bluetooth(true) }
+        val asked = Broker.commDevice() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+        // SIX SECONDS OF SILENCE: nothing of ours is playing, so the check has to decide about our client on its own.
+        repeat(3) { event6("6 s") { Broker.sixSeconds() } }
+        val before = Broker.commDevice()
+        // THE ROUTE AT THE INSTANT THE FIRST BUFFER GOES OUT, read BEFORE the app's queue is drained: the reader's player
+        // starting is what tells the app to re-ask, and on the phone the first buffer is already written by then. Draining
+        // first would let the app's own re-ask repair the route inside the same step and hide the leak - which is exactly
+        // the kind of model that passes while the phone fails.
+        val p = Player(READER, AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+        p.started = true; Broker.players.add(p); Broker.playbackChanged()
+        val firstBuffer = Broker.commDevice()
+        Q.drain()
+        Broker.players.remove(p); Broker.playbackChanged()
+        if (!asked) {
+            dropNot++
+            if (dropWrongName.isEmpty()) dropWrongName = "the ask was never accepted"
+        } else if (firstBuffer == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) dropHeld++ else {
+            dropNot++
+            if (dropWrongName.isEmpty()) dropWrongName = "after six seconds of silence the first buffer went to " +
+                "device type " + firstBuffer + " (it was " + before + " before the sentence)"
+        }
+        EasyVoiceTtsService.phoneSpeakerFlag = false
+        event6("switch off") { PhoneSpeakerRoute.sync(ctx) }
+    }
+    println("SIXSEC held=$dropHeld not=$dropNot" + (if (dropNot > 0) " first=" + dropWrongName else ""))
     println("histories $histories x $steps events, Android 13-16; the tree keeps no player of its own, so on 14+ its route lives six seconds past each request")
     println("sentences checked $checks: on the phone speaker $held, taken by a newer ask from another app $taken, on an OEM that does not count the silent track $uncounted, NOT $notHeld (excused: a call or a voice session $heldExcused)")
     println("requests made again $reasks; while someone talked $fights; more than once for one event $doubleAsks; on an idle phone $idleAsks")
