@@ -39,6 +39,10 @@ def lift(name):
 # what the screens and the file exchange. None mode was deleted from all three on the same commit, so all three
 # are lifted and all three are walked.
 body = lift("loadMode") + "\n\n" + lift("readingMode") + "\n\n" + lift("setReadingMode")
+# THE MIGRATION'S WRITE IS LIFTED TOO (2026-12-30). loadMode now calls writeModeOnce for a stored 1 or 5, and a
+# lift that names a function nothing provides is an unresolved reference - which is how this harness went red on
+# 41d645b2. Lifted, not stubbed: the write is part of what the migration does, and the driver records it.
+body = body + "\n\n" + lift("writeModeOnce")
 
 # EV_NEG=old PUTS NONE MODE BACK (2026-12-30). It is no longer a one-operator edit, because the whole block it
 # lived in was deleted: the plant re-inserts the fallback exactly as it stood, attach and all, and the harness must
