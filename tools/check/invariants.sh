@@ -583,32 +583,31 @@ def blocks(text, head):
         out.append(text[j:k + 1]); i = k
 fails = []
 reset = [b for b in blocks(code, "synchronized(syncLock) {") if "++synthesisGeneration" in b]
-if not (reset and "stoppedBeforeStart = stopsSeen != stopsAtLastEnd" in reset[0] and "isStopped = false; isFlushed = false" in reset[0]):
-    fails.append("the reset does not ask about a stop that came before it")
-# THE COUNTER IS BOTH THE TRIGGER AND THE ARBITER (owner, 2026-12-29, through main). The first chunk asked the
-# CLIENT until 2026-12-29 - callback.start() with a silent format, its return read as the verdict - and the owner
-# stopped that: "if TalkBack does not make a queue, why do we make one ... hand this whole thing to TalkBack itself".
-# The first chunk then compared the generation onStop had recorded with its own, and the owner stopped that too:
-# "everything comes from the platform - if the platform says yes then yes, if it says no then no". A stop that
-# landed between the last end and this start is now this utterance's stop, decided by the count alone; the
-# generation is not consulted at the first chunk, and what falls out of the platform's own semantics is what the
-# person hears.
-gap = re.search(r"if \(stoppedBeforeStart\) \{(.*?)\n        \}", code, re.S)
-if not (gap and "EasyVoiceLogger.info(" in gap.group(1) and "isStopped = true" not in gap.group(1)):
-    fails.append("a stop before the utterance is decided at the top, where no rate of it exists")
-ask = blocks(code, "if (first && stoppedBeforeStart && callback != null) {")
-if not (ask and "if (stoppedBeforeStart) {" in ask[0]
-        and "stopGenerationWhenThisBegan >= myGeneration" not in ask[0]
-        and "isStopped = true; isFlushed = true" in ask[0]
-        and "not spoken" in ask[0]):
-    fails.append("a stop before the utterance is not decided by the counter at the first chunk")
+if not (reset and "stoppedByClient = false" in reset[0] and "isStopped = false; isFlushed = false" in reset[0]):
+    fails.append("the reset does not clear the one fact a stop leaves (stoppedByClient)")
+# NOTHING DECIDES WHOSE STOP IT WAS, BECAUSE NOTHING HAS TO (owner, 2026-12-30, through main: "वो ड्रॉप वाला हटा ही दो.
+# मैंने हटाने के लिए बोला है तो चाहे एक मिले या फिर दो मिले, जो भी मिले हटाओ."). The history this check guarded, in order:
+# the first chunk asked the CLIENT (callback.start() with a silent format, its return read as the verdict), then it
+# compared the generation onStop had recorded, then it counted stops against a boundary and dropped the utterance that
+# followed. All three are gone. What is left is the platform's own rule - a stop stops what is running - and one fact
+# kept for one purpose: stoppedByClient, which says only "the client itself stopped this utterance", so the client is
+# not told about an interrupt it asked for. A count, a boundary or a generation that comes back to decide whose stop it
+# was is the thing this check exists to catch now.
+for banned in ("stopsSeen", "stopsAtLastEnd", "stopsAtUtteranceStart", "stoppedBeforeStart",
+               "lastStoppedGeneration", "stopGenerationWhenThisBegan"):
+    if banned in code:
+        fails.append("a stop is decided by counting or by generation again: " + banned)
+fc = blocks(code, "private fun finishCallback(")
+if not (fc and "val stopped = stoppedByClient" in fc[0]
+        and "outcome = \"no-op the client stopped us\"" in fc[0]):
+    fails.append("finishCallback does not answer a client that stopped us from stoppedByClient")
+ad = blocks(code, "fun answerDropped(why: String)")
+if not (ad and "val stopped = stoppedByClient" in ad[0]):
+    fails.append("answerDropped does not read stoppedByClient")
 stop = blocks(code, "override fun onStop() {")
 inner = [b for b in blocks(stop[0], "synchronized(syncLock) {")] if stop else []
-if not (inner and all(s in inner[0] for s in ("stopsSeen++", "isStopped = true; isFlushed = true", "speakingNow = speakingPkg"))):
-    fails.append("onStop does not count, release and read speakingPkg in one monitor entry")
-wrapper = blocks(code, "override fun onSynthesizeText(")
-if not (wrapper and "stopsAtLastEnd = stopsSeen" in wrapper[0].split("finally", 1)[-1]):
-    fails.append("the end of an utterance does not record the stops it saw")
+if not (inner and all(s in inner[0] for s in ("stoppedByClient = true", "isStopped = true; isFlushed = true", "speakingNow = speakingPkg"))):
+    fails.append("onStop does not record the client's stop, release and read speakingPkg in one monitor entry")
 if code.count("speakingPkg = pkg") != 1 or not re.search(
         r"synchronized\(syncLock\) \{\s*if \(myGeneration != synthesisGeneration \|\| isStopped \|\| isFlushed\) false\s*else \{ speakingPkg = pkg; true \}", code):
     fails.append("a chunk is spoken without the commit")
@@ -623,8 +622,8 @@ print("; ".join(fails))
 EOF
 )
 [ -z "$fail30" ] \
-  && ok "#30 an interrupt reaches the utterance it was meant for" \
-  || bad "#30 an interrupt can be lost or land on the wrong utterance: $fail30"
+  && ok "#30 a stop ends its own utterance, the client is not told about an interrupt it asked for, and nothing decides a stop by counting" \
+  || bad "#30 a stop is decided by counting, lost, or answered wrong: $fail30"
 
 # --- 31. one scan, in the background (owner, 2026-11-19) -------------------
 # "sirf ek hi jagah per scanning honi chahie": only EngineFinder.scanIfOwed may
@@ -2133,25 +2132,37 @@ printf '%s\n' "$body78" | grep -qF 'startForegroundIfPossible(' && ! printf '%s\
   && ok "#78 the utterance does no language, ISO-map or notification work: it waits on one latch, and the notification retry is one-shot" \
   || bad "#78 the utterance path has work back on it:$f78"
 
-# --- 79. whose stop it was is decided by generation, never by asking the client (2026-12-29) ---
-# The engine used to ask the platform whether a stop that landed between utterances belonged to the next one: it
-# called callback.start() with a silent format and read the answer. The owner's instruction when he heard about it -
-# "if TalkBack does not make a queue, why do we make one ... hand this whole thing to TalkBack itself" - is the rule
-# this check enforces: a stop stops what is running, onStop records the generation it interrupted, and the next
-# utterance compares that with its own. Nothing is asked of the client.
+# --- 79. nothing asks the client, nothing counts, nothing records a generation (2026-12-30) ---
+# This check has now forbidden three ways of answering "whose stop was that", in the order the owner removed them:
+# asking the CLIENT (callback.start() with a silent format, probeTrackRate), then comparing the generation onStop had
+# recorded (stopGenerationWhenThisBegan, lastStoppedGeneration), and finally counting stops against a boundary
+# (stopsSeen, stopsAtLastEnd, stopsAtUtteranceStart, stoppedBeforeStart), which dropped the utterance that followed a
+# stop. His words on the last one: "वो ड्रॉप वाला हटा ही दो ... जो भी मिले हटाओ. उसके बाद देखा जाएगा, कोई प्रॉब्लम
+# आएगा तो." The rule the check enforces now: the question is not answered at all, because the platform answers it - a
+# stop stops what is running - and the only thing kept is stoppedByClient, for the client's own answer.
 #
-# The mutation that proves it: put probeTrackRate back into the service and this fails by name.
+# The mutation that proves it: put probeTrackRate back, or a counter, or a generation record, and this fails by name.
 f79=""
 SV79=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
-grep -q 'probeTrackRate' $SV79 && f79="$f79 the-late-stop-probe-is-back;"
-grep -q 'stopGenerationWhenThisBegan' $SV79 || f79="$f79 nothing-decides-the-stop-by-generation;"
-# THE RECORD MUST BE DECLARED, NOT ONLY READ (2026-12-29). The first cut of this change read a generation that existed
-# only as a local inside onStop, and every grep in this file was green on a tree that did not compile - a name can be
-# spelled the same and still not be in scope. A grep cannot resolve scope; it can at least require the declaration.
-grep -q 'private var lastStoppedGeneration' $SV79 || f79="$f79 the-generation-record-is-not-declared;"
+# THE COMMENTS ARE STRIPPED FIRST, AND THAT IS NOT A LOOPHOLE (2026-12-30). The service carries a removal note that NAMES
+# what was deleted - stopsSeen, stopsAtLastEnd, stopsAtUtteranceStart, lastStoppedGeneration - because a hole teaches
+# nothing and the next person must be told what left and why. A check that forbids a name cannot read prose that records
+# its removal, so it reads the CODE only, exactly as the settings-key check above reads it (sed 's://.*::'). A counter
+# that comes back comes back as code, and that is what this catches.
+SV79C=$(sed 's://.*::' $SV79)
+grep -q 'probeTrackRate' $SV79C && f79="$f79 the-late-stop-probe-is-back;"
+for banned79 in stopsSeen stopsAtLastEnd stopsAtUtteranceStart stoppedBeforeStart stopGenerationWhenThisBegan; do
+  printf '%s\n' "$SV79C" | grep -q "$banned79" && f79="$f79 a-counter-or-generation-decides-the-stop-again($banned79);"
+done
+printf '%s\n' "$SV79C" | grep -q 'private var lastStoppedGeneration' && f79="$f79 the-generation-record-is-back;"
+# AND THE ONE FACT THAT IS KEPT MUST BE ALL THREE THINGS: declared, set where the stop arrives, and read where the
+# client is answered. A flag declared and never set is a rule that reads green and answers nothing.
+grep -q 'private var stoppedByClient = false' $SV79 || f79="$f79 the-clients-stop-is-not-declared;"
+grep -q 'stoppedByClient = true' $SV79 || f79="$f79 nothing-records-the-clients-stop;"
+grep -q 'val stopped = stoppedByClient' $SV79 || f79="$f79 nothing-reads-the-clients-stop;"
 [ -z "$f79" ] \
-  && ok "#79 a stop's owner is decided by the generation onStop recorded, and the client is never asked" \
-  || bad "#79 the stop's owner is not decided by generation:$f79"
+  && ok "#79 no stop is answered by asking the client, by counting, or by a generation: only stoppedByClient is kept" \
+  || bad "#79 the stop's owner is being decided again:$f79"
 # --- 80. the engine says what it can do offline, the platform's way (2026-12-29) ---
 # KEY_FEATURE_EMBEDDED_SYNTHESIS is how an engine tells the platform - and the screen reader - that a language can be
 # spoken on the device. TalkBack's needsFallbackLocale() reads exactly this set. Until 2026-12-29 this engine answered
