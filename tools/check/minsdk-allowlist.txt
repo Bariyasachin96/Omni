@@ -30,13 +30,16 @@ EasyVoiceTtsService.kt:S                        # guard: SDK_INT < android.os.Bu
 EasyVoiceTtsService.kt:FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK  # const: static final int (29), inlined; handed to androidx ServiceCompat.startForeground, which forwards the type only on 29+; @SuppressLint("InlinedApi") on startForegroundIfPossible
 InAppPlayer.kt:S                                # guard: SDK_INT < Build.VERSION_CODES.S | inside `playFrames < capacity && ...`; the silence fill is inside that branch
 MainActivity.kt:POST_NOTIFICATIONS              # const: static final String (33), inlined; asked only when NotificationManagerCompat.areNotificationsEnabled() is false, at three sites; @SuppressLint("InlinedApi") on the first
-# THE HEADSET ROW IS GONE (2026-12-30, CI health, harness compile 52745232497 at 5eb6725c). The route was rewritten
-# onto the legacy speakerphone call and deviceName() -- the `when` these two rows named -- went with it. The constants
-# are still used, once, in hasBluetoothMedia() - the predicate sync33 and the sentence share - but the compiler
-# no longer reports TYPE_BLE_HEADSET as a hit above minSdk, and a row that covers no hit is stale by this file's own
-# rule: "a row that no longer matches anything is out of date and is either re-keyed to the guard or deleted". Deleted,
-# and its reason rewritten below so the row that remains describes where the constant actually is.
-PhoneSpeakerRoute.kt:TYPE_BLE_SPEAKER           # const: static final int (31), inlined; one entry of hasBluetoothMedia()'s list, which decides which outputs count as media for the route
+# BOTH TYPE_BLE ROWS ARE GONE (2026-12-30, CI health). deviceName() went with the route rewrite, and neither
+# constant produces a hit above minSdk any more; they are used once, in hasBluetoothMedia()'s list, which is what
+# decides whether an output counts as media for the route. A row that covers no hit is stale by this file's own
+# rule, so HEADSET went in 0199 and SPEAKER here. The constants are still in the app: if either becomes a hit
+# again the next run says NOT ALLOWLISTED, and a row comes back with the guard that makes it safe.
+# HOW THE FIRST OF THE TWO WENT (2026-12-30, CI health, harness compile 52745232497 at 5eb6725c): the route was
+# rewritten onto the legacy speakerphone call and deviceName() -- the `when` these two rows named -- went with it. The
+# compiler no longer reported TYPE_BLE_HEADSET as a hit above minSdk, and this file's own rule is that a row matching
+# nothing is re-keyed or deleted. It was deleted in 0199; the SPEAKER row looked covered only because the checker prints
+# one problem line per run, and 0201 deleted that one too.
 PhoneSpeakerRoute.kt:TIRAMISU                   # guard: SDK_INT < Build.VERSION_CODES.TIRAMISU | the early return at the top of sync(); sync33 is @RequiresApi(TIRAMISU) and is called on the next line
 # THE GUARD IS ON THE LINE ABOVE, AND THE ROW NAMES THE CALL (2026-12-30). The text checked against a hit line is the
 # row's own text, so this row names the call that needs the guard - the text that is certainly there - and the reason
