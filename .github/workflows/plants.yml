@@ -1,0 +1,54 @@
+# A PLANT THAT CAN NO LONGER ATTACH IS NOT A PLANT (2026-12-30, CI health).
+#
+# WHY. Forty-one plants in tools/verify are written as the search side of a replace() or a grep -q: a whole line of app
+# source. When that line moves, the replace matches nothing and the harness's negative path proceeds as if the plant
+# were in place. Only one harness's negative path is run by any workflow - build.yml:216 runs EV_NEG=one for streamclock -
+# so for the other forty, a moved app line is silence. Two false green readings on 2026-12-30 came from exactly this
+# shape: a check that stopped measuring and said nothing.
+#
+# WHAT IT MEASURES. That every registered plant can still ATTACH: the text it replaces is still in the app file it was
+# written against. It does NOT prove a plant fires - that needs each harness's negative path built and run, which is a
+# build per harness. Firing is proven by EV_NEG=<case>, and the patch that added this file names what that costs.
+#
+# THE COST, MEASURED RATHER THAN GUESSED. tools/check/plants.py over 122 entries is 0.12s of python on the box this was
+# written on (0.12s user, 0.004s sys, `time python3 tools/check/plants.py`), reading 2.9 MB of app sources and parsing
+# 100 harness files. The job is a checkout and one step: no SDK, no Gradle, no emulator, no python packages.
+#
+# WHY ITS OWN WORKFLOW AND NOT A STEP IN harness-compile. The harness job is already ~25 minutes and close enough to
+# its timeout that the lander watches that number; 122 staleness checks bolted onto it would either lengthen it or,
+# worse, hide behind a harness red. Here a stale plant fails on its own, by name, in about a second.
+#
+# THE PUSH FILTER IS THE POINT: an app commit moving a line is what breaks a plant, not a tools/ change. That is also
+# why there is no cron - the app side is the trigger, and it fires on every push that touches app/src/main/**.
+name: plants
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'app/src/main/**'
+      - 'tools/verify/**'
+      - 'tools/check/plants.py'
+      - 'tools/check/plants.txt'
+      - '.github/workflows/plants.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A CANCELLED RUN IS AN UNRUN GATE (the rule harness-compile learned by measuring it, 2026-12-24): a new push queues
+# behind the run in progress instead of killing it, so every tree that is pushed gets measured.
+concurrency:
+  group: plants-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plants:
+    runs-on: ubuntu-latest
+    # One second measured, ten minutes allowed: a hang arrives as a red with a log instead of a job GitHub kills at its
+    # default with nothing to read.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: every plant can still attach to the line it was written against
+        run: python3 tools/check/plants.py
