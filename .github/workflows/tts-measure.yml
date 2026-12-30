@@ -216,23 +216,119 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
-  # THE PLAYBACK-LINE JOB IS GONE (2026-12-29), AND WHAT IT MEASURED IS NOW UNMEASURED.
+  # THE PLAYBACK-LINE JOB IS BACK (2026-12-30), AND IT IS THE HARNESS THAT CHANGED.
   #
-  # It spoke through the app's instrumentation test on API 30 and 34 and read "playback line: ..." and
-  # "foreground read: ..." from the app's own file log. The harness that drove it, tools/verify/playtrace, was
-  # retired on 2026-12-24 in fdd432c8 with its reason written down - and this job went on calling
-  # tools/verify/playtrace/on-device.sh after the directory went. Run 52457724012 at 3d58149 failed with
-  # "bash: tools/verify/playtrace/on-device.sh: No such file or directory", exit 1, no annotation: a red that says
-  # nothing about the app, which is the class harness-run.sh removed playtrace from its own list to avoid.
+  # It was retired on 2026-12-29 in a0e466e4 because it called tools/verify/playtrace/on-device.sh, a script
+  # that had been gone since fdd432c8 and failed on "No such file or directory" for five days without saying
+  # anything about the app. The note left in its place said restoring it means writing the harness first.
   #
-  # A JOB THAT CALLS A SCRIPT THAT IS GONE IS WORSE THAN NO JOB. It reads as coverage and it hides the next real
-  # red - the same argument harness-run.sh makes for removing a retired harness in the commit that removes it.
+  # THE HARNESS IS WRITTEN AND IT ASSERTS. The old one printed the two lines and passed whatever they said,
+  # which is the fault this job exists to avoid rather than repeat. tools/verify/playtrace/on-device.sh now
+  # requires the foreground read to name the package the run put in front (com.android.settings, not the app,
+  # so a constant cannot pass it), requires that package to be in the per-app list the run wrote, and requires
+  # the playback line's rate to equal the sample rate of the voice the run installed, read from that voice's
+  # own .onnx.json on the device, with its buffer matching its own frames and rate.
   #
-  # WHAT IS NOW UNMEASURED, RECORDED RATHER THAN CLOSED: the app still prints "playback ended: ..." from the trace
-  # in InAppPlayer and "foreground read: <n> ms" from EasyVoiceTtsService (the J-24 rework's cost), and nothing
-  # measures either on any Android level. The buffer-floor question the playback line answered - whether the
-  # producer's gaps, the time inside AudioTrack.write or the track's own underruns decide it - is open again, and
-  # the foreground read's cost on API 24-34 is unmeasured. Restoring this job means writing the harness first: the
-  # logging switch and the per-app setup over adb, the utterance through the app's own instrumentation test, and
-  # the two reads with what an absent line means. It is tracked outside this file, so that deleting the red does
-  # not delete the fact.
+  # AND IT PROVES IT CAN FAIL BEFORE IT REPORTS A GREEN, in the same job log: phase 1 presses HOME so the
+  # launcher is in front, and the same assertions must go RED; if they pass there the script exits 1 saying
+  # the harness cannot fail. Phase 3 then breaks the playback checks on the bytes phase 2 captured - a wrong
+  # rate, and the lines deleted - and requires both to go red too. A green with no red before it is not
+  # evidence, and that is the whole reason this file spent a night on the subject.
+  #
+  # TWO API LEVELS ON PURPOSE, as before: 30 and 34 are both inside the band where the usage query returns
+  # every event of every app, which is the band his phone is in. An emulator is not a phone.
+  playback-line:
+    name: The playback line and the foreground read, on API ${{ matrix.api-level }}
+    env:
+      EV_STEP_LOG: /tmp/ev-step.log
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [30, 34]
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '16111833'
+          packages: platform-tools
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Free disk space for the emulator
+        run: |
+          echo "before:"; df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet || true
+          sudo rm -rf /usr/local/lib/node_modules || true
+          sudo rm -rf /opt/ghc /usr/local/.ghcup || true
+          sudo rm -rf /usr/share/swift || true
+          sudo rm -rf /usr/local/share/powershell || true
+          sudo rm -rf /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune -af || true
+          echo "after:"; df -h / | tail -1
+
+      - name: Install NDK, CMake and build-tools
+        timeout-minutes: 20
+        run: bash tools/ci/install-sdk.sh
+
+      - name: Clone the CLD2 Native Library
+        timeout-minutes: 12
+        run: bash tools/ci/clone-cld2.sh
+
+      - name: Fetch eSpeak NG and build its data
+        timeout-minutes: 15
+        run: bash tools/ci/espeak.sh
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
+
+      # The instrumentation APK is the speaker: the only way to get real utterances
+      # through the app's own engine on an emulator without a screen reader.
+      - name: Build the debug APKs with the host ABI
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          bash tools/ci/gradle-retry.sh :app:assembleDebug :app:assembleDebugAndroidTest -PevEmulatorAbis=x86_64
+
+      # ONE line: this action runs each line of its script as its own `sh -c`, so an
+      # if/then across lines is a syntax error.
+      - name: Speak through the app and read the two lines
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
+          # CAPTURED FOR THE SAME REASON as tts-latency.yml's device step.
+          script: bash -o pipefail -c 'bash tools/verify/playtrace/on-device.sh artifacts 2>&1 | tee "$EV_STEP_LOG"'
+
+      - name: Say WHY this went red
+        if: failure()
+        run: bash tools/ci/why-failed.sh
+
+      - name: Upload what the app wrote
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: playback-line-api${{ matrix.api-level }}-${{ github.run_number }}
+          path: artifacts/
+          retention-days: 7
