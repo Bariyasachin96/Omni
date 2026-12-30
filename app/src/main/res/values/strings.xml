@@ -8,8 +8,10 @@
   <xliff:g>, as developer.android.com's localization guide says.
 
   NOT here, on purpose (not the app's screens): the persistent notification,
-  the log's share subject, log lines, language and engine names (from the system
-  and the engines), and the About page's own words
+  the log's share subject (it names the app in a mail the owner sends, and the
+  chooser title above the share sheet IS here as log_share_chooser, since that
+  one is a word of the app's own screen), log lines, language and engine names
+  (from the system and the engines), and the About page's own words
   about its developer (owner, 2026-11-04: never translated): the team, the
   developer and maintainer, the thanks and the helpers' names, the Telegram
   channel and the copyright, kept in AboutActivity.kt; and the donation's UPI
@@ -120,6 +122,10 @@
     <string name="enable_logging_description">Writes a log file that you can send along when you report a problem.</string>
     <string name="share_logs">Share logs</string>
     <string name="toast_no_log">No log file to share</string>
+    <!-- The title above the app list when Share logs opens the system share sheet. The SUBJECT of that share,
+         "Easy Voice Log", is not here and stays in AdvancedScreen.kt on purpose: see the note at the top of this
+         file. -->
+    <string name="log_share_chooser">Share Easy Voice Log</string>
     <string name="clear_logs">Clear logs</string>
     <string name="copy_logs">Copy logs</string>
     <string name="toast_logs_copied">Logs copied</string>

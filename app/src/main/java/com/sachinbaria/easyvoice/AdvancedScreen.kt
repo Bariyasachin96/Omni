@@ -362,7 +362,10 @@ fun AdvancedScreen(
                                 .setType("text/plain")
                                 .setStream(uri)
                                 .setSubject("Easy Voice Log")
-                                .setChooserTitle("Share Easy Voice Log")
+                                // THE TITLE IS A WORD OF THIS SCREEN AND LIVES IN strings.xml (2026-12-30): it is what the
+                                // share sheet shows above the app list. The subject above stays in code on purpose, as
+                                // strings.xml's own header says. INVARIANTS #5: no check greps either of these.
+                                .setChooserTitle(resources.getString(R.string.log_share_chooser))
                                 .startChooser()
                         }
                     } }
