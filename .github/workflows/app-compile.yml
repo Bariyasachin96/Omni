@@ -375,6 +375,24 @@ jobs:
           # saw the file. android-platform.txt is written by the same script, so this one token covers it too.
           key: app-classpath-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'app/build.gradle.kts', 'tools/ci/app-classpath.sh') }}
 
+      # THE SAME THREE FILES, PUBLISHED WHERE A BRANCH THAT NEVER RUNS THIS JOB CAN REACH THEM (2026-12-30). The cache
+      # above is scoped to this branch: a branch restores only its own caches or the default branch's, and this workflow
+      # has never run on `main`, so a feature branch could never see it - verify/playback-line-harness missed on every
+      # push and its minSdk step refused to judge the tree. Artifacts are readable across branches, so harness-compile
+      # downloads the newest of these instead. SEVEN DAYS, because the set is cheap to regenerate here and an artifact
+      # that has expired must read as ABSENT on the other side rather than as a stale answer.
+      - name: Publish the staged classpath for the harness jobs on every branch
+        if: steps.app-classpath.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-classpath
+          path: |
+            tools/.cache/app-cp
+            tools/.cache/androidx-classpath.txt
+            tools/.cache/androidx-classpath.key
+          retention-days: 7
+          if-no-files-found: error
+
       # SAY WHY THIS WENT RED, IN AN ANNOTATION (2026-12-23). Run 51289226025 failed in two and a half minutes
       # and the job published exactly two annotations: "Process completed with exit code 1" and "gradlew failed
       # for a real reason -- not retrying". The compiler's own line was in /tmp/ev-gradle.log, and that log needs
