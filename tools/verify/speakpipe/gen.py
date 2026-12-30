@@ -181,13 +181,32 @@ def lift(path, cls):
     # blank one, which is why it could not see a change of usage or content type: the stand-in answered for the app. It
     # is lifted instead, as the app declares it, so the values the check reads are the app's own and a change in the app
     # reaches them. The declaration is one lazy builder in both trees, so the same shape is copied for both arms.
-    m = re.search(r"(?m)^    private val accessibilitySpeech: AudioAttributes by lazy \{.*?\n    \}\n", t, re.S)
+    # A ONE-LINE FIELD IS STILL A FIELD, AND THIS USED TO SWALLOW ITS NEIGHBOUR (2026-12-30). The pattern matched
+    # `by lazy {` through the next line that is just `    }`, which was right while the body was a block. 0157a made it
+    # one line (`by lazy { SpeechRoute.accessibility }`), so the lazy match ran on to the next closing brace in the file:
+    # at f1c780cc that was callerPackageOf, and when the caller block was deleted at e61fa57c it became buildNotification,
+    # which reads FOREGROUND_CHANNEL_ID - and the lift-fields step went red on a field this harness never meant to carry.
+    # The one-line form is matched first, exactly, so the lift carries the field and nothing after it; the block form is
+    # kept for the old ref, whose field is still written across several lines.
+    m = re.search(r"(?m)^    private val accessibilitySpeech: AudioAttributes by lazy \{.*?\}[ \t]*$", t)
+    if not m:
+        m = re.search(r"(?m)^    private val accessibilitySpeech: AudioAttributes by lazy \{.*?\n    \}\n", t, re.S)
     if not m: sys.exit("accessibilitySpeech not found in " + path)
     # THE PRELUDE MAY ALREADY CARRY IT (2026-12-30): the lifted region is a slice of the file, and a helper that sits
     # between the flush and the speak path is inside it. Copying it again is a conflicting-overloads error, and it is the
     # same declaration either way, so the region's copy wins and the member is skipped.
     if m.group(0).strip() not in prelude and m.group(0).strip() not in region:
         members = members + "\n" + m.group(0).replace("    private val", "    val", 1)
+    # THE OTHER TWO MEMBERS THE IN-APP PATH NEEDS, MATCHED EXACTLY (2026-12-30). They used to arrive by accident: the
+    # pattern above ran past accessibilitySpeech and carried mediaSpeech, inAppAttributes and - after the caller block
+    # was deleted - a whole notification function with it, which is what the lift-fields step caught. Matched one by one,
+    # the lift carries what the speak path calls and nothing that merely sits next to it. The app's own no-argument
+    # inAppAttributes is what makes the region's calls resolve to the app's answer instead of the template's stand-in.
+    for _pat in (r"(?m)^    private val mediaSpeech: AudioAttributes by lazy \{.*?\}[ \t]*$",
+                 r"(?m)^    private fun inAppAttributes\(\): AudioAttributes = [^\n]*$"):
+        _mm = re.search(_pat, t)
+        if _mm and _mm.group(0).strip() not in prelude and _mm.group(0).strip() not in region:
+            members = members + "\n" + _mm.group(0).replace("    private ", "    ", 1)
     # THE PAIR NOW HAS ONE OWNER (2026-12-30, 0157b): the service delegates to SpeechRoute, so the harness lifts the
     # owner itself - the same object the app compiles, not a stand-in that answers for it. A missing owner file stops the
     # harness loudly instead of silently giving the pair a second definition.
