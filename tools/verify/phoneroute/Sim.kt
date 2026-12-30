@@ -74,7 +74,13 @@ fun main(args: Array<String>) {
     val ctx = AppContext()
     for (h in 0 until histories) {
         val version = intArrayOf(33, 34, 35, 36)[h % 4]
-        val counted = (h / 4) % 5 != 0       // one history in five: an OEM that does not count it
+        // ONE HISTORY IN FIVE: AN OEM THAT DOES NOT COUNT THE SILENT PLAYER - AND IT MUST LAND ON EVERY VERSION (2026-12-30).
+        // The old expression was (h / 4) % 5 != 0, and because h steps by one while the version is h % 4, every uncounted
+        // history landed on version 33, where a client is active regardless. So the dimension that models his phone never
+        // reached the versions where the six-second check exists: with the keeper not counted the model still held every
+        // sentence, and a check that cannot see the failure cannot prove a fix for it. h % 5 cycles against h % 4 with
+        // period 20, so every version gets both kinds.
+        val counted = h % 5 != 0
         android.os.Build.VERSION.SDK_INT = version
         Q.clear(); Broker.reset(version, counted); resetRoute(); EasyVoiceLogger.lines.clear()
         val others = OTHERS.map { Other(it) }
@@ -223,7 +229,7 @@ fun main(args: Array<String>) {
     println("requests made again $reasks; while someone talked $fights; more than once for one event $doubleAsks; on an idle phone $idleAsks")
     println("an app asked for the earpiece and talked at once: $askThenTalk times; its voice sent to our speaker instead $overrides")
     println("events that never settled $unsettled; more than one empty player alive $keeperLeaks")
-    println("KEEPER bytes ${Broker.keeperBytes} (fifteen seconds of 8 kHz mono 16-bit = 240000), non-zero bytes ${Broker.keeperNonZeroBytes}, plays ${Broker.keeperPlays}, loop points touched while playing ${Broker.keeperLoopWhilePlaying}")
+    println("TRACKS bytes ${Broker.keeperBytes} (the route keeps no player of its own, so this must be 0), non-zero bytes ${Broker.keeperNonZeroBytes}, plays ${Broker.keeperPlays}, loop points touched while playing ${Broker.keeperLoopWhilePlaying}")
     for (e in notHeldExamples) println("  " + e)
     println("RESULT held=$held taken=$taken uncounted=$uncounted notheld=$notHeld fights=$fights overrides=$overrides double=$doubleAsks idle=$idleAsks unsettled=$unsettled leaks=$keeperLeaks")
 }

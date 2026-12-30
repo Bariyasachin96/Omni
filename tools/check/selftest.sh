@@ -381,10 +381,12 @@ run "#36 the speaking path calls the feature" "#36" \
 # RE-ANCHORED 2026-12-30, the same way the case above was: the recheck those two broke is gone with the old fix, so
 # the rule they watched is gone too. They now break the two clauses that carry the silent track - the static mode and the
 # infinite loop - which is what #36 is about now.
-run "#36 the keeper is at a volume the platform discounts" "#36" \
-    "sed -i 's/private const val KEEPER_VOLUME = 0[.]001f/private const val KEEPER_VOLUME = 0.0f/' $K/PhoneSpeakerRoute.kt"
-run "#36 the keeper loops forever" "#36" \
-    "sed -i 's/track[.]setLoopPoints(0, loopEnd, -1)/track.setLoopPoints(0, loopEnd, 1)/' $K/PhoneSpeakerRoute.kt"
+run "#36 a track comes back into the route" "#36" \
+    "sed -i 's/^    private var requested = false$/    private var requested = false\n    private var keeper: android.media.AudioTrack? = null/' $K/PhoneSpeakerRoute.kt"
+run "#36 the re-ask fires during a call" "#36" \
+    "sed -i 's/^        if (am.mode != AudioManager.MODE_NORMAL) return$/        if (false) return/' $K/PhoneSpeakerRoute.kt"
+run "#36 the re-ask fires while another app talks" "#36" \
+    "sed -i 's/^        if (inVoiceSession(am)) return$/        if (false) return/' $K/PhoneSpeakerRoute.kt"
 run "#38 the phone language's in-app voice becomes the first engine" "#38" \
     "sed -i 's/defaultEngine != \"Disable\" \&\& !InAppVoices.isInApp(defaultEngine))/defaultEngine != \"Disable\")/' $K/EasyVoiceTtsService.kt"
 run "#38 a restore may take an in-app voice into the pool" "#38" \

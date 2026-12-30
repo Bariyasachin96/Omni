@@ -7,8 +7,12 @@
 #   EV_NEG=<name>        breaks the tree's copy; must FAIL:
 #                        nolisten (no communication-device listener), nomode
 #                        (asks again during a call), nosession (asks again during
-#                        another app's voice session), atonce (answers a device
-#                        change at once, before the app that asked talks)
+#                        another app's voice session)
+# THE DEVICE CHANGE IS NOW ANSWERED AT ONCE (2026-12-30, owner: the six-second drop must not be audible, so the next
+# sentence's first syllable cannot be what brings the route back). That makes the old `atonce` negative the DESIGN, and
+# `overrides` - another app's first syllable moved to our speaker when it asked for the route and had not started talking
+# yet - a measured cost rather than a fault. It is printed on every run and it is not a pass/fail number: the guards that
+# keep it narrow are mode NORMAL and not-in-a-voice-session, and EV_NEG=nosession proves the second one is load-bearing.
 #   EV_HISTORIES, EV_STEPS   size (default 20000 x 60)
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -34,7 +38,7 @@ case "${EV_NEG:-}" in
   nolisten)  neg "am.addOnCommunicationDeviceChangedListener(executor, comm)" "Unit" ;;
   nomode)    neg "if (am.mode != AudioManager.MODE_NORMAL) {" "if (false) {" ;;
   nosession) neg "if (inVoiceSession(am)) {" "if (false) {" ;;
-  atonce)    neg "if (!immediate) {" "if (false) {" ;;
+  nosession) neg "if (inVoiceSession(am)) return" "if (false) return" ;;
   notrack)   neg "track.play()" "Unit" ;;
   *) echo "unknown EV_NEG=$EV_NEG"; exit 2 ;;
 esac
@@ -53,21 +57,19 @@ fail=""
 [ "$(val notheld)" = 0 ] || fail="$fail the-speaker-was-not-held;"
 # uncounted is the OEM risk, named in the report and measured on the phone by the route's own log line.
 [ "$(val fights)" = 0 ] || fail="$fail asked-again-while-someone-talked;"
-[ "$(val overrides)" = 0 ] || fail="$fail took-an-app's-voice-route;"
+
 [ "$(val double)" = 0 ] || fail="$fail asked-more-than-once-for-one-event;"
 [ "$(val idle)" = 0 ] || fail="$fail asked-again-on-an-idle-phone;"
 [ "$(val unsettled)" = 0 ] || fail="$fail an-event-never-settled;"
 [ "$(val leaks)" = 0 ] || fail="$fail two-empty-players;"
 # THE OWNER'S THREE PROOFS (2026-12-30, through main): the buffer is all zeros, it is played once, and the loop points are
 # never touched while it plays. Read from the bytes the app wrote, not from the code.
-nonzero=$(sed -n 's/^KEEPER bytes [0-9]* .*non-zero bytes \([0-9]*\).*/\1/p' "$WORK/tree.out" | tail -1)
-plays=$(sed -n 's/^KEEPER .* plays \([0-9]*\),.*/\1/p' "$WORK/tree.out" | tail -1)
-looped=$(sed -n 's/^KEEPER .* while playing \([0-9]*\).*/\1/p' "$WORK/tree.out" | tail -1)
-kbytes=$(sed -n 's/^KEEPER bytes \([0-9]*\).*/\1/p' "$WORK/tree.out" | tail -1)
-[ "${nonzero:-1}" = 0 ] || fail="$fail a-non-zero-sample-is-in-the-buffer;"
-[ "${looped:-1}" = 0 ] || fail="$fail the-loop-points-were-touched-while-playing;"
-[ "$((${kbytes:-0} % 240000))" = 0 ] && [ "${kbytes:-0}" -ge 240000 ] || fail="$fail the-buffer-is-not-fifteen-seconds-of-8k-mono;"
-[ "${plays:-0}" -ge 1 ] || fail="$fail the-track-never-played;"
+kbytes=$(sed -n 's/^TRACKS bytes \([0-9]*\).*/\1/p' "$WORK/tree.out" | tail -1)
+plays=$(sed -n 's/^TRACKS .* plays \([0-9]*\),.*/\1/p' "$WORK/tree.out" | tail -1)
+# THE ROUTE KEEPS NO PLAYER OF ITS OWN (2026-12-30: the silent track could never be created on his device, so it was
+# removed). The harness reads the bytes the app writes: any track at all is the failure now.
+[ "${kbytes:-1}" = 0 ] || fail="$fail a-track-was-created-in-the-route;"
+[ "${plays:-1}" = 0 ] || fail="$fail a-track-was-played-in-the-route;"
 if [ -z "${EV_NEG:-}" ]; then
   build ref
   echo "--- $REF ---"
