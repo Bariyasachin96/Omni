@@ -4187,8 +4187,10 @@ bhi ham likh rahe hain is vajah se thoda delay ho raha hai."*
   and AOSP's playback classes. Per swipe our process does ~1 ms of work (detection + the one speak() to the engine).
 - **NO AudioTrack PER UTTERANCE ANY MORE (owner, same day: "audio wala ... jugaadu ... 1 MS ka bhi latency nahin";
   NOT the direct player).** Every utterance ends with done() alone (`finishCallback`); nothing calls start() but
-  the keep-alive (`startCallback`, under syncLock, only while the utterance runs -- a start() after a done() would
-  queue an item no done() finishes and block AOSP's playback thread). AOSP: done() with no start() dispatches
+  the sound itself (`writeToCallback`, with the rate of the piece it writes -- a start() after a done() would
+  queue an item no done() finishes and block AOSP's playback thread). THE KEEP-ALIVE AND `startCallback` WERE
+  DELETED ON 2026-12-30 on the owner's instruction: the switch, the flag, the stored key and the 16 kHz start are
+  gone, so the sentences around this one that describe them describe nothing in the tree. AOSP: done() with no start() dispatches
   onDone AT ONCE (+ one Log.w "done() was called before start() call"), stop() with no start() onStop at once.
   start() built a real AudioTrack in our process per swipe (createTrack in audioserver beside the ENGINE's own,
   a native thread, stop+release in front of TalkBack's onDone). What it gave was onStart/onBeginSynthesis:
@@ -5421,10 +5423,11 @@ nahin ... kaun-kaun se TTS ka battery optimization on hai ya off."*
   areNotificationsEnabled would stop the foreground service below 33 when the user muted notifications) and
   Troubleshoot's `isBackgroundRestricted` (P, no compat). Audio focus used to be on this list and is not any more:
   minSdk 26 made `AudioFocusRequest` unconditional, so the legacy request is gone rather than kept.
-- **`callback.start(16000, PCM_16BIT, 1)` is REQUIRED and is now written once (`startCallback`)**:
+- **`callback.start(rate, PCM_16BIT, 1)` is REQUIRED and is written once, by the sound (`writeToCallback`)**:
   AOSP PlaybackSynthesisCallback -- without start() there is no onBeginSynthesis/onStart for the
-  screen reader, done() returns ERROR ("done() was called before start() call"), and the
-  keep-alive's audioAvailable refuses. The numbers only declare a format for audio never written.
+  screen reader, and done() returns ERROR ("done() was called before start() call"). The rate is the
+  piece's own. `startCallback`, the 16 kHz start the keep-alive used, was deleted with the keep-alive on
+  2026-12-30: nothing starts a callback for audio that is never written.
   The notification channel's name is `R.string.app_name`, not a literal.
 - **Troubleshoot**: "Working. It speaks N languages: ..." (distinct iso3 from `lastScanVoices`),
   never a voice count; "Download languages" appears ONLY when `resolveActivity(ACTION_INSTALL_TTS_DATA
@@ -12867,9 +12870,9 @@ It does not. Read at **android-14.0.0_r1** and at **main** (`frameworks/base`,
 - `TextToSpeechService` (main, 1,634 lines) carries no watchdog on a silent synthesis.
 
 **What replaced it** (`EasyVoiceTtsService.kt`, the keep-alive branch of
-`onSynthesizeTextImpl`): the loop and the 32-byte block are gone. The keep-alive path
-keeps only the part that was doing work -- `startCallback` when the utterance is live --
-and then holds the utterance exactly as the path beside it already holds it:
+`onSynthesizeTextImpl`): the loop and the 32-byte block are gone, and on 2026-12-30 the branch
+itself went with `startCallback`, so there is no keep-alive left to hold anything. What it held
+the utterance with is the same wait the path beside it uses:
 `synchronized(syncLock) { while (!isStopped && !isFlushed) syncLock.wait() }`, woken by
 the utterance listener, by `onStop` and by `onEngineProcessGone`. Nothing is polled,
 paced or delayed; no silence is queued in front of the first word; the buffer and the

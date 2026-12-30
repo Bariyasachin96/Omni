@@ -161,7 +161,7 @@ stray=$(awk '/\/\/  SYNTHESIS /,/\/\/  SHUTDOWN/' $SERVICE |
 # Only LangStore.kt (its loaders and persist functions) may name one -- the
 # logging switch included, which LangStore reads and saves for the service and
 # the screens (loggingEnabled / persistLogging).
-settings_keys='auto_mode|auto_mode_language|dual_mode_language|mixed_mode_latin_language|mixed_mode_non_latin_language|number_mode_language|punc_mode_language|emoji_mode_language|number_specific_language|punc_specific_language|emoji_specific_language|locale_spans|strip_audio_attr|force_accessibility_stream|keep_alive_mode|show_notification|disable_advanced_detection|quick_character_reading|punctuation_with_sentence|smart_number_reading|smart_number_reading_group_size|backup_languages|logging_enabled|last_exit_logged'
+settings_keys='auto_mode|auto_mode_language|dual_mode_language|mixed_mode_latin_language|mixed_mode_non_latin_language|number_mode_language|punc_mode_language|emoji_mode_language|number_specific_language|punc_specific_language|emoji_specific_language|locale_spans|strip_audio_attr|force_accessibility_stream|show_notification|disable_advanced_detection|quick_character_reading|punctuation_with_sentence|smart_number_reading|smart_number_reading_group_size|backup_languages|logging_enabled|last_exit_logged'
 uiread=$(for f in $KT/*.kt; do
            case "$f" in
              */LangStore.kt) continue ;;

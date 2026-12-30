@@ -43,6 +43,9 @@ object EasyVoiceTtsService {
     // the assertion in main() proves the new side no longer writes the row - so this stand-in cannot hide the setting
     // coming back. Without it the harness does not build at all: "unresolved reference 'forceAccessibilityFlag'".
     var forceAccessibilityFlag = false
+    // keepAliveFlag IS THE SAME KIND OF STAND-IN (2026-12-30): the old side's putFlags writes keep_alive_mode from it,
+    // and the keep-alive was deleted from the tree that day. The new side neither reads nor writes it, so it cannot hide
+    // the setting coming back, and without it the old arm does not build at all: "unresolved reference 'keepAliveFlag'".
     var keepAliveFlag = false
     // engineFallbackFlag IS GONE FROM THE APP (2026-12-30): backup_languages replaced the old global engine_fallback
     // boolean on 2026-10-06, and nothing this harness lifts reads the field any more - the one hit for it in the

@@ -363,8 +363,9 @@ class PortWiringTest {
         // THE STOP AND THE NEXT SPEAK ARE ONE CLIENT, ONE AFTER THE OTHER (2026-12-25, run 51797512512). This
         // used to shut the client down, sleep 14 ms and bind a NEW client - and binding is a service
         // connection, tens to hundreds of milliseconds, so the stop was delivered and cleared long before the
-        // next utterance existed. stoppedBeforeStart was therefore false for it, the guard's branch was never
-        // entered, and the assertion demanded a line that the interleaving had already ruled out. On one
+        // next utterance existed. The stop-between-utterances branch that this test was written around was deleted on
+        // 2026-12-30 with the drop rule, so the line it used to demand no longer exists; what is asserted here is the
+        // speech itself. On one
         // client the stop reaches the service and the next speak follows it on the same binder, which is the
         // shape the line's own words describe: a late stop of the utterance before, arriving while this one
         // is being set up. No sleep, and nothing to race against.

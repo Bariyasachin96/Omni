@@ -72,7 +72,9 @@ def lift(path, cls):
     # was one line before 2026-11-04, and is a block taking the generation and
     # the stop count with it since
     old_reset = "        synchronized(syncLock) { isStopped = false; isFlushed = false; syncLock.notifyAll() }"
-    new_reset = "        val myGeneration: Int\n        val stoppedBeforeStart: Boolean\n"
+    # THE MARKER MUST EXIST IN BOTH FILES (2026-12-30): the drop rule's own lines are gone from the new tree, so the
+    # anchor is the one line both versions still have - the identity block's first declaration.
+    new_reset = "        val myGeneration: Int\n"
     p = t.index(old_reset) if old_reset in t else t.index(new_reset)
     # the branch ends with startAndFinish (refs before 2026-10-14) or with a
     # done() that never starts the callback (the tree since)
@@ -94,7 +96,16 @@ def lift(path, cls):
         if name == "releaseHeldEngine" and "val started = engineServicesStarted.remove(pkg)" in t:
             return ""
         return fun(t, "    private fun " + name + "(")
-    funs = [fun(t, "    private fun startCallback("), fun(t, "    private fun " + end_fn + "("),
+    # startCallback IS THE HARNESS'S OWN COPY NOW (2026-12-30): the app deleted it with the keep-alive, its only
+    # caller, so there is nothing left to lift. The NEG=="start" control still has to plant a function of exactly that
+    # shape - "the engine's onStart starts the callback again: an AudioTrack per utterance" - so the copy is written
+    # here, verbatim as the app had it, and the app's is not lifted. A lift of a function the tree no longer has would
+    # otherwise fail the build by name, and the tempting fix would be to drop the control.
+    START_CALLBACK = '''    private fun startCallback(callback: SynthesisCallback?) {
+        if (callbackRate <= 0) return
+        if (callback?.hasStarted() == false) callback.start(callbackRate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1)
+    }'''
+    funs = [START_CALLBACK, fun(t, "    private fun " + end_fn + "("),
             fun(t, "    private fun endSynthesis("), fun(t, "    private fun unlockSynthesis("),
             fun(t, "    private fun onEngineProcessGone("), lifted("releaseHeldEngine"), fun(t, "    override fun onStop() {"),
             fun(t, "    inner class EngineWrapper(")]
@@ -139,7 +150,7 @@ def lift(path, cls):
                      "val stopExec = SimExec(this@" + cls + ", pkg)\n", members, flags=re.S)
     if "stopExec: java" in members: sys.exit("stopExec not replaced in " + path)
     # THE CALLBACK'S OWN STATE IS A CLASS FIELD THE LIFT DOES NOT COPY (2026-12-23):
-    # the announcements work moved callbackRate, callbackDirect and
+    # the announcements work moved callbackRate and
     # callbackCarriesAudio into the class body, so the lifted region used them
     # without declaring them and the harness stopped compiling. Lift the field as
     # the app declares it (the same shape, minus `private`), rather than inventing one.
@@ -159,10 +170,18 @@ def lift(path, cls):
     # onStop records, and that field is written by the lifted onStop and read by the lifted first-chunk block, so the
     # lift has to carry it: "Check.kt:3097:17: error: unresolved reference 'lastStoppedGeneration'". It is copied as
     # the app declares it, with the app's own -1, not a stand-in - nothing here may change what the code compares.
-    for fld in ("callbackRate", "callbackDirect", "callbackCarriesAudio", "stopsAtUtteranceStart", "endedByEngine",
+    for fld in ("callbackRate", "callbackCarriesAudio", "stoppedByClient", "endedByEngine",
                 "lastStoppedGeneration"):
         m = re.search(r"(?m)^    (?:@Volatile )?private var " + fld + r"[^\n]*$", t)
         if m: members = members + "\n    " + m.group(0).strip().replace("private ", "")
+    # synthesizingNow IS THE COMPANION'S, AND onStop READS IT NOW (2026-12-30): the lifted onStop tells a stop that
+    # interrupted an utterance (synthesizingNow true) from one that arrived with nothing in flight, and the companion
+    # object is not lifted, so the field is copied here with the app's own default. It changes nothing this harness
+    # measures beyond that comparison: the driver's own clock never reads it.
+    if "var synthesizingNow" in t:
+        members = members + "\n    @Volatile var synthesizingNow = false"
+    else:
+        sys.exit("synthesizingNow not found in " + new_file)
     # A NEW CLASS FIELD IN THE SERVICE IS THIS HARNESS'S SHARPEST EDGE (2026-12-26). The lift is a NAMED SET: the
     # functions listed above, plus the class fields copied or injected down here. A field added to
     # EasyVoiceTtsService that the lifted region reads therefore stops the harness COMPILING - loudly, naming the
@@ -330,8 +349,9 @@ elif NEG == "nopost":
     # the next chunk is never prepared while this one speaks, waiting or not
     nb = nb.replace("if (synchronized(chunkQueue) { chunkQueue.isNotEmpty() }) {\n                            speakHandler.post", "if (false) {\n                            speakHandler.post", 1)
 elif NEG == "nogap":
-    # a stop that came before the utterance's first line is not asked about: the reset loses it
-    nb = nb.replace("stoppedBeforeStart = stopsSeen != stopsAtLastEnd", "stoppedBeforeStart = false", 1)
+    # GONE WITH THE DROP RULE (2026-12-30): there is no stoppedBeforeStart left to disable. The negative is kept as a
+    # named no-op so a script that asks for it fails loudly here rather than silently measuring nothing.
+    sys.exit("EV_NEG=nogap: the drop rule it broke was deleted on 2026-12-30; there is nothing to disable")
 elif NEG == "nocommit":
     # the commit does not look at the flags: a chunk is spoken after the interrupt
     nb = nb.replace("if (myGeneration != synthesisGeneration || isStopped || isFlushed) false\n                        else { speakingPkg = pkg; true }",
@@ -425,7 +445,13 @@ def svc(name, members, body, end_fn):
     # THE OLD ARM'S FLAGS, EMITTED FOR THE OLD CLASS ONLY (2026-12-30): the new service has neither the force field nor
     # the locals, so a lift that declared them for both arms would be describing a mechanism that is not in the tree.
     is_old = (name == "OldSvc")
-    t = t.replace("    //OLDFLAGS-MEMBERS//", "    val forceAccessibilityFlag = false" if is_old else "")
+    # callbackDirect IS THE OLD ARM'S (2026-12-30): the new tree deleted it with the keep-alive, its only reader, and
+    # OldSvc's identity block and in-app sink still write it. Emitted for the OLD class only, like the force flag beside
+    # it: the new arm's lifted region no longer mentions it, so nothing here can change what the new code does.
+    # THE OLD ARM'S STOP COUNTERS (2026-12-30): the new tree deleted them with the drop rule, and 8af0f763's lifted
+    # region still declares, increments and compares them. Emitted for the OLD class only, so the old arm builds and
+    # behaves exactly as it did - the comparison is meaningless without it - and the new arm has no such state at all.
+    t = t.replace("    //OLDFLAGS-MEMBERS//", ("    val forceAccessibilityFlag = false\n    @Volatile var callbackDirect = false\n    @Volatile var stopsSeen = 0L\n    @Volatile var stopsAtLastEnd = 0L") if is_old else "")
     t = t.replace("        //OLDFLAGS-REST//", ("        val isForceAccessibility = forceAccessibilityFlag\n        val isStripAudioAttr = stripAudioAttrFlag" if is_old else ""))
     # the stand-in goes when the lift carried the app's own no-argument inAppAttributes (2026-12-30, 0157): two of them
     # in one class would not compile, and keeping the stand-in is what made the in-app path's attributes unobservable.

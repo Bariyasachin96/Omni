@@ -142,16 +142,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private val syncLock = Object()
     @Volatile private var isStopped = false
     @Volatile private var isFlushed = false
-    // ---- AN INTERRUPT THAT ARRIVES BETWEEN TWO UTTERANCES (owner, 2026-11-04, the fast-swipe report): AOSP sets
-    // mSynthesisCallback before calling onSynthesizeText, so a stop can run for an utterance that has not started,
-    // and the first line used to lose it. stopsSeen counts every onStop, stopsAtLastEnd its value at the last end,
-    // both under syncLock: CODE_NOTES, SERVICE SLICE CX.
-    private var stopsSeen = 0L
-    private var stopsAtLastEnd = 0L
-    // THE GENERATION THE LAST STOP INTERRUPTED, so the next utterance can tell a late stop of the one before from its
-    // own (2026-12-29). onStop's own local of the same value is what it acts on; this is the record the next utterance
-    // reads, and it is written inside the same syncLock entry that increments stopsSeen.
-    @Volatile private var lastStoppedGeneration = -1
+    // THE DROP RULE IS GONE (owner, 2026-12-30, through main: "वो होल्ड, वो ड्रॉप जो है ना वो भी हटा दो. वो कोड ही हटा
+    // दो यार, उसकी कोई जरूरत ही नहीं है."). stopsSeen, stopsAtLastEnd, stopsAtUtteranceStart, lastStoppedGeneration and
+    // the branch in speakChunk that read them are deleted, not narrowed: they decided that an utterance following a
+    // stop must not be spoken, and the platform's own rule is that a stop stops what is running - AOSP's stopImpl only
+    // reaches our onStop while it holds a current speech item, so a stop we are handed always has an owner and that
+    // owner is the utterance it ended. The rule was guarding a state the platform cannot produce, and what it actually
+    // caught was the ordinary fast swipe: the stop that cut one label short made the next label silent.
+    // WHAT SURVIVES IS THE ONE FACT THE CLIENT'S ANSWER NEEDS: whether the client itself stopped this utterance, so
+    // finishCallback does not tell it about an interrupt it asked for. Set by onStop, cleared at the start of each
+    // utterance, read in one monitor entry like the counters it replaces.
+    @Volatile private var stoppedByClient = false
     // THE THIRD SHAPE OF #85 (2026-12-29): THE PLATFORM HAS NO ANSWER HERE THAT WE CAN REACH, AND NOTHING IN THIS
     // SERVICE CAN SUPPLY ONE. The stop signal is the platform's, and onStop is where it arrives. The platform's early
     // answer for an utterance that has not started yet is the SynthesisCallback the framework hands us:
@@ -188,8 +189,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //   The two shapes that were on the table, kept as the history of the choice rather than as options:
     //     ONE, keep the comparison and accept the hold: 8149 of 200000 held, worst 9033 ms.
     //     TWO, take the platform's stop at face value: 0 held, drops 647 -> 8926. CHOSEN, 2026-12-29.
-    // stopsAtUtteranceStart is this utterance's own stop count, not stopsAtLastEnd: CODE_NOTES, SERVICE SLICE B.
-    private var stopsAtUtteranceStart = 0L
     // ---- WHICH UTTERANCE A CALLBACK BELONGS TO: bumped once per onSynthesizeText and read by every callback that
     // arrives for it; one writer, so no lock. CODE_NOTES, SERVICE SLICE DK; the guard itself, INVARIANTS #26.
     @Volatile private var synthesisGeneration = 0
@@ -264,11 +263,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             outcome = "no-op already finished"
         } else {
             // Nothing is told when the client already stopped us: CODE_NOTES, SERVICE SLICE B.
-            val stopped = synchronized(syncLock) { stopsSeen > stopsAtUtteranceStart }
+            val stopped = stoppedByClient
             val fileClient = callback.javaClass.simpleName == "FileSynthesisCallback"
             val started = callback.hasStarted()
-            // The boundary is written where the client is told: CODE_NOTES, SERVICE SLICE B.
-            if (!stopped) synchronized(syncLock) { stopsAtLastEnd = stopsSeen }
             if (stopped) {
                 try { callback.done() } catch (_: Throwable) {}
                 outcome = "no-op the client stopped us"
@@ -309,16 +306,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     // The rate of the sound actually written, and NO BARE NUMBER IS A RATE: 0 means NOT KNOWN YET and nothing starts a callback at an unknown rate - the rate comes from the voice that produced the sound. CODE_NOTES, SERVICE SLICE B.
     @Volatile private var callbackRate = 0
-    @Volatile private var callbackDirect = false
     @Volatile private var callbackCarriesAudio = false
     // Two notions of the end, on purpose; the engine's own mark is its callback: CODE_NOTES, SERVICE SLICE B.
     @Volatile private var endedByEngine: SynthesisCallback? = null
-    private fun startCallback(callback: SynthesisCallback?) {
-        // Nothing to start at an unknown rate: the caller writes its first piece and writeToCallback starts the callback with
-        // that piece's own rate.
-        if (callbackRate <= 0) return
-        if (callback?.hasStarted() == false) callback.start(callbackRate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1)
-    }
+    // startCallback IS GONE (owner, 2026-12-30, through main: the keep-alive goes "पूरा हटा दो हर जगह से"). Its only
+    // caller was the keep-alive block in onSynthesizeTextImpl, and that block went with it. NOTHING ON THE IN-APP PATH
+    // EVER CALLED IT: writeToCallback starts the callback itself, with the rate of the piece it is writing, and returns
+    // early for a callback somebody else already started. A start() at no rate, or after a done(), queues an item no
+    // done() ever finishes - the thing that blocked AOSP's playback thread.
     // The rate is the voice's, never a constant: 22,050 played as 16,000 is three quarters of the pitch.
     private fun writeToCallback(callback: SynthesisCallback?, pcm: ShortArray, rate: Int, gain: Float): Boolean {
         val cb = callback ?: return false
@@ -2455,11 +2450,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onStop failed before releasing: " + ex.toString())
         } finally {
             synchronized(syncLock) {
-                stopsSeen++
+                // The client stopped us: the only fact the drop rule leaves behind (2026-12-30). It answers "do not
+                // tell the client about an interrupt it asked for", and nothing else - no utterance is dropped for it.
+                stoppedByClient = true
                 isStopped = true; isFlushed = true
                 speakingNow = speakingPkg
                 stoppingGeneration = synthesisGeneration
-                lastStoppedGeneration = stoppingGeneration
                 piperAhead = piperAheadGeneration == stoppingGeneration
                 syncLock.notifyAll()
             }
@@ -3038,8 +3034,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
             try { finishCallback(callback, TextToSpeech.ERROR_SERVICE) } catch (_: Throwable) {}
         } finally {
-            // finishCallback records the boundary; this write is only the fallback. CODE_NOTES, SIXTH SLICE.
-            if (callback?.hasFinished() != true) synchronized(syncLock) { stopsAtLastEnd = stopsSeen }
+            // The boundary this used to write as a fallback is gone with the drop rule (2026-12-30): there is no
+            // counter for a later utterance to compare, so there is nothing to keep balanced.
             mayAwaitEngine.set(false)
             synthesizingNow = false
             if (ScanYield.hasParked()) onMainThread { ScanYield.speechEnded() }
@@ -3119,27 +3115,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             notificationSettled = foregroundStarted || foregroundRefused || !showNotificationFlag
         }
-        // Identity taken with the flags reset, in one monitor entry; stoppedBeforeStart answers in speakChunk. CODE_NOTES, SERVICE SLICE IJ.
+        // Identity taken with the flags reset, in one monitor entry (2026-12-30: the stop counters that were taken with it went with the drop rule). CODE_NOTES, SERVICE SLICE IJ.
         val myGeneration: Int
-        val stoppedBeforeStart: Boolean
-        val stopsWhenThisBegan: Long
-        val stopsAtLastEndWhenThisBegan: Long
-        // WHOSE STOP IT WAS, TAKEN WITH THE REST OF THE IDENTITY (2026-12-29): onStop records the generation it
-        // interrupted, so a stop that arrived before this utterance began carries an OLDER one and cannot be this
-        // utterance's. That is the whole of the question now - the client is never asked.
-        val stopGenerationWhenThisBegan: Int
+        // A STOP THAT CAME BEFORE THIS UTTERANCE IS NOT ITS OWN (2026-12-30): with the drop rule gone there is nothing
+        // to carry forward - no counter, no boundary, no generation of the last stop. The flag is cleared here, in the
+        // same monitor entry that takes the identity, so a stop that arrives for THIS utterance sets it after this line.
         synchronized(syncLock) {
             myGeneration = ++synthesisGeneration
-            stoppedBeforeStart = stopsSeen != stopsAtLastEnd
-            stopGenerationWhenThisBegan = lastStoppedGeneration
-            stopsWhenThisBegan = stopsSeen
-            stopsAtUtteranceStart = stopsSeen
-            stopsAtLastEndWhenThisBegan = stopsAtLastEnd
+            stoppedByClient = false
             isStopped = false; isFlushed = false
             speakingPkg = null
-            // This utterance's own: no sound of ours in the callback yet, and the format it is started with is the keep-alive's
-            // until a piece says otherwise.
-            callbackDirect = false
+            // This utterance's own: no sound of ours in the callback yet, so no rate has been declared either - the
+            // callback is started by writeToCallback, with the rate of the piece it writes.
             callbackCarriesAudio = false
             callbackRate = 0
             // No utterance has ended yet, so no tail may be silenced: the last utterance's mark is not this one's.
@@ -3168,11 +3155,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // cannot tell them apart, and since 2026-12-29 the client is not asked either: the generation the stop
         // interrupted is recorded when it arrives, and speakChunk compares it with this utterance's. CODE_NOTES,
         // "whose stop it was".
-        if (stoppedBeforeStart) {
-            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "a stop landed between utterances (stops " + stopsWhenThisBegan +
-                ", last balanced at " + stopsAtLastEndWhenThisBegan + ", interrupted gen " + stopGenerationWhenThisBegan +
-                "): this utterance is " + myGeneration)
-        }
         // THE CALLER'S LOCALE, NOT THE PHONE'S (2026-12-29). The reading key turns a "device locale" into neutralType,
         // and it was the phone's own - a setting the reader never made for this utterance. The platform hands us the
         // language the caller asked for in the request, which is the question that was actually being asked. The
@@ -3556,7 +3538,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         fun releaseWaitWithoutSpeaking(why: String, code: Int = TextToSpeech.ERROR_NOT_INSTALLED_YET) {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "unlockSynthesis: " + why }
             // The flag BEFORE the done(), as endSynthesis does: on the speak thread
-            // a done() first could let the keep-alive start the callback after it.
+            // a done() first could let a write start the callback after it.
             synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
             finishCallback(callback, code)
         }
@@ -3564,7 +3546,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // A REQUEST THAT IS DROPPED IS STILL A REQUEST (2026-12-27, t4e): silence is the one answer this app may not give, and what the client is told is decided in finishCallback. CODE_NOTES, SERVICE SLICE AAY; INVARIANTS #75 has the five places and the two answers.
         fun answerDropped(why: String) {
     // THE TWO CASES ARE NOT THE SAME CASE: a client that ASKED to stop has been told already, because AOSP's stop() dispatches onStop to it before this code runs; a client whose utterance the APP dropped is owed an answer. CODE_NOTES, SERVICE SLICE AAT.
-            val stopped = synchronized(syncLock) { stopsSeen > stopsAtUtteranceStart }
+            val stopped = stoppedByClient
             if (stopped) {
                 // NOTHING IS SENT, AND THAT IS NOT SILENCE: the client's own onStop is its answer. done() would be inert,
                 // error() would send onError. CODE_NOTES, SERVICE SLICE EO.
@@ -4137,67 +4119,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // The one place that pops chunkQueue and speaks, and it is reached from two threads: the synthesis thread for the first chunk, and the speak thread for every chunk after it. Once this utterance has ended the queue belongs to the next one, so a late caller must not pop it. CODE_NOTES, SERVICE SLICE ABF.
             if (myGeneration != synthesisGeneration) return
             if (isStopped || isFlushed) { answerDropped("stopped before a chunk could be taken"); return }
-            // The stop between utterances is answered here, once, before any engine has the text. CODE_NOTES, SERVICE SLICE D.
-            if (first && stoppedBeforeStart && callback != null) {
-                if (callback.hasFinished()) {
-    // A callback that is already finished cannot carry this utterance: ended, not spoken, for the same reason as the null one - the reader asked for silence and the utterance is not this one's to speak, said at INFO like every ending of this kind. CODE_NOTES, SERVICE SLICE ABG.
-                    EasyVoiceLogger.info(EasyVoiceLogger.TAG, "stopped before it began: the callback was already finished, not spoken, gen " + myGeneration)
-                    synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
-                    return
-                }
-                if (!callback.hasStarted()) {
-                    // The capability question, not the callback's class: CODE_NOTES, SERVICE SLICE D.
-                    val fileClient = callback.javaClass.simpleName == "FileSynthesisCallback"
-                    val headChunk = synchronized(chunkQueue) { chunkQueue.firstOrNull()?.second }
-                    val weSynthesize = headChunk != null && (appVoiceOf(headChunk) != null ||
-                        (headChunk.forcedEngine?.let { InAppVoices.isInApp(it) } ?: false))
-                    if (fileClient && !weSynthesize) {
-    // THE SOUND WENT SOMEWHERE THIS CLIENT DID NOT ASK FOR, so its file will carry no audio: ERROR_OUTPUT is the platform's own "a failure related to the output", and the answer goes out BEFORE the flags release the tail, which then finds a finished callback and no-ops. CODE_NOTES, SERVICE SLICE ABH.
-                        finishCallback(callback, TextToSpeech.ERROR_OUTPUT)
-                        synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
-                        return
-                    }
-                    // THE STOP'S OWNER, BY GENERATION (2026-12-29). This used to be a probe: callback.start() with a
-                    // silent format, and the platform's answer was read as "did the client stop THIS utterance".
-                    // That put a question to the client that the client had already answered, and an answer read
-                    // wrongly drops a word the reader asked for. The rule is the platform's own now: a stop stops
-                    // what is running; whether the stop that landed between utterances belonged to this one is
-                    // decided by the generation onStop recorded, and nothing else.
-                    // THE PLATFORM'S ANSWER IS NOT REACHABLE FROM HERE (2026-12-29, the third shape of #85): reading
-                    // it early means start(), start() means a rate, and the rate belongs to the engine or voice we
-                    // route to. The field comment beside lastStoppedGeneration carries the whole finding, including
-                    // the harness figures that removed 0070's flag. This comparison is what is left, and it answers
-                    // the case it can answer: a stop that interrupted THIS generation.
-                    // WE DO NOT DECIDE WHICH UTTERANCE A STOP BELONGS TO (owner, 2026-12-29, through main): everything
-                    // comes from the platform - if the platform says yes then yes, if it says no then no. The stop
-                    // arrives, it is taken as it comes, and what falls out of the platform's own semantics is what the
-                    // person hears. What replaces the generation comparison is the fact the platform already gave us:
-                    // stopsSeen moved since the last end.
-                    //   WHAT IT COSTS, measured at e664021a over 200000 speakpipe scenarios, same harness and same old
-                    //   arm on both sides: held 8149 -> 0 (worst wait 9033 ms -> none, mean 2576 ms -> none), and the
-                    //   drops rise 647 -> 8926 - 8279 utterances whose word is not spoken where the old arm spoke one.
-                    //   differ 8796 -> 8926, newLonger 9008 -> 9019, startsLater 16254 -> 16267, startsNew 9685 -> 9701,
-                    //   anchorMissed 19344 both. The rise is the platform's answer with its size recorded beside it.
-                    if (stoppedBeforeStart) {
-                        // This utterance's own stop: ends here, thread released, and a line at INFO. CODE_NOTES, SERVICE SLICE IS.
-                        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "stopped before it began: not spoken, gen " + myGeneration)
-                        // THE CLIENT IS TOLD, SO THE UTTERANCE IS NOT LEFT OPEN (2026-12-29). This branch used to return
-                        // with the callback neither started nor finished. AOSP finishes an utterance itself after we
-                        // return only when the callback had already been started, so one that was never started was
-                        // never completed either: the client waited on a sentence that would never end. The finish
-                        // helper already knows this case - it sees the stop we saw and answers with done(), telling the
-                        // client nothing it did not already know.
-                        // LATENT, NOT THE HOLD: speakpipe never takes this branch - zero times in 200000 scenarios at
-                        // 732b6b9b - so this fixes nothing measurable and is not claimed to. The hold is the paragraph
-                        // beside lastStoppedGeneration; this is a path that would have left a client waiting had any
-                        // scenario reached it.
-                        finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS)
-                        synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
-                        return
-                    }
-                    EasyVoiceLogger.info(EasyVoiceLogger.TAG, "a late stop of the utterance before: this one is spoken, gen " + myGeneration)
-                }
-            }
+            // THE STOP-BETWEEN-UTTERANCES BLOCK IS DELETED (owner, 2026-12-30, through main: "वो ड्रॉप ... वो कोड ही हटा दो
+            // यार, उसकी कोई जरूरत ही नहीं है."). What stood here decided that an utterance following a stop must not be
+            // spoken, and answered its client with error(-3) when it dropped it. The platform's own rule is the opposite:
+            // a stop stops what is running, and AOSP's stopImpl only reaches our onStop while it holds a current speech
+            // item - so a stop we are handed always has an owner, and that owner is the utterance it ended. The rule was
+            // guarding a state the platform cannot produce, and what it caught in practice was the ordinary fast swipe:
+            // the stop that cut one label short made the NEXT label silent. Nothing replaces it: a chunk is spoken unless
+            // the utterance is stopped or flushed when the chunk is taken (the two guards above), which is the whole
+            // condition. The file-client answer that used to live inside this block is still given, in finishCallback.
             // Nothing may still be queued ahead when a chunk is spoken normally;
             // every path that leads here has already taken it back.
             if (!first) cancelAhead(true)
@@ -4262,7 +4192,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val direct = callback != null && callback.hasStarted() == false &&
                     kotlin.math.abs(ownPitch - 1f) < 0.001f &&
                     synchronized(chunkQueue) { first && !handingAhead && ahead.get() == null && chunkQueue.isEmpty() }
-                if (direct) callbackDirect = true
                 var sink: ((ShortArray, Int) -> Boolean)? = null
                 // At 100% the sink still carries the sound; writeToCallback skips the per-sample multiply when the gain is 1.
                 if (direct) sink = { pcm, rate -> writeToCallback(callback, pcm, rate, voiceGain) }
@@ -4435,13 +4364,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
             return
         }
         speakChunk(true)
-        // NO TIMING IN THE KEEP-ALIVE (owner, 2026-12-23): nothing in the framework needs the 32 bytes of silence
-        // that used to be fed every 100 ms - an utterance ends on an event, never a silence (CODE_NOTES: SERVICE SLICE K).
-        if (keepAliveFlag && !callbackDirect) {
-            // AutoTTS logs this immediately before k0(callback), and spells it "Keep-live", not "Keep-alive".
-            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Keep-live activated" }
-            synchronized(syncLock) { if (!isStopped && !isFlushed && callback?.hasFinished() == false) startCallback(callback) }
-        }
+        // THE KEEP-ALIVE IS DELETED, NOT SWITCHED OFF (owner, 2026-12-30, through main). What stood here started the
+        // callback at 16 kHz for an utterance another engine speaks, so the reader was told the phrase had begun before
+        // the sound existed. He ordered it out whole and everywhere - the flag, the switch, the key, this block - and
+        // said the descriptions defending it are not an argument. Nothing else started a callback: every utterance ends
+        // with done() alone (finishCallback), and the wait below is woken by an event, never by a clock.
         // Byte for byte AutoTtsService:2165; woken by the listener, onStop or onEngineProcessGone, never by a clock.
         synchronized(syncLock) {
             while (!isStopped && !isFlushed) {
@@ -5058,7 +4985,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile @JvmField var dualLang = ""
         @Volatile @JvmField var mixLatinLang = ""
         @Volatile @JvmField var mixNonLatinLang = ""
-        @Volatile @JvmField var keepAliveFlag = false
         // "Screen reader voice on the phone" (2026-11-21, PhoneSpeakerRoute): a
         // separate feature, tied to no other setting.
         @Volatile @JvmField var phoneSpeakerFlag = false

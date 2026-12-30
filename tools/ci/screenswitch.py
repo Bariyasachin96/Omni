@@ -29,7 +29,6 @@ APP = os.path.join(ROOT, "app/src/main/java/com/sachinbaria/easyvoice")
 # control label (string resource) -> the service flag the control must write
 EXPECTED = {
     "strip_audio_attributes": "stripAudioAttrFlag",
-    "keep_alive": "keepAliveFlag",
     "phone_speaker": "phoneSpeakerFlag",
     "disable_advanced_detection": "disableAdvancedFlag",
     "quick_character_read": "quickCharacterFlag",

@@ -83,14 +83,11 @@
     <!-- Advanced tab -->
     <!-- REWRITTEN, NOT DELETED (owner, 2026-12-30): the two settings became one, and the OEM fact this sentence records is the
          reason the remaining one exists. A reader on an Oppo must still find it. -->
-    <string name="audio_stream_note">On some phones, such as Oppo, OnePlus and Realme, only one chosen app is allowed to use the accessibility audio stream. If you hear nothing on one of those phones, turn the setting below on: it takes the speech off that stream.</string>
     <!-- THE LABEL IS UNCHANGED AND STILL TRUE: ON removes the attributes. The description names BOTH directions, because
          OFF is no longer "nothing was decided" - it is the accessibility attributes. The old sentence "Only this switch
          turns it on" was false even before 2026-12-30: the force switch removed them too for the engines this is about. -->
     <string name="strip_audio_attributes">Remove audio attributes from synthesis request.</string>
-    <string name="strip_audio_attributes_description">Off (the default): every request carries the accessibility audio attributes, so the speech leaves on the accessibility audio stream. On: the request carries none, so the engine\'s own default applies and the speech leaves that stream, which is how <xliff:g id="app_name">Easy Voice</xliff:g> gets around the phones named above. Only this switch removes them.</string>
-    <string name="keep_alive">Keep alive</string>
-    <string name="keep_alive_description">Tells the screen reader a phrase has started as soon as the engine begins it, instead of when the engine has finished, so the reader keeps its place. It plays no audio of its own and adds no delay.</string>
+    <string name="strip_audio_attributes_description">Turn this on if you hear nothing on an Oppo, OnePlus or Realme: it takes the speech off the accessibility audio stream, which those phones give to one app only.</string>
     <string name="phone_speaker">Screen reader voice on the phone</string>
     <string name="phone_speaker_description">While Bluetooth audio is connected, music and videos stay on Bluetooth and the screen reader\'s voice comes from the phone\'s speaker.</string>
     <string name="disable_advanced_detection">Disable advanced language detection</string>

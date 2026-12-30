@@ -169,7 +169,6 @@ class AccessibilityChecksTest {
         // The strip switch is seeded off, which is the default the accessibility attributes are put on with (2026-12-30).
         // The force switch is gone: OFF is the force now, so there is no flag to seed for it.
         EasyVoiceTtsService.stripAudioAttrFlag = false
-        EasyVoiceTtsService.keepAliveFlag = false
         EasyVoiceTtsService.backupLangs = emptySet()
         EasyVoiceTtsService.showNotificationFlag = false
         EasyVoiceTtsService.disableAdvancedFlag = false
@@ -897,7 +896,6 @@ class AccessibilityChecksTest {
         // renders ONE fewer switch than it did - a real loss of rendered coverage on the Advanced tab, named rather than
         // left to be discovered as a smaller screen.
         EasyVoiceTtsService.stripAudioAttrFlag = true
-        EasyVoiceTtsService.keepAliveFlag = true
         EasyVoiceTtsService.showNotificationFlag = true
         EasyVoiceTtsService.disableAdvancedFlag = true
         EasyVoiceTtsService.quickCharacterFlag = true
@@ -920,18 +918,22 @@ class AccessibilityChecksTest {
     // description is what has to move, and this asserts that it does.
     @Test
     fun switchStateDescriptionChangesOnToggle() {
-        EasyVoiceTtsService.keepAliveFlag = false
+        // THE SWITCH THIS TEST TOGGLES (2026-12-30): it was "Keep alive" until that switch was deleted with its
+        // mechanism. This one is rendered unconditionally, so the rule it asserts - a toggle moves the state
+        // description, which every TalkBack speaks - is still covered.
+        EasyVoiceTtsService.disableAdvancedFlag = false
         check { AdvancedScreen(0, { }) }
-        fun state() = rule.onNodeWithContentDescription("Keep alive").fetchSemanticsNode()
+        val label = "Disable advanced language detection"
+        fun state() = rule.onNodeWithContentDescription(label).fetchSemanticsNode()
             .config.getOrNull(SemanticsProperties.StateDescription)
         val before = state()
-        rule.onNodeWithContentDescription("Keep alive").performClick()
+        rule.onNodeWithContentDescription(label).performClick()
         rule.waitForIdle()
         val after = state()
         org.junit.Assert.assertNotNull("a switch carries no state description", before)
         org.junit.Assert.assertNotNull("a switch carries no state description", after)
         org.junit.Assert.assertNotEquals("toggling did not change the state description", before, after)
-        EasyVoiceTtsService.keepAliveFlag = false
+        EasyVoiceTtsService.disableAdvancedFlag = false
     }
 
     @Test

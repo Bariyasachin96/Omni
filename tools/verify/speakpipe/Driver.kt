@@ -657,8 +657,6 @@ class XSvc(val run: Run) : Svc {
     val syncLock = Object()
     @Volatile var isStopped = false
     @Volatile var isFlushed = false
-    var stopsSeen = 0L
-    var stopsAtLastEnd = 0L
     @Volatile var synthesisGeneration = 0
     @Volatile var speakingPkg: String? = null
     @Volatile var retryOnEngineDeath: ((String) -> Boolean)? = null
@@ -862,7 +860,11 @@ class XSvc(val run: Run) : Svc {
         // swipe stops it -- callback stop(), our onStop() -- before our first line
         if (run.sc.raceKind == 1 && index == 0 && !run.raceFired) run.raceInterrupt()
         utter(SynthesisRequest(text, params), cb, spec)
-        if (pendingTail == null) { run.uttEnd[index] = run.now; synchronized(syncLock) { stopsAtLastEnd = stopsSeen } }
+        // NO BOUNDARY IS WRITTEN HERE ANY MORE (2026-12-30): the app's drop rule and its counter are gone, so there is
+        // nothing to keep balanced. This line used to write `stopsAtLastEnd = stopsSeen` unconditionally, which was the
+        // harness's own blind spot while the app guarded the same write - the instrument balanced a counter the app left
+        // unbalanced, so no number here could see the app's behaviour. It goes with the rule.
+        if (pendingTail == null) { run.uttEnd[index] = run.now }
     }
     override fun stopNow() { svcOnStop() }
     // THE DEATH AXIS (2026-12-24): the app's handler is now fed by the client's own answers, not by a service
@@ -874,7 +876,7 @@ class XSvc(val run: Run) : Svc {
         pendingTail = null
         t()
         run.uttEnd[tailUtt] = run.now
-        synchronized(syncLock) { stopsAtLastEnd = stopsSeen }
+        // the boundary is gone with the drop rule (2026-12-30), so nothing is balanced here
     }
 }
 // ---- SVC TEMPLATE END ----

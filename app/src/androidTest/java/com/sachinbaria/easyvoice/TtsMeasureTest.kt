@@ -439,7 +439,7 @@ class TtsMeasureTest {
         ensureVoice()
         // THE PATH: PiperEngine.speak with no sink plays through its own InAppPlayer, which is the player
         // this branch changed (buffer = the platform minimum, start threshold set once). The service's
-        // DIRECT callback path (EasyVoiceTtsService, callbackDirect) hands the PCM to the platform TTS
+        // DIRECT callback path (EasyVoiceTtsService, writeToCallback) hands the PCM to the platform TTS
         // service's own AudioTrack instead and is NOT measured here: that track's buffer is not ours to
         // set. Said here so these numbers are never read as the direct path's.
         log("path: PiperEngine -> InAppPlayer (the buffer this branch changed); direct callback path not measured")

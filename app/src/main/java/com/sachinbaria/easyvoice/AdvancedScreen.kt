@@ -165,7 +165,6 @@ fun AdvancedScreen(
     LaunchedEffect(refreshKey) {
         punctuationModeIsSpecific = EasyVoiceTtsService.punctuationModeInt == 3
     }
-    var keepAlive by remember { mutableStateOf(EasyVoiceTtsService.keepAliveFlag) }
     var phoneSpeaker by remember { mutableStateOf(EasyVoiceTtsService.phoneSpeakerFlag) }
     var showNotification by remember { mutableStateOf(EasyVoiceTtsService.showNotificationFlag) }
     var announcements by remember { mutableStateOf(EasyVoiceTtsService.announcementsFlag) }
@@ -194,19 +193,19 @@ fun AdvancedScreen(
             // takes the speech off the accessibility audio stream, which on some OEM phones is the difference between
             // hearing anything and hearing nothing. The force switch that used to sit beside it is gone: with this off
             // the accessibility attributes are put on every request, so there is nothing left for a force to force.
+            // THE PARAGRAPH ABOVE THE SWITCH IS GONE (owner, 2026-12-30, through main: "वही पूरा layout हटा दो और पूरा
+            // description और वो हटा दो बस. वो screen में थोड़ा ज़्यादा जगह घेरता है."). It was four lines explaining the
+            // OEM stream, and the switch's own description now carries the same answer in one sentence - the space it
+            // took on this screen was the complaint, not the mechanism.
             // THE SECTION HEADERS STAY GONE (owner, 2026-09-17): eight of them, and heading navigation is how a reader
             // jumps a long list, so that loss stands.
-            SettingDescription(stringResource(R.string.audio_stream_note))
             SettingOption(
                 stringResource(R.string.strip_audio_attributes),
                 stringResource(R.string.strip_audio_attributes_description),
                 stripAudioAttr
             ) { picked -> stripAudioAttr = picked; EasyVoiceTtsService.stripAudioAttrFlag = picked }
-            SettingOption(
-                stringResource(R.string.keep_alive),
-                stringResource(R.string.keep_alive_description),
-                keepAlive
-            ) { picked -> keepAlive = picked; EasyVoiceTtsService.keepAliveFlag = picked }
+            // THE KEEP-ALIVE SWITCH IS GONE (owner, 2026-12-30, through main), with the mechanism behind it. Nothing
+            // here is left to turn: every utterance ends with done() alone.
             // Phone speaker route: from Android 13 the accessibility audio follows the device asked for communication; below
             // that nothing can move it.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

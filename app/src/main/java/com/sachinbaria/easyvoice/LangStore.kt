@@ -815,7 +815,6 @@ object LangStore {
         // on some OEM phones the accessibility stream is not ours to take. force_accessibility_stream is no longer
         // read - OFF is the force now - and a stored value for it stays in DataStore with nothing to read it.
         EasyVoiceTtsService.stripAudioAttrFlag = (settings[booleanPreferencesKey("strip_audio_attr")] ?: false)
-        EasyVoiceTtsService.keepAliveFlag = (settings[booleanPreferencesKey("keep_alive_mode")] ?: false)
         EasyVoiceTtsService.phoneSpeakerFlag = (settings[booleanPreferencesKey("speech_on_phone_speaker")] ?: false)
         EasyVoiceTtsService.backupLangs = backupLanguagesIn(settings)
         // The notification default reaches a phone that already stores false, once, and keeps a real choice. CODE_NOTES, LANGSTORE SLICE OI.
@@ -1117,7 +1116,6 @@ object LangStore {
         // The one switch that survived (2026-12-30): it is still saved and still read, so a user who turned it on for
         // an OEM phone keeps it across a restart.
         editor[booleanPreferencesKey("strip_audio_attr")] = EasyVoiceTtsService.stripAudioAttrFlag
-        editor[booleanPreferencesKey("keep_alive_mode")] = EasyVoiceTtsService.keepAliveFlag
         editor[booleanPreferencesKey("speech_on_phone_speaker")] = EasyVoiceTtsService.phoneSpeakerFlag
         editor[stringPreferencesKey(BACKUP_KEY)] = EasyVoiceTtsService.backupLangs.sorted().joinToString(",")
         editor[booleanPreferencesKey("show_notification")] = EasyVoiceTtsService.showNotificationFlag

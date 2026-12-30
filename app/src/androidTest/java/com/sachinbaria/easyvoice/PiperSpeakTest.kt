@@ -1062,12 +1062,14 @@ class PiperSpeakTest {
         }
     }
 
-    // A STOP THAT LANDS BETWEEN UTTERANCES, ON ONE CLIENT (2026-12-27). The late-stop path is entered only when a stop
-    // arrives after the utterance before ended - stopsSeen above stopsAtLastEnd - and a stop issued WHILE an utterance
-    // speaks does exactly that: the stopped utterance's answer does not move the boundary (finishCallback records
-    // stopsAtLastEnd only when the client did not stop it), so the next utterance on the same client begins with
-    // stoppedBeforeStart true. ONE client, no sleep, no second bind: binding a new client delivers the stop long
-    // before the next utterance exists, the path is never entered, and the test would pass without asking anything.
+    // A STOP THAT LANDS BETWEEN UTTERANCES, ON ONE CLIENT (2026-12-27). THE PATH THIS WAS BUILT TO ENTER IS GONE
+    // (2026-12-30): the owner removed the drop rule whole - the counters, the boundary and the branch - so an utterance
+    // that follows a stop is no longer classified at all. What this test still measures is the app's answer to a stop
+    // followed by a second request on one client, and that answer changed with the removal: an utterance whose stop
+    // arrived BEFORE it began now waits instead of being ended (see CODE_NOTES, the 76-of-2000 figure). EXPECT THIS
+    // TEST TO NEED A DEVICE RE-BASELINE: it waits for the second request's answer, and that answer may no longer come.
+    // ONE client, no sleep, no second bind, for the reason it always had: a new client's stop is delivered long before
+    // the next utterance exists, so the shape would not be produced at all.
     // A PRECONDITION MAY WAIT AS LONG AS IT LIKES; AN ANSWER MAY NOT BE WAITED FOR LONGER THAN IT IS WORTH
     // (2026-12-27). The wait for the FIRST utterance to start sets up the question and measures nothing about the
     // app, so it is generous: api24 showed the app's own entry arriving at +30.0 s on a slow runner, and a bound

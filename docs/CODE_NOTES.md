@@ -112,17 +112,14 @@ the branch, so a Test never resolves an app in front at all; it speaks in the ap
   already stopped, because both `FileSynthesisCallback.error` and `PlaybackSynthesisCallback.error` overwrite
   the STOPPED status and the client would get `onError` for an interrupt it asked for. `start()` is still not
   added, for the reasons above.
-- **Only the keep-alive starts the callback.** Its `audioAvailable()` refuses
-  every buffer of silence without `start()`. The format declared is the format
-  of the sound that goes into it: `callbackRate` is the rate of the PCM the
-  direct path writes, and 16 kHz only while the callback carries nothing but the
-  keep-alive's silence (an utterance another engine speaks; the framework names
-  no sample rate or channel count, and silence has no pitch). It used to declare
-  16 kHz always, the owner's "16 kbps" (2026-12-22), which is a pitch an
-  octave's fraction low the moment real sound of another rate is written under
-  it. Its caller starts it under `syncLock` and only while the utterance is
-  still running: `start()` after a `done()` would queue an item no `done()` ever
-  finishes, and that blocks AOSP's playback thread.
+- **NOTHING STARTS THE CALLBACK BUT THE SOUND (2026-12-30).** This passage used to read "Only the keep-alive starts
+  the callback": the keep-alive started it at 16 kHz so the reader was told the phrase had begun before the sound
+  existed. The owner deleted the keep-alive whole that day - the flag, the switch, the stored key, the block in
+  `onSynthesizeTextImpl`, and `startCallback` itself, whose only caller it was - and the descriptions that defended it
+  are not an argument. What is left is the rule the in-app path always had: `writeToCallback` starts the callback with
+  the rate of the piece it is writing and refuses to touch one somebody else started, so the declared format is always
+  the format of sound that exists. `start()` after a `done()` would queue an item no `done()` ever finishes, and that
+  blocks AOSP's playback thread.
 - **The direct path: Piper's own sound into the service's output**
   (`writeToCallback`, from `speakChunk`). AOSP builds the client's track from
   the format started there and from the request's own attributes (TalkBack's
@@ -1782,6 +1779,26 @@ THE THREE FACTS ASKED FOR BEFORE SHAPE (b), READ OUT OF THE CODE ON 2026-12-26 (
    captured val - it is handled by isStopped/isFlushed, which is a different mechanism and is correct. So a true
    stoppedBeforeStart always names a stop that landed in the gap between two utterances, and the callback that stop
    belongs to is the one the PREVIOUS item was given.
+   CORRECTED 2026-12-30: point 2 IS NOT WHAT THE CODE DID. The boundary was written in two places and BOTH were guarded
+   against the stopped case - `finishCallback` wrote it only `if (!stopped)`, and the wrapper's `finally` wrote it only
+   `if (callback?.hasFinished() != true)`, which a stopped utterance has already made true by calling done(). So an
+   utterance the client INTERRUPTED left the counter unbalanced, and the next label read it as its own stop and was
+   dropped unspoken: the fast swipe, and the silence the owner reported. `finishCallback` now writes it unconditionally,
+   which is the rule point 2 states. A stop that lands after an utterance has returned still unbalances the counter, so
+   the gap case this analysis is about is unchanged.
+   REMOVED, NOT NARROWED (owner, 2026-12-30, through main: "वो ड्रॉप वाला हटा ही दो. मैंने हटाने के लिए बोला है तो चाहे एक
+   मिले या फिर दो मिले, जो भी मिले हटाओ. उसके बाद देखा जाएगा, कोई प्रॉब्लम आएगा तो."). The counters (stopsSeen,
+   stopsAtLastEnd, stopsAtUtteranceStart), lastStoppedGeneration, stoppedBeforeStart, the block in speakChunk and the
+   error(-3) it sent are deleted, with every comment and invariant that described them. The reason is the correction
+   above: the rule was written for a stop with no owner, the platform cannot produce one, and what it caught in practice
+   was the interrupting swipe - the stop that cut one label short made the next label silent.
+   THE COST, MEASURED AND ACCEPTED. An utterance whose stop arrived BEFORE it began (AOSP sets the callback before it
+   calls onSynthesizeText, and the reader's next swipe lands in that window) reaches the identity reset with the stop
+   already past; nothing sets isStopped again, so it walks into the wait at the end of onSynthesizeTextImpl and waits on
+   a client that is never told. speakpipe, 2000 scenarios, same old arm: HELD 76 in the new arm against 0 in the old,
+   dropped 222 new / 225 old, startsNew 1630, newLonger 53, differ 175. The owner was shown that number and chose it:
+   "चाहे एक मिले या फिर दो मिले, जो भी मिले हटाओ. उसके बाद देखा जाएगा, कोई प्रॉब्लम आएगा तो." It is a KNOWN COST to be
+   revisited if it is heard, not a defect to be rediscovered: a label that never speaks is this paragraph first.
 
 WHAT THAT MEANS FOR SHAPE (b): the question the probe asks - "was this callback stopped?" - is asked of the callback
 object the client handed to THIS utterance, about a stop that belonged to the last one. Whether that object is the
@@ -8174,6 +8191,10 @@ client's utterance open, and the silence it no longer feeds.
   write path untouched. The conditions on its start() are in "Only the keep-alive starts the callback" above.
 - THE LOG LINE IS AUTOTTS'S OWN, SPELLED "Keep-live" AND NOT "Keep-alive": it is emitted immediately before
   k0(callback), at the same point AutoTTS emits it. The wait itself is byte for byte AutoTtsService:2165.
+- THE WHOLE KEEP-ALIVE WAS DELETED ON 2026-12-30 (owner, through main: "उसको भी पूरा हटा दो हर जगह से"), this slice's
+  subject with it: the block, `keepAliveFlag`, the Advanced switch, `keep_alive_mode` in LangStore, its two strings, its
+  line in the user guide, and `startCallback`. Nothing is left to switch on, and nothing on the in-app path lost a call:
+  every utterance still ends with `done()` alone. The three notes above are history and describe code that is gone.
 
 FIFTY-SEVENTH SLICE (2026-12-26): the list, the names and the settings loaders in LangStore.kt, 144 comment lines out,
 72 in, no code line touched.
@@ -10083,9 +10104,10 @@ two and letting them disagree.
 THE ADVANCED SCREEN, AUDITED FOR "USE THE PLATFORM" (2026-12-27). Sixteen interactive controls, and FIFTEEN were already
 on the platform before the audit touched anything - which is the answer, not a formality: it is what stops the next
 person re-litigating the screen or churning it to look worked on.
-- ELEVEN SWITCHES (strip audio attributes, force accessibility stream, keep-alive, phone speaker on 33+, disable advanced
-  detection, quick character read, punctuation in flow, smart number reading, announcements, persistent notification,
-  enable logging): material3's ListItem with a passive Switch, and `Modifier.toggleable` carrying the role, the state,
+- THE SWITCHES THAT ARE THERE - and no count, because two of them went and a number here goes stale in silence (force
+  accessibility stream and keep-alive, both on 2026-12-30): strip audio attributes, phone speaker on 33+, disable
+  advanced detection, quick character read, punctuation in flow, smart number reading, announcements, persistent
+  notification, enable logging: material3's ListItem with a passive Switch, and `Modifier.toggleable` carrying the role, the state,
   the disabled state, the click and Material's minimum target. The only thing added is the NAME, as a clearing node at
   the tail. The haptic is LocalHapticFeedback.
 - THE GROUP-SIZE ROW: SingleChoiceSegmentedButtonRow with material3 1.5.0's stable SegmentedButton.
