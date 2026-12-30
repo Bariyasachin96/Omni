@@ -119,11 +119,10 @@ object PhoneSpeakerRoute {
     // old-API route", and the new one is removed rather than kept beside it). setSpeakerphoneOn is deprecated and it
     // reaches the same client stack as setCommunicationDevice from Android 12, and the same six-second idle check from
     // Android 15, so on a current phone it holds exactly as long and no longer: CODE_NOTES, "the phone speaker route".
+    // IT RETURNS NOTHING ON PURPOSE: the broker answers on its own thread, so a read straight after setSpeakerphoneOn
+    // is the OLD state. The ask is recorded as made here and the WAIT below is what finds out whether it was taken.
     @Suppress("DEPRECATION")
-    private fun askSpeakerphone(am: AudioManager): Boolean {
-        am.setSpeakerphoneOn(true)
-        return am.isSpeakerphoneOn
-    }
+    private fun askSpeakerphone(am: AudioManager) { am.setSpeakerphoneOn(true) }
     @Suppress("DEPRECATION")
     private fun giveBackSpeakerphone(am: AudioManager) { am.setSpeakerphoneOn(false) }
 
@@ -131,9 +130,17 @@ object PhoneSpeakerRoute {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val app = ctx.applicationContext
         try {
-            sync33(app)
+            // REFRESH, EVERY SENTENCE (2026-12-30). This is the one trigger that must never be skipped: another app's
+            // request can hide ours at any moment, and with no communication-device listener to hear it, the sentence's
+            // own ask is what puts the route back. tools/verify/phoneroute caught the version that skipped it - 1,349 of
+            // 5,084 sentences on the wrong device, every one of them after somebody else had asked.
+            sync33(app, refresh = true)
             val am = app.getSystemService<AudioManager>() ?: return
             val waited = if (requested) waitForSpeaker(am) else 0L
+            // A REFUSAL IS NEVER REMEMBERED AS DONE (owner's log, 2026-12-30, through main): build 1407 logged "asked
+            // not accepted" for fourteen seconds at startup and the state kept saying a request had been made. If the
+            // wait ran out with the platform still not reporting the speaker, the next sync asks again.
+            if (waited < 0L) requested = false
             // THE LINE HE PROVES IT WITH: what was asked, what the platform reports, and what the wait cost.
             EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker at the sentence: " +
                 (if (!requested) "nothing to ask" else "asked") + ", the speakerphone is " +
@@ -146,7 +153,7 @@ object PhoneSpeakerRoute {
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun sync33(app: Context) {
+    private fun sync33(app: Context, refresh: Boolean = false) {
         val am = app.getSystemService<AudioManager>() ?: return
         synchronized(lock) {
             val on = EasyVoiceTtsService.phoneSpeakerFlag
@@ -184,11 +191,12 @@ object PhoneSpeakerRoute {
             val callUp = am.mode != AudioManager.MODE_NORMAL
             val want = on && !callUp && am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in bluetoothMedia }
             if (want) {
-                if (!requested) {
+                if (!requested || refresh) {
                     // The route holds while we speak and nothing props it open while we are silent (owner, 2026-12-23). CODE_NOTES, PHONESPEAKER SLICE SY.
-                    requested = askSpeakerphone(am)
-                    if (requested) askedAt = android.os.SystemClock.elapsedRealtime()
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "screen reader voice on the phone speaker: " + (if (requested) "asked" else "refused") }
+                    askSpeakerphone(am)
+                    requested = true
+                    askedAt = android.os.SystemClock.elapsedRealtime()
+                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "screen reader voice on the phone speaker: asked" + (if (refresh) " at the sentence" else "") }
                 }
             } else if (requested) {
                 giveBackSpeakerphone(am)
@@ -223,8 +231,9 @@ object PhoneSpeakerRoute {
                     watch?.waitForPlayback(sessionEnd = true)
                     return
                 }
-                requested = askSpeakerphone(am)
-                if (requested) askedAt = android.os.SystemClock.elapsedRealtime()
+                askSpeakerphone(am)
+                requested = true
+                askedAt = android.os.SystemClock.elapsedRealtime()
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: asked again (" + why + "; mode " + am.mode + "): " + (if (requested) "asked" else "refused"))
             }
         } catch (ex: Throwable) {

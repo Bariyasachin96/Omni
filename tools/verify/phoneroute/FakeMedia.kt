@@ -278,6 +278,20 @@ class AudioManager {
         return true
     }
     fun clearCommunicationDevice() { Broker.remove(this) }
+    // THE LEGACY PAIR, modelled as the real broker models it (2026-12-30): from Android 12 AudioService.setSpeakerphoneOn
+    // posts the same CommunicationDeviceInfo to the same client stack, so it is the same request for the speaker, and
+    // isSpeakerphoneOn() is isDeviceOnForCommunication(TYPE_BUILTIN_SPEAKER) - the device the top client asked for, which
+    // turns true as soon as that request is in, before the route is written.
+    fun setSpeakerphoneOn(on: Boolean) {
+        if (on) {
+            Broker.ourRequests++
+            Broker.onOurRequest()
+            Broker.add(this, Broker.APP_UID, AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, false)
+        } else {
+            Broker.remove(this)
+        }
+    }
+    val isSpeakerphoneOn: Boolean get() = Broker.commDevice() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
     fun registerAudioDeviceCallback(cb: AudioDeviceCallback, handler: android.os.Handler?) {
         Broker.deviceCallbacks.add(cb)
         val now = Broker.outputs.toTypedArray()
