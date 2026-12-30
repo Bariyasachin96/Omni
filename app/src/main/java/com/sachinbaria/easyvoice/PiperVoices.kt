@@ -506,6 +506,9 @@ object PiperVoices {
     const val DOWNLOAD_NO_CALLBACK = "NO_CALLBACK"
     const val DOWNLOAD_TERMINAL_STATUS = "TERMINAL_STATUS"
     const val DOWNLOAD_QUERY_EMPTY = "QUERY_EMPTY"
+    // WAITING FOR THE ANSWER TO THE MOBILE-DATA QUESTION, FOR EVERY OBSERVER AND NOT ONLY THE VOICE SCREEN
+    // (2026-12-30). CODE_NOTES, "the metered ask".
+    const val DOWNLOAD_METERED_ASKED = "METERED_ASKED"
     private val jobs = ConcurrentHashMap<String, Job>()
     // The connection a download is reading now, by voice, so Cancel can close it: a read blocked on a stalled network
     // ends only with its socket.
@@ -523,6 +526,8 @@ object PiperVoices {
     @JvmStatic fun download(context: Context, voice: Voice) {
         val ctx = context.applicationContext
         if (voice.downloadSize > METERED_ASK_BYTES && meteredNow(ctx) && !meteredAsked(ctx)) {
+            // THE RECORD SAYS SO BEFORE THE QUESTION IS SHOWN, SO AN ANSWER CANNOT OUTRUN IT (2026-12-30).
+            downloadStatesFlow.update { it + (voice.key to DOWNLOAD_METERED_ASKED) }
             meteredFlow.value = voice
             return
         }
@@ -539,7 +544,12 @@ object PiperVoices {
     }
 
     // The user said no (or dismissed it): nothing is downloaded, nothing is left behind.
-    @JvmStatic fun dismissMetered() { meteredFlow.value = null }
+    @JvmStatic fun dismissMetered() {
+        val voice = meteredFlow.value
+        meteredFlow.value = null
+        // A NO ENDS THE WAIT, SO THE RECORD STOPS SAYING ONE IS PENDING (2026-12-30).
+        if (voice != null) downloadStatesFlow.update { it - voice.key }
+    }
 
     private fun start(ctx: Context, voice: Voice) {
         // BEFORE ANYTHING IS CHOSEN (2026-12-24): a download that writes nothing further never got as far as picking a

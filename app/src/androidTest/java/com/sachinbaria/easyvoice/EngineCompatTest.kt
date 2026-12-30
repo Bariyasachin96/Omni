@@ -131,6 +131,12 @@ class EngineCompatTest {
                 // about the device than one that started on its own.
                 val waiting = PiperVoices.meteredWaiting.value
                 if (waiting != null) {
+                    // AN OBSERVER THAT IS NOT THIS SCREEN ASKS WHAT THE ASK IS DOING (2026-12-30). The screen reads
+                    // meteredWaiting; everything else in the app reads downloadStates, and there a voice waiting for an
+                    // answer and a voice nobody started were the same fact - nothing was recorded. This is the
+                    // assertion the 29 Dec red could not make: it failed with "no state recorded" twenty minutes later.
+                    assertEquals("a metered ask is not on the download record, so nothing outside the voice screen can see it",
+                        PiperVoices.DOWNLOAD_METERED_ASKED, PiperVoices.downloadStates.value[waiting.key])
                     println("EVNET: the app asked before downloading ${waiting.key} (metered network); answering yes")
                     PiperVoices.downloadAnyway(ctx)
                 }

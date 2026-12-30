@@ -55,6 +55,9 @@ parts = [
     lift(r"^[ \t]*private const val METERED_ASK_BYTES", "METERED_ASK_BYTES"),
     lift(r"^[ \t]*private val meteredFlow", "meteredFlow"),
     lift(r"^[ \t]*val meteredWaiting", "meteredWaiting"),
+    lift(r"^[ \t]*private val downloadStatesFlow", "downloadStatesFlow"),
+    lift(r"^[ \t]*val downloadStates:", "downloadStates"),
+    lift(r"^[ \t]*const val DOWNLOAD_METERED_ASKED", "DOWNLOAD_METERED_ASKED"),
     lift(r"^[ \t]*private fun root\(", "root"),
     lift(r"^[ \t]*private fun meteredAsked\(", "meteredAsked"),
     lift(r"^[ \t]*private inline fun bestEffort\(", "bestEffort"),
@@ -72,12 +75,15 @@ neg = os.environ.get("EV_NEG", "")
 #   noask     the question is never asked: 60 MB goes out over mobile data without a word
 #   yesforgot a yes is not remembered: the next tap asks again about data the user already allowed
 #   boundary  the line moves from "over 5 MB" to "5 MB and over": a voice of exactly 5 MB is asked about
+#   silentask the ask is raised but nothing is recorded (2026-12-30): the state the fix added is removed again, so an
+#             observer that is not the voice screen sees "waiting for an answer" and "never started" as the same thing
 BREAKS = {
     "noask": ("if (voice.downloadSize > METERED_ASK_BYTES && meteredNow(ctx) && !meteredAsked(ctx))",
               "if (false)"),
     "yesforgot": ("markMeteredAsked(context.applicationContext)", ""),
     "boundary": ("voice.downloadSize > METERED_ASK_BYTES", "voice.downloadSize >= METERED_ASK_BYTES"),
     "novalidated": ("internet && validated", "internet"),
+    "silentask": ("downloadStatesFlow.update { it + (voice.key to DOWNLOAD_METERED_ASKED) }", ""),
 }
 if neg:
     if neg not in BREAKS:

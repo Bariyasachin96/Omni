@@ -65,14 +65,17 @@
 #            push job's 17 builds and runs it. Held out, it was compiled by the compile job and run by nothing - the
 #            orphan shape the set check below exists to prevent, one list entry away.
 #   MOVED TO PUSH_SET 2026-12-30  downloadgate, after it was measured rather than assumed: built and run on kotlinc 17,
-#            PASS in 7 s (cases=24 asked=2 direct=14 online=4 wrong=0). The subject: the mobile-data gate - whether a tap
+#            PASS in 7 s (cases=26 asked=2 direct=14 online=4 wrong=0). The subject: the mobile-data gate - whether a tap
 #            asks before 60 MB goes out over mobile data, whether a yes is remembered, whether the 5 MB line is where the
-#            app says it is, and whether the phone is really online. It lifts download/downloadAnyway/dismissMetered/the
-#            marker and the online answer from PiperVoices.kt, stubs the link (the platform's own metered answer) and
-#            start (the transport), and sweeps 4 sizes x metered x marker, with a yes and a no after every question it
-#            raises. 7 s is the LOCAL figure and stays labelled local until this commit's run writes its CI number here.
-#            Its breaks (EV_NEG=noask|yesforgot|boundary|novalidated) mutate the gate and each must fail by name; they
-#            are not run on a push.
+#            app says it is, whether the phone is really online, and - since 2026-12-30 - whether the ask is on the
+#            download's state record where an observer that is not the PiperVoices screen reads it. It lifts
+#            download/downloadAnyway/dismissMetered/the marker, the state record (downloadStates, downloadStatesFlow,
+#            DOWNLOAD_METERED_ASKED) and the online answer from PiperVoices.kt, stubs the link (the platform's own metered
+#            answer) and start (the transport), and sweeps 4 sizes x metered x marker, with a yes and a no after every
+#            question it raises. 7 s is the LOCAL figure and stays labelled local until this commit's run writes its CI
+#            number here. Its breaks (EV_NEG=noask|yesforgot|boundary|novalidated|silentask) mutate the gate and each must
+#            fail by name; they are not run on a push. silentask is the one the state fix owes: the ask raised, nothing
+#            recorded, and the observer's check fails with its own name.
 #   MOVED TO PUSH_SET 2026-12-30  stoppath, for the same reason inappvoices moves in the same commit: held out, it
 #            had never run in CI and never could. The subject: the service's stop path - the generation onStop captures
 #            under the lock, which engine it stops, and the order it hands that engine, which nothing executed before.

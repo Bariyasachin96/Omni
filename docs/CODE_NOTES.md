@@ -7773,6 +7773,30 @@ chooses, and what a failure says, 144 comment lines out, 72 in, no code line tou
   (false) alone holds a request until Wi-Fi, which is not the same as asking, and a yes turns the flag back on for that
   request. The flag ("metered-asked", beside the other state this class keeps in root()) is set only after the ask, so a
   yes is not asked about twice and a no sets nothing - the next tap asks again, and nothing was used.
+- THE ASK IS ON THE RECORD, AND IT DOES NOT OUTLIVE THE PROCESS (2026-12-30). A tap that raised the question returned
+  before any state was written, so `downloadStates` - the record every observer but the PiperVoices screen reads - said
+  the same thing about a voice waiting for an answer as about one nobody had started: nothing. That is how the CI lane's
+  `EngineCompatTest.aPiperVoiceDownloadsAndSpeaks` came back from 7f0f800 with "no state recorded", unable to tell "the
+  download never started" from "the app is waiting for a person". `download()` now writes `DOWNLOAD_METERED_ASKED` for the
+  voice BEFORE it raises the question, so an answer cannot outrun the record, and `dismissMetered()` takes it back,
+  because a no ends the wait rather than leaving the record claiming one is pending. A yes needs nothing of its own:
+  `start()`'s first write replaces the state with STARTING on the same path. It is a NEW member of the set, not one of the
+  transport codes reused: STARTING, CLAIMED, INPLACE, WATCHING, NO_CALLBACK, TERMINAL_STATUS and QUERY_EMPTY all describe
+  a download that has begun, and none of them means "nothing has begun because the person is being asked".
+  It is NOT persisted, and the marker stays the only thing this gate keeps on disk. The question is about ONE tap on ONE
+  link: it names the voice and its size, but what it asks - may this download spend mobile data - is true only while that
+  tap is the last thing the person did and the link is still the metered one that raised it. A restored ask would put a
+  dialog in front of someone for a download nobody asked for in this process, and could ask about mobile data on a phone
+  that is now on Wi-Fi, where the gate's own answer is "start it". What is worth surviving is the YES, and that is already
+  the marker: forgetting a no costs one more dialog, forgetting a yes costs the person data, which is the direction the
+  marker was built to protect. Every other entry in `downloadStates` is memory-only for the same reason - it describes
+  this process's path, and a download that outlives the process is found by its downloader row, not by this map.
+  Only one ask can be pending, because the dialog is modal and `meteredFlow` holds one voice; if a second way into
+  `download()` ever exists, raising an ask for another voice has to take the previous key off the record in the same
+  write, or the record goes on saying a question is pending for a voice nobody is asking about.
+  The case that would have caught it is `tools/verify/downloadgate`: an observer that is not the screen reads
+  `downloadStates` after a metered tap, and `EV_NEG=silentask` - the state write removed again - fails by that check's
+  name. The device test asks the same question where it answers the ask.
 - BEST-EFFORT WORK. An Exception is swallowed, because the caller re-reads the state this tried to write (a marker, one
   voice's completion) and a failure costs a retry later, nothing else. A CancellationException is NOT swallowed: it is
   how a coroutine is told to stop, and swallowing it is a coroutine that keeps working after it was told to stop.

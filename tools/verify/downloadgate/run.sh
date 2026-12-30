@@ -5,6 +5,7 @@
 #   EV_NEG=noask      the question is never asked
 #   EV_NEG=yesforgot  a yes is not remembered
 #   EV_NEG=boundary   the 5 MB line moves by one byte
+#   EV_NEG=silentask  the ask is raised but nothing is recorded, so only the screen can see it
 #   EV_COMPILE_ONLY=1 tools/verify/downloadgate/run.sh   build it and stop, for the compile gate
 # Each EV_NEG must FAIL by name. The breaks are mutations of the GATE, never of the assertion.
 set -euo pipefail
