@@ -39,41 +39,51 @@ object EngineFinder {
 }
 
 private var failures = 0
-private fun check(what: String, got: Int, want: Int) {
-    if (got == want) println("  ok    $what -> mode $got")
-    else { failures++; println("  FAIL  $what -> mode $got, wanted $want") }
+private fun check(what: String, got: Any?, want: Any?) {
+    if (got == want) println("  ok    $what -> $got")
+    else { failures++; println("  FAIL  $what -> $got, wanted $want") }
 }
 
 fun main() {
-    fun run(stored: Int?, known: Boolean, engine: String, want: Int, what: String, wantAttach: Int) {
-        EngineFinder.known = known
-        EngineFinder.builtInEngine = engine
+    // THE ONE QUESTION NOW (2026-12-30): what survives a round trip. loadMode no longer asks the engine finder
+    // anything - none mode and the fallback that reached it were deleted - so "the query could not be answered"
+    // is not a case any more; "the stored value comes back unchanged, and the screen is told a mode that exists"
+    // is, and it is asserted for every value the app can hold.
+    fun run(stored: Int?, wantMode: Int, wantName: String, what: String) {
+        EngineFinder.known = false
+        EngineFinder.builtInEngine = ""
         EngineFinder.attachCalls = 0
         EasyVoiceTtsService.modeInt = -1
         val map = HashMap<String, Any?>()
         if (stored != null) map["auto_mode"] = stored
         map["locale_spans"] = true
         loadMode(Context(), Preferences(map))
-        check(what, EasyVoiceTtsService.modeInt, want)
+        check("$what: the stored value comes back unchanged", EasyVoiceTtsService.modeInt, wantMode)
+        check("$what: the screen is told", readingMode(), wantName)
+        check("$what: nothing asks the engine finder", EngineFinder.attachCalls, 0)
         if (!EasyVoiceTtsService.localeSpansFlag) { failures++; println("  FAIL  $what: locale_spans was not read") }
-        // Only Google mode asks the package manager at all: the other modes read
-        // their languages, and a failed query has nothing to do with them.
-        if (EngineFinder.attachCalls != wantAttach) { failures++; println("  FAIL  $what: attach was called ${EngineFinder.attachCalls} times, wanted $wantAttach") }
     }
 
-    println("J-51: the reading mode a user chose survives a question the app could not answer")
-    // THE CASE THIS EXISTS FOR: mode 3 stored, the package manager refused the
-    // query. The mode must stay 3 -- nothing has been learned about the phone.
-    run(3, known = false, engine = "", want = 3, what = "google mode, query not answerable", wantAttach = 1)
-    // The answered cases keep the behaviour they always had.
-    run(3, known = true, engine = "com.google.android.tts", want = 3, what = "google mode, engine present", wantAttach = 1)
-    run(3, known = true, engine = "", want = 0, what = "google mode, answered: no engine", wantAttach = 1)
-    // Every other mode is untouched by any of this.
-    run(2, known = false, engine = "", want = 2, what = "auto mode, query not answerable", wantAttach = 0)
-    run(4, known = true, engine = "com.google.android.tts", want = 4, what = "mixed mode, engine present", wantAttach = 0)
-    // No stored value at all: the default is Google mode, and it stays that way
-    // when the query cannot be answered.
-    run(null, known = false, engine = "", want = 3, what = "no stored mode, query not answerable", wantAttach = 1)
+    println("J-51, after none mode was deleted: the mode a user chose survives, and nothing rewrites it")
+    // EVERY MODE THAT EXISTS, each by its own number. A walk that visited one mode twice would prove nothing, so
+    // each is a case of its own and the name is asserted with it.
+    run(1, 1, "dual", "stored 1 (dual)")
+    run(2, 2, "auto", "stored 2 (auto)")
+    run(3, 3, "google", "stored 3 (google)")
+    run(4, 4, "mix", "stored 4 (mixed)")
+    run(5, 5, "multilingual", "stored 5 (multilingual)")
+    // THE HOLE NONE MODE LEFT (owner, 2026-12-30): a stored 0 is left exactly as it was found - the file keeps what
+    // it had - and the screen is told google, the same answer an unset key gets. Both halves are asserted, because
+    // "reads as google" without "and is not rewritten" would let the app move the file under the user.
+    run(0, 0, "google", "stored 0 (the hole none left)")
+    run(null, 3, "google", "no stored key at all")
+    // THE WRITE SIDE: "none" can no longer be written, and it lands on google rather than on a mode that is gone.
+    for (pair in listOf("dual" to 1, "auto" to 2, "google" to 3, "mix" to 4, "multilingual" to 5, "none" to 3)) {
+        val name = pair.first
+        setReadingMode(name)
+        check("setReadingMode(\"$name\")", EasyVoiceTtsService.modeInt, pair.second)
+        check("setReadingMode(\"$name\") reads back as", readingMode(), if (name == "none") "google" else name)
+    }
     println(if (failures == 0) "MODE KEPT: every case passed" else "FAILED: $failures")
     if (failures != 0) throw AssertionError("$failures failed")
 }
