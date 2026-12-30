@@ -1620,7 +1620,13 @@ m55=$(printf '%s\n' "$d55" | grep -n 'dir.mkdirs()' | head -1 | cut -d: -f1)
 # asserted above); it does not care what the size is called. Both halves are still required, so dropping either the
 # comparison or the throw is still a failure.
 { grep -qE '^ +if \(.*received < .*\) \{$' $P55 && grep -q 'throw ShortBodyException(' $P55; } || f55="$f55 a-cut-short-body-said-as-damage;"
-grep -q 'if (appPkg == null && readingMode == "none") R.string.voices_none else R.string.voices_language_gone' $V55 || f55="$f55 voice-setup-misnames-a-missing-language;"
+# THE MISSING-LANGUAGE TEXT SAYS ONE THING NOW (2026-12-30). This read the old conditional
+# `if (appPkg == null && readingMode == "none") R.string.voices_none else R.string.voices_language_gone`, which named a
+# mode that has since been deleted (owner, through main) together with its string. The behaviour the check exists for is
+# unchanged - a voice screen with no entry for this language says the LANGUAGE is gone, not that the mode has no
+# settings - so the clause asserts that sentence and that nothing in the screen still branches on the deleted mode.
+# Both halves are required: restoring the old conditional, or dropping the string, is a failure again.
+{ grep -q 'text = stringResource(R.string.voices_language_gone)' $V55 && ! grep -q 'readingMode == "none"' $V55 && ! grep -q 'voices_none' $V55; } || f55="$f55 voice-setup-misnames-a-missing-language;"
 grep -q '^            val again = shownIn != storedNamesIn$' $L55 || f55="$f55 stored-names-keep-the-old-phone-language;"
 [ -z "$f55" ] \
   && ok "#55 a full phone, a cut-short body, a missing language and stored names each say what is true" \
