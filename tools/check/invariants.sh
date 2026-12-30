@@ -1709,7 +1709,9 @@ grep -q '^        if (!LangStore.announcementsWanted(ctx)) {$' $A56 || f56="$f56
 grep -q 'ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED' $A56 || f56="$f56 shown-without-the-permission;"
 grep -q 'manager.notify(NOTIFICATION_TAG, id, notification)' $A56 || f56="$f56 announcements-not-tagged;"
 grep -q 'NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)' $A56 || f56="$f56 announcements-channel-not-high-importance;"
-grep -q '.setPriority(NotificationCompat.PRIORITY_HIGH)' $A56 || f56="$f56 announcements-not-high-priority;"
+# THE BUILDER'S PRIORITY IS NOT CHECKED ANY MORE (2026-12-30): minSdk is 26, so the announcement has a channel on
+# every device that can install the app, and the channel's IMPORTANCE_HIGH (checked above) is what makes it a
+# heads-up. The builder's priority was a no-op there and was removed with its comment; #87 keeps it out.
 grep -q 'takeIf { it.startsWith("https://") }' $A56 || f56="$f56 a-link-not-https;"
 grep -q '^if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")$' $B56 || f56="$f56 google-services-applied-without-the-file;"
 t1=$(sed -n 's/^ *const val TOPIC = "\([^"]*\)".*/\1/p' $A56); t2=$(sed -n 's/^ *const val TOPIC = "\([^"]*\)".*/\1/p' $F56)
@@ -2367,6 +2369,20 @@ flag_sites=$(grep -rnE '\b(queryIntentServices|queryIntentActivities|resolveActi
 [ -z "$f86" ] \
   && ok "#86 the package manager's flags calls go through one place, in the form the level they run on has" \
   || bad "#86 a package-manager flags call is outside PackageQueries, or the one place is not what it was:$f86"
+
+# 87. A NOTIFICATION'S LEVEL AND SOUND ARE THE CHANNEL'S (2026-12-30).
+# minSdk is 26, so every notification this app posts has a channel and the channel decides its importance and its
+# sound. A priority or a set of defaults on the builder is a no-op there; Announcements carried both for Android 7 and
+# older, which this app can no longer install on.
+f87=""
+AN87=app/src/main/java/com/sachinbaria/easyvoice/Announcements.kt
+prio=$(grep -rn 'setPriority(\|setDefaults(' $KT/*.kt || true)
+[ -z "$prio" ] || f87="$f87 a-notification-sets-its-own-priority-or-defaults:$prio;"
+grep -q 'NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)' $AN87 || f87="$f87 the-announcement-channel-is-not-important;"
+grep -q 'setSound(' $AN87 || f87="$f87 the-announcement-channel-has-no-sound;"
+[ -z "$f87" ] \
+  && ok "#87 no notification sets its own priority or defaults; the channel decides both" \
+  || bad "#87 a notification sets its own priority or defaults, or the announcement channel lost its level or sound:$f87"
 
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13, #85"

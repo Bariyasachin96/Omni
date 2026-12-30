@@ -98,6 +98,7 @@ The table is the translation. Read a citation against the left column, then find
 | #83 | #83 | The reading key is built from the caller's language, not the phone's |
 | #84 | #84 | The route the one switch decides is the platform's (the reader record this rule held was REVERSED 2026-12-30) |
 | #86 | #86 | The package manager's flags calls go through one place |
+| #87 | #87 | A notification's level and sound are the channel's |
 
 Three checker labels have no entry in this document at all - the advanced-detection default, the baseline rows, and a
 language turned back on clearing both carriers. They are rules the gate enforces and this list does not describe, which
@@ -3629,3 +3630,24 @@ install-data button and the "is this package installed" answer all depend on the
 build with no warning and no `@Suppress` in the tree, so `allWarningsAsErrors` cannot see them and a seventh call site
 would be green and invisible. The mutation that proves it: put `pm.resolveActivity(intent, 0)` back in any screen and
 the check fails by name, naming the file and the line.
+
+## 87. A notification's level and sound are the channel's
+
+**Rule.** No notification this app posts sets a priority or a set of defaults on its builder. Its level and its sound
+come from its `NotificationChannelCompat`, which every one of them creates: `Announcements` at `IMPORTANCE_HIGH` with
+the notification sound, the persistent notification and the voice-download one at `IMPORTANCE_LOW` without one.
+
+**Why, and what changed.** `Announcements` built its notification with a priority of HIGH and a sound in its defaults
+"for Android 7 and older, where the channel does not exist and the notification's own priority decides the heads-up
+appearance". `minSdk` became 26 on 2026-12-29, so no device that can install this app lacks a channel, and on every one
+that has one those two calls were ignored: the channel's importance was already what made the announcement a heads-up,
+and its sound was already the channel's. Checker label #56 had a line requiring the builder's priority, which is the
+same reason outliving its platform; that line is retired in this rule's patch and the comment on the code says what it
+said. The level did not move anywhere: it was the channel's before and it is the channel's now.
+
+**What would look different if this is wrong.** The announcement not appearing as a heads-up. That is the one thing a
+device can answer and this box cannot.
+
+**Gated by:** `tools/check/invariants.sh` #87 (no `setPriority(` or `setDefaults(` anywhere in `app/src/main`, the
+announcement channel still at `IMPORTANCE_HIGH` with its sound), and #56 still requires the channel's importance. The
+mutation that proves #87: put either call back and it fails by name, naming the file and the line.

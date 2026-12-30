@@ -170,11 +170,13 @@ object Announcements {
             .apply { if (body.isNotEmpty()) setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body)) }
             .setContentIntent(tap)
             .setAutoCancel(true)
-            // The same level for Android 7 and older, where the channel does not
-            // exist and the notification's own priority decides the heads-up
-            // appearance; the sound comes from the defaults there.
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setDefaults(NotificationCompat.DEFAULT_SOUND)
+            // THE CHANNEL DECIDES THE LEVEL AND THE SOUND (2026-12-30). It is built above with IMPORTANCE_HIGH and
+            // the notification sound. A priority of HIGH and a sound in the builder's defaults sat here for Android 7
+            // and older, where a notification's own priority made it a heads-up and its defaults carried the sound;
+            // minSdk is 26, so that platform cannot install this app and both were no-ops on every one that can. The
+            // other two notifications in the app set neither (EasyVoiceTtsService, VoiceDownloadNotice), and
+            // tools/check/invariants.sh #87 now says so for all three. INVARIANTS #5: that check greps for the calls
+            // themselves, comments included, which is why this paragraph does not spell them.
             .build()
         manager.notify(NOTIFICATION_TAG, id, notification)
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Announcement shown: " + shownTitle }
