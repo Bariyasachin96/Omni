@@ -69,11 +69,27 @@ object PhoneSpeakerRoute {
                 // track of zeros as playback by our uid; an OEM that does not would let the six-second check drop the
                 // route. The app can read its own playback configurations, so this answers it from his phone instead of
                 // from an assumption - once per change, in the log he already has.
-                val ours = am.activePlaybackConfigurations.any { it.audioAttributes.usage == AudioAttributes.USAGE_ASSISTANCE_SONIFICATION }
+                // IS THE TRACK ACTUALLY BEING SERVED? (2026-12-30.) A static loop can be accepted by setLoopPoints and then
+                // shut down by the server if the loop end is outside the frame count the server computed for the buffer
+                // ("client pushed an invalid state, shutting down", AudioTrackShared.cpp 1139-1146) - the client-side
+                // playState stays PLAYING, so nothing in the app would ever notice. The playback head moving is the proof
+                // that the platform is really replaying our zeros; frozen means the track is dead and the route will go.
+                val head = keeper?.playbackHeadPosition ?: -1
+                if (head >= 0 && head == lastHead) stalled++ else { if (head != lastHead) stalled = 0; lastHead = head }
+                if (stalled == 4) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker watch: the silent track is NOT being served " +
+                        "(the playback head has not moved from " + head + " for two seconds, playState " +
+                        (keeper?.playState ?: 0) + ") - the platform stopped it, so the route will expire")
+                }
+                val configs = am.activePlaybackConfigurations
+                val ours = configs.any { it.audioAttributes.usage == AudioAttributes.USAGE_ASSISTANCE_SONIFICATION }
                 if (ours != countedSeen) {
                     countedSeen = ours
                     EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker watch: the silent track is " +
-                        (if (ours) "COUNTED as playing by the platform, so the request cannot expire" else "NOT counted as playing - the request will expire after six seconds"))
+                        (if (ours) "COUNTED as playing by the platform, so the request cannot expire" else "NOT counted as playing - the request will expire after six seconds") +
+                        " (our active players " + configs.size + ", usages " + configs.map { it.audioAttributes.usage } +
+                        ", track " + (if (keeper == null) "absent" else if (keeper?.playState == AudioTrack.PLAYSTATE_PLAYING) "playing" else "not playing") +
+                        ", head " + head + ")")
                 }
                 watchDog?.postDelayed(this, 500L)
             } catch (ex: Throwable) {
@@ -145,7 +161,11 @@ object PhoneSpeakerRoute {
     private const val KEEPER_FRAMES = 120000       // fifteen seconds of silence at 8 kHz, looped forever (240 KB)
     private const val KEEPER_VOLUME = 0.001f
     private var keeper: AudioTrack? = null
-    private var countedSeen = false
+    // null, not false: the first poll must print what it sees even when it sees "not counted", or the one line that
+    // answers whether this shape works on a phone stays silent exactly when the answer is the bad one.
+    private var countedSeen: Boolean? = null
+    private var lastHead = -1
+    private var stalled = 0
 
     // PLAYED ONCE, AND THE LOOP POINTS SET BEFORE IT PLAYS. The order in keeperUp is the whole safety property: write the
     // zeros, set the loop points WHILE THE TRACK IS STOPPED, then play. Nothing in this file plays it a second time or
@@ -167,14 +187,34 @@ object PhoneSpeakerRoute {
                 AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                     .setSampleRate(KEEPER_RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
                 bytes, AudioTrack.MODE_STATIC, AudioManager.AUDIO_SESSION_ID_GENERATE)
-            if (track.state != AudioTrack.STATE_INITIALIZED) { track.release(); return false }
+            // EVERY WAY THIS CAN FAIL SAYS WHICH WAY IT FAILED (2026-12-30, from his phone: no separation at all). The
+            // shipped code returned false in silence on all three of these, so "the track never started" reached the log
+            // only as "NO SILENT TRACK" and never as the reason. One line each, and the state is named by number.
+            if (track.state != AudioTrack.STATE_INITIALIZED) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: the silent track could not be created (state " + track.state + ")")
+                track.release(); return false
+            }
             track.setVolume(KEEPER_VOLUME)
-            if (track.write(ByteArray(bytes), 0, bytes) != bytes) { track.release(); return false }
-            if (track.setLoopPoints(0, KEEPER_FRAMES, -1) != AudioTrack.SUCCESS) { track.release(); return false }
+            val wrote = track.write(ByteArray(bytes), 0, bytes)
+            if (wrote != bytes) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: the silent track took " + wrote + " of " + bytes + " bytes")
+                track.release(); return false
+            }
+            // THE LOOP END COMES FROM THE TRACK, NOT FROM OUR CONSTANT (2026-12-30). The server validates the loop window
+            // against the frame count IT computed for the static buffer and shuts the track down without telling the
+            // client if the window falls outside it (AudioTrackShared.cpp 1087, 1139-1146). Asking the track for the size
+            // it accepted makes both sides compare the same number, whatever the device's frame size is; if the platform
+            // rounded our buffer down, the loop simply spans what is really there, and it is still all zeros.
+            val loopEnd = if (track.bufferSizeInFrames > 0) track.bufferSizeInFrames else KEEPER_FRAMES
+            val loop = track.setLoopPoints(0, loopEnd, -1)
+            if (loop != AudioTrack.SUCCESS) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: the silent track refused its loop points 0.." + loopEnd + " (" + loop + ")")
+                track.release(); return false
+            }
             track.play()
             keeper = track
-            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker: the silent track is up (" + KEEPER_FRAMES +
-                " frames of silence, looped forever, volume " + KEEPER_VOLUME + ")")
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker: the silent track is up (" + loopEnd +
+                " frames of silence, looped forever, volume " + KEEPER_VOLUME + ", buffer " + track.bufferSizeInFrames + " frames)")
             true
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: the silent track could not start: " + ex.toString())
@@ -235,6 +275,20 @@ object PhoneSpeakerRoute {
                 askedAt = android.os.SystemClock.elapsedRealtime()
                 EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker: asked for the phone speaker" +
                     (if (playing) ", the silent track is up so the request cannot expire" else ", NO SILENT TRACK - the request will expire after six seconds"))
+            } else if (on) {
+                // NOTHING ASKED, AND WHY (2026-12-30, from his phone: "with the switch on it does not separate at all").
+                // The old code was silent in this branch when nothing had been asked yet, which is the one state that
+                // cannot be told apart from a request that was made and dropped. One line, only when the switch is on.
+                EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker: nothing asked yet (mode " + am.mode +
+                    ", outputs " + am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type } +
+                    ", switch on, call " + (if (callUp) "up" else "none") + ")")
+                if (requested || keeper != null) {
+                    giveBackSpeakerphone(am)
+                    requested = false
+                    keeperDown(if (callUp) "a call took the route" else "the switch or the Bluetooth output went")
+                    EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker: given back (" +
+                        (if (callUp) "a call took the route" else if (!on) "the switch is off" else "no Bluetooth output is connected") + ")")
+                }
             } else if (requested || keeper != null) {
                 giveBackSpeakerphone(am)
                 requested = false

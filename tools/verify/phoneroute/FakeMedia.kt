@@ -113,9 +113,17 @@ class Recording(val uid: Int, val source: Int)
 // volume check here is not decoration, it is the reason the app does not use 0f.
 class AudioTrack private constructor(val usage: Int) {
     constructor(attributes: AudioAttributes, format: AudioFormat, bufferSizeInBytes: Int, mode: Int, sessionId: Int)
-        : this(attributes.usage) { this.mode = mode; Broker.tracksMade++ }
+        : this(attributes.usage) { this.mode = mode; this.bufferBytes = bufferSizeInBytes; Broker.tracksMade++ }
     private val player = Player(Broker.APP_UID, usage)
     var state = STATE_INITIALIZED
+    // The size the platform accepted for this buffer, in frames - the number the server validates the loop window
+    // against. The real one reports what it allocated; here it is what was asked for, in the track's own frame size.
+    var bufferBytes = 0
+    val bufferSizeInFrames: Int get() = if (mode == MODE_STATIC) bufferBytes / 2 else 0
+    // The head the mixer has consumed: it advances only while the track is really being served, which is the thing the
+    // app's new watch line reads to tell a served static loop from one the server shut down.
+    var playbackHeadPosition: Int = 0
+        get() = if (playState == PLAYSTATE_PLAYING) field + Broker.headStep else field
     var playState = PLAYSTATE_STOPPED
     var mode = MODE_STREAM
     private var vol = 1.0f
@@ -198,6 +206,7 @@ object Broker {
     var keeperBytes = 0
     var keeperNonZeroBytes = 0
     var keeperPlays = 0
+    var headStep = 400
     var keeperLoopWhilePlaying = 0
     // our process's AudioManager listeners
     val deviceCallbacks = ArrayList<AudioDeviceCallback>()

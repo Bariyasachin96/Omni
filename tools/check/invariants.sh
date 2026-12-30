@@ -913,7 +913,11 @@ echo "$psr" | hasp 'val callUp = am.mode != AudioManager.MODE_NORMAL' || f36="$f
 # property that makes it work: it is STATIC, it loops forever, its volume is NOT zero (a client-muted player is not
 # active), and it is released when the switch no longer wants it.
 echo "$psr" | hasp 'AudioTrack.MODE_STATIC' || f36="$f36 the keeper is not a static track;"
-echo "$psr" | hasp 'track.setLoopPoints(0, KEEPER_FRAMES, -1)' || f36="$f36 the keeper does not loop forever;"
+# THE LOOP END COMES FROM THE TRACK (2026-12-30): the server validates the window against the frame count it computed
+# and shuts the track down without telling the client if the window is outside it, so the number has to be the track's
+# own. Both halves are required: the size read, and the -1 that makes the loop infinite.
+echo "$psr" | hasp 'val loopEnd = if (track.bufferSizeInFrames > 0) track.bufferSizeInFrames else KEEPER_FRAMES' || f36="$f36 the loop end is not the track's own frame count;"
+echo "$psr" | hasp 'track.setLoopPoints(0, loopEnd, -1)' || f36="$f36 the keeper does not loop forever;"
 echo "$psr" | hasp 'private const val KEEPER_VOLUME = 0.001f' || f36="$f36 the keeper is at a volume the platform discounts;"
 echo "$psr" | hasp 'keeperDown(' || f36="$f36 nothing takes the keeper down;"
 

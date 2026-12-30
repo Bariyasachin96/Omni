@@ -384,7 +384,7 @@ run "#36 the speaking path calls the feature" "#36" \
 run "#36 the keeper is at a volume the platform discounts" "#36" \
     "sed -i 's/private const val KEEPER_VOLUME = 0[.]001f/private const val KEEPER_VOLUME = 0.0f/' $K/PhoneSpeakerRoute.kt"
 run "#36 the keeper loops forever" "#36" \
-    "sed -i 's/track[.]setLoopPoints(0, KEEPER_FRAMES, -1)/track.setLoopPoints(0, KEEPER_FRAMES, 1)/' $K/PhoneSpeakerRoute.kt"
+    "sed -i 's/track[.]setLoopPoints(0, loopEnd, -1)/track.setLoopPoints(0, loopEnd, 1)/' $K/PhoneSpeakerRoute.kt"
 run "#38 the phone language's in-app voice becomes the first engine" "#38" \
     "sed -i 's/defaultEngine != \"Disable\" \&\& !InAppVoices.isInApp(defaultEngine))/defaultEngine != \"Disable\")/' $K/EasyVoiceTtsService.kt"
 run "#38 a restore may take an in-app voice into the pool" "#38" \
