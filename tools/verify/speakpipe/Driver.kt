@@ -1381,6 +1381,15 @@ fun main(args: Array<String>) {
     // that a baseline for the population can be set knowing what is in it.
     var fmDropped = 0; var fmCut = 0; var fmReordered = 0; var fmRefusedLost = 0; var fmHeld = 0
     var fmNeverAsked = 0; var fmStartedSilent = 0; var fmStoppedRest = 0; var fmAskedNotHeard = 0; var fmNoVoice = 0
+    // THE 465'S DIRECTION (2026-12-30, main's question): fmDropped counts scenarios where the two arms' drop COUNTS
+    // differ, which on its own reads as "465 extra drops" to anyone not holding the explanation. These two say which
+    // way each one went, so the population can be read without the explanation.
+    var fmDropsMoreNew = 0; var fmDropsFewerNew = 0
+    // THE SET DIFFERENCE, SPLIT BY WHICH ARM WAS THE FAILING SIDE (2026-12-30, main's question): a chunk this tree
+    // played and the old arm never did is either a chunk the scenario DECLARED that the old arm never reached - the old
+    // arm's own gap, this tree being more correct - or a chunk the scenario never declared at all, which is this tree
+    // starting something nobody asked for and would be a finding. One number cannot tell a recovery from a defect.
+    var startsNewOnlyDeclared = 0; var startsNewOnlyUndeclared = 0
     // CHUNKS THE NEW ARM STARTS AND THE OLD NEVER DID (2026-12-30): a SET difference, which is what the row always said.
     // Subtracting totals (9701 - 9700) is not that number and never was: two arms can start the same count of different
     // chunks.
@@ -1467,9 +1476,16 @@ fun main(args: Array<String>) {
             if (fo.stoppedRest != fw.stoppedRest) fmStoppedRest++
             if (fo.askedNotHeard != fw.askedNotHeard) fmAskedNotHeard++
             if (fo.declaredNoVoice != fw.declaredNoVoice) fmNoVoice++
+            if (fw.dropped > fo.dropped) fmDropsMoreNew++
+            if (fw.dropped < fo.dropped) fmDropsFewerNew++
             run {
+                val declared = HashSet<String>()
+                for (i in expected.indices) for (txt in expected[i]) declared.add(i.toString() + "|" + txt)
                 val oKeys = o.plays.map { it.utt.toString() + "|" + it.text }.toSet()
-                startsNewOnly += w.plays.map { it.utt.toString() + "|" + it.text }.toSet().count { it !in oKeys }
+                for (k in w.plays.map { it.utt.toString() + "|" + it.text }.toSet()) if (k !in oKeys) {
+                    startsNewOnly++
+                    if (k in declared) startsNewOnlyDeclared++ else startsNewOnlyUndeclared++
+                }
             }
             if (fo.dropped != fw.dropped || fo.newlyCut != fw.newlyCut || fo.reordered != fw.reordered ||
                 fo.refusedLost != fw.refusedLost || fo.heldCases != fw.heldCases ||
@@ -1847,6 +1863,8 @@ fun main(args: Array<String>) {
     println("    of them, by category (a scenario can be in more than one): dropped %d, newly cut %d, reordered %d, refused and lost %d, held %d, never asked %d, began but asked for nothing %d, stopped %d, asked and not heard %d, no voice for its language %d".format(
         fmDropped, fmCut, fmReordered, fmRefusedLost, fmHeld, fmNeverAsked, fmStartedSilent, fmStoppedRest, fmAskedNotHeard, fmNoVoice))
     println("  chunks the new arm started and the old never did (set difference, not 9701-9700): %d (raw callback starts: old %d, new %d)".format(startsNewOnly, startsOld, startsNew))
+    println("    of those, by which arm was the failing side: the scenario declared the chunk and the old arm never reached it %d (the old arm's own gap), the scenario never declared it at all %d (a finding if it is not zero)".format(startsNewOnlyDeclared, startsNewOnlyUndeclared))
+    println("  drop counts that differ, by direction: this tree drops more words than the old arm in %d scenario(s), fewer in %d".format(fmDropsMoreNew, fmDropsFewerNew))
     if (System.getenv("EV_SHOW") == "classify") for (x in fate.samples) println("  classify sample: " + x)
     println("  callbacks started by the stop check after a late stop (allowed): $probeStarts")
     println("  starts the platform refused (a stopped callback asked at the first piece): old $refusedStartsOld, new $refusedStartsNew")
