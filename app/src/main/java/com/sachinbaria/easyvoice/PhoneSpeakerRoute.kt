@@ -46,8 +46,13 @@ object PhoneSpeakerRoute {
     // three different answers, which no amount of reading the javadoc can tell apart.
     private var watchDog: Handler? = null
     private var lastSeen = NONE
+    // The annotation is the same one the functions above carry: this object only ever runs from the guarded start.
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private val poll = object : Runnable {
         override fun run() {
+            // The field's annotation is not something lint follows into an object it cannot see called, so the
+            // level is checked here as well. Below TIRAMISU the timer is never started; this says so where lint reads.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
             try {
                 val app = appContext ?: return
                 val am = app.getSystemService<AudioManager>() ?: return
@@ -94,16 +99,20 @@ object PhoneSpeakerRoute {
         val app = ctx.applicationContext
         try {
             asker.execute {
-                try {
-                    sync33(app)
-                    val am = app.getSystemService<AudioManager>()
-                    // THE LINE HE PROVES IT WITH: the ask, the device it landed on, and whether the platform took it.
-                    EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker at the sentence: asked " +
-                        (if (requested) "accepted" else "not accepted") + ", Android is on " +
-                        deviceName(am?.communicationDevice?.type ?: NONE) + ", switch " +
-                        (if (EasyVoiceTtsService.phoneSpeakerFlag) "on" else "off"))
-                } catch (ex: Throwable) {
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker at the sentence: " + ex.toString())
+                // Lint reads a lambda body as its own class and cannot see speakNow's early return, so the
+                // level is checked here too, where it looks.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    try {
+                        sync33(app)
+                        val am = app.getSystemService<AudioManager>()
+                        // THE LINE HE PROVES IT WITH: the ask, the device it landed on, and whether the platform took it.
+                        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker at the sentence: asked " +
+                            (if (requested) "accepted" else "not accepted") + ", Android is on " +
+                            deviceName(am?.communicationDevice?.type ?: NONE) + ", switch " +
+                            (if (EasyVoiceTtsService.phoneSpeakerFlag) "on" else "off"))
+                    } catch (ex: Throwable) {
+                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker at the sentence: " + ex.toString())
+                    }
                 }
             }
         } catch (ex: Throwable) {
@@ -113,6 +122,7 @@ object PhoneSpeakerRoute {
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun sync33(app: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val am = app.getSystemService<AudioManager>() ?: return
         synchronized(lock) {
             val on = EasyVoiceTtsService.phoneSpeakerFlag
@@ -163,6 +173,7 @@ object PhoneSpeakerRoute {
     // `immediate` for a voice session ending; a device change waits for the next playback or recording change. CODE_NOTES, PHONESPEAKER SLICE TA.
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun recheck(app: Context, knownType: Int?, why: String, immediate: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         try {
             val am = app.getSystemService<AudioManager>() ?: return
             synchronized(lock) { if (!requested || !watching || !EasyVoiceTtsService.phoneSpeakerFlag) return }
