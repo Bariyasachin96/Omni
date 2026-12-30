@@ -2161,7 +2161,12 @@ SV79=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
 # its removal, so it reads the CODE only, exactly as the settings-key check above reads it (sed 's://.*::'). A counter
 # that comes back comes back as code, and that is what this catches.
 SV79C=$(sed 's://.*::' $SV79)
-grep -q 'probeTrackRate' $SV79C && f79="$f79 the-late-stop-probe-is-back;"
+# PIPED, NOT SPLIT INTO FILENAMES (2026-12-30). This read `grep -q 'probeTrackRate' $SV79C` unquoted, so the file's
+# CONTENT was word-split into filenames and grep answered "No such file or directory" about twenty times a run; the
+# check could not have found the probe and the noise hid real failures. Quoting would be worse - grep would treat the
+# whole content as one filename - so it goes through the pipe the banned-name loop below already uses. Same assertion,
+# and now it can actually see the file.
+printf '%s\n' "$SV79C" | grep -q 'probeTrackRate' && f79="$f79 the-late-stop-probe-is-back;"
 for banned79 in stopsSeen stopsAtLastEnd stopsAtUtteranceStart stoppedBeforeStart stopGenerationWhenThisBegan; do
   printf '%s\n' "$SV79C" | grep -q "$banned79" && f79="$f79 a-counter-or-generation-decides-the-stop-again($banned79);"
 done
@@ -2237,9 +2242,17 @@ grep -q 'if (!bypassPrefix && perAppVoiceFlag' $SV82 || f82="$f82 the-test-sente
 f83=""
 SV83=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
 grep -q 'fun requestLocaleOf(request: SynthesisRequest?)' $SV83 || f83="$f83 the-callers-locale-is-never-read;"
-calls83=$(grep -c 'tellCoreReading(' $SV83)
-with83=$(grep -c 'tellCoreReading(.*readingLocale)' $SV83)
-[ "$calls83" -ge 4 ] && [ "$((calls83 - 1))" -eq "$with83" ] || f83="$f83 a-reading-key-is-built-from-the-phones-locale;"
+# THE PROPERTY, NOT THE POPULATION (2026-12-30). This used to require four occurrences, which was a count of the
+# tree as it stood when the check was written: the declaration plus three call sites. Deleting a mode deletes a call
+# site, and a check that goes red for a deletion it should welcome is a check that punishes the change it exists to
+# protect. What the rule actually says is that EVERY call passes readingLocale, so that is what is asserted, over the
+# whole file with newlines folded away so a call split across lines is still seen as one call.
+# The only floor left is "there is a call site at all" - one occurrence would mean the declaration and nothing else,
+# and a rule about call sites that no longer has one is measuring nothing.
+fold83=$(tr '\n' ' ' < "$SV83")
+calls83=$(printf '%s' "$fold83" | grep -o 'tellCoreReading(' | wc -l | tr -d ' ')
+with83=$(printf '%s' "$fold83" | grep -oE 'tellCoreReading\([^)]*readingLocale' | wc -l | tr -d ' ')
+[ "$calls83" -ge 2 ] && [ "$((calls83 - 1))" -eq "$with83" ] || f83="$f83 a-reading-key-is-built-from-the-phones-locale;"
 [ -z "$f83" ] \
   && ok "#83 every reading key is built from the language the caller asked for, with the phone's as the fallback" \
   || bad "#83 the reading key is built from the wrong locale:$f83"
