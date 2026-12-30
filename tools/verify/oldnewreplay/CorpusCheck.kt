@@ -88,7 +88,12 @@ private class Departure(val name: String, val expected: Int, val reason: String)
 // THE MECHANISM STAYS BECAUSE IT IS THE PART THAT CAN FAIL. A difference today belongs to no family,
 // so it fails BY NAME and the run goes red: naming it is then a decision with a reason and a count,
 // taken deliberately, not a number edited to make a red go away.
-private val DEPARTURES = listOf<Departure>()
+private val DEPARTURES = listOf<Departure>(
+    Departure("the-port-answered-nothing-where-the-recording-has-an-answer", 0,
+        "A LABEL, NOT A TOLERANCE (2026-12-30). It exists so that a mode the app deletes cannot disappear into " +
+            "UNCLASSIFIED: when dual and multilingual went, 31,200 Q rows landed in the catch-all and the run could " +
+            "only say the list did not add up. Pinned at 0 on purpose - any case where the port answers nothing and " +
+            "the recording has an answer fails by name here, which is exactly what a second deletion must do."))
 
 fun main(args: Array<String>) {
     // THE DETECTOR IS A HARD REQUIREMENT, CHECKED BEFORE ANY CASE. The port reaches CLD2 through
@@ -165,6 +170,11 @@ fun main(args: Array<String>) {
     // nothing about which of them the port gets wrong.
     val byKind = LinkedHashMap<String, IntArray>()   // kind -> [compared, differ]
     var tailRows = 0
+    // THE DUAL ARM IS RETIRED, COUNTED, AND SAID OUT LOUD (2026-12-30). Dual and multilingual were deleted on the
+    // owner's order, so the Q rows - which are the dual arm of this traversal - are a recording of a mode the app no
+    // longer has. They are still READ, so the block accounting and the traversal assertions are untouched, and they
+    // are counted here rather than quietly skipped: a future reader must be able to see how many rows left and why.
+    var retiredDual = 0
     val families = LinkedHashMap<String, Int>()
     // A lone surrogate is the one input family the port and the core are known to treat
     // differently, so the P/Q differences are counted against it rather than assumed to be it.
@@ -194,6 +204,13 @@ fun main(args: Array<String>) {
         k[0]++
         if (want != got) {
             differ++; k[1]++
+            // A WHOLE MODE CAN NO LONGER HIDE IN UNCLASSIFIED (2026-12-30). When dual was deleted, 31,200 Q rows
+            // went to "unclassified" and the run said "THE LIST DOES NOT ADD UP" without naming why. This label
+            // says what happened in one phrase, and DEPARTURES pins it at 0, so a mode deletion fails BY NAME.
+            if (got.isEmpty() && want.isNotEmpty()) {
+                families["the-port-answered-nothing-where-the-recording-has-an-answer"] =
+                    (families["the-port-answered-nothing-where-the-recording-has-an-answer"] ?: 0) + 1
+            }
             dump?.let { d ->
                 d.append(kind).append('|').append(what).append('|')
                     .append(want.replace("\n", "\\n")).append('|')
@@ -237,7 +254,10 @@ fun main(args: Array<String>) {
             if (dual == 1 && quick == 1) continue
             val row = rows[r++]
             val f = row.split('\t', limit = 4)
-            publish(if (dual == 1) "dual" else "mix", MODE_TRIPLES[m], sm == 1, dual == 0, quick == 1)
+            // RETIRED: THE DUAL ARM, because the app deleted dual mode (2026-12-30). The row is consumed above so
+            // the block still accounts for every row it holds; what stops is the comparison, not the traversal.
+            if (dual == 1) { retiredDual++; continue }
+            publish("mix", MODE_TRIPLES[m], sm == 1, dual == 0, quick == 1)
             EasyVoiceTtsService.modeInt = MODE_TRIPLES[m][0]
             if (hasLoneSurrogate(text)) loneTexts.add(blockTexts[bi])
             val kind = if (dual == 1) "Q" else "P"
@@ -299,6 +319,7 @@ fun main(args: Array<String>) {
 
     for (e in examples) println("DIFFER\n    $e")
     System.getProperty("ev.dump")?.let { java.io.File(it).writeText(dump.toString()) }
+    println("retired-dual=$retiredDual (dual mode deleted 2026-12-30; those rows are read and not compared)")
     println("compared=$compared differ=$differ  by kind: " +
         byKind.entries.joinToString(" ") { "${it.key} ${it.value[1]}/${it.value[0]}" })
     println("P/Q differences by family: " + pqFamily.entries.joinToString(" ") { "${it.key}=${it.value}" } +
@@ -307,6 +328,21 @@ fun main(args: Array<String>) {
     println("A rows whose recording carried the core's diagnostic tail (answer compared, tail not): $tailRows")
     // THE GATE: every difference in a named family, every family's count exact, and the families
     // adding up to what the run actually saw. Anything else fails by name.
+    // A CASE FOR A MODE THAT NO LONGER EXISTS PRODUCES NO CHUNKS, AND MUST KEEP DOING SO (2026-12-30). Retiring the
+    // dual arm above takes the rows out of the comparison; this is the half that fails if the mode comes back. It
+    // asks the port for both deleted modes directly, with a text the corpus uses, and any record at all is a red.
+    publish("dual", MODE_TRIPLES[0], false, false, false)
+    val dualNow = PortDirect.records(blockTexts[0])
+    publish("multilingual", MODE_TRIPLES[0], false, false, false)
+    val multiNow = PortDirect.records(blockTexts[0])
+    if (dualNow.isNotEmpty() || multiNow.isNotEmpty()) {
+        bad = 1
+        println("FAIL  a mode that no longer exists answered again: dual=[" + escapeAll(dualNow) +
+            "] multilingual=[" + escapeAll(multiNow) + "]")
+    } else {
+        println("deleted modes answer nothing: dual and multilingual each produced no records, as they must")
+    }
+
     val expectedTotal = DEPARTURES.sumOf { it.expected }
     var gateOk = bad == 0 && compared > 0
     val observedTotal = families.values.sum()

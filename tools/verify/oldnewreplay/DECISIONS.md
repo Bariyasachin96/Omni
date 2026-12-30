@@ -101,3 +101,35 @@ The reader is a gate, and the gate is a table in `CorpusCheck.kt`, not a toleran
 Run both ways, not just the green one: PASS at `differ=0 departures=0`, and against the OLD corpus it
 fails with every family listed by name and `THE LIST DOES NOT ADD UP: the families name 0, this run
 has 506`.
+
+## 5. The dual arm retired, and the family that makes a mode deletion say its name (31,392 rows, 2026-12-30)
+
+The owner deleted dual and multilingual mode on 2026-12-30, and this harness went red the moment it did: Q
+31,200/31,392, every one a `dual=1` case where the recording has an answer and the port has nothing, because the
+port no longer has a dual path to answer with. That is not a defect in the port and not a threshold that moved. It
+is a recording of a mode the app no longer has meeting a port that no longer implements it.
+
+So the Q arm - the dual half of this traversal, `for (dual in 0..1)` - is RETIRED, and the retirement is a counted,
+printed fact rather than a quiet skip: the run says `retired-dual=31392 (dual mode deleted 2026-12-30; those rows are
+read and not compared)`. The rows are still read, so the block accounting and every traversal assertion are exactly
+what they were; what stops is the comparison. The 8 "sets" in the corpus header are LANGUAGE sets and none of them
+is a mode; the mode axis is the `dual` loop, and that is where the deletion lands.
+
+THE PART THAT MATTERS MORE THAN THE GREEN. When those rows differed, the classifier put all 31,200 into
+`unclassified` and the run could only say "THE LIST DOES NOT ADD UP: the families name 0, this run has 31200". A
+whole mode disappeared and the harness could not say so. There is now a family for exactly that shape -
+`the-port-answered-nothing-where-the-recording-has-an-answer` - pinned at 0 in DEPARTURES. It is a LABEL, not a
+tolerance: with the retirement removed, the same run prints
+
+  MISMATCH the-port-answered-nothing-where-the-recording-has-an-answer: 31200 (expected 0)
+
+and fails by name. The next deletion will read like that instead of vanishing into a catch-all.
+
+AND THE HALF THAT FAILS IF THE MODE COMES BACK. Retiring rows only removes a question. The run also asks the port
+directly for both deleted modes, with a text the corpus uses, and fails by name if either answers anything:
+`deleted modes answer nothing: dual and multilingual each produced no records, as they must`. With the port's dual
+branch restored, it prints `FAIL  a mode that no longer exists answered again: dual=[4 1 0 eng ...]` and the verdict
+is FAIL, so the retirement is not a hole either.
+
+Multilingual is in neither arm of this corpus - the traversal only ever published "mix" or "dual" - so there were no
+rows to retire for it; the assertion above still asks it directly, which is the only place this harness can see it.
