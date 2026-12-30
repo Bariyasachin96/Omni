@@ -313,8 +313,13 @@ run "#33 ask Locale's ISO3 getter on the speaking path again" "#33" \
 # port's entry point is PortDirect.records. Proved against this tree: the rule prints "a PortDirect.records call with
 # no tellCoreReading of its own before it" with the break and nothing without it. The escapes are written the way the
 # line above writes them on purpose - \\ for what perl must see as an escape, \" for a quote bash must unescape.
+# REPLANTED AGAIN (2026-12-30, run 52723850702). The break above removed the DUAL branch's tellCoreReading call, and
+# d7a175e5 deleted dual mode, so the line it matched was gone and the case reported THE BREAK CHANGED NOTHING while the
+# rule was alive - the same shape as its 2026-12-29 replant, one mode later. It now removes the MIX branch's call, which
+# is the call every surviving path in this tree makes, and it is matched by its head so a further argument cannot
+# outdate it again. The intent is unchanged: leave a PortDirect.records call with no tellCoreReading of its own.
 run "#33 call PortDirect.records without telling the core its settings" "#33" \
-    "perl -0pi -e 's/\\n *tellCoreReading\\(latinFallback, nonLatinFallback, \"dual\",[^\\n]*\\)//' $K/EasyVoiceTtsService.kt"
+    "perl -0pi -e 's/\\n *tellCoreReading\\(latinFallback, nonLatinFallback, \"mix\",[^\\n]*\\)//' $K/EasyVoiceTtsService.kt"
 #84 the route the one switch decides, broken by name (2026-12-30: none of these clauses had a case before this commit,
 # and the first case written for them matched no line at all - it reported THE BREAK CHANGED NOTHING, which is what a
 # sleeping rule looks like. Run, not assumed.)
