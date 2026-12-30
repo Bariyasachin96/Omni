@@ -67,6 +67,9 @@ fun main() {
     val pool = avail + listOf(Locale("hin", "IND"), Locale("eng", "USA"), Locale("cmn"), Locale("zho", "CHN"), Locale("deu", "DEU"))
     val pkgs = listOf("com.google.android.tts", "com.eloq", "com.voc")
     val phones = listOf("en-US", "hi-IN", "fr-FR", "de-DE", "tr-TR")
+    // 1 AND 5 ARE THE DELETED MODES (2026-12-30): dual and multilingual. Named once, used by the walk and by the
+    // clause below, so neither can drift from the other.
+    val LIVE_MODES = intArrayOf(2, 3, 4)
     var visits = 0; var bad = 0; var oldRebuilds = 0; var newRebuilds = 0; var stale = 0; var pushMiss = 0
     fun fail(m: String) { bad++; if (bad <= 6) println("DIFF " + m) }
     val ctx = Context()
@@ -86,7 +89,11 @@ fun main() {
         EasyVoiceTtsService.autoLang = pick(); EasyVoiceTtsService.dualLang = pick()
         EasyVoiceTtsService.mixLatinLang = pick(); EasyVoiceTtsService.mixNonLatinLang = pick()
         EasyVoiceTtsService.numberModeInt = if (rnd.nextInt(4) == 0) 3 else 0; EasyVoiceTtsService.numberSpecificLang = pick()
-        var mode = 1 + rnd.nextInt(5)
+        // THE MODES THAT EXIST, NOT THE NUMBERS 1..5 (2026-12-30). dual (1) and multilingual (5) were deleted in
+        // d7a175e5; the pinned reference ec3b874 still has them, so walking them compares a mode the app no longer has
+        // against one the reference does, and every case on those modes differs by design. The walk visits 2, 3 and 4,
+        // and the clause after it is what fails if a deleted mode ever comes back.
+        var mode = LIVE_MODES[rnd.nextInt(LIVE_MODES.size)]
         // The app opens on the Modes tab: the old app's rebuild of every language for
         // the mode, the new app's first ensureList.
         fun modesTab() {
@@ -160,7 +167,7 @@ fun main() {
                     // way the Modes tab is what shows next, and it was the old app's rebuild
                     // of EVERY language for the mode -- the one that saved the needed
                     // languages as selected; the new app's is its ensureList.
-                    if (rnd.nextBoolean()) mode = 1 + rnd.nextInt(5)
+                    if (rnd.nextBoolean()) mode = LIVE_MODES[rnd.nextInt(LIVE_MODES.size)]
                     else { EasyVoiceTtsService.autoLang = pick(); EasyVoiceTtsService.mixNonLatinLang = pick(); EasyVoiceTtsService.dualLang = pick() }
                     modesTab()
                 }
@@ -187,6 +194,15 @@ fun main() {
                 }
             }
         }
+    }
+    // A MODE THAT NO LONGER EXISTS REQUIRES NOTHING, AND MUST KEEP REQUIRING NOTHING (2026-12-30). The reference still
+    // answers for dual and multilingual; the tree must not. This is the half that fails if the tree grows either back,
+    // and it is why retiring them from the walk is not the same as forgetting them.
+    EasyVoiceTtsService.autoLang = "eng"; EasyVoiceTtsService.mixLatinLang = "eng"; EasyVoiceTtsService.mixNonLatinLang = "guj"
+    for (m in intArrayOf(1, 5)) {
+        val req = NewLS.requiredLangs(m, EasyVoiceTtsService.autoLang, EasyVoiceTtsService.mixLatinLang,
+            EasyVoiceTtsService.mixNonLatinLang)
+        if (req.isNotEmpty()) fail("a deleted mode ($m) requires languages again: $req")
     }
     println("langview: $visits screen visits; rebuilds: old $oldRebuilds, new $newRebuilds; stale kept lists $stale; visits that did not tell the native sets $pushMiss")
     // WHAT WAS WALKED, IN FIGURES, AS THE LAST LINE (2026-12-25). The run ended on "SAME SCREENS" or a bare count, so a red
