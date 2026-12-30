@@ -52,24 +52,18 @@ object VoiceStaging {
         val part = File(dest.parentFile, dest.name + ".part")
         part.delete()
         dest.parentFile?.mkdirs()
-        var got = 0L
         try {
-            input.use { from ->
-                part.outputStream().use { to ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val read = from.read(buffer)
-                        if (read < 0) break
-                        digest.update(buffer, 0, read)
-                        to.write(buffer, 0, read)
-                        got += read
-                    }
-                }
+            // THE DIGEST IS THE PLATFORM'S STREAM, NOT A LOOP OF OURS (2026-12-31). DigestInputStream updates the
+            // digest as the bytes pass through it, and Kotlin's copyTo reads the file through that stream, which is
+            // how PiperVoices.hexDigest reads a file for the same reason. The count is the file's own length below.
+            java.security.DigestInputStream(input, digest).use { through ->
+                part.outputStream().use { to -> through.copyTo(to) }
             }
         } catch (ex: Exception) {
             part.delete()
             return "copy: " + ex
         }
+        val got = if (part.isFile) part.length() else 0L
         if (size >= 0 && got != size) {
             part.delete()
             return "size " + got + " of " + size

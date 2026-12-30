@@ -187,6 +187,22 @@ fun main() {
         check("11 what was in the way is still there", File(dest, "occupied").isFile)
     }
 
+
+    // 12. A file larger than one copy buffer (64 KB). The digest must cover every buffer, not the first one: a wrong
+    //     hash on a big file is still refused, and the right one still promotes with the whole file in place.
+    run {
+        val source = File(root, "12/staging/v.onnx")
+        val dest = File(root, "12/voices/v/v.onnx")
+        val big = "x".repeat(200 * 1024)
+        write(source, big)
+        val wrong = VoiceStaging.promote({ source.inputStream() }, dest, big.length.toLong(), hashOf(good), sha())
+        check("12 a wrong hash on a file bigger than one buffer is refused", wrong == "hash", "why=" + wrong)
+        check("12 nothing is in the voice's folder", !dest.exists())
+        val right = VoiceStaging.promote({ source.inputStream() }, dest, big.length.toLong(), hashOf(big), sha())
+        check("12 a file bigger than one buffer promotes whole",
+            right == null && dest.length() == big.length.toLong(), "why=" + right)
+    }
+
     root.deleteRecursively()
     println(if (failures == 0) "voicepromote: ok" else "voicepromote: " + failures + " FAIL")
     if (failures != 0) kotlin.system.exitProcess(1)
