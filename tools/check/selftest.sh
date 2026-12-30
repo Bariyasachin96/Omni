@@ -353,8 +353,14 @@ run "#35 the Languages search lowers and contains again" "#35" \
     "sed -i 's/val nameMatch = rememberNameMatch(labels, query)/val nameMatch = { i: Int -> labels[i].lowercase().contains(query.lowercase()) }/' $K/LanguagesActivity.kt"
 run "#32 the engine's chosen voice is read without the once-per-language guard" "#32" \
     "sed -i 's/if (recordedDefault == null) {/if (true) {/' $K/EasyVoiceTtsService.kt"
-run "#36 the empty player comes back" "#36" \
-    "sed -i 's/^    private val lock = Any()$/    private val keeper: AudioTrack? = null\n    private val lock = Any()/' $K/PhoneSpeakerRoute.kt"
+# RETIRED AND RE-AIMED 2026-12-30 (CI health, invariant selftest 52753028150 at 52565f94). This case broke #36 by
+# adding an AudioTrack, because the rule then said the route must have no player of its own. The owner reversed that the
+# same afternoon -- "the empty track", through main -- and #36 now REQUIRES one silent static looping track, so adding a
+# track stopped being a violation and the case reported NOT CAUGHT. What the rule still refuses is a track that streams:
+# that puts the writes and the thread back, which is the work the owner refused. The case breaks that instead, and is
+# named for what it now proves.
+run "#36 the keeper is not a static track" "#36" \
+    "sed -i 's/AudioTrack.MODE_STATIC/AudioTrack.MODE_STREAM/' $K/PhoneSpeakerRoute.kt"
 # RE-ANCHORED 2026-12-30 (CI health, run 52744574114 at bfc3cf0). The route was rewritten onto the legacy call --
 # setSpeakerphoneOn, the owner's call, 2026-12-30 -- and the communication-device API was removed from the app, so BOTH
 # breaks below matched no line and the selftest reported "THE BREAK CHANGED NOTHING" for #36 twice. The rule is alive;
