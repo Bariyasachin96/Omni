@@ -161,7 +161,7 @@ stray=$(awk '/\/\/  SYNTHESIS /,/\/\/  SHUTDOWN/' $SERVICE |
 # Only LangStore.kt (its loaders and persist functions) may name one -- the
 # logging switch included, which LangStore reads and saves for the service and
 # the screens (loggingEnabled / persistLogging).
-settings_keys='auto_mode|auto_mode_language|dual_mode_language|mixed_mode_latin_language|mixed_mode_non_latin_language|number_mode_language|punc_mode_language|emoji_mode_language|number_specific_language|punc_specific_language|emoji_specific_language|locale_spans|strip_audio_attr|force_accessibility_stream|show_notification|disable_advanced_detection|quick_character_reading|punctuation_with_sentence|smart_number_reading|smart_number_reading_group_size|backup_languages|logging_enabled|last_exit_logged'
+settings_keys='auto_mode|auto_mode_language|dual_mode_language|mixed_mode_latin_language|mixed_mode_non_latin_language|number_mode_language|punc_mode_language|emoji_mode_language|number_specific_language|punc_specific_language|emoji_specific_language|locale_spans|strip_audio_attr|force_accessibility_stream|show_notification|disable_advanced_detection|quick_character_reading|punctuation_with_sentence|smart_number_reading|smart_number_reading_group_size|backup_languages|logging_enabled|last_exit_logged|speech_on_phone_speaker|per_app_voice|dedicated_engines'
 uiread=$(for f in $KT/*.kt; do
            case "$f" in
              */LangStore.kt) continue ;;
@@ -601,6 +601,11 @@ fc = blocks(code, "private fun finishCallback(")
 if not (fc and "val stopped = stoppedByClient" in fc[0]
         and "outcome = \"no-op the client stopped us\"" in fc[0]):
     fails.append("finishCallback does not answer a client that stopped us from stoppedByClient")
+# READING THE FACT IS NOT ANSWERING IT (2026-12-30). A client that stopped us must be told nothing - its own onStop is
+# its answer - so the branch on `stopped` has to be there. Without this, a break that deletes only the branch left the
+# two strings above in place and no check fired, which is a rule half-proved.
+if not (fc and re.search(r"if \(stopped\) \{", fc[0])):
+    fails.append("finishCallback reads stoppedByClient and does not branch on it, so a client that stopped us would be told about its own interrupt")
 ad = blocks(code, "fun answerDropped(why: String)")
 if not (ad and "val stopped = stoppedByClient" in ad[0]):
     fails.append("answerDropped does not read stoppedByClient")

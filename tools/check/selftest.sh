@@ -191,8 +191,12 @@ run "#27 put a throwing call before the delegate" "#27" \
     "perl -0pi -e 's/(override fun onSynthesizeText\(request: SynthesisRequest\?, callback: SynthesisCallback\?\) \{\n)/\$1        riskyThingThatThrows()\n/' $K/EasyVoiceTtsService.kt"
 run "#27 unwrap onSynthesizeText's guard" "#27" \
     "perl -0pi -e 's/onSynthesizeTextImpl\\(request, callback\\)/EasyVoiceLogger.debug(EasyVoiceLogger.TAG, \\"x\\")/' $K/EasyVoiceTtsService.kt"
+# THE MONITOR'S FIRST LINE IS stoppedByClient NOW (2026-12-30). 0172 removed the stop counter this break used as its
+# anchor (stopsSeen), so the break matched nothing and the case said so instead of passing - the third time a break has
+# outlived the line it pointed at, and the rule is the one written two cases below: an invariant and the break that
+# proves it are one artefact. The break still takes the finally off onStop's release, which is what #27 requires.
 run "#27 take the finally off onStop's release" "#27" \
-    "perl -0pi -e 's/\\} finally \\{((?:\\n *\\/\\/[^\\n]*)*\\n            synchronized\\(syncLock\\) \\{\\n                stopsSeen)/} catch (_: Error) {\\1/' $K/EasyVoiceTtsService.kt"
+    "perl -0pi -e 's/\\} finally \\{((?:\\n *\\/\\/[^\\n]*)*\\n            synchronized\\(syncLock\\) \\{(?:\\n *\\/\\/[^\\n]*)*\\n                stoppedByClient = true)/} catch (_: Error) {\\1/' $K/EasyVoiceTtsService.kt"
 # THE SERVICE CONNECTION IS GONE FROM THE APP, SO THE OLD MUTATION COULD NOT FIRE (2026-12-26). This case used
 # to rewrite an existing `onNullBinding(...) { try {` into `{ run {`, which was a real edit while the service still
 # bound its engines through a ServiceConnection. The handler is fed by the client's own answers now, so the file has
@@ -243,16 +247,22 @@ run "#29 leave a dead process's wrapper selectable" "#29" \
     "perl -0pi -e 's/            if \\(dead\\.state == 2\\) dead\\.state = -1\\n//' $K/EasyVoiceTtsService.kt"
 run "#29 never give a restore back in the listener" "#29" \
     "perl -0pi -e 's/            \\} finally \\{\\n                wrapper\\.restoring = false\\n                engineSettled\\(\\)\\n            \\}/            }/' $K/EasyVoiceTtsService.kt"
-run "#30 forget a stop that came before the utterance" "#30" \
-    "perl -0pi -e 's/stoppedBeforeStart = stopsSeen != stopsAtLastEnd/stoppedBeforeStart = false/' $K/EasyVoiceTtsService.kt"
+# THE STOP IS NOT COUNTED ANY MORE, SO THE BREAK IS ABOUT THE FACT THAT REPLACED IT (2026-12-30). stoppedBeforeStart was
+# a count against a boundary; 0172 removed it and the app records one fact, stoppedByClient, so this case forgets THAT in
+# finishCallback and the client that stopped us is told anyway. Same rule, same outcome, a line that exists.
+run "#30 forget the client's stop when finishing a callback" "#30" \
+    "perl -0pi -e 's/val stopped = stoppedByClient/val stopped = false/' $K/EasyVoiceTtsService.kt"
 run "#30 commit a chunk without looking at the flags" "#30" \
     "perl -0pi -e 's/if \\(myGeneration != synthesisGeneration \\|\\| isStopped \\|\\| isFlushed\\) false/if (myGeneration != synthesisGeneration) false/' $K/EasyVoiceTtsService.kt"
 run "#30 read speakingPkg outside onStop's release" "#30" \
     "perl -0pi -e 's/\n                speakingNow = speakingPkg\n/\n/; s/(override fun onStop\\(\\) \\{)/\\1\n        val speakingNow0 = speakingPkg/' $K/EasyVoiceTtsService.kt"
 run "#30 leave a chunk playing when its stop came first" "#30" \
     "perl -0pi -e 's/if \\(isFlushed\\) \\{ wrapper.stop\\(myGeneration\\); return\\@Runnable \\}/if (isFlushed) { return\\@Runnable }/' $K/EasyVoiceTtsService.kt"
-run "#30 never ask the callback about a stop that came before" "#30" \
-    "perl -0pi -e 's/if \\(first && stoppedBeforeStart && callback != null\\)/if (false)/' $K/EasyVoiceTtsService.kt"
+# THE SECOND READ OF THE SAME FACT, AND THE OTHER ANSWER (2026-12-30). answerDropped decides whether a dropped request
+# gets an answer from the same stoppedByClient, and it must be proved on its own: breaking the first read leaves this one
+# green, which is why the break is scoped to the function rather than to the line.
+run "#30 forget the client's stop when answering a dropped request" "#30" \
+    "perl -0pi -e 's/(fun answerDropped\\(why: String\\) \\{[\\s\\S]*?)val stopped = stoppedByClient/\$1val stopped = false/' $K/EasyVoiceTtsService.kt"
 # RE-PLANTED (2026-12-29, run 52554333739). This case used to remove the first chunk's probe -
 # `if (probe != TextToSpeech.SUCCESS) {`, the client asked whether it had stopped this utterance - and 0061 deleted
 # that probe, so the break matched no line and the case reported THE BREAK CHANGED NOTHING while the rule was alive.
@@ -273,8 +283,12 @@ run "#30 never ask the callback about a stop that came before" "#30" \
 #   made - and breaking the top proves a different rule while this one stays green.
 # The break before this one, kept as the history of the choice:
 #     perl -0pi -e 's/if \\(stopGenerationWhenThisBegan >= myGeneration\\) \\{/if (false) {/' $K/EasyVoiceTtsService.kt
-run "#30 speak a stopped utterance anyway" "#30" \
-    "perl -0pi -e 's/                    if \\(stoppedBeforeStart\\) \\{/                    if (false) {/' $K/EasyVoiceTtsService.kt"
+# AND THE BRANCH ITSELF, NOT ONLY THE READ (2026-12-30). Reading stoppedByClient is worth nothing if the answer to it is
+# not the one the rule states: with the branch gone a client that stopped us gets done() or error() - told about an
+# interrupt it asked for - which is the second half of #30's own sentence. The check now requires the branch, so this
+# break has something to fail.
+run "#30 tell a client about a stop it asked for itself" "#30" \
+    "perl -0pi -e 's/if \\(stopped\\) \\{/if (false) {/' $K/EasyVoiceTtsService.kt"
 # THE SAME LINE EXISTS TWICE NOW (2026-12-27). Two sites answer a late error of an older utterance's chunk,
 # and this break used to rewrite only the FIRST occurrence (no /g), so the rule - which asked whether a guarded
 # form existed anywhere - still found the second and reported NOT CAUGHT while nothing had been proved. The
