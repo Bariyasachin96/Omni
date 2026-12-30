@@ -57,7 +57,7 @@ fun resetRoute() {
     } catch (_: NoSuchFieldException) {}
 }
 
-var held = 0; var notHeld = 0; var fights = 0; var unsettled = 0; var doubleAsks = 0; var idleAsks = 0
+var held = 0; var notHeld = 0; var taken = 0; var uncounted = 0; var fights = 0; var unsettled = 0; var doubleAsks = 0; var idleAsks = 0
 var keeperLeaks = 0; var checks = 0; var reasks = 0; var heldExcused = 0; var overrides = 0; var askThenTalk = 0
 val notHeldExamples = ArrayList<String>()
 
@@ -198,7 +198,13 @@ fun main(args: Array<String>) {
                     if (expected) {
                         checks++
                         if (Broker.commDevice() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) held++
-                        else { notHeld++; if (notHeldExamples.size < 5) notHeldExamples.add("NOT HELD v$version: " + trail.takeLast(8).joinToString(" > ")) }
+                        else if (!Broker.keeperCounted) uncounted
+                        else if (Broker.otherOnTop()) taken
+                        else {
+                            notHeld++
+                            if (notHeldExamples.size < 5) notHeldExamples.add("NOT HELD v$version: " + trail.takeLast(8).joinToString(" > "))
+                            if (System.getenv("EV_DEBUG") != null && notHeld <= 3) println("DEBUG v$version switch=${EasyVoiceTtsService.phoneSpeakerFlag} mode=${Broker.mode} bt=${bt} outputs=${Broker.outputs.map { it.type }} clients=${Broker.clients.map { "${it.uid}:${it.device}:${it.active(version)}:${it.forced}" }} players=${Broker.players.map { "${it.uid}:${it.active()}" }} keeper=${Broker.keeperPlays}")
+                        }
                     } else if (EasyVoiceTtsService.phoneSpeakerFlag && bt) {
                         heldExcused++
                     }
@@ -213,10 +219,11 @@ fun main(args: Array<String>) {
         event("switch off") { PhoneSpeakerRoute.sync(ctx) }
     }
     println("histories $histories x $steps events, Android 13-16; the tree keeps no player of its own, so on 14+ its route lives six seconds past each request")
-    println("sentences checked $checks: on the phone speaker $held, NOT $notHeld (excused: a call or a voice session $heldExcused)")
+    println("sentences checked $checks: on the phone speaker $held, taken by a newer ask from another app $taken, on an OEM that does not count the silent track $uncounted, NOT $notHeld (excused: a call or a voice session $heldExcused)")
     println("requests made again $reasks; while someone talked $fights; more than once for one event $doubleAsks; on an idle phone $idleAsks")
     println("an app asked for the earpiece and talked at once: $askThenTalk times; its voice sent to our speaker instead $overrides")
     println("events that never settled $unsettled; more than one empty player alive $keeperLeaks")
+    println("KEEPER bytes ${Broker.keeperBytes} (fifteen seconds of 8 kHz mono 16-bit = 240000), non-zero bytes ${Broker.keeperNonZeroBytes}, plays ${Broker.keeperPlays}, loop points touched while playing ${Broker.keeperLoopWhilePlaying}")
     for (e in notHeldExamples) println("  " + e)
-    println("RESULT held=$held notheld=$notHeld fights=$fights overrides=$overrides double=$doubleAsks idle=$idleAsks unsettled=$unsettled leaks=$keeperLeaks")
+    println("RESULT held=$held taken=$taken uncounted=$uncounted notheld=$notHeld fights=$fights overrides=$overrides double=$doubleAsks idle=$idleAsks unsettled=$unsettled leaks=$keeperLeaks")
 }

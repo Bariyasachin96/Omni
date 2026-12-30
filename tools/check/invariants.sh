@@ -866,7 +866,10 @@ done
 # onCreate and the utterance itself (onSynthesizeText, since 2026-12-30) call the feature.
 f36=""
 psr=$(sed 's://.*::' "$KT/PhoneSpeakerRoute.kt")
-echo "$psr" | hasp 'AudioTrack' && f36="$f36 a track came back into the route (owner removed the empty player);"
+# THE TRACK IS BACK, AND IT IS THE MECHANISM (owner, 2026-12-30, through main: "the empty track"). What this clause
+# keeps is that there is only ever ONE, it is the keeper's, and it is silent: a second AudioTrack, or one built to stream,
+# is the failure. The four properties that make it hold are checked below.
+[ "$(echo "$psr" | grep -c 'val track = AudioTrack(')" = 1 ] || f36="$f36 the route has more than one track of its own;"
 # THE OLD API ASKS (owner, 2026-12-30, through main: "if it is the old API then it will work ... do the old-API
 # route"), and the newer one is REMOVED rather than kept beside it. setSpeakerphoneOn reaches the same client stack
 # as setCommunicationDevice from Android 12 and the same six-second idle check from Android 15, so which call asks
@@ -876,16 +879,22 @@ ask=$(echo "$psr" | grep -c 'am.setSpeakerphoneOn(true)')
 [ "$ask" -ge 1 ] || f36="$f36 nothing asks for the speaker;"
 echo "$psr" | hasp 'setCommunicationDevice' && f36="$f36 the removed API is back in the route;"
 echo "$psr" | hasp 'clearCommunicationDevice' && f36="$f36 the removed clear is back in the route;"
+# AND NOTHING LISTENS FOR THE COMMUNICATION DEVICE: the keeper is what holds our request, and another app's newer ask
+# needs no listener from us - the broker removes that client at its own six-second check and recomputes the route
+# (AudioDeviceBroker.java 2652-2663, 2676), which puts our still-active request back on top. A listener here would
+# re-ask over an app that is about to talk, which is the one way this route takes someone else's voice.
 echo "$psr" | hasp 'OnCommunicationDeviceChangedListener' && f36="$f36 something listens for the communication device;"
 callers=$(grep -rln 'PhoneSpeakerRoute\.' "$KT" | xargs -n1 basename | grep -v '^PhoneSpeakerRoute.kt$' | sort | tr '\n' ' ')
 [ "$callers" = "AdvancedScreen.kt EasyVoiceTtsService.kt " ] || f36="$f36 called from: $callers;"
-# THE UTTERANCE MAY ASK TOO (2026-12-30). The service calls the route from exactly two places: onCreate, because
-# Android drops the request with the process that made it, and onSynthesizeText, because the reader asks us for
-# the words milliseconds before it plays them and a fresh request always gets its six seconds - the last moment
-# before the first syllable. A third call site is the failure this clause exists for.
+# THE OLD FIX IS GONE, ENTIRELY (owner, 2026-12-30, through main: "remove the old fix" needs to be complete rather than
+# nearly complete). The route is held by the silent track and by nothing else: no ask at the sentence, no wait, no
+# speech-side sync, no playback-change re-ask, no re-ask on the way back from a call. The service calls the route from
+# exactly ONE place - onCreate, because Android drops the request with the process that made it.
 svc36=$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt" | grep -c 'PhoneSpeakerRoute\.')
-[ "$svc36" = 2 ] || f36="$f36 the service calls it $svc36 time(s) (onCreate and the utterance only);"
-sed 's://.*::' "$KT/EasyVoiceTtsService.kt" | grep -q 'PhoneSpeakerRoute.speakNow(applicationContext)' || f36="$f36 the utterance does not ask for the route;"
+[ "$svc36" = 1 ] || f36="$f36 the service calls it $svc36 time(s) (onCreate only);"
+for gone in speakNow waitForSpeaker WAIT_MS Thread.sleep 'fun recheck' waitForPlayback OnPlaybackConfigChanged AudioPlaybackCallback sessionChanged; do
+  echo "$psr" | hasp "$gone" && f36="$f36 the removed fix is back: $gone;"
+done
 # Owner, 2026-12-10 ("kabhi phone mein ... kabhi speaker mein"): AOSP honours only
 # the newest communication request, so another app's later one hid ours and
 # nothing asked again. The communication-device and mode listeners make it again
@@ -899,18 +908,20 @@ echo "$w33" | hasp 'am.addOnModeChangedListener(executor, mode)' || f36="$f36 no
 # asks again on the way back; the ask itself is guarded by the mode in sync33 as well as in recheck.
 echo "$psr" | hasp 'drop("a call or voice chat took the route", now)' || f36="$f36 a call does not take the route back;"
 echo "$psr" | hasp 'val callUp = am.mode != AudioManager.MODE_NORMAL' || f36="$f36 the ask is made during a call;"
-echo "$psr" | hasp 'if (speakerphoneOn(am)) return' || f36="$f36 the recheck does not read the speakerphone;"
+# THE SILENT TRACK (owner, 2026-12-30, through main: "the empty track"). It is the mechanism now: a static track looping
+# silence keeps our uid a playing client, which is what stops the six seconds taking the route back. Four clauses, one per
+# property that makes it work: it is STATIC, it loops forever, its volume is NOT zero (a client-muted player is not
+# active), and it is released when the switch no longer wants it.
+echo "$psr" | hasp 'AudioTrack.MODE_STATIC' || f36="$f36 the keeper is not a static track;"
+echo "$psr" | hasp 'track.setLoopPoints(0, KEEPER_FRAMES, -1)' || f36="$f36 the keeper does not loop forever;"
+echo "$psr" | hasp 'private const val KEEPER_VOLUME = 0.001f' || f36="$f36 the keeper is at a volume the platform discounts;"
+echo "$psr" | hasp 'keeperDown(' || f36="$f36 nothing takes the keeper down;"
+
 # THE WAIT (owner, 2026-12-30, through main: the first syllable cannot be on Bluetooth if the audio does not exist yet).
 # Three clauses: it is capped, it costs nothing when the route is already right, and it runs on the synthesis thread
 # before the first chunk - the last of those is the one that makes it work at all, so it is checked by name.
-echo "$psr" | hasp 'private const val WAIT_MS = 1500L' || f36="$f36 the wait is not capped;"
-echo "$psr" | hasp 'if (speakerphoneOn(am)) return 0L' || f36="$f36 the wait is not free when the route is already right;"
-echo "$psr" | hasp 'val waited = if (requested) waitForSpeaker(am) else 0L' || f36="$f36 the wait is not on the synthesis thread;"
-re=$(echo "$psr" | sed -n '/private fun recheck(/,/^    }/p')
-echo "$re" | hasp 'if (am.mode != AudioManager.MODE_NORMAL) {' || f36="$f36 it asks again during a call or voice chat;"
-echo "$re" | hasp 'if (inVoiceSession(am)) {' || f36="$f36 it asks again while another app talks;"
 [ -z "$f36" ] \
-  && ok "#36 the phone speaker route has no player of its own; it asks with the legacy call, in MODE_NORMAL only, and gives the route back when a call takes it" \
+  && ok "#36 the route is held by ONE silent looping track and the legacy ask, in MODE_NORMAL only, and a call takes it back" \
   || bad "#36$f36"
 
 # --- 37. the screen reader is recalled only once Easy Voice holds its engines --

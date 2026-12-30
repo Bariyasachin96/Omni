@@ -69,7 +69,9 @@ class AudioAttributes private constructor(val usage: Int, val contentType: Int) 
         const val USAGE_VOICE_COMMUNICATION = 2
         const val USAGE_VOICE_COMMUNICATION_SIGNALLING = 3
         const val USAGE_ASSISTANCE_ACCESSIBILITY = 11
+        const val USAGE_ASSISTANCE_SONIFICATION = 12
         const val CONTENT_TYPE_SPEECH = 1
+        const val CONTENT_TYPE_SONIFICATION = 4
     }
 }
 
@@ -104,24 +106,50 @@ class Player(val uid: Int, val usage: Int) {
 class Recording(val uid: Int, val source: Int)
 
 // Our app's AudioTrack: a player of the app's uid. The keeper is the only one.
+// MODELLED ON THE REAL ONE AS THE APP USES IT NOW (2026-12-30, the owner's "empty track"): a MODE_STATIC track with a
+// buffer of zeros, loop points set while it is stopped, played once, and never written again. Two properties matter to the
+// model and both are the real platform's: play() makes our uid a playing client, and a track whose own volume is 0 is
+// MUTED_BY_CLIENT_VOLUME, which AudioPlaybackConfiguration.isActive() discounts (APC.java 781-783, 795-798) - so the
+// volume check here is not decoration, it is the reason the app does not use 0f.
 class AudioTrack private constructor(val usage: Int) {
+    constructor(attributes: AudioAttributes, format: AudioFormat, bufferSizeInBytes: Int, mode: Int, sessionId: Int)
+        : this(attributes.usage) { this.mode = mode; Broker.tracksMade++ }
     private val player = Player(Broker.APP_UID, usage)
     var state = STATE_INITIALIZED
     var playState = PLAYSTATE_STOPPED
+    var mode = MODE_STREAM
+    private var vol = 1.0f
+    private var looped = false
+    fun setVolume(v: Float) { vol = v }
+    fun write(buffer: ByteArray, offset: Int, size: Int): Int {
+        Broker.keeperBytes += size
+        for (i in offset until offset + size) if (buffer[i].toInt() != 0) { Broker.keeperNonZeroBytes++; break }
+        return size
+    }
+    fun setLoopPoints(start: Int, end: Int, count: Int): Int {
+        if (playState == PLAYSTATE_PLAYING) Broker.keeperLoopWhilePlaying++
+        looped = count == -1 && end > start; return SUCCESS
+    }
     fun setPreferredDevice(d: AudioDeviceInfo?): Boolean = true
     fun play() {
+        Broker.keeperPlays++
         playState = PLAYSTATE_PLAYING
-        player.counted = Broker.keeperCounted
+        // A client-muted player is not active; a player the harness is told not to count is not either.
+        player.counted = Broker.keeperCounted && vol != 0f
         player.started = true
         Broker.players.add(player)
         Broker.playbackChanged()
     }
-    fun release() {
-        if (state == STATE_UNINITIALIZED) return
-        state = STATE_UNINITIALIZED
+    fun stop() {
+        if (playState != PLAYSTATE_PLAYING) return
         playState = PLAYSTATE_STOPPED
         Broker.players.remove(player)
         Broker.playbackChanged()
+    }
+    fun release() {
+        if (state == STATE_UNINITIALIZED) return
+        stop()
+        state = STATE_UNINITIALIZED
         Broker.tracksReleased++
     }
     class Builder {
@@ -138,6 +166,8 @@ class AudioTrack private constructor(val usage: Int) {
         const val PLAYSTATE_STOPPED = 1
         const val PLAYSTATE_PLAYING = 3
         const val MODE_STREAM = 1
+        const val MODE_STATIC = 0
+        const val SUCCESS = 0
         fun getMinBufferSize(rate: Int, ch: Int, enc: Int) = 1280
     }
 }
@@ -163,6 +193,12 @@ object Broker {
     var lastDispatched: Int? = null
     var tracksMade = 0
     var tracksReleased = 0
+    // WHAT THE OWNER ASKED TO BE PROVEN (2026-12-30, through main): the buffer is all zeros, the track is played once,
+    // and the loop points are never touched while it plays. Each is counted here from the bytes the app actually writes.
+    var keeperBytes = 0
+    var keeperNonZeroBytes = 0
+    var keeperPlays = 0
+    var keeperLoopWhilePlaying = 0
     // our process's AudioManager listeners
     val deviceCallbacks = ArrayList<AudioDeviceCallback>()
     val commListeners = ArrayList<AudioManager.OnCommunicationDeviceChangedListener>()
@@ -186,6 +222,7 @@ object Broker {
         mode = AudioManager.MODE_NORMAL; modeOwnerUid = 0
         outputs.clear(); outputs.add(AudioDeviceInfo(AudioDeviceInfo.TYPE_BUILTIN_EARPIECE)); outputs.add(AudioDeviceInfo(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER))
         lastDispatched = null; tracksMade = 0; tracksReleased = 0; ourRequests = 0
+        keeperBytes = 0; keeperNonZeroBytes = 0; keeperPlays = 0; keeperLoopWhilePlaying = 0
         deviceCallbacks.clear(); commListeners.clear(); modeListeners.clear(); playbackCallbacks.clear(); recordingCallbacks.clear()
     }
 
@@ -195,6 +232,12 @@ object Broker {
         return if (first.active(version)) first else null
     }
     fun commDevice(): Int = top()?.device ?: AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+    // IS ANOTHER APP'S REQUEST AHEAD OF OURS RIGHT NOW? AudioDeviceBroker inserts a new request at the FRONT of the list
+    // (2676) and makes the top client's device the route (505-523), so a newer ask takes the route until that client goes
+    // inactive at the six-second check. The tree does not re-ask (owner, 2026-12-30), so this is the one case where a
+    // sentence is not on the speaker and the design accepts it; it is counted apart from a route that is wrong for no
+    // reason, which is what the keeper exists to prevent.
+    fun otherOnTop(): Boolean = clients.firstOrNull()?.let { it.uid != APP_UID } ?: false
 
     // The communication device changed: every listener hears it.
     fun routeChanged() {
@@ -244,7 +287,12 @@ object Broker {
     }
     // Six seconds pass: the forced activity of each waiting request is looked at again.
     fun sixSeconds() {
-        for (c in pendingChecks.toList()) c.forced = false
+        for (c in pendingChecks.toList()) {
+            c.forced = false
+            // AudioDeviceBroker's MSG_CHECK_COMMUNICATION_ROUTE_CLIENT_STATE removes a client that is not active
+            // (2652-2663) and recomputes the route, which is how a silent app's ask stops mattering after six seconds.
+            if (!c.active(version)) clients.remove(c)
+        }
         pendingChecks.clear()
         routeChanged()
     }
@@ -265,7 +313,7 @@ object Broker {
 }
 
 class AudioManager {
-    fun interface OnCommunicationDeviceChangedListener { fun onCommunicationDeviceChanged(device: AudioDeviceInfo?) }
+    fun interface OnCommunicationDeviceChangedListener { fun onCommunicationDeviceChanged(device: AudioDeviceInfo) }
     fun interface OnModeChangedListener { fun onModeChanged(mode: Int) }
     abstract class AudioPlaybackCallback { open fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {} }
     abstract class AudioRecordingCallback { open fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>?) {} }
@@ -320,5 +368,6 @@ class AudioManager {
         const val MODE_NORMAL = 0
         const val MODE_IN_CALL = 2
         const val MODE_IN_COMMUNICATION = 3
+        const val AUDIO_SESSION_ID_GENERATE = 0
     }
 }

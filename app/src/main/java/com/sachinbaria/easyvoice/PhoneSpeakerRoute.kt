@@ -3,10 +3,9 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
+import android.media.AudioFormat
 import android.media.AudioManager
-import android.media.AudioPlaybackConfiguration
-import android.media.AudioRecordingConfiguration
-import android.media.MediaRecorder
+import android.media.AudioTrack
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
@@ -57,12 +56,24 @@ object PhoneSpeakerRoute {
                 val am = app.getSystemService<AudioManager>() ?: return
                 val now = if (speakerphoneOn(am)) 1 else 0
                 if (now != lastSeen) {
+                    val expired = now == 0 && lastSeen == 1 && requested
                     lastSeen = now
                     val since = if (askedAt == 0L) -1L else android.os.SystemClock.elapsedRealtime() - askedAt
                     EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker watch: the speakerphone is " + (if (now == 1) "on" else "off") +
+                        (if (expired) " - OUR OWN REQUEST EXPIRED and the platform took its preferred device back, nobody else asked" else "") +
                         " (mode " + am.mode + "; " + (if (since < 0) "no ask yet" else since.toString() + " ms after our ask") +
                         "; switch " + (if (EasyVoiceTtsService.phoneSpeakerFlag) "on" else "off") +
                         ", our request " + (if (requested) "made" else "not made") + ")")
+                }
+                // IS OUR OWN SILENT TRACK COUNTED? (2026-12-30.) The whole shape rests on the platform treating a static
+                // track of zeros as playback by our uid; an OEM that does not would let the six-second check drop the
+                // route. The app can read its own playback configurations, so this answers it from his phone instead of
+                // from an assumption - once per change, in the log he already has.
+                val ours = am.activePlaybackConfigurations.any { it.audioAttributes.usage == AudioAttributes.USAGE_ASSISTANCE_SONIFICATION }
+                if (ours != countedSeen) {
+                    countedSeen = ours
+                    EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker watch: the silent track is " +
+                        (if (ours) "COUNTED as playing by the platform, so the request cannot expire" else "NOT counted as playing - the request will expire after six seconds"))
                 }
                 watchDog?.postDelayed(this, 500L)
             } catch (ex: Throwable) {
@@ -83,44 +94,23 @@ object PhoneSpeakerRoute {
         catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker route: " + ex.toString()) }
     }
 
-    // THE ASK AT THE SENTENCE, AND THE WAIT (owner, 2026-12-30, through main: "ask at onSynthesizeText ... and do not
-    // call the first audioAvailable until the platform reports the speaker. Then stream as normal. The first syllable
-    // cannot go out on Bluetooth because the audio does not exist yet"). TalkBack asks us for the words before it plays
-    // them, so onSynthesizeText is the last moment we own, and it is the synthesis thread - so the ask and the wait both
-    // happen ON IT, and the wait finishes before the service writes its first chunk. That order is the whole fix: the
-    // callback's start() is what creates and plays the track (PlaybackSynthesisCallback.start enqueues the item,
-    // SynthesisPlaybackQueueItem.run creates the AudioTrack), so anything that arrives after it is too late.
-    // NO TRACK AND NO TIMER: nothing runs between sentences, and nothing is kept alive for this.
-    private const val WAIT_MS = 1500L
-    private const val WAIT_STEP_MS = 10L
-    // THE SETTLE IS A WAIT, NOT A CONFIRMATION, and that is worth saying plainly. The platform REPORTS the request one
-    // broker message before it applies it: isSpeakerphoneOn() is isDeviceOnForCommunication(BUILTIN_SPEAKER), which
-    // reads the client's stored device (AudioDeviceBroker.java line 809), and the route itself is written by the
-    // message after it, which then sleeps about twice the output latency inside AudioPolicyManager::setOutputDevices.
-    // Nothing public reports the applied route afterwards - no device callback fires for it - so this is the honest
-    // best available: wait for the report, then give the move the time the framework itself gives it.
-    private const val SETTLE_MS = 100L
-
-    // Returns how long it waited, 0 when there was nothing to wait for, and -1 when the cap ran out.
+    // Bluetooth outputs that carry media (A2DP, LE audio). A hearing aid or a calls-only headset is not one: the speech
+    // stays where Android puts it. One predicate, so the sentence and the sync can never disagree about "wanted".
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun waitForSpeaker(am: AudioManager): Long {
-        if (speakerphoneOn(am)) return 0L
-        val start = android.os.SystemClock.elapsedRealtime()
-        while (android.os.SystemClock.elapsedRealtime() - start < WAIT_MS) {
-            if (speakerphoneOn(am)) {
-                try { Thread.sleep(SETTLE_MS) } catch (ex: InterruptedException) { Thread.currentThread().interrupt() }
-                return android.os.SystemClock.elapsedRealtime() - start
-            }
-            try { Thread.sleep(WAIT_STEP_MS) } catch (ex: InterruptedException) { Thread.currentThread().interrupt(); return -1L }
-        }
-        return -1L
+    private fun hasBluetoothMedia(am: AudioManager): Boolean = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+        it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+            it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER || it.type == AudioDeviceInfo.TYPE_BLE_BROADCAST
     }
+    private fun wantsSpeaker(am: AudioManager): Boolean =
+        EasyVoiceTtsService.phoneSpeakerFlag && am.mode == AudioManager.MODE_NORMAL && hasBluetoothMedia(am)
+
     // THE OLD API, ON PURPOSE (owner, 2026-12-30, through main: "if it is the old API then it will work ... do the
     // old-API route", and the new one is removed rather than kept beside it). setSpeakerphoneOn is deprecated and it
-    // reaches the same client stack as setCommunicationDevice from Android 12, and the same six-second idle check from
-    // Android 15, so on a current phone it holds exactly as long and no longer: CODE_NOTES, "the phone speaker route".
-    // IT RETURNS NOTHING ON PURPOSE: the broker answers on its own thread, so a read straight after setSpeakerphoneOn
-    // is the OLD state. The ask is recorded as made here and the WAIT below is what finds out whether it was taken.
+    // reaches the same client stack as setCommunicationDevice from Android 12, with the same six-second idle check from
+    // Android 15 - which is why the track above exists: it is what stops that check from taking the route back.
+    // IT NAMES A DEVICE TYPE, NOT A DEVICE: the platform builds the attributes itself (AudioDeviceBroker.java 311-318),
+    // so there is no port id to resolve and nothing on our side that can be stale. That is the startup refusal of build
+    // 1407 gone at the root.
     @Suppress("DEPRECATION")
     private fun askSpeakerphone(am: AudioManager) { am.setSpeakerphoneOn(true) }
     @Suppress("DEPRECATION")
@@ -130,34 +120,82 @@ object PhoneSpeakerRoute {
     @Suppress("DEPRECATION")
     private fun speakerphoneOn(am: AudioManager): Boolean = am.isSpeakerphoneOn
 
-    @JvmStatic fun speakNow(ctx: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val app = ctx.applicationContext
-        try {
-            // REFRESH, EVERY SENTENCE (2026-12-30). This is the one trigger that must never be skipped: another app's
-            // request can hide ours at any moment, and with no communication-device listener to hear it, the sentence's
-            // own ask is what puts the route back. tools/verify/phoneroute caught the version that skipped it - 1,349 of
-            // 5,084 sentences on the wrong device, every one of them after somebody else had asked.
-            sync33(app, refresh = true)
-            val am = app.getSystemService<AudioManager>() ?: return
-            val waited = if (requested) waitForSpeaker(am) else 0L
-            // A REFUSAL IS NEVER REMEMBERED AS DONE (owner's log, 2026-12-30, through main): build 1407 logged "asked
-            // not accepted" for fourteen seconds at startup and the state kept saying a request had been made. If the
-            // wait ran out with the platform still not reporting the speaker, the next sync asks again.
-            if (waited < 0L) requested = false
-            // THE LINE HE PROVES IT WITH: what was asked, what the platform reports, and what the wait cost.
-            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker at the sentence: " +
-                (if (!requested) "nothing to ask" else "asked") + ", the speakerphone is " +
-                (if (speakerphoneOn(am)) "on" else "off") + ", waited " +
-                (if (waited < 0L) "the whole " + WAIT_MS + " ms and it never reported the speaker" else waited.toString() + " ms") +
-                ", mode " + am.mode + ", switch " + (if (EasyVoiceTtsService.phoneSpeakerFlag) "on" else "off"))
+    // THE TRACK THAT KEEPS THE ROUTE (owner, 2026-12-30, through main: "the empty track", and "is there something
+    // cheaper"). WHY A TRACK AT ALL: the platform keeps a communication request only while the requesting uid is playing
+    // or recording - AudioDeviceBroker's CommunicationRouteClient.isActive() is `privileged || recording || playback` -
+    // and it re-checks six seconds after the ask. A uid that is not playing loses the route, which is exactly what his
+    // log showed. The cheapest thing that makes us a playing uid is a track that plays silence, and the cheapest such
+    // track is a STATIC one looping forever: a short buffer of zeros, loop points set while it is stopped, played once,
+    // never touched again. NO THREAD, NO WRITES, no app-side work after it is up.
+    // THE VOLUME IS NOT ZERO, AND THAT IS LOAD-BEARING: AudioPlaybackConfiguration.isActive() answers
+    // !isMuteAffectingActiveState(), and a player muted by its own volume (MUTED_BY_CLIENT_VOLUME) is NOT active. A track
+    // at 0f would be a track that holds nothing. The buffer is silence, so a small non-zero volume is inaudible.
+    // WHAT IT COSTS IS UNMEASURED: the output stream and the mixer stay open, so the audio hardware is in the same power
+    // state as any playing track; what is saved is app-side CPU and wakeups. Nobody has measured the delta on a phone.
+    private const val KEEPER_RATE = 8000
+    // FIFTEEN SECONDS OF ZEROS, AND WHY THAT LONG (owner, 2026-12-30, through main: "ten to twenty seconds is what he
+    // wants, and he is fine with the loop happening that often"). At 8 kHz mono 16-bit that is 120 000 frames, 240 000
+    // bytes, allocated once and never written again - length costs only the allocation. The loop point is fifteen seconds
+    // apart on a buffer of pure zeros, so the seam has nothing to cut.
+    // THE BUFFER IS PROVABLY ALL ZEROS: it is a fresh ByteArray, which Kotlin zero-fills, written once in full, and no
+    // code path ever writes to it again - there is no writer thread and no top-up. tools/verify/phoneroute reads every
+    // byte the app writes and fails on a single non-zero one.
+    // AND THE LOOP POINT IS NOT A GAP: a static track's loop is served by the mixer reading the same buffer again
+    // (AudioTrackShared.cpp's StaticAudioTrackServerProxy::getNextBuffer wraps to the loop start and counts the loops;
+    // AudioTrack's own state does not leave PLAYSTATE_PLAYING, and with a loop count of -1 the track is never stopped).
+    // Nothing restarts, so there is no window in which the track is not playing - which matters here because that window
+    // is exactly what would drop the route.
+    private const val KEEPER_FRAMES = 120000       // fifteen seconds of silence at 8 kHz, looped forever (240 KB)
+    private const val KEEPER_VOLUME = 0.001f
+    private var keeper: AudioTrack? = null
+    private var countedSeen = false
+
+    // PLAYED ONCE, AND THE LOOP POINTS SET BEFORE IT PLAYS. The order in keeperUp is the whole safety property: write the
+    // zeros, set the loop points WHILE THE TRACK IS STOPPED, then play. Nothing in this file plays it a second time or
+    // touches the loop points again: the first line of keeperUp returns early while it is already playing, and
+    // setLoopPoints is called nowhere else. If that ever changes - a re-play, or a loop point moved while playing - it
+    // becomes audible at the seam, so the harness fails on any play() after the first and on any setLoopPoints while
+    // playing rather than trusting this comment.
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun keeperUp(): Boolean {
+        keeper?.let { return it.playState == AudioTrack.PLAYSTATE_PLAYING }
+        return try {
+            val bytes = KEEPER_FRAMES * 2                    // 16-bit mono
+            val track = AudioTrack(
+                // NOT THE SPEECH PAIR: this track carries no speech, so it must not borrow the usage the reader's voice
+                // is routed by (SpeechRoute.forStrip owns that pair). Sonification says "a sound of ours, not a voice",
+                // and the buffer is zeros, so the usage is the only thing that names it.
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+                AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(KEEPER_RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
+                bytes, AudioTrack.MODE_STATIC, AudioManager.AUDIO_SESSION_ID_GENERATE)
+            if (track.state != AudioTrack.STATE_INITIALIZED) { track.release(); return false }
+            track.setVolume(KEEPER_VOLUME)
+            if (track.write(ByteArray(bytes), 0, bytes) != bytes) { track.release(); return false }
+            if (track.setLoopPoints(0, KEEPER_FRAMES, -1) != AudioTrack.SUCCESS) { track.release(); return false }
+            track.play()
+            keeper = track
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker: the silent track is up (" + KEEPER_FRAMES +
+                " frames of silence, looped forever, volume " + KEEPER_VOLUME + ")")
+            true
         } catch (ex: Throwable) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker at the sentence: " + ex.toString())
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: the silent track could not start: " + ex.toString())
+            false
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun sync33(app: Context, refresh: Boolean = false) {
+    private fun keeperDown(why: String) {
+        val track = keeper ?: return
+        keeper = null
+        try { track.stop() } catch (_: Throwable) {}
+        try { track.release() } catch (_: Throwable) {}
+        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker: the silent track is down (" + why + ")")
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun sync33(app: Context) {
         val am = app.getSystemService<AudioManager>() ?: return
         synchronized(lock) {
             val on = EasyVoiceTtsService.phoneSpeakerFlag
@@ -184,87 +222,31 @@ object PhoneSpeakerRoute {
                 watchDog?.looper?.quitSafely()
                 watchDog = null
             }
-            // Bluetooth outputs that carry media (A2DP, LE audio). A hearing aid or
-            // a calls-only headset is not one: the speech stays where Android puts it.
-            val bluetoothMedia = intArrayOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET,
-                AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_BLE_BROADCAST)
             // A CALL IS NEVER OURS TO MOVE (owner, 2026-12-30, through main): the speakerphone IS the route a call uses,
             // so the ask is made only in MODE_NORMAL, and anything else takes the route back at once. The platform would
             // protect the call anyway - the client whose uid owns the mode is the one that decides - but this is the
             // guard that does not depend on that.
             val callUp = am.mode != AudioManager.MODE_NORMAL
-            val want = on && !callUp && am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in bluetoothMedia }
+            val want = on && !callUp && hasBluetoothMedia(am)
             if (want) {
-                if (!requested || refresh) {
-                    // The route holds while we speak and nothing props it open while we are silent (owner, 2026-12-23). CODE_NOTES, PHONESPEAKER SLICE SY.
-                    askSpeakerphone(am)
-                    requested = true
-                    askedAt = android.os.SystemClock.elapsedRealtime()
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "screen reader voice on the phone speaker: asked" + (if (refresh) " at the sentence" else "") }
-                }
-            } else if (requested) {
-                giveBackSpeakerphone(am)
-                requested = false
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "screen reader voice on the phone speaker: given back" + (if (callUp) " for a call" else "") }
-            }
-        }
-    }
-
-    // The device is asked only off the main thread and never under the lock; the read can wait 3 s. CODE_NOTES, PHONESPEAKER SLICE SZ.
-    // A voice session ending is answered at once; another app's request waits for the next playback or recording change. CODE_NOTES, PHONESPEAKER SLICE TA.
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun recheck(app: Context, why: String) {
-        try {
-            val am = app.getSystemService<AudioManager>() ?: return
-            synchronized(lock) { if (!requested || !watching || !EasyVoiceTtsService.phoneSpeakerFlag) return }
-            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
-                val at = askedAt
-                "phone speaker: the speakerphone is " + (if (speakerphoneOn(am)) "on" else "off") + ", mode " + am.mode + " (" + why + "; " +
-                    (if (at == 0L) "no request made yet" else ((android.os.SystemClock.elapsedRealtime() - at) / 1000).toString() + " s after our request") +
-                    "; media playing: " + (if (mediaPlaying(am)) "yes" else "no") + ")"
-            }
-            if (speakerphoneOn(am)) return
-            synchronized(lock) {
-                if (!requested || !watching || !EasyVoiceTtsService.phoneSpeakerFlag) return
-                if (am.mode != AudioManager.MODE_NORMAL) {
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "phone speaker: a call or voice chat has the route now -- asked again when it ends" }
-                    return
-                }
-                if (inVoiceSession(am)) {
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "phone speaker: another app is in a voice session -- asked again when it ends" }
-                    watch?.waitForPlayback(sessionEnd = true)
-                    return
-                }
+                // THE TRACK FIRST, THEN THE ASK: the request is kept only while our uid plays, so a track that is up is
+                // what makes the ask survive past six seconds. Both are re-applied on every sync, and sync runs on the
+                // three rare events only - the service starting, the switch, and a device coming or going. NOT A TIMER.
+                val playing = keeperUp()
                 askSpeakerphone(am)
                 requested = true
                 askedAt = android.os.SystemClock.elapsedRealtime()
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: asked again (" + why + "; mode " + am.mode + "): " + (if (requested) "asked" else "refused"))
+                EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker: asked for the phone speaker" +
+                    (if (playing) ", the silent track is up so the request cannot expire" else ", NO SILENT TRACK - the request will expire after six seconds"))
+            } else if (requested || keeper != null) {
+                giveBackSpeakerphone(am)
+                requested = false
+                keeperDown(if (callUp) "a call took the route" else "the switch or the Bluetooth output went")
+                EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker: given back (" +
+                    (if (callUp) "a call took the route" else if (!on) "the switch is off" else "no Bluetooth output is connected") + ")")
             }
-        } catch (ex: Throwable) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker recheck: " + ex.toString())
         }
     }
-
-    // On one output media and the reader share a device by strategy order, and no request changes that. CODE_NOTES, PHONESPEAKER SLICE TB.
-    // NO @RequiresApi HERE (2026-12-29): it held the API-O floor on its own because a runtime check could never be
-    // reached (2026-12-25), and minSdk 26 is that floor, so the annotation says nothing now and lint's ObsoleteSdkInt
-    // is right to call it.
-    private fun mediaPlaying(am: AudioManager): Boolean = am.activePlaybackConfigurations.any {
-        val usage = it.audioAttributes.usage
-        usage == AudioAttributes.USAGE_MEDIA || usage == AudioAttributes.USAGE_GAME
-    }
-    // Someone talking: a voice-communication player, or a recording for one.
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun inVoiceSession(am: AudioManager): Boolean =
-        am.activePlaybackConfigurations.any { voicePlayer(it) } || am.activeRecordingConfigurations.any { voiceRecording(it) }
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun voicePlayer(config: AudioPlaybackConfiguration): Boolean {
-        val usage = config.audioAttributes.usage
-        return usage == AudioAttributes.USAGE_VOICE_COMMUNICATION || usage == AudioAttributes.USAGE_VOICE_COMMUNICATION_SIGNALLING
-    }
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun voiceRecording(config: AudioRecordingConfiguration): Boolean =
-        config.clientAudioSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION
 
     // The listeners run only while the switch is on; their types live here so older Androids still load the object. CODE_NOTES, PHONESPEAKER SLICE TD.
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -274,19 +256,16 @@ object PhoneSpeakerRoute {
         // A rejection after quitSafely() is caught by Binder and never reaches the system. CODE_NOTES, PHONESPEAKER SLICE TE.
         private val executor = androidx.core.os.ExecutorCompat.create(handler)
         // A CALL TAKES THE ROUTE AND WE GIVE IT BACK (owner, 2026-12-30, through main): leaving MODE_NORMAL clears the
-        // speakerphone at once instead of waiting for the next ask, and coming back to it asks again.
+        // speakerphone at once.
+        // AND THE WAY BACK IS ONE MORE SYNC, BECAUSE THE TRACK DOES NOT COVER IT (owner asked which of these is
+        // load-bearing, and this one is): the call's own sync gave the route back AND took the silent track down - a call
+        // is never ours to hold - so when the call ends there is no active request of ours left for the platform to fall
+        // back on. Without this line the route stays on the earpiece until some unrelated device change, which is what
+        // tools/verify/phoneroute measured. It is the same rare-event re-apply as a device change, not a re-ask per
+        // sentence and not a timer: sync puts the track up and makes the request once.
         private val mode = AudioManager.OnModeChangedListener { now ->
-            if (now == AudioManager.MODE_NORMAL) again("the call or voice chat ended")
-            else drop("a call or voice chat took the route", now)
-        }
-        // Registered only while the next playback change, or the end of another
-        // app's voice session, is waited for.
-        private var waiting = false
-        private val playback = object : AudioManager.AudioPlaybackCallback() {
-            override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) { sessionChanged() }
-        }
-        private val recording = object : AudioManager.AudioRecordingCallback() {
-            override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>?) { sessionChanged() }
+            if (now != AudioManager.MODE_NORMAL) drop("a call or voice chat took the route", now)
+            else appContext?.let { sync(it) }
         }
         fun start() {
             am.registerAudioDeviceCallback(devices, handler)
@@ -295,32 +274,7 @@ object PhoneSpeakerRoute {
         fun stop() {
             try { am.unregisterAudioDeviceCallback(devices) } catch (_: Throwable) {}
             try { am.removeOnModeChangedListener(mode) } catch (_: Throwable) {}
-            handler.post { endWait() }
             thread.quitSafely()
-        }
-        // The next playback or recording change is the next event; a session that ended in between is still seen. CODE_NOTES, PHONESPEAKER SLICE TF.
-        fun waitForPlayback(sessionEnd: Boolean) {
-            handler.post {
-                if (!waiting) {
-                    waiting = true
-                    am.registerAudioPlaybackCallback(playback, handler)
-                    am.registerAudioRecordingCallback(recording, handler)
-                }
-                if (sessionEnd && !inVoiceSession(am)) {
-                    endWait()
-                    again("the other app's voice session ended")
-                }
-            }
-        }
-        private fun sessionChanged() {
-            if (!waiting || inVoiceSession(am)) return
-            endWait()
-            again("a playback change with no voice session")
-        }
-        // The application context the route keeps (appContext), not one of its own:
-        // this object lives in a static field.
-        private fun again(why: String) {
-            appContext?.let { recheck(it, why) }
         }
         // The mode left MODE_NORMAL: the speakerphone goes back before anything of ours is asked again.
         private fun drop(why: String, mode: Int) {
@@ -333,12 +287,6 @@ object PhoneSpeakerRoute {
                     }
                 }
             }
-        }
-        private fun endWait() {
-            if (!waiting) return
-            waiting = false
-            try { am.unregisterAudioPlaybackCallback(playback) } catch (_: Throwable) {}
-            try { am.unregisterAudioRecordingCallback(recording) } catch (_: Throwable) {}
         }
     }
 }

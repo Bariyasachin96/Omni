@@ -372,10 +372,13 @@ run "#36 nothing asks for the speaker" "#36" \
 # the library-load line, which is what that class cannot lose.
 run "#36 the speaking path calls the feature" "#36" \
     "sed -i 's/^        init { System.loadLibrary(\"easyvoice\") }$/&\\n        PhoneSpeakerRoute.sync(applicationContext)/' $K/EasyVoiceTtsService.kt"
-run "#36 the request is made again during a call" "#36" \
-    "sed -i 's/                if (am.mode != AudioManager.MODE_NORMAL) {/                if (false) {/' $K/PhoneSpeakerRoute.kt"
-run "#36 the route is not re-asked while another app talks" "#36" \
-    "sed -i 's/^                if (inVoiceSession(am)) {/                if (false) {/' $K/PhoneSpeakerRoute.kt"
+# RE-ANCHORED 2026-12-30, the same way the case above was: the recheck those two broke is gone with the old fix, so
+# the rule they watched is gone too. They now break the two clauses that carry the silent track - the static mode and the
+# infinite loop - which is what #36 is about now.
+run "#36 the keeper is at a volume the platform discounts" "#36" \
+    "sed -i 's/private const val KEEPER_VOLUME = 0[.]001f/private const val KEEPER_VOLUME = 0.0f/' $K/PhoneSpeakerRoute.kt"
+run "#36 the keeper loops forever" "#36" \
+    "sed -i 's/track[.]setLoopPoints(0, KEEPER_FRAMES, -1)/track.setLoopPoints(0, KEEPER_FRAMES, 1)/' $K/PhoneSpeakerRoute.kt"
 run "#38 the phone language's in-app voice becomes the first engine" "#38" \
     "sed -i 's/defaultEngine != \"Disable\" \&\& !InAppVoices.isInApp(defaultEngine))/defaultEngine != \"Disable\")/' $K/EasyVoiceTtsService.kt"
 run "#38 a restore may take an in-app voice into the pool" "#38" \

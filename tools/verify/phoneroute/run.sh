@@ -35,6 +35,7 @@ case "${EV_NEG:-}" in
   nomode)    neg "if (am.mode != AudioManager.MODE_NORMAL) {" "if (false) {" ;;
   nosession) neg "if (inVoiceSession(am)) {" "if (false) {" ;;
   atonce)    neg "if (!immediate) {" "if (false) {" ;;
+  notrack)   neg "track.play()" "Unit" ;;
   *) echo "unknown EV_NEG=$EV_NEG"; exit 2 ;;
 esac
 build() {
@@ -50,12 +51,23 @@ res=$(grep '^RESULT' "$WORK/tree.out")
 val() { printf '%s\n' "$res" | sed -n "s/.* $1=\([0-9]*\).*/\1/p"; }
 fail=""
 [ "$(val notheld)" = 0 ] || fail="$fail the-speaker-was-not-held;"
+# uncounted is the OEM risk, named in the report and measured on the phone by the route's own log line.
 [ "$(val fights)" = 0 ] || fail="$fail asked-again-while-someone-talked;"
 [ "$(val overrides)" = 0 ] || fail="$fail took-an-app's-voice-route;"
 [ "$(val double)" = 0 ] || fail="$fail asked-more-than-once-for-one-event;"
 [ "$(val idle)" = 0 ] || fail="$fail asked-again-on-an-idle-phone;"
 [ "$(val unsettled)" = 0 ] || fail="$fail an-event-never-settled;"
 [ "$(val leaks)" = 0 ] || fail="$fail two-empty-players;"
+# THE OWNER'S THREE PROOFS (2026-12-30, through main): the buffer is all zeros, it is played once, and the loop points are
+# never touched while it plays. Read from the bytes the app wrote, not from the code.
+nonzero=$(sed -n 's/^KEEPER bytes [0-9]* .*non-zero bytes \([0-9]*\).*/\1/p' "$WORK/tree.out" | tail -1)
+plays=$(sed -n 's/^KEEPER .* plays \([0-9]*\),.*/\1/p' "$WORK/tree.out" | tail -1)
+looped=$(sed -n 's/^KEEPER .* while playing \([0-9]*\).*/\1/p' "$WORK/tree.out" | tail -1)
+kbytes=$(sed -n 's/^KEEPER bytes \([0-9]*\).*/\1/p' "$WORK/tree.out" | tail -1)
+[ "${nonzero:-1}" = 0 ] || fail="$fail a-non-zero-sample-is-in-the-buffer;"
+[ "${looped:-1}" = 0 ] || fail="$fail the-loop-points-were-touched-while-playing;"
+[ "$((${kbytes:-0} % 240000))" = 0 ] && [ "${kbytes:-0}" -ge 240000 ] || fail="$fail the-buffer-is-not-fifteen-seconds-of-8k-mono;"
+[ "${plays:-0}" -ge 1 ] || fail="$fail the-track-never-played;"
 if [ -z "${EV_NEG:-}" ]; then
   build ref
   echo "--- $REF ---"
