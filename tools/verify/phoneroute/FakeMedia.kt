@@ -322,7 +322,7 @@ object Broker {
 }
 
 class AudioManager {
-    fun interface OnCommunicationDeviceChangedListener { fun onCommunicationDeviceChanged(device: AudioDeviceInfo) }
+    fun interface OnCommunicationDeviceChangedListener { fun onCommunicationDeviceChanged(device: AudioDeviceInfo?) }
     fun interface OnModeChangedListener { fun onModeChanged(mode: Int) }
     abstract class AudioPlaybackCallback { open fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {} }
     abstract class AudioRecordingCallback { open fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>?) {} }

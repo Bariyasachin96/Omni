@@ -892,7 +892,7 @@ echo "$psr" | hasp 'removeOnCommunicationDeviceChangedListener' || f36="$f36 the
 # the ask happens on the next playback change with no voice session, which is the behaviour his own 1407 log shows
 # recovering the route. The cost, recorded rather than hidden: a sentence that begins inside that window can leak its
 # first syllable, and the harness cannot see it (counted=false does not drop the client in the model).
-echo "$psr" | hasp 'if (d.type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) waitForPlayback()' || f36="$f36 a device change is answered at once;"
+echo "$psr" | hasp 'if (d != null && d.type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) waitForPlayback()' || f36="$f36 a device change is answered at once;"
 echo "$psr" | hasp 'am.registerAudioPlaybackCallback(playback, handler)' || f36="$f36 nothing waits for the next playback;"
 echo "$psr" | hasp 'private fun reask(app: Context, why: String)' || f36="$f36 there is no guarded re-ask;"
 callers=$(grep -rln 'PhoneSpeakerRoute\.' "$KT" | xargs -n1 basename | grep -v '^PhoneSpeakerRoute.kt$' | sort | tr '\n' ' ')

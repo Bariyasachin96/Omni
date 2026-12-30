@@ -249,7 +249,9 @@ object PhoneSpeakerRoute {
         // while another app is in a voice session. The one case they cannot tell apart is an app that has just asked for
         // the route and has not started talking yet; that is the residual, and tools/verify/phoneroute counts it.
         private val comm = AudioManager.OnCommunicationDeviceChangedListener { d ->
-            if (d.type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) waitForPlayback()
+            // d is nullable in the framework's Kotlin signature; a null device is not the speaker, but with no device named
+            // there is nothing to answer either, so it is treated as "not ours to move".
+            if (d != null && d.type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) waitForPlayback()
         }
         private var waiting = false
         private val playback = object : AudioManager.AudioPlaybackCallback() {
