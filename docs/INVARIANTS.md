@@ -94,9 +94,9 @@ The table is the translation. Read a citation against the left column, then find
 | #79 | #79 | Whose stop it was is decided by generation, never by asking the client |
 | #80 | #80 | The engine says what it can do offline, the platform's way |
 | #81 | #81 | Whether we are in the foreground is asked, not remembered |
-| #82 | #82 | Which app is in front is asked of the caller before the usage history |
+| #82 | #82 | Which app is in front is the usage history, and no caller read runs on the utterance path (REVERSED 2026-12-30) |
 | #83 | #83 | The reading key is built from the caller's language, not the phone's |
-| #84 | #84 | A reader is identified by the platform's record, not by the attributes it sent |
+| #84 | #84 | The route the one switch decides is the platform's (the reader record this rule held was REVERSED 2026-12-30) |
 
 Three checker labels have no entry in this document at all - the advanced-detection default, the baseline rows, and a
 language turned back on clearing both carriers. They are rules the gate enforces and this list does not describe, which
@@ -3524,18 +3524,25 @@ notification that never appears and a service that is then killed, which he hear
 **Gated by:** `tools/check/invariants.sh` #81. The mutation that proves it: make `isForegroundActive()` return
 `foregroundStarted` again and it fails by name.
 
-## 82. Which app is in front is asked of the caller before the usage history
+## 82. Which app is in front is the usage history, and no caller read runs on the utterance path (REVERSED 2026-12-30)
 
-**Rule.** Per-app voice resolves the app in front from `SynthesisRequest.getCallerUid()` (API 24) whenever the caller is
-not a screen reader - then the caller IS the app in front - and falls back to the UsageStats read only for a reader's
-caller, which is the reader itself.
+**Rule.** App voice resolves the app in front from `foregroundAppPackage` - the UsageStats read - and from nothing
+else. No caller read runs on the utterance path: not `SynthesisRequest.getCallerUid()`, not the caller's package, not
+`ACCESSIBILITY_ENABLED`, not `ENABLED_ACCESSIBILITY_SERVICES`, not even when App voice is set up. The branch is still
+guarded by `!bypassPrefix`, so a Test sentence stays out of it and speaks in the app whose voice screen pressed it.
 
-**Why.** The usage read is the whole retained history, per utterance, and it is a guess at something the platform
-hands us directly for most of the traffic. The user's cost when the guess is wrong is the wrong app's language and
-voice on an utterance: a wrong word, in the wrong language, read by the wrong voice.
+**Why it was the other way, and why it is this way now.** From 2026-12-29 the caller's uid answered the question for an
+ordinary caller and only a reader's caller went to the usage history (#84), because the usage read is the whole
+retained history on every utterance. On 2026-12-30 the owner made the reverse a rule, knowing what it costs, in his own
+words: *"पर वॉइस सेट हो तब भी. कोई ज़रूरत नहीं है. यह नियम होना चाहिए."*
 
-**Gated by:** `tools/check/invariants.sh` #82. The mutation that proves it: call `foregroundAppPackage(this)` at the
-call site again and it fails by name.
+**The trade, accepted by him, on the record.** An ordinary app that is not a screen reader now gets the app in front's
+configuration instead of its own: with the caller check gone there is no way to tell an ordinary caller from a reader,
+so the foreground app's languages and voice apply to every caller. `docs/CODE_NOTES.md`, "the caller is not asked",
+carries the same sentence with the numbers.
+
+**Gated by:** `tools/check/invariants.sh` #82. The mutation that proves it: put any caller read back - the uid, the
+accessibility switch or the services list - and it fails by name.
 
 ## 83. The reading key is built from the caller's language, not the phone's
 
@@ -3557,24 +3564,23 @@ once; alternating languages pay one settings write per switch.
 **When two blocks append at the same anchor (2026-12-29).** Both survive, in numeric order - this is how #79 from
 0061 and #80 from 0062 merged, in the table row, the rule section and the checker, and the numbers gate agreed.
 
-## 84. A reader is identified by the platform's record, not by the attributes it sent
+## 84. The route the one switch decides is the platform's (the reader record this rule held was REVERSED 2026-12-30)
 
-**Rule.** "Is the caller a screen reader" is answered from `Settings.Secure.ACCESSIBILITY_ENABLED` and
-`ENABLED_ACCESSIBILITY_SERVICES` (matched by package). Only a positive "not a reader" lets the caller be taken as the
-app in front: when the record cannot be read, or its shape is not recognised, the caller is treated as a reader and
-the app in front comes from the usage history, which is the path that existed before 0064. Accessibility off is the
-one definite "no" (no service can be running), and it is the only one; a record that says on and lists no service has
-failed to answer rather than answered no. The forcing decision keeps
-the AudioAttributes inference, so no caller's stream changes. An unreadable list must never be able to switch a
-feature off silently.
+**Rule, as it stands.** The utterance carries nothing of ours about the audio route: the client is given the
+platform's own `AudioAttributes` pair for the state of the one surviving switch (`SpeechRoute.forStrip`), the pair is
+built in `SpeechRoute.kt` and nowhere else, and the caller's own `audioAttributes` is removed from the request. The
+force switch stays gone; OFF is the force.
 
-**Why.** Since 0064 that answer decides whether per-app voice looks past the caller: a wrong "no" makes the caller's
-own package the app in front, which finds no per-app setup and silently turns the feature off for that reader's
-utterances - the silent failure, under a shipped feature. `AccessibilityManager` would answer the same question and
-cannot be used: `android.view.*` is forbidden by INVARIANTS #26, and the setting is the platform's own record of the
-same fact.
+**What this rule also held, and no longer does.** From 0064 to 2026-12-30 it also said that "is the caller a screen
+reader" is answered from `Settings.Secure.ACCESSIBILITY_ENABLED` and `ENABLED_ACCESSIBILITY_SERVICES`, matched by
+package, and that an unreadable record is never read as "not a reader" - because that answer decided whether App voice
+looked past the caller at all, and a wrong "no" switched the feature off silently for that reader's utterances. On
+2026-12-30 the owner made it a rule that the caller is not asked at all - *"पर वॉइस सेट हो तब भी. कोई ज़रूरत नहीं है.
+यह नियम होना चाहिए."* - so those three reads are deleted and #82 checks that none comes back. The bug this half was
+written for cannot happen any more, because there is no caller answer left to get wrong; what replaces it is the trade
+written in #82.
 
-**Gated by:** `tools/check/invariants.sh` #84 (the declaration, the setting read, the record at the call site, the
-positive-false branch, the forcing decision still on the attributes, and no `android.view.` reference). The mutations
-that prove it, each failing by name: delete the declaration, pass the attributes instead of the record, flip the
-branch to `!= true`, or move the forcing decision onto the record.
+**Gated by:** `tools/check/invariants.sh` #84 (the pair rule and the removal of the caller's attributes), and #82 for
+the caller. The mutations that prove the remaining clauses, each failing by name: invert the switch, drop the put of
+our attributes, drop the removal of the caller's, hand the legacy stream key a value that is not the accessibility one,
+replace a platform constant with a number, or let the force switch come back.

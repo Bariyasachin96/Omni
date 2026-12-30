@@ -36,6 +36,32 @@ looks wrong and is not, or what must not be undone.
 
 ## The speech service: EasyVoiceTtsService.kt
 
+### The caller is not asked (2026-12-30, REVERSES 0064 and 0066's reader record)
+
+**The rule he made.** No caller read on the utterance path, not even when App voice is set up: *"पर वॉइस सेट हो तब भी.
+कोई ज़रूरत नहीं है. यह नियम होना चाहिए."* `callerPackageOf`, `callerIsEnabledReader` and `appInFrontForVoice` are
+deleted. The app in front is `foregroundAppPackage` - the UsageStats read - and nothing else.
+
+**What that buys, per utterance.** With App voice configuration off: 0 of these reads (it was 3 with accessibility on,
+2 with it off). With it on and a screen reader calling: 1, the usage history alone (it was 4). With it on and an
+ordinary app calling: 1 (it was 3). The version he was first offered moved the three reads behind the branch instead,
+which kept 0 for a phone without the feature and 4 for his own; he chose this one, which is the same 0 and one read
+fewer for him, at the price below.
+
+**The trade, accepted by him and stated plainly.** With the caller check gone, an ordinary (non-reader) app calling us
+gets the foreground app's configuration instead of its own. That is the cost he accepted when he made this a rule
+rather than a fix. It is his decision, made knowingly, on 2026-12-30.
+
+**What it replaces.** 0064 answered "is the caller a screen reader" from the AudioAttributes the caller happened to
+send, and a reader that sent none was read as "not a reader", which switched App voice off silently for that reader.
+0066 replaced the guess with the platform's own record, and the record was three reads. Both are gone with the reads:
+there is no caller answer left to get wrong. INVARIANTS #82 and #84 are marked REVERSED the same day, and their
+checkers now assert the opposite - no caller read on the utterance path.
+
+**The Test sentence is not affected,** and that is what makes the rule safe there: `!bypassPrefix` is the first term of
+the branch, so a Test never resolves an app in front at all; it speaks in the app whose voice screen pressed it, through
+`appChunkVoices` from the fifth field of the prefix.
+
 ### Foreground notification and audio focus
 
 **Decisions**

@@ -909,12 +909,18 @@ object LangStore {
         for (pkg in csvIn(settings, PER_APP_LIST_KEY)) out[pkg] = appSetupIn(settings, pkg)
         return out
     }
-    // Written and waited for, not queued: a rotation right after the switch
-    // reloads the flags, and a queued write could still be on its way.
+    // A SWITCH TAP DOES NOT WAIT (2026-12-30). This was the one switch written and waited for, on the reason that "a
+    // rotation right after the switch reloads the flags, and a queued write could still be on its way" - and that reason
+    // does not hold: loadFlags runs once per process behind perAppLoaded, and only while the statics are still unloaded,
+    // so a rotation cannot reload it. Every sibling switch is queued (setBackup, setAnnouncements, setAppBackup,
+    // persistLogging), and this one is the tap the rule over write() names.
     @JvmStatic
     fun persistPerAppFlag(ctx: Context, on: Boolean) {
         EasyVoiceTtsService.perAppVoiceFlag = on
-        write(ctx) { it[booleanPreferencesKey("per_app_voice")] = on }
+        // A SWITCH TAP DOES NOT WAIT (2026-12-30): this is the case the rule over write() names in its own words -
+        // "writeLater() does not (the speaking path and a switch tap)". The static above is what everything reads, the
+        // edit goes on the same single queue in the same order, and the tap no longer stops the main thread on an fsync.
+        writeLater(ctx) { it[booleanPreferencesKey("per_app_voice")] = on }
     }
     // The chosen apps, exactly as listed (the Add app screen). An app already
     // chosen keeps its objects -- a voice screen may be editing them -- and one
@@ -926,11 +932,22 @@ object LangStore {
         var settings: Preferences? = null
         for (pkg in chosen) {
             if (pkg.isEmpty() || updated.containsKey(pkg)) continue
-            updated[pkg] = current[pkg] ?: appSetupIn(settings ?: prefs(ctx).also { settings = it }, pkg)
+            // AN APP THE MAP ALREADY KNOWS KEEPS ITS OBJECT, and one it does not know has no setup in the file either:
+            // loadFlags fills this map from that file once per process (perAppLoaded) before any screen can tick a row,
+            // so the read that used to stand here answered "nothing set up" every time it could run. It stays for the
+            // one state where the map was never loaded, and then it is ONE read for the whole call.
+            val known = current[pkg]
+            updated[pkg] = when {
+                known != null -> known
+                perAppLoaded -> AppSetup(pkg, emptyList())
+                else -> appSetupIn(settings ?: prefs(ctx).also { settings = it }, pkg)
+            }
         }
         EasyVoiceTtsService.perAppSetups = updated
         val joined = updated.keys.joinToString(",")
-        write(ctx) {
+        // A TICK DOES NOT WAIT (2026-12-30): a row in this list is a switch tap, which the rule over write() gives to
+        // writeLater. The map above is what every screen and the speaking path read; the file catches up on the queue.
+        writeLater(ctx) {
             if (joined.isEmpty()) it.remove(stringPreferencesKey(PER_APP_LIST_KEY))
             else it[stringPreferencesKey(PER_APP_LIST_KEY)] = joined
         }

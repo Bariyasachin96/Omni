@@ -2184,21 +2184,26 @@ printf '%s\n' "$fg81" | grep -q 'foregroundStarted' || f81="$f81 the-pre-29-path
   && ok "#81 whether the service is in the foreground is asked of the system on 29+, and the flag still answers below" \
   || bad "#81 the foreground state is not asked of the platform:$f81"
 
-# --- 82. which app is in front is asked of the caller before the usage history (2026-12-29) ---
-# Per-app voice needs to know which app is in front. It used to be read out of UsageStats every utterance - the whole
-# retained history, for every caller. SynthesisRequest.getCallerUid() (API 24) answers it exactly whenever the caller
-# is not a screen reader, because then the caller IS the app in front; only a reader's caller (the reader itself) has
-# to be looked past, and there UsageStats is the only public answer there is.
+# --- 82. the app in front is the usage history, and the caller is not asked (REVERSED 2026-12-30) ---
+# Per-app voice needs to know which app is in front. From 2026-12-29 to 2026-12-30 the caller's uid answered it for an
+# ordinary caller, and only a reader's caller went to UsageStats. The owner made it a rule the other way, knowingly:
+# "पर वॉइस सेट हो तब भी. कोई ज़रूरत नहीं है. यह नियम होना चाहिए." - NO caller read on the utterance path, not even when
+# App voice is set up. So the app in front is the usage history and nothing else, and the trade he accepted is that an
+# ordinary app that is not a screen reader gets the app in front's configuration instead of its own.
+# CODE_NOTES, "the caller is not asked"; #84's reader record was reversed with it.
 #
-# The mutation that proves it: call foregroundAppPackage(this) at the call site again and this fails by name.
+# The mutation that proves it: put any caller read back on the utterance path - the uid, the accessibility switch or
+# the services list - and this fails by name.
 f82=""
 SV82=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
-grep -q 'fun callerPackageOf(request: SynthesisRequest?)' $SV82 || f82="$f82 the-caller-is-never-asked;"
-grep -q 'appInFrontForVoice(callerPkg, callerReaderRecord)' $SV82 || f82="$f82 the-app-in-front-ignores-the-caller;"
-grep -q 'if (callerIsReader == false && callerPkg != null && callerPkg != packageName) return callerPkg' $SV82 || f82="$f82 the-caller-does-not-win-when-it-is-not-a-reader;"
+grep -Fq 'foregroundAppPackage(this)?.let { perAppSetups[it] }' $SV82 || f82="$f82 the-app-in-front-is-not-the-usage-history;"
+grep -q 'fun callerPackageOf\|fun callerIsEnabledReader\|fun appInFrontForVoice' $SV82 && f82="$f82 a-caller-read-is-back-on-the-utterance-path;"
+grep -q 'getPackagesForUid' $SV82 && f82="$f82 the-callers-uid-is-read-again;"
+grep -q 'ACCESSIBILITY_ENABLED\|ENABLED_ACCESSIBILITY_SERVICES' $SV82 && f82="$f82 the-accessibility-record-is-read-again;"
+grep -q 'if (!bypassPrefix && perAppVoiceFlag' $SV82 || f82="$f82 the-test-sentence-is-no-longer-excluded;"
 [ -z "$f82" ] \
-  && ok "#82 which app is in front comes from the caller's uid first, and from the usage history only for a reader" \
-  || bad "#82 the app in front is guessed when the platform could answer:$f82"
+  && ok "#82 the app in front is the usage history, and no caller read runs on the utterance path (reversed 2026-12-30)" \
+  || bad "#82 a caller read is back on the utterance path, or the app in front is not the usage history:$f82"
 
 # --- 83. the reading key is built from the caller's language, not the phone's (2026-12-29) ---
 # tellCoreReading's key carries a "device locale" that becomes neutralType, and it was java.util.Locale.getDefault() -
@@ -2217,30 +2222,19 @@ with83=$(grep -c 'tellCoreReading(.*readingLocale)' $SV83)
   && ok "#83 every reading key is built from the language the caller asked for, with the phone's as the fallback" \
   || bad "#83 the reading key is built from the wrong locale:$f83"
 
-# --- 84. a reader is identified by the platform's record, and an unreadable record is never "not a reader" ---
-# Since 0064 the answer to "is the caller a screen reader" decides whether per-app voice looks past the caller at all,
-# so a wrong "no" silently turns per-app voice off for that caller's utterances. The attributes are a guess and the
-# legacy stream path sends none at all. The platform's own record is Settings.Secure.ACCESSIBILITY_ENABLED plus
-# ENABLED_ACCESSIBILITY_SERVICES, read by package. Not AccessibilityManager: android.view.* is forbidden by
-# INVARIANTS #26, and the setting answers the same question.
+# --- 84. the route the one switch decides is the platform's; the reader record it held was REVERSED 2026-12-30 ---
+# THIS GROUP'S READER HALF IS REVERSED. From 0064 to 2026-12-30, "is the caller a screen reader" was answered from
+# Settings.Secure.ACCESSIBILITY_ENABLED plus ENABLED_ACCESSIBILITY_SERVICES, so a wrong "no" could not switch App voice
+# off silently. The owner then made it a rule that the caller is not asked at all - "पर वॉइस सेट हो तब भी. कोई ज़रूरत
+# नहीं है. यह नियम होना चाहिए." - and the three caller reads are deleted; #82 checks that none comes back. What is left
+# in this group is the pair rule below, which has nothing to do with the caller and everything to do with the route.
 #
-# Two parts of the rule are as load-bearing as the read itself: only a POSITIVE "not a reader" may take the new
-# branch (null takes the reader's path, the usage history, which is what existed before 0064), and the forcing
-# decision keeps the attribute inference so that no caller's stream changes.
-#
-# The mutations that prove it, each failing by name: deleting the declaration, passing the attributes instead of the
-# record, flipping the branch to "!= true", or moving the forcing decision onto the record.
-# Since 2026-12-30 the same group holds the pair rule, and its mutations are named the same way: inverting the switch,
-# dropping the put of our attributes, dropping the removal of the caller's, handing the legacy stream key a value that
-# is not the accessibility one, replacing a platform constant with a number, or letting the force switch come back.
+# The mutations that prove the remaining clauses, each failing by name: inverting the switch, dropping the put of our
+# attributes, dropping the removal of the caller's, handing the legacy stream key a value that is not the
+# accessibility one, replacing a platform constant with a number, or letting the force switch come back.
 # Each has its own case in selftest.sh.
 f84=""
 SV84=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
-grep -q 'private fun callerIsEnabledReader(callerPkg: String?): Boolean?' $SV84 || f84="$f84 the-reader-is-not-asked-of-the-platform;"
-grep -q 'Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES' $SV84 || f84="$f84 the-enabled-services-record-is-not-read;"
-grep -q 'appInFrontForVoice(callerPkg, callerReaderRecord)' $SV84 || f84="$f84 the-attributes-are-used-instead-of-the-record;"
-grep -q 'if (callerIsReader == false && callerPkg != null && callerPkg != packageName) return callerPkg' $SV84 || f84="$f84 an-unreadable-record-is-read-as-not-a-reader;"
-grep -q 'list.isNullOrEmpty() -> null' $SV84 || f84="$f84 an-empty-list-is-read-as-not-a-reader;"
 # THE ROUTE, DECIDED BY ONE SWITCH AND APPLIED WHERE THE PAIR LIVES (2026-12-30, owner through main: "if the switch is on
 # then absolutely media, if it is off then accessibility, just that much", and "nothing extra on the utterance"). The
 # utterance carries nothing of ours in either state; the client is given the platform's pair for the state the switch is
@@ -2270,16 +2264,10 @@ pair_sites=$(grep -rn 'setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)\
 # nothing of ours in between", and "once per engine client"). A client told again on every utterance is the per-utterance
 # reconfigure this rule exists to prevent, so the guard is checked rather than assumed.
 grep -q 'private fun applyAudioAttributes(wrapper: EngineWrapper, client: TextToSpeech?)' $SV84 || f84="$f84 the-switch-is-not-applied-to-the-client;"
-# The match is on strings from two sources, and must stay that way: resolving an entry through PackageManager would put
-# package visibility (Android 11+) between us and the answer, and a name in the enabled list is not guaranteed
-# resolvable. Only the body of the predicate is checked, because callerPackageOf legitimately turns a uid into a
-# package - that is the platform answering who called, not a lookup of a name we were handed.
-BODY84=$(awk '/private fun callerIsEnabledReader\(/,/^    }$/' $SV84)
-printf '%s' "$BODY84" | grep -Eq 'packageManager|resolveService|getPackageInfo|PackageManager' && f84="$f84 the-list-entry-is-resolved-through-package-manager;"
-# a real reference, not the sentence in the comment above that explains why there is none
+# a real reference, not a sentence in a comment
 grep -Eq 'android\.view\.[A-Za-z]|import android\.view\.' $SV84 && f84="$f84 an-android-view-reference-came-back;"
 [ -z "$f84" ] \
-  && ok "#84 a reader is identified by the platform's record; an unreadable record is never 'not a reader'" \
+  && ok "#84 the route the one switch decides is the platform's, and no caller read is back (the reader record was reversed 2026-12-30)" \
   || bad "#84 the reader is guessed from the attributes, or the route the one switch decides is not the platform's:$f84"
 
 echo
