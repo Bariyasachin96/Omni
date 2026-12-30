@@ -65,6 +65,14 @@ step "harness work directories" bash   tools/check/harness-workdirs.sh
 # thing that said so was harness-compile.yml, twenty-two minutes later, naming the subject rather than the list.
 # Same compile, run locally, on the harnesses the change actually touched; no app file changed means nothing to
 # compile, which it says.
+# THE LIST OF WHICH HARNESSES LIFT WHICH APP FILE, CHECKED (2026-12-31). lift-compile below is the stronger check -
+# it compiles them - but its named_files() reads only the "$APP/Name.kt" shape, so the harnesses that name their
+# subject by full path are invisible to it: a dry run on the change that touched EasyVoiceTtsService.kt selected six
+# harnesses and not speakpipe, which is the one that broke that night. This list reads both shapes, so it answers
+# "who lifts this file" before an edit and fails when the tree and the list disagree. Its selftest proves it can fail
+# both ways - a dropped row and an invented one.
+step "harness lift list" python3 tools/ci/liftlist.py
+step "harness lift list selftest" python3 tools/ci/liftlist.py --selftest
 step "harness lists lift what they use" bash tools/check/lift-compile.sh
 step "gradle compile (app + androidTest)" bash tools/check/gradle-compile.sh
 step "android lint (Android + AndroidX rules)" bash tools/check/lint.sh

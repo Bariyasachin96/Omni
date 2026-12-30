@@ -1,0 +1,324 @@
+# WHICH HARNESSES LIFT WHICH APP SOURCE FILE. Checked, not remembered.
+#
+# harness<TAB>source
+#
+# WHY (2026-12-31): a harness compiles a copy of an app file against its own stand-ins. A call the app adds inside a
+# lifted function has no stand-in, so the harness stops compiling - and that harness is not the file the author
+# edited, so nothing in front of them says so. In one night this cost three harnesses (speakpipe twice, enginefinder
+# once), each found by CI thirteen minutes later. The list is derived from the harnesses' own run.sh by
+# tools/ci/liftlist.py, never typed from memory, and tools/check-all.sh checks it against the tree before every push.
+#
+# HOW THIS RELATES TO tools/check/lift-compile.sh, WHICH ALREADY EXISTS: that script is the COMPILE that proves a
+# harness still builds, and it is the stronger check. This list is the map you read before you edit, and it is here
+# because lift-compile CANNOT SEE THE HARNESSES THAT NAME THEIR SUBJECT BY FULL PATH. Its named_files() reads only
+# the "$APP/Name.kt" shape, so a run.sh that says SVC=app/src/main/java/.../EasyVoiceTtsService.kt names nothing it
+# can see. Proved on 2026-12-31: lift-compile --dry-run on the change that touched EasyVoiceTtsService.kt picked
+# allscripts autottslog detectsplit latency oldnewreplay piper, and NOT speakpipe, approute, coldstart, endsynth,
+# callbackid, enginepool, route, runjoin or any of the other 22 on that file's rows - so the harness that broke was
+# one the guard could not have selected. This list reads both shapes. Teaching lift-compile the full-path shape is
+# the follow-up that closes the gap; until it lands, neither of the two is the whole guard.
+#
+# WHAT A ROW MEANS, EXACTLY: this harness compiles a copy of this file. It does NOT mean every function in the file
+# is lifted - gen.py lifts what the harness's Driver exercises, which is why adding a call to
+# EasyVoiceTtsService.writeToCallback broke speakpipe while the other harnesses on that file's rows still built. So
+# read a row as "re-run this harness", not as "this harness will break".
+#
+# THE RULE THIS LIST EXISTS FOR: touch an app source file, read its rows, and run every harness named there before
+# you push. The list failing means the tree and the list disagree - fix the list in the same commit as the change
+# that moved it, with the reason.
+#
+# SCOPE, SAID RATHER THAN IMPLIED: Kotlin and Java sources under app/src/main/java. Native sources (the CLD2 bridge)
+# and assets are lifted by some harnesses too and are NOT here; a change there is a rebuild question, not a
+# stand-in question, and listing them here would make this list wrong.
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/Characters.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/CharactersData.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/Cld2Bridge.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/DecisionSets.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/Detection.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/Detectors.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/EngineSettings.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/Families.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/FamiliesData.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/FamilySelection.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/FancyFold.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/FixedSlots.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/HintTables.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/JavaUtf8.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/MixChunker.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/PortDirect.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/ScriptHints.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/Segmenter.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/SegmenterRules.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/SharedSentences.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/SharedTables.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/SmartNumberKeywords.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/SpanNamer.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/Spans.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/UnicodeData.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/WindowedDetector.kt
+allscripts	app/src/main/java/com/sachinbaria/easyvoice/Wtf8.kt
+approute	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+audioemit	app/src/main/java/com/sachinbaria/easyvoice/InAppPlayer.kt
+audiofocus	app/src/main/java/com/sachinbaria/easyvoice/AudioFocus.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/Characters.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/CharactersData.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/Cld2Bridge.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/DecisionSets.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/Detection.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/Detectors.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/EngineSettings.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/Families.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/FamiliesData.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/FamilySelection.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/FancyFold.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/FixedSlots.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/HintTables.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/JavaUtf8.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/MixChunker.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/PortDirect.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/ScriptHints.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/Segmenter.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/SegmenterRules.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/SharedSentences.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/SharedTables.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/SmartNumberKeywords.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/SpanNamer.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/Spans.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/UnicodeData.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/WindowedDetector.kt
+autottslog	app/src/main/java/com/sachinbaria/easyvoice/Wtf8.kt
+awaitlang	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt
+callbackid	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+chars	app/src/main/java/com/sachinbaria/easyvoice/Characters.kt
+chars	app/src/main/java/com/sachinbaria/easyvoice/CharactersData.kt
+coldstart	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+datespeak	app/src/main/java/com/sachinbaria/easyvoice/PiperText.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/Characters.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/CharactersData.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/Cld2Bridge.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/DecisionSets.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/Detection.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/Detectors.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/EngineSettings.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/Families.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/FamiliesData.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/FamilySelection.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/FancyFold.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/FixedSlots.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/HintTables.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/JavaUtf8.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/MixChunker.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/PortDirect.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/ScriptHints.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/Segmenter.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/SegmenterRules.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/SharedSentences.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/SharedTables.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/SmartNumberKeywords.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/SpanNamer.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/Spans.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/UnicodeData.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/WindowedDetector.kt
+detectsplit	app/src/main/java/com/sachinbaria/easyvoice/Wtf8.kt
+downloadgate	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt
+endsynth	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+enginefinder	app/src/main/java/com/sachinbaria/easyvoice/EngineFinder.kt
+enginepool	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+enginetest	app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt
+enginetest	app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt
+enginetest	app/src/main/java/com/sachinbaria/easyvoice/VoiceRows.kt
+enginewait	app/src/main/java/com/sachinbaria/easyvoice/EngineFinder.kt
+espeakunpack	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt
+familyselect	app/src/main/java/com/sachinbaria/easyvoice/Families.kt
+familyselect	app/src/main/java/com/sachinbaria/easyvoice/FamiliesData.kt
+familyselect	app/src/main/java/com/sachinbaria/easyvoice/FamilySelection.kt
+fgquery	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+fgswitch	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+googleinit	app/src/main/java/com/sachinbaria/easyvoice/EngineFinder.kt
+googleinit	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
+googlepick	app/src/main/java/com/sachinbaria/easyvoice/EngineFinder.kt
+hebrew	app/src/main/java/com/sachinbaria/easyvoice/HebrewFrontend.kt
+hebrew	app/src/main/java/com/sachinbaria/easyvoice/HebrewNumbers.kt
+hebrew	app/src/main/java/com/sachinbaria/easyvoice/HebrewRules.kt
+hebrew	app/src/main/java/com/sachinbaria/easyvoice/Nakdimon.kt
+hebrewlatin	app/src/main/java/com/sachinbaria/easyvoice/HebrewFrontend.kt
+hebrewlatin	app/src/main/java/com/sachinbaria/easyvoice/HebrewNumbers.kt
+hebrewlatin	app/src/main/java/com/sachinbaria/easyvoice/HebrewRules.kt
+hebrewlatin	app/src/main/java/com/sachinbaria/easyvoice/Nakdimon.kt
+inappplayer	app/src/main/java/com/sachinbaria/easyvoice/InAppPlayer.kt
+inappvoices	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+inappvoices	app/src/main/java/com/sachinbaria/easyvoice/InAppPlayer.kt
+inappvoices	app/src/main/java/com/sachinbaria/easyvoice/InAppVoices.kt
+inappvoices	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt
+invert	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+invert	app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt
+isocache	app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt
+japanese	app/src/main/java/com/sachinbaria/easyvoice/JapaneseFrontend.kt
+knownengines	app/src/main/java/com/sachinbaria/easyvoice/EngineFinder.kt
+langcodes	app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt
+langcodes	app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt
+langnames	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
+langstore	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+langstore	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
+langview	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
+langview	app/src/main/java/com/sachinbaria/easyvoice/VoiceRows.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/Characters.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/CharactersData.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/Cld2Bridge.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/DecisionSets.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/Detection.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/Detectors.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/EngineSettings.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/Families.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/FamiliesData.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/FamilySelection.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/FancyFold.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/FixedSlots.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/HintTables.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/JavaUtf8.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/MixChunker.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/PortDirect.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/ScriptHints.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/Segmenter.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/SegmenterRules.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/SharedSentences.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/SharedTables.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/SmartNumberKeywords.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/SpanNamer.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/Spans.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/UnicodeData.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/WindowedDetector.kt
+latency	app/src/main/java/com/sachinbaria/easyvoice/Wtf8.kt
+localespans	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+logger	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceLogger.kt
+modekeep	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
+namesearch	app/src/main/java/com/sachinbaria/easyvoice/NameSearch.kt
+normalizer	app/src/main/java/com/sachinbaria/easyvoice/FancyFold.kt
+normalizer	app/src/main/java/com/sachinbaria/easyvoice/UnicodeData.kt
+notices	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/Characters.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/CharactersData.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/Cld2Bridge.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/DecisionSets.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/Detection.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/Detectors.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/EngineSettings.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/Families.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/FamiliesData.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/FamilySelection.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/FancyFold.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/FixedSlots.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/HintTables.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/JavaUtf8.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/MixChunker.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/PortDirect.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/ScriptHints.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/Segmenter.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/SegmenterRules.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/SharedSentences.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/SharedTables.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/SmartNumberKeywords.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/SpanNamer.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/Spans.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/UnicodeData.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/WindowedDetector.kt
+oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/Wtf8.kt
+persist	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
+phoneroute	app/src/main/java/com/sachinbaria/easyvoice/PhoneSpeakerRoute.kt
+piper	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt
+piper	app/src/main/java/com/sachinbaria/easyvoice/PiperJson.kt
+piper	app/src/main/java/com/sachinbaria/easyvoice/PiperSplit.kt
+piperfiles	app/src/main/java/com/sachinbaria/easyvoice/PiperJson.kt
+piperfiles	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt
+pipersplitload	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt
+playerstress	app/src/main/java/com/sachinbaria/easyvoice/InAppPlayer.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/Characters.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/CharactersData.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/Cld2Bridge.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/DecisionSets.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/Detection.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/Detectors.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/Families.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/FamiliesData.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/FamilySelection.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/FancyFold.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/FixedSlots.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/HintTables.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/MixChunker.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/ScriptHints.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/Segmenter.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/SegmenterRules.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/SharedSentences.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/SharedTables.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/SmartNumberKeywords.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/SpanNamer.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/Spans.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/UnicodeData.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/WindowedDetector.kt
+portreplay	app/src/main/java/com/sachinbaria/easyvoice/Wtf8.kt
+prefetch	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+prefetch	app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt
+readymarker	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt
+rebuild	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
+restore	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+restore	app/src/main/java/com/sachinbaria/easyvoice/SpeechRoute.kt
+route	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+route	app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt
+runjoin	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+runlang	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+runlang	app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt
+runlang	app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt
+scanblob	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
+scanmemory	app/src/main/java/com/sachinbaria/easyvoice/ScanMemory.kt
+scansched	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+scansched	app/src/main/java/com/sachinbaria/easyvoice/EngineFinder.kt
+scanyield	app/src/main/java/com/sachinbaria/easyvoice/ScanYield.kt
+scriptfamily	app/src/main/java/com/sachinbaria/easyvoice/Families.kt
+scriptfamily	app/src/main/java/com/sachinbaria/easyvoice/FamiliesData.kt
+scriptroute	app/src/main/java/com/sachinbaria/easyvoice/Pinyin.kt
+scriptroute	app/src/main/java/com/sachinbaria/easyvoice/ScriptRoute.kt
+scriptroute	app/src/main/java/com/sachinbaria/easyvoice/Spans.kt
+scriptroute	app/src/main/java/com/sachinbaria/easyvoice/UnicodeData.kt
+setters	app/src/main/java/com/sachinbaria/easyvoice/Cld2Bridge.kt
+setters	app/src/main/java/com/sachinbaria/easyvoice/Detectors.kt
+setters	app/src/main/java/com/sachinbaria/easyvoice/EngineSettings.kt
+setters	app/src/main/java/com/sachinbaria/easyvoice/HintTables.kt
+setters	app/src/main/java/com/sachinbaria/easyvoice/ScriptHints.kt
+settingsread	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
+sortkeys	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
+speakpipe	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+stoppath	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+streamclock	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt
+streamsched	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt
+uilists	app/src/main/java/com/sachinbaria/easyvoice/LanguagesActivity.kt
+uilists	app/src/main/java/com/sachinbaria/easyvoice/NameSearch.kt
+uilists	app/src/main/java/com/sachinbaria/easyvoice/VoiceRows.kt
+unicode	app/src/main/java/com/sachinbaria/easyvoice/DecisionSets.kt
+unicode	app/src/main/java/com/sachinbaria/easyvoice/Families.kt
+unicode	app/src/main/java/com/sachinbaria/easyvoice/FamiliesData.kt
+unicode	app/src/main/java/com/sachinbaria/easyvoice/FancyFold.kt
+unicode	app/src/main/java/com/sachinbaria/easyvoice/Segmenter.kt
+unicode	app/src/main/java/com/sachinbaria/easyvoice/SegmenterRules.kt
+unicode	app/src/main/java/com/sachinbaria/easyvoice/SmartNumberKeywords.kt
+unicode	app/src/main/java/com/sachinbaria/easyvoice/Spans.kt
+unicode	app/src/main/java/com/sachinbaria/easyvoice/UnicodeData.kt
+unicode	app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt
+usageaccess	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+voicelist	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+voicelist	app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt
+voicenow	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+voicenow	app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt
+voicerows	app/src/main/java/com/sachinbaria/easyvoice/EngineFinder.kt
+voicerows	app/src/main/java/com/sachinbaria/easyvoice/VoiceRows.kt
+writequeue	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
