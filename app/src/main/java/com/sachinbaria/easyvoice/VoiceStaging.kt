@@ -4,6 +4,7 @@ import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
 import okio.ByteString.Companion.toByteString
+import okio.Path.Companion.toOkioPath
 
 // ==========================================================================
 //  A VOICE'S FILES ARE VERIFIED AS THEY ARE PROMOTED, AND ONLY THEN NAMED
@@ -25,7 +26,7 @@ import okio.ByteString.Companion.toByteString
 //     ever has a voice's name;
 //   - a size or hash that is not the published one deletes the .part and
 //     reports why, so the voice never appears;
-//   - the .part is renamed into place only after both checks pass.
+//   - the .part is moved into place, atomically, only after both checks pass.
 //  voice.json is still written last, by PiperVoices.finishInstall: that stays
 //  the ONE gate that says a voice is installed, and nothing here adds a second.
 //
@@ -88,9 +89,15 @@ object VoiceStaging {
         // Checked bytes, and only now does the old file go: a rename over an existing
         // name is not something every file system does.
         dest.delete()
-        if (!part.renameTo(dest)) {
+        // THE MOVE IS THE PLATFORM'S, WITH ITS OWN REASON (2026-12-30). File.renameTo answers false and nothing
+        // else, so a move that failed said the word "rename" and not why; okio's atomicMove carries the
+        // platform's exception, which is what "Anything else is why it is not" above promises the caller.
+        // PiperSplit.kt:194 has moved a file into place this way since 2026-12-22.
+        try {
+            okio.FileSystem.SYSTEM.atomicMove(part.toOkioPath(), dest.toOkioPath())
+        } catch (ex: Exception) {
             part.delete()
-            return "rename"
+            return "move: " + ex
         }
         return null
     }

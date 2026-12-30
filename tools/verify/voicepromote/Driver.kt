@@ -167,6 +167,26 @@ fun main() {
         check("10 an unseeded digest does not match a seeded hash", wrong == "hash", "why=" + wrong)
     }
 
+
+    // 11. The file cannot be put in place (its place is occupied by a directory,
+    //     the shape a damaged unpack leaves): the reason names the step that
+    //     failed and carries the platform's own message, and nothing of the
+    //     attempt is left behind. Until 2026-12-30 this answered the bare word
+    //     "rename", which says a move failed and not why.
+    run {
+        val source = File(root, "11/staging/v.onnx")
+        val dest = File(root, "11/voices/v/v.onnx")
+        write(source, good)
+        dest.mkdirs()
+        write(File(dest, "occupied"), "something is already here\n")
+        val why = VoiceStaging.promote({ source.inputStream() }, dest, good.length.toLong(), hashOf(good), sha())
+        check("11 a place that cannot be taken is refused", why != null, "why=" + why)
+        check("11 the reason names the move and carries the platform's message",
+            why != null && why.startsWith("move: ") && why.length > "move: ".length + 5, "why=" + why)
+        check("11 no .part is left", !File(dest.path + ".part").exists())
+        check("11 what was in the way is still there", File(dest, "occupied").isFile)
+    }
+
     root.deleteRecursively()
     println(if (failures == 0) "voicepromote: ok" else "voicepromote: " + failures + " FAIL")
     if (failures != 0) kotlin.system.exitProcess(1)
