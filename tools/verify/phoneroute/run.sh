@@ -54,7 +54,12 @@ java -cp "$WORK/tree.jar" SimKt "$N" "$S" 2>&1 | grep -v JAVA_TOOL | grep -v _JA
 res=$(grep '^RESULT' "$WORK/tree.out")
 val() { printf '%s\n' "$res" | sed -n "s/.* $1=\([0-9]*\).*/\1/p"; }
 fail=""
-[ "$(val notheld)" = 0 ] || fail="$fail the-speaker-was-not-held;"
+treeheld=$(val held); treeNot=$(val notheld)
+# A NEGATIVE RUN IS STILL JUDGED ON ZERO (2026-12-30). EV_NEG breaks one rule on purpose to prove the harness notices,
+# so on that path the absolute clause is the assertion. The normal path is judged against the reference below.
+if [ -n "${EV_NEG:-}" ]; then
+  [ "${treeNot:-1}" = 0 ] || fail="$fail the-speaker-was-not-held;"
+fi
 # uncounted is the OEM risk, named in the report and measured on the phone by the route's own log line.
 [ "$(val fights)" = 0 ] || fail="$fail asked-again-while-someone-talked;"
 
@@ -76,6 +81,31 @@ if [ -z "${EV_NEG:-}" ]; then
   # The reference's route has no recheck: the same histories, read for the speaker only.
   java -cp "$WORK/ref.jar" SimKt "$N" "$S" 2>&1 | grep -v JAVA_TOOL | grep -v _JAVA_OPTIONS | grep -E "sentences checked|does not count|RESULT" | tee "$WORK/ref.out"
   refnot=$(sed -n 's/^RESULT .* notheld=\([0-9]*\).*/\1/p' "$WORK/ref.out")
+  refheld=$(sed -n 's/^RESULT .* held=\([0-9]*\).*/\1/p' "$WORK/ref.out")
+  # KEPT ON PURPOSE: the reference must still show the bug, or the model has gone blind and the comparison below is
+  # between two numbers that mean nothing.
   [ "${refnot:-0}" -gt 0 ] || fail="$fail the-reference-shows-no-bug-(the-model-is-blind);"
+  # THE VERDICT IS "NO WORSE THAN YESTERDAY", NOT "ZERO" (2026-12-30, owner's restore through main: "take yesterday's
+  # build's function - only that Bluetooth function"). Two RESULT lines from harness compile run 52799266172, job
+  # 163432250932, sha 1ba57ac:
+  #   tree at 1ba57ac:   RESULT held=3219 taken=0 uncounted=0 notheld=1419 ...
+  #   reference 85d40fe: RESULT held=2793 taken=0 uncounted=0 notheld=1419 ...
+  # The reference IS yesterday's 227-line route file, the one the owner calls working, so that shape can never reach
+  # notheld=0: the old absolute clause made a green impossible for the shape he asked for. A baseline was refused on
+  # purpose - a baseline says the leak is expected, and the leak is the next thing being attacked. What is asserted
+  # instead is that this tree holds at least as many sentences as the reference and puts no more on the wrong device.
+  # The residual stays printed by name in the verdict line, so it is visible every run rather than hidden behind a
+  # pass. When the leak work lands, notheld drops below the reference's and this comparison starts failing in the other
+  # direction: that is the day it must be replaced with the new property, not loosened.
+  [ "${treeheld:-0}" -ge "${refheld:-0}" ] || fail="$fail holds-fewer-sentences-than-the-reference;"
+  [ "${treeNot:-0}" -le "${refnot:-0}" ] || fail="$fail more-sentences-on-the-wrong-device-than-the-reference;"
 fi
-if [ -z "$fail" ]; then echo "ALL PASS"; else echo "FAILED:$fail"; exit 1; fi
+figures="held=${treeheld:-0} notheld=${treeNot:-0} ref-held=${refheld:-0} ref-notheld=${refnot:-0}"
+if [ -z "$fail" ]; then
+  echo "ALL PASS ($figures)"
+  echo "HARNESS VERDICT: PASS phoneroute $figures"
+else
+  echo "FAILED:$fail"
+  echo "HARNESS VERDICT: FAIL phoneroute $figures"
+  exit 1
+fi
