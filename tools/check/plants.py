@@ -14,7 +14,15 @@ happens when the app moves under the harnesses, and it is the one nothing was wa
 
   tools/check/plants.py                 check every registered plant against the app tree
   tools/check/plants.py --write         regenerate tools/check/plants.txt from the tree
-  tools/check/plants.py --root DIR      check another tree (used by the selftest below)
+  tools/check/plants.py --root DIR      check another tree
+  tools/check/plants.py --selftest      prove this check's OWN red path, in the tree it runs in
+
+WHY A SELFTEST AND NOT A THROWAWAY BRANCH (2026-12-30). A gate that has only ever been green is not a gate, and this
+one had two greens and no red. Proving the red by pushing a broken branch would start harness-compile as well (its
+`paths:` includes app/** and tools/verify/**), which is twenty-five minutes of runner time to prove ten seconds of
+check. So the red path is proven here instead, on every run: --selftest copies the app sources and the harness sources
+into a temp tree, moves one registered plant's app line, and requires the check to name it; then adds a plant that is
+not in the registry and requires the check to name that too. If either comes back green, the selftest fails the job.
 
 TWO FAILURES, BOTH BY NAME. A plant whose line is gone prints PLANT STALE with the harness file and line, the app file
 it expected, and the exact text it expected to find. A plant that exists in a harness but not in the registry prints
@@ -167,9 +175,102 @@ def first_line(lit):
     return lit
 
 
+def selftest(root):
+    """Copy the tree's sources somewhere harmless, break two things, and require the check to name both."""
+    import shutil
+    import subprocess
+    import tempfile
+
+    tmp = tempfile.mkdtemp(prefix="plants-selftest-")
+    try:
+        for base, dirs, files in os.walk(os.path.join(root, APP)):
+            dirs[:] = [d for d in dirs if d not in ("__pycache__", "cld2_src")]
+            for f in files:
+                if f.endswith(".kt"):
+                    src = os.path.join(base, f)
+                    dst = os.path.join(tmp, os.path.relpath(src, root))
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    shutil.copyfile(src, dst)
+        for base, dirs, files in os.walk(os.path.join(root, "tools/verify")):
+            dirs[:] = [d for d in dirs if d not in ("__pycache__", "cache", "cld2_src")]
+            for f in files:
+                if f.endswith((".py", ".sh")):
+                    src = os.path.join(base, f)
+                    dst = os.path.join(tmp, os.path.relpath(src, root))
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    shutil.copyfile(src, dst)
+        os.makedirs(os.path.join(tmp, "tools/check"), exist_ok=True)
+        shutil.copyfile(os.path.join(root, REGISTRY), os.path.join(tmp, REGISTRY))
+
+        reg = [l.rstrip("\n").split("\t") for l in open(os.path.join(tmp, REGISTRY), encoding="utf-8")
+               if l.strip() and not l.startswith("#")]
+        reg = [r for r in reg if len(r) == 4]
+        # A PLANT WHOSE LINE MOVED, IN A FILE THAT HOLDS IT ONCE, so the break cannot be masked by a twin.
+        victim = None
+        for h, line, where, lit in reg:
+            lit = unesc(lit)
+            for p in where.split("|"):
+                full = os.path.join(tmp, p)
+                if os.path.exists(full) and open(full, encoding="utf-8", errors="ignore").read().count(lit) == 1:
+                    victim = (h, int(line), p, lit)
+                    break
+            if victim:
+                break
+        if not victim:
+            print("PLANT SELFTEST: FAIL no registered plant could be broken in the copy -- the selftest measured nothing")
+            return 1
+        h, line, p, lit = victim
+        full = os.path.join(tmp, p)
+        text = open(full, encoding="utf-8", errors="ignore").read()
+        moved = lit.replace("(", "( ", 1) if "(" in lit else "    " + lit
+        open(full, "w", encoding="utf-8").write(text.replace(lit, moved, 1))
+
+        def run():
+            r = subprocess.run([sys.executable, os.path.join(root, "tools/check/plants.py"), "--root", tmp],
+                               capture_output=True, text=True)
+            return r.returncode, r.stdout + r.stderr
+
+        rc, out = run()
+        if rc == 0 or "PLANT STALE" not in out or "%s:%d" % (h, line) not in out:
+            print("PLANT SELFTEST: FAIL a moved app line did not go red by name")
+            print(out[-1200:])
+            return 1
+        print("PLANT SELFTEST: a moved line is red and named -- %s:%d" % (h, line))
+
+        # A PLANT THAT IS NOT IN THE REGISTRY, appended to a python harness the registry already knows. The literal has
+        # to be one that is still in the copy (the one above was just moved) and one this harness does not already
+        # carry, or discovery sees no new pair and the selftest would be measuring nothing.
+        known = {(e[0], unesc(e[3])) for e in reg}
+        py = next((e[0] for e in reg if e[0].endswith(".py")), None)
+        other = next((unesc(e[3]) for e in reg
+                      if e[0] != py and (py, unesc(e[3])) not in known
+                      and all(os.path.exists(os.path.join(tmp, q)) and unesc(e[3]) in
+                              open(os.path.join(tmp, q), encoding="utf-8", errors="ignore").read()
+                              for q in e[2].split("|"))), None)
+        if not py or not other:
+            print("PLANT SELFTEST: FAIL no python harness and free literal to plant into -- the selftest measured nothing")
+            return 1
+        target = os.path.join(tmp, py)
+        with open(target, "a", encoding="utf-8") as fh:
+            fh.write("\n# plants selftest: a plant that nobody registered\n_selftest_plant = 1\n"
+                     "_selftest_plant = %r.replace(%r, '')\n" % (other, other))
+        rc, out = run()
+        if rc == 0 or "PLANT NOT REGISTERED" not in out:
+            print("PLANT SELFTEST: FAIL an unregistered plant did not go red by name")
+            print(out[-1200:])
+            return 1
+        print("PLANT SELFTEST: an unregistered plant is red and named")
+        print("PLANT SELFTEST: PASS both red paths fire in the tree this job runs in")
+        return 0
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
     root = "."
     write = "--write" in sys.argv
+    if "--selftest" in sys.argv:
+        return selftest(".")
     if "--root" in sys.argv:
         root = sys.argv[sys.argv.index("--root") + 1]
     apps = app_texts(root)
