@@ -47,15 +47,15 @@ object PhoneSpeakerRoute {
     // three different answers, which no amount of reading the javadoc can tell apart.
     private var watchDog: Handler? = null
     private var lastSeen = -1
-    // Lint follows neither control flow into an object it cannot see called nor a field's absence of a level,
-    // so the annotation the guarded functions carry is repeated here: the poll only ever runs from that guarded start.
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    // NO @RequiresApi HERE (2026-12-30): it existed only because this poll read getCommunicationDevice (API 31). It now
+    // reads the speakerphone, which is API 3, so there is nothing here for lint's NewApi or minsdk-guards to find and an
+    // annotation would be a guard over nothing. One guard per site, and this site needs none.
     private val poll = object : Runnable {
         override fun run() {
             try {
                 val app = appContext ?: return
                 val am = app.getSystemService<AudioManager>() ?: return
-                val now = if (am.isSpeakerphoneOn) 1 else 0
+                val now = if (speakerphoneOn(am)) 1 else 0
                 if (now != lastSeen) {
                     lastSeen = now
                     val since = if (askedAt == 0L) -1L else android.os.SystemClock.elapsedRealtime() - askedAt
@@ -104,10 +104,10 @@ object PhoneSpeakerRoute {
     // Returns how long it waited, 0 when there was nothing to wait for, and -1 when the cap ran out.
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun waitForSpeaker(am: AudioManager): Long {
-        if (am.isSpeakerphoneOn) return 0L
+        if (speakerphoneOn(am)) return 0L
         val start = android.os.SystemClock.elapsedRealtime()
         while (android.os.SystemClock.elapsedRealtime() - start < WAIT_MS) {
-            if (am.isSpeakerphoneOn) {
+            if (speakerphoneOn(am)) {
                 try { Thread.sleep(SETTLE_MS) } catch (ex: InterruptedException) { Thread.currentThread().interrupt() }
                 return android.os.SystemClock.elapsedRealtime() - start
             }
@@ -125,6 +125,10 @@ object PhoneSpeakerRoute {
     private fun askSpeakerphone(am: AudioManager) { am.setSpeakerphoneOn(true) }
     @Suppress("DEPRECATION")
     private fun giveBackSpeakerphone(am: AudioManager) { am.setSpeakerphoneOn(false) }
+    // The getter is deprecated for the same reason the setter is, and it is read in five places, so it is named once here
+    // rather than suppressed five times.
+    @Suppress("DEPRECATION")
+    private fun speakerphoneOn(am: AudioManager): Boolean = am.isSpeakerphoneOn
 
     @JvmStatic fun speakNow(ctx: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
@@ -144,7 +148,7 @@ object PhoneSpeakerRoute {
             // THE LINE HE PROVES IT WITH: what was asked, what the platform reports, and what the wait cost.
             EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker at the sentence: " +
                 (if (!requested) "nothing to ask" else "asked") + ", the speakerphone is " +
-                (if (am.isSpeakerphoneOn) "on" else "off") + ", waited " +
+                (if (speakerphoneOn(am)) "on" else "off") + ", waited " +
                 (if (waited < 0L) "the whole " + WAIT_MS + " ms and it never reported the speaker" else waited.toString() + " ms") +
                 ", mode " + am.mode + ", switch " + (if (EasyVoiceTtsService.phoneSpeakerFlag) "on" else "off"))
         } catch (ex: Throwable) {
@@ -171,7 +175,7 @@ object PhoneSpeakerRoute {
             // The measurement runs only while there is something to measure and a log to put it in.
             if (on && EasyVoiceLogger.isLoggingEnabled()) {
                 if (watchDog == null) {
-                    lastSeen = if (am.isSpeakerphoneOn) 1 else 0
+                    lastSeen = if (speakerphoneOn(am)) 1 else 0
                     watchDog = Handler(android.os.HandlerThread("EasyVoiceWatch").also { it.start() }.looper)
                     watchDog?.post(poll)
                 }
@@ -215,11 +219,11 @@ object PhoneSpeakerRoute {
             synchronized(lock) { if (!requested || !watching || !EasyVoiceTtsService.phoneSpeakerFlag) return }
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
                 val at = askedAt
-                "phone speaker: the speakerphone is " + (if (am.isSpeakerphoneOn) "on" else "off") + ", mode " + am.mode + " (" + why + "; " +
+                "phone speaker: the speakerphone is " + (if (speakerphoneOn(am)) "on" else "off") + ", mode " + am.mode + " (" + why + "; " +
                     (if (at == 0L) "no request made yet" else ((android.os.SystemClock.elapsedRealtime() - at) / 1000).toString() + " s after our request") +
                     "; media playing: " + (if (mediaPlaying(am)) "yes" else "no") + ")"
             }
-            if (am.isSpeakerphoneOn) return
+            if (speakerphoneOn(am)) return
             synchronized(lock) {
                 if (!requested || !watching || !EasyVoiceTtsService.phoneSpeakerFlag) return
                 if (am.mode != AudioManager.MODE_NORMAL) {
