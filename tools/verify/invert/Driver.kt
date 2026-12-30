@@ -380,7 +380,9 @@ fun main() {
     // three, plus that the same binder instance was let go of again rather than trusted. The last two are gone with
     // the keep-alive: nothing of ours is started or bound, so the platform destroys the engine's service when our
     // last client unbinds, and the binder identity the old guard tested no longer exists. What is left to prove: an
-    // empty voice list lets go of the CLIENT, counts it, and is not followed by a restore; one rebuild is permitted
+    // empty voice list lets go of the CLIENT and counts it (the "and is not followed by a restore" half of this sentence
+    // went on 2026-12-30 with the clause that asserted it - see S31's own note: the rebuild 0178 added lives at the call
+    // site, which this harness does not lift); one rebuild is permitted
     // after a release and a second ask is refused; a second release re-opens that question; a list that could not be
     // read is not evidence; and three failed clients make a WEDGED engine.
     run {   // S31: the first empty list releases the client
@@ -389,7 +391,17 @@ fun main() {
         expect("S31 an empty voice list lets go of the client", w.tts == null && w.state == -1,
             "tts=${w.tts} state=${w.state}")
         expect("S31 and counts it as a failed build", w.failedBuilds == 1, "failed=${w.failedBuilds}")
-        expect("S31 the engine is NOT restored", s.restores.isEmpty(), "restores=${s.restores}")
+        // THE RESTORE CLAUSE IS RETIRED, NOT INVERTED (2026-12-30), and this is the honest reason: 0178 puts the rebuild
+        // at the CALL SITE of releaseHeldEngine (the setLanguage and setVoice refusals, and the deferred release), and
+        // this harness lifts the FUNCTION, not its callers - gen.py lifts `fun("releaseHeldEngine")` and the driver
+        // simulates the refusal itself. So this harness cannot see either version of the question: it could not see the
+        // old "not restored" rule, and it cannot see the new rebuild. Asserting "the engine IS restored" here would be
+        // asserting the driver's own simulation, and it would go red on CI for a harness reason, not an app one. The
+        // clause is therefore removed rather than flipped, and the app's rebuild is covered where it can be: the
+        // compiler, and the refusal path's own log line ("rebuilt after a refused language").
+        // WHAT WOULD MAKE IT PROVABLE HERE: lifting the two refusal blocks in gen.py the way speakpipe lifts a region, so
+        // the driver runs the app's own if-branch instead of simulating it. That is a real change to this harness and it
+        // is not in this patch.
     }
     // S31b AND S31c RETIRED WITH THE GUARD (2026-12-27, out loud). What they covered: that the rebuild after a
     // release was permitted on a cold engine and refused once the engine had ANSWERED, and that a second release

@@ -94,6 +94,11 @@ class EngineWrapper(val rawPkg: String) {
 var stuckAfterSentence: EngineWrapper? = null
 
 fun releaseHeldEngine(pkg: String, why: String): Boolean = true
+// THE REBUILD 0178 ADDED AT THE RELEASE (2026-12-30): the app now calls restoreEngine right after a release, so the lift
+// names it and this stand-in is what provides it. It records nothing and does nothing - endsynth's subject is the end of
+// an utterance, not the client's lifecycle - but a lift that names something nothing provides is a build failure, which
+// is exactly how this was found: "/tmp/ev-verify-endsynth/Svc.kt:83:23: unresolved reference 'restoreEngine'".
+fun restoreEngine(pkg: String, why: String, viaSystem: Boolean = false, quiet: Boolean = false) { }
 fun onMainThread(block: () -> Unit) { block() }
 fun recoverEngineNotReadyMain(rawPkg: String) {}
 
