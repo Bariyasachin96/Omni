@@ -37,6 +37,36 @@ object PhoneSpeakerRoute {
     // The listeners and their thread (Android 13+ only, made when watching starts).
     private var watch: Watch33? = null
 
+    // THE MEASUREMENT (owner, 2026-12-30, through main): how long does our selection actually survive?
+    // While the logging switch is on and the reader's switch is on, this reads the platform's communication
+    // device every 500 ms and writes a line ONLY when it changes, with the time since our last ask and what our
+    // own state says. IT IS A MEASUREMENT AND NOT A MECHANISM: it never asks for anything, and with logging off
+    // there is no timer at all. What it settles is whether the selection dies at six seconds (AOSP's
+    // CHECK_CLIENT_STATE_DELAY_MS), at screen-off, or when something else takes it - three different bugs with
+    // three different answers, which no amount of reading the javadoc can tell apart.
+    private var watchDog: Handler? = null
+    private var lastSeen = NONE
+    private val poll = object : Runnable {
+        override fun run() {
+            try {
+                val app = appContext ?: return
+                val am = app.getSystemService<AudioManager>() ?: return
+                val now = am.communicationDevice?.type ?: NONE
+                if (now != lastSeen) {
+                    lastSeen = now
+                    val since = if (askedAt == 0L) -1L else android.os.SystemClock.elapsedRealtime() - askedAt
+                    EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker watch: Android is on " + deviceName(now) +
+                        " (" + (if (since < 0) "no ask yet" else since.toString() + " ms after our ask") +
+                        "; switch " + (if (EasyVoiceTtsService.phoneSpeakerFlag) "on" else "off") +
+                        ", our request " + (if (requested) "made" else "not made") + ")")
+                }
+                watchDog?.postDelayed(this, 500L)
+            } catch (ex: Throwable) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker watch: " + ex.toString())
+            }
+        }
+    }
+
     private val devices = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) { appContext?.let { sync(it) } }
         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>?) { appContext?.let { sync(it) } }
@@ -47,6 +77,38 @@ object PhoneSpeakerRoute {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         try { sync33(ctx.applicationContext) }
         catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker route: " + ex.toString()) }
+    }
+
+    // THE ASK AT THE SENTENCE (owner, 2026-12-30, through main). TalkBack asks the selected engine for the words
+    // milliseconds before it plays them, so the engine's own onSynthesizeText is the last moment before the first
+    // syllable - and a fresh request always gets its six seconds (AOSP's CHECK_CLIENT_STATE_DELAY_MS in
+    // AudioDeviceBroker), which covers the window whatever it was that dropped the last one. NO TRACK AND NO TIMER:
+    // nothing runs between sentences, and nothing is kept alive for this.
+    // IT RUNS OFF THE SYNTHESIS THREAD: the device reads here can take milliseconds and that thread is delivering
+    // the syllable this is trying to save, so the ask is handed to one named thread and the caller returns.
+    private val asker: java.util.concurrent.ExecutorService by lazy {
+        java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "EasyVoiceRouteAsk").also { it.isDaemon = true } }
+    }
+    @JvmStatic fun speakNow(ctx: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val app = ctx.applicationContext
+        try {
+            asker.execute {
+                try {
+                    sync33(app)
+                    val am = app.getSystemService<AudioManager>()
+                    // THE LINE HE PROVES IT WITH: the ask, the device it landed on, and whether the platform took it.
+                    EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker at the sentence: asked " +
+                        (if (requested) "accepted" else "not accepted") + ", Android is on " +
+                        deviceName(am?.communicationDevice?.type ?: NONE) + ", switch " +
+                        (if (EasyVoiceTtsService.phoneSpeakerFlag) "on" else "off"))
+                } catch (ex: Throwable) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker at the sentence: " + ex.toString())
+                }
+            }
+        } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker ask could not be queued: " + ex.toString())
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -64,6 +126,18 @@ object PhoneSpeakerRoute {
                 watch?.stop()
                 watch = null
                 watching = false
+            }
+            // The measurement runs only while there is something to measure and a log to put it in.
+            if (on && EasyVoiceLogger.isLoggingEnabled()) {
+                if (watchDog == null) {
+                    lastSeen = am.communicationDevice?.type ?: NONE
+                    watchDog = Handler(android.os.HandlerThread("EasyVoiceWatch").also { it.start() }.looper)
+                    watchDog?.post(poll)
+                }
+            } else if (!on && watchDog != null) {
+                watchDog?.removeCallbacksAndMessages(null)
+                watchDog?.looper?.quitSafely()
+                watchDog = null
             }
             // Bluetooth outputs that carry media (A2DP, LE audio). A hearing aid or
             // a calls-only headset is not one: the speech stays where Android puts it.

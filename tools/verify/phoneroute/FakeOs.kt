@@ -53,10 +53,19 @@ object Build {
         const val BAKLAVA = 36
     }
 }
-class Looper
+class Looper {
+    // THE MIRROR IS OF THE CLASS, NOT OF THE PART SOMEONE NEEDED (2026-12-30): the app's diagnostic watchdog
+    // stops its own thread, so the stand-in carries the call even though no history reaches it.
+    fun quitSafely() {}
+}
 object SystemClock { @JvmStatic fun elapsedRealtime(): Long = System.nanoTime() / 1_000_000 }
 open class Handler(val looper: Looper?) {
     fun post(r: Runnable): Boolean { android.media.Q.post(r); return true }
+    // A DELAY IS NOT MODELLED: the queue runs what is posted, in order. The watchdog that uses this is a
+    // measurement behind the logging switch, and the simulation leaves logging off, so no history here
+    // depends on the delay - only on the call existing.
+    fun postDelayed(r: Runnable, ms: Long): Boolean { android.media.Q.post(r); return true }
+    fun removeCallbacksAndMessages(token: Any?) { }
 }
 class HandlerThread(val name: String) {
     val looper = Looper()

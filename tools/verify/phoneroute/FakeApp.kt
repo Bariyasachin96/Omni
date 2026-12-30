@@ -10,4 +10,9 @@ object EasyVoiceLogger {
     val lines = ArrayList<String>()
     inline fun debug(tag: String, msg: () -> String) { lines.add("D " + msg()) }
     fun error(tag: String, msg: String) { lines.add("E " + msg) }
+    // The diagnostic watchdog asks whether there is a log to write to before it starts a timer at all; the
+    // simulation leaves logging off, so the watchdog never runs in a history and no count here moves.
+    var logging = false
+    fun isLoggingEnabled(): Boolean = logging
+    fun info(tag: String, msg: String) { lines.add("I " + msg) }
 }

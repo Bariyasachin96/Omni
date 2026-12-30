@@ -3125,6 +3125,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // The start onCreate asked for, once more if it has not arrived (a volatile read once it has): a screen reader
         // speaking through us means our uid is active, which is when Android allows it.
         if (!keptStarted) keepStarted("utterance")
+        // THE ROUTE, AT THE MOMENT IT MATTERS (owner, 2026-12-30, through main): the reader asked us for these words
+        // milliseconds before it plays them, so this is the last moment before the first syllable. A fresh request
+        // always gets its six seconds (AOSP's CHECK_CLIENT_STATE_DELAY_MS), which covers the window whatever dropped
+        // the last one. It is queued to the route's own thread and returns at once - this is the synthesis thread.
+        try { PhoneSpeakerRoute.speakNow(applicationContext) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker at the sentence: " + ex.toString()) }
         // THE NOTIFICATION IS SETTLED ONCE, NOT CHECKED EVERY UTTERANCE (2026-12-29): the recovery is real - Android
         // 15 refuses a foreground start when the screen reader is what started us, and the utterance is when our uid
         // is active and it is allowed - but it is a recovery, not a per-utterance check. Once the start has succeeded

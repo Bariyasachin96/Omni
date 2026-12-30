@@ -862,8 +862,8 @@ done
 # setForceCommunicationClientStateAndDelayedCheck, isActive() = privileged ||
 # recording || playing), so while we speak the route holds and the request is
 # made again on Android's own events. This check now keeps the player OUT, so it
-# cannot come back as a "cleanup". Only the switch (AdvancedScreen) and the
-# service's onCreate call the feature.
+# cannot come back as a "cleanup". The switch (AdvancedScreen), the service's
+# onCreate and the utterance itself (onSynthesizeText, since 2026-12-30) call the feature.
 f36=""
 psr=$(sed 's://.*::' "$KT/PhoneSpeakerRoute.kt")
 echo "$psr" | hasp 'AudioTrack' && f36="$f36 a track came back into the route (owner removed the empty player);"
@@ -871,7 +871,13 @@ ask=$(echo "$psr" | grep -n 'am.setCommunicationDevice(speaker)' | head -1 | cut
 [ -n "$ask" ] || f36="$f36 nothing asks for the speaker;"
 callers=$(grep -rln 'PhoneSpeakerRoute\.' "$KT" | xargs -n1 basename | grep -v '^PhoneSpeakerRoute.kt$' | sort | tr '\n' ' ')
 [ "$callers" = "AdvancedScreen.kt EasyVoiceTtsService.kt " ] || f36="$f36 called from: $callers;"
-[ "$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt" | grep -c 'PhoneSpeakerRoute\.')" = 1 ] || f36="$f36 the service calls it more than once (only onCreate may);"
+# THE UTTERANCE MAY ASK TOO (2026-12-30). The service calls the route from exactly two places: onCreate, because
+# Android drops the request with the process that made it, and onSynthesizeText, because the reader asks us for
+# the words milliseconds before it plays them and a fresh request always gets its six seconds - the last moment
+# before the first syllable. A third call site is the failure this clause exists for.
+svc36=$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt" | grep -c 'PhoneSpeakerRoute\.')
+[ "$svc36" = 2 ] || f36="$f36 the service calls it $svc36 time(s) (onCreate and the utterance only);"
+sed 's://.*::' "$KT/EasyVoiceTtsService.kt" | grep -q 'PhoneSpeakerRoute.speakNow(applicationContext)' || f36="$f36 the utterance does not ask for the route;"
 # Owner, 2026-12-10 ("kabhi phone mein ... kabhi speaker mein"): AOSP honours only
 # the newest communication request, so another app's later one hid ours and
 # nothing asked again. The communication-device and mode listeners make it again
