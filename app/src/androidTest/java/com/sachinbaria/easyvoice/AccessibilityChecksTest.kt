@@ -730,16 +730,24 @@ class AccessibilityChecksTest {
     // WIRING: the radio writes the mode straight to the store without bumping
     // modeRefresh, so MainScreen only learns about it through onModeChanged.
     // Drop that callback and the button silently keeps opening the settings of
-    // the mode you left -- a failure with nothing visible about it. The seed is
-    // mix, so the name starts as "Mixed mode settings" and must become
-    // "Dual languages settings" after the Dual radio is picked.
+    // the mode you left -- a failure with nothing visible about it.
+    // TWO MODES, BOTH DIRECTIONS (2026-12-30). This used to go mix -> dual; dual and
+    // multilingual were deleted on 2026-12-30 (owner, through main), so the second mode
+    // is AUTO. Auto is the only other mode that can be picked here: google is not drawn
+    // as a row at all (ModesScreen's HIDDEN_MODES), so a click on it cannot be injected.
+    // The seed is mix, so the name starts as "Mixed mode settings"; picking "Auto language
+    // detect" must change it to "Auto language detect settings", and picking "Mixed mode"
+    // again must change it back. One direction alone would pass on a FAB that simply
+    // never updates after the first change, which is the failure this test exists for.
     @Test
     fun mainScreenModeSettingsFabFollowsMode() {
         themed { mainScreen(scanning = false, scanLine = "")() }
         rule.enableAccessibilityChecks()
         rule.onNodeWithContentDescription("Mixed mode settings").assertExists()
-        rule.onNodeWithContentDescription("Dual languages").performClick()
-        rule.onNodeWithContentDescription("Dual languages settings").assertExists()
+        rule.onNodeWithContentDescription("Auto language detect").performClick()
+        rule.onNodeWithContentDescription("Auto language detect settings").assertExists()
+        rule.onNodeWithContentDescription("Mixed mode").performClick()
+        rule.onNodeWithContentDescription("Mixed mode settings").assertExists()
         sweepSchemes()
     }
 
@@ -1132,14 +1140,11 @@ class AccessibilityChecksTest {
         rule.onNodeWithText("com.example.chat languages").assertExists()
     }
 
-    // In Dual languages mode an app is offered the two languages that mode
-    // reads, where the main screen says the list is not used.
-    @Test
-    fun appLanguagesListDual() {
-        seedApps()
-        EasyVoiceTtsService.modeInt = 1
-        check { LanguagesScreen("com.example.chat", "com.example.chat") }
-    }
+    // THE DUAL VARIANT IS GONE WITH THE MODE (2026-12-30): it rendered the app's language
+    // list in dual mode, where the screen used to say the list is not used, and dual was
+    // deleted with multilingual on 2026-12-30 (owner, through main). Every surviving mode
+    // draws the same list for an app, which appLanguagesList above already covers; keeping
+    // this test would have meant asserting a mode the app cannot enter.
 
     // The app's voice for a language is the main voice screen with every
     // option: the voice, variant, Test, the sliders, Default, Invert TTS,
