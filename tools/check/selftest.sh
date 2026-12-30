@@ -376,8 +376,13 @@ run "#36 the speaking path calls the feature" "#36" \
     "sed -i 's/^        init { System.loadLibrary(\"easyvoice\") }$/&\\n        PhoneSpeakerRoute.sync(applicationContext)/' $K/EasyVoiceTtsService.kt"
 # The two guards the re-ask carries - never during a call, never over another app's voice session - are the route-thief
 # stop, and they are the same two guards the recheck in the restored file carries.
-run "#36 a track comes back into the route" "#36" \
-    "sed -i 's/^    private var requested = false$/    private var requested = false\n    private var keeper: android.media.AudioTrack? = null/' $K/PhoneSpeakerRoute.kt"
+# RE-AIMED 2026-12-31 (CI health, invariant selftest 52822314549 at 5ced64f4). This case added a track to the route,
+# because for one evening the rule said the route keeps no player of its own. The owner's working build had the keeper,
+# so #36 REQUIRES it again, and adding one stopped being a violation: the case reported NOT CAUGHT. What the rule still
+# refuses is the guard that rejected every good track on his phone - reading AudioTrack's state BEFORE write() has given
+# it data - so the case adds that guard inside keeperUp() and is named for it.
+run "#36 the pre-write state guard is back" "#36" \
+    "sed -i 's/^    private fun keeperUp(): Boolean {$/&\\n        if (track.state != AudioTrack.STATE_INITIALIZED) { return false }/' $K/PhoneSpeakerRoute.kt"
 run "#36 the re-ask fires during a call" "#36" \
     "sed -i 's/if (am.mode != AudioManager.MODE_NORMAL) {/if (false) {/' $K/PhoneSpeakerRoute.kt"
 run "#36 the re-ask fires while another app talks" "#36" \
