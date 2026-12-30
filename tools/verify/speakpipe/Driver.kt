@@ -2271,3 +2271,13 @@ object PortDirect {
                  singleStops: Boolean): Array<String> { portWindowed++; return windowAnswer }
     fun foldAndSpans(text: String, singleStops: Boolean): Array<String> { portFold++; return foldAnswer }
 }
+
+// STAND-IN FOR THE ROUTE'S PER-UTTERANCE NOTE (2026-12-31). The lifted service now calls
+// PhoneSpeakerRoute.noteUtteranceStart once per utterance - a read of the applied audio route, no ask, no delay - and this
+// harness compiles the lifted service on its own, without PhoneSpeakerRoute.kt. This stand-in does nothing and says so:
+// it proves nothing about the route (invariants #36 and the phoneroute harness do that), it only lets the speak path be
+// compared old against new with that call present.
+object PhoneSpeakerRoute {
+    @JvmStatic fun noteUtteranceStart(ctx: android.content.Context) {}
+    @JvmStatic fun sync(ctx: android.content.Context) {}
+}
