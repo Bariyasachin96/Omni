@@ -38,16 +38,6 @@ val OTHERS = intArrayOf(301, 302, 303)
 
 class Other(val uid: Int) { val cb = Any() }
 
-// THE ASK AT THE SENTENCE, THROUGH REFLECTION ON PURPOSE: it exists from 2026-12-30 and the reference tree (EV_REF,
-// 85d40fe) predates it, so a direct call would not compile against the reference. A tree without it simply makes no ask
-// here, which is exactly the difference this run measures.
-fun askAtTheSentence(ctx: android.content.Context) {
-    try {
-        PhoneSpeakerRoute::class.java.getMethod("speakNow", android.content.Context::class.java).invoke(null, ctx)
-    } catch (ex: NoSuchMethodException) {
-    }
-}
-
 fun resetRoute() {
     for (name in listOf("requested", "watching")) try {
         val f = PhoneSpeakerRoute::class.java.getDeclaredField(name); f.isAccessible = true; f.setBoolean(null, false)
@@ -185,12 +175,11 @@ fun main(args: Array<String>) {
                 else -> {
                     // The screen reader speaks a sentence: its engine's player starts.
                     if (readerPlayer.started) event("reader stops") { readerPlayer.started = false; Broker.players.remove(readerPlayer); Broker.playbackChanged() }
-                    // THE ENGINE ASKS AT THE SENTENCE (2026-12-30): the service calls PhoneSpeakerRoute.speakNow from
-                    // onSynthesizeText, before the reader's player starts, and that ask is now the only trigger that
-                    // repeats. The model asks in the same place and in the same order, or it measures a route the app
-                    // never has.
+                    // NOTHING ASKS AT THE SENTENCE (2026-12-30, the owner's restore: "take yesterday's build's
+                    // function"). The tree is back to the file builds 1364-1406 shipped - it asks in sync33 and answers
+                    // Android's own events, and nothing that speaks calls it - so the model asks nowhere. Asking here
+                    // would measure a route the app never has.
                     event("reader speaks") {
-                        askAtTheSentence(ctx)
                         readerPlayer.started = true; Broker.players.add(readerPlayer); Broker.playbackChanged()
                     }
                     val bt = Broker.outputs.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }

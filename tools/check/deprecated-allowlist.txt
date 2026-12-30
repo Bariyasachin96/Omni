@@ -42,4 +42,7 @@ tools/verify/scanmemory/Driver.kt|1|the harness's copy of localeOf, the same gua
 
 tools/verify/scanmerge/Driver.kt|2|the same: the harness's copy of localeOf and the lifted main that builds locales through it.
 
-app/src/main/java/com/sachinbaria/easyvoice/PhoneSpeakerRoute.kt|3|THREE, all for the speakerphone pair: and the owner ordered it in place of the newer call rather than beside it (2026-12-30, through main: "if it is the old API then it will work ... do the old-API route", and "whatever new method we adopt, the old one is removed"). The three are the ask (setSpeakerphoneOn(true)), the give-back (setSpeakerphoneOn(false)) and one read of the deprecated getter isSpeakerphoneOn(), named once in a helper because it is read in five places and the compiler counts each read as a warning. It is deprecated and it is NOT a shortcut: from Android 12 it reaches the same AudioDeviceBroker client stack as setCommunicationDevice, including the six-second idle re-check from Android 15, so nothing is gained by it except the API the owner asked to see. The newer call and clearCommunicationDevice are gone from the file, and invariants.sh #36 fails if either comes back.
+
+# PhoneSpeakerRoute.kt carries NO suppression again (restored 2026-12-30, owner: "take yesterday's build's
+# function"). The ask is setCommunicationDevice, which is not deprecated; the three suppressions this file used
+# to carry went with setSpeakerphoneOn, and this row goes with them rather than sitting here covering nothing.

@@ -353,24 +353,19 @@ run "#35 the Languages search lowers and contains again" "#35" \
     "sed -i 's/val nameMatch = rememberNameMatch(labels, query)/val nameMatch = { i: Int -> labels[i].lowercase().contains(query.lowercase()) }/' $K/LanguagesActivity.kt"
 run "#32 the engine's chosen voice is read without the once-per-language guard" "#32" \
     "sed -i 's/if (recordedDefault == null) {/if (true) {/' $K/EasyVoiceTtsService.kt"
-# RETIRED AND RE-AIMED TWICE, MOST RECENTLY 2026-12-30 (CI health, invariant selftest 52789844647 at 5f2c08a0). This
-# case broke #36 by turning the silent keeper track from static to stream, because the rule then required one static
-# looping track. The owner removed that track the same evening ("why both things, keep the one that is working", through
-# main, commit e2f59b43), so #36 forbids an AudioTrack outright now and this break matched no line at all: the selftest
-# reported THE BREAK CHANGED NOTHING. A track coming back is covered by "a track comes back into the route" further
-# down, so this case now breaks the clause nothing else watched: the mode listener that takes the route back when a call
-# starts. It is named for what it proves.
+# RE-AIMED 2026-12-30, TWICE IN ONE EVENING, and the second time is the owner's: "remove the whole Bluetooth thing
+# first, take yesterday's build's function". The route file is restored byte-exact to the one builds 1364-1406 shipped
+# (md5 1c1401b8), so every anchor below that named the removed per-sentence ask, the legacy call or the keeper had to
+# move back with it. This case breaks the clause nothing else watches: the mode listener that asks for the route again
+# when a call ends.
 run "#36 a call does not take the route back" "#36" \
     "sed -i 's/drop(\"a call or voice chat took the route\", now)/Unit/' $K/PhoneSpeakerRoute.kt"
-# RE-ANCHORED 2026-12-30 (CI health, run 52744574114 at bfc3cf0). The route was rewritten onto the legacy call --
-# setSpeakerphoneOn, the owner's call, 2026-12-30 -- and the communication-device API was removed from the app, so BOTH
-# breaks below matched no line and the selftest reported "THE BREAK CHANGED NOTHING" for #36 twice. The rule is alive;
-# only the anchors went, which is the same defect the 1328 build recorded further down. The ask is now the legacy call,
-# so the first break removes THAT. The second used to flip `immediate = false` to true, and that parameter is gone with
-# the rewrite: what the rule still asserts there is that another app's voice session is not asked over, so the second
-# case breaks that clause instead and is named for it.
+run "#36 nothing waits for another app's voice session to end" "#36" \
+    "sed -i 's/watch?.waitForPlayback(sessionEnd = true)/Unit/' $K/PhoneSpeakerRoute.kt"
+# The ask is the restored one - setCommunicationDevice with the built-in speaker, in sync33 and again in the re-ask - so
+# this break removes BOTH occurrences, which is the shape #36 requires to exist at all.
 run "#36 nothing asks for the speaker" "#36" \
-    "sed -i 's/am[.]setSpeakerphoneOn(true)/Unit/' $K/PhoneSpeakerRoute.kt"
+    "sed -i 's/am[.]setCommunicationDevice(speaker)/Unit/' $K/PhoneSpeakerRoute.kt"
 # RE-ANCHORED 2026-12-28. This case broke #36 by adding a second PhoneSpeakerRoute
 # call after the service's "try { nativeRewarmTables() } catch" line, and the C++
 # removal deleted that line: the sed matched nothing, the tree hash did not move,
@@ -379,17 +374,14 @@ run "#36 nothing asks for the speaker" "#36" \
 # the library-load line, which is what that class cannot lose.
 run "#36 the speaking path calls the feature" "#36" \
     "sed -i 's/^        init { System.loadLibrary(\"easyvoice\") }$/&\\n        PhoneSpeakerRoute.sync(applicationContext)/' $K/EasyVoiceTtsService.kt"
-# RE-ANCHORED 2026-12-30, the same way the case above was: the recheck those two broke is gone with the old fix, so the
-# rule they watched is gone too. They now break the two guards in the re-ask - never during a call, never over another
-# app's voice session - which is the route-thief behaviour #36 exists to stop. Those two guards had no clause of their own
-# until now: both cases moved the tree and the rule could not fire, which is what run 52789844647 reported as NOT CAUGHT.
-# The clauses are in invariants.sh #36 beside them.
+# The two guards the re-ask carries - never during a call, never over another app's voice session - are the route-thief
+# stop, and they are the same two guards the recheck in the restored file carries.
 run "#36 a track comes back into the route" "#36" \
     "sed -i 's/^    private var requested = false$/    private var requested = false\n    private var keeper: android.media.AudioTrack? = null/' $K/PhoneSpeakerRoute.kt"
 run "#36 the re-ask fires during a call" "#36" \
-    "sed -i 's/^        if (am.mode != AudioManager.MODE_NORMAL) return$/        if (false) return/' $K/PhoneSpeakerRoute.kt"
+    "sed -i 's/if (am.mode != AudioManager.MODE_NORMAL) {/if (false) {/' $K/PhoneSpeakerRoute.kt"
 run "#36 the re-ask fires while another app talks" "#36" \
-    "sed -i 's/^        if (inVoiceSession(am)) return$/        if (false) return/' $K/PhoneSpeakerRoute.kt"
+    "sed -i 's/if (inVoiceSession(am)) {/if (false) {/' $K/PhoneSpeakerRoute.kt"
 run "#38 the phone language's in-app voice becomes the first engine" "#38" \
     "sed -i 's/defaultEngine != \"Disable\" \&\& !InAppVoices.isInApp(defaultEngine))/defaultEngine != \"Disable\")/' $K/EasyVoiceTtsService.kt"
 run "#38 a restore may take an in-app voice into the pool" "#38" \
