@@ -99,6 +99,7 @@ The table is the translation. Read a citation against the left column, then find
 | #84 | #84 | The route the one switch decides is the platform's (the reader record this rule held was REVERSED 2026-12-30) |
 | #86 | #86 | The package manager's flags calls go through one place |
 | #87 | #87 | A notification's level and sound are the channel's |
+| #88 | #88 | A thread-safe collection is the platform's concurrent one |
 
 Three checker labels have no entry in this document at all - the advanced-detection default, the baseline rows, and a
 language turned back on clearing both carriers. They are rules the gate enforces and this list does not describe, which
@@ -3651,3 +3652,18 @@ device can answer and this box cannot.
 **Gated by:** `tools/check/invariants.sh` #87 (no `setPriority(` or `setDefaults(` anywhere in `app/src/main`, the
 announcement channel still at `IMPORTANCE_HIGH` with its sound), and #56 still requires the channel's importance. The
 mutation that proves #87: put either call back and it fails by name, naming the file and the line.
+
+## 88. A thread-safe collection is the platform's concurrent one
+
+**Rule.** No `Collections.synchronizedSet`, `synchronizedMap`, `synchronizedList` or `synchronizedCollection` is built in
+`app/src/main`. A set that several threads touch is `ConcurrentHashMap.newKeySet()`.
+
+**Why.** The wrapper locks the whole collection on every read and write; the platform's concurrent set is the idiom
+that needs no wrapper, and `EngineFinder.kt:209` already used it while `PiperEngine` (twice) and `PortDirect` built the
+wrapper for the same job. Three places disagreeing about how a thread-safe set is made is how one of them ends up
+iterated outside the lock. Nothing changes in behaviour: both hold non-null strings and both are safe across threads.
+
+**Gated by:** `tools/check/invariants.sh` #88 (no `Collections.synchronized*` anywhere under the package, and the
+platform's concurrent set still in use). This is the weakest gate of the three items cut with it and the patch says so:
+a static check plus the compile, with no harness behind it, because a three-line change to a collection type has no
+behaviour a harness could see that the type does not already guarantee.

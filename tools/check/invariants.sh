@@ -2413,6 +2413,18 @@ grep -q 'setSound(' $AN87 || f87="$f87 the-announcement-channel-has-no-sound;"
   && ok "#87 no notification sets its own priority or defaults; the channel decides both" \
   || bad "#87 a notification sets its own priority or defaults, or the announcement channel lost its level or sound:$f87"
 
+# 88. A THREAD-SAFE COLLECTION IS THE PLATFORM'S CONCURRENT ONE (2026-12-31).
+# Collections.synchronizedSet wraps a plain set and locks the whole of it; ConcurrentHashMap.newKeySet() is the
+# platform's own concurrent set, needs no wrapper, and was already the idiom in EngineFinder.kt:209 while three other
+# places built the wrapper. Nothing about the behaviour changes: both are thread-safe sets of non-null elements.
+f88=""
+sync_colls=$(grep -rnE --include='*.kt' --include='*.java' 'Collections\.synchronized(Set|Map|List|Collection)\(' $KT || true)
+[ -z "$sync_colls" ] || f88="$f88 a-synchronized-collection-wrapper-is-built:$sync_colls;"
+grep -rq --include='*.kt' 'ConcurrentHashMap.newKeySet' $KT || f88="$f88 the-platforms-concurrent-set-is-not-in-use;"
+[ -z "$f88" ] \
+  && ok "#88 a thread-safe collection is the platform's concurrent one, not a synchronized wrapper" \
+  || bad "#88 a synchronized wrapper is built, or the platform's concurrent set is gone:$f88"
+
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13, #85"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"

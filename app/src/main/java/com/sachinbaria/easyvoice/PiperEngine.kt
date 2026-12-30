@@ -366,10 +366,10 @@ object PiperEngine {
     // ----- the encoder's pre-optimised copy (ORT's own format) ----------------
 
     // THE COPY IS BUDGETED TO ONE VOICE: ONNX Runtime's own format costs 57.1 MB for a 28.6 MB fp16 encoder, at every level, and ten voices would pay it ten times (286 MB -> 857 MB was the trade refused). Exactly one voice has a copy - the voice spoken most recently - and it moves only when another voice is spoken in a process where the owner was not. CODE_NOTES, PIPERENGINE SLICE ADG.
-    private val spokenThisProcess: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val spokenThisProcess: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     @Volatile private var ortOwner: String? = null
     // ONE ATTEMPT PER VOICE PER PROCESS, AND NEVER WHILE SOMETHING IS WAITING TO SPEAK: a copy written right after an utterance collides with the next one - a full session open (~400 ms) plus 57 MB on the synthesis thread - which run 52221535838 measured as cold 2054.6 ms and warm medians 64.9/130.5/185.7 against 444.1 and 47.6/83.4/116.3. Attempted once, three seconds after a voice has spoken, re-posted while speech is waiting, never retried after a failure. CODE_NOTES, PIPERENGINE SLICE ADH.
-    private val ortTried: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val ortTried: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     // WHAT THE ATTEMPT DECIDED, FOR THE REPORT AND NOT ONLY FOR LOGCAT: each silent exit of the writer names itself here, `lastOrtNote()` hands it to the report, and the next run says which one it was. CODE_NOTES, PIPERENGINE SLICE ADO.
     @Volatile private var ortNote = "not attempted"
     @JvmStatic fun lastOrtNote(): String = ortNote

@@ -23,7 +23,7 @@ package com.sachinbaria.easyvoice
 // The app names none of them, and nothing links them - docs/CODE_NOTES.md, "The ported detector".
 internal object PortDirect {
 
-    private val answered = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val answered = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     // HOW MANY TIMES EACH ENTRY POINT HAS BEEN CALLED, logged at debug on EVERY call
     // (2026-12-25). The INFO line below is once per process, so a log whose window opens
