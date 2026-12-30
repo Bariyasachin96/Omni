@@ -34,6 +34,16 @@ elif [ -n "${EV_NEG:-}" ]; then echo "unknown EV_NEG"; exit 1; fi
 python3 "$HERE/gen.py" "$WORK/Old.kt" "$NEW" "$SRC/IsoCodes.kt" "$HERE/Driver.kt" "$WORK/Check.kt"
 "$KOTLINC" -nowarn -jvm-target 17 -cp "$COLL" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+# A LIFT THAT NAMES SOMETHING NOTHING PROVIDES IS A RED HERE, NOT AT RUN TIME (2026-12-30). liftcheck.py reads the
+# generated file and names a call that is a function in the app's own source but neither declared nor lifted - the shape
+# that broke restore, persist and audiofocus on 2026-12-30. A report here is a failure; an empty answer is the pass.
+# Proved on this harness both ways: silent on the lift as it stands, and it names the probe when one is planted.
+set +e
+LC=$(python3 "$ROOT/tools/ci/liftcheck.py" --app "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt" --app "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt" --app "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt" --declares "$HERE/Driver.kt" "$WORK/Check.kt")
+lcrc=$?
+set -e
+if [ "$lcrc" -ne 0 ] || [ -n "$LC" ]; then echo "$LC"; echo "runlang: liftcheck - the lift names something nothing provides (see above)"; exit 1; fi
+
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 
