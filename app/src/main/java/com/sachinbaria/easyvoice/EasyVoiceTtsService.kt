@@ -1023,8 +1023,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 (if (forLang != null) ", for this language = " + forLang else "")
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setLanguage(" + locale + ") = " + result +
                 "; engine says " + engineSays)
-            if (client != null && voices != null &&
-                isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {
+            if (client != null && voices != null) {
                 // LASTING OR FOR NOW (Invert TTS, 2026-11-12): none installed for the language is lasting; no voices at all
                 // is only for now. CODE_NOTES, SERVICE SLICE DP.
                 val installedForLang = voices.count { v ->
@@ -1111,15 +1110,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
             (if (returned) "; the engine refused this name" else "; no client answered") +
             "; engine says voices = " + (voices?.size?.toString() ?: "null (no connection)"))
         try {
-            if (answered && client != null &&
-                isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {
+            if (answered && client != null) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " is connected and answering -- kept, not" +
                     " restored (it listed " + voices.size + " voices)")
                 return true
             }
             // A cold engine's answer is to let go of the client; the release defers under the sentence. CODE_NOTES, SERVICE SLICE IY.
-            if (client != null && voices != null && voices.isEmpty() &&
-                isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {
+            if (client != null && voices != null && voices.isEmpty()) {
                 releaseHeldEngine(wrapper.rawPkg, "setVoice(" + voice.name + ") refused and the engine lists NO" +
                     " voices at all (voices = 0)")
                 return false
@@ -1148,7 +1145,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         try {
             if (wrapper.tts !== client || wrapper.state != 2) return
             val voices = try { client.voices } catch (_: Exception) { null }
-            if (voices != null && isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {
+            if (voices != null) {
                 // Spoke nothing: a stale client, refreshed once per client at a time. CODE_NOTES, SERVICE SLICE IB.
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " " + why + " while it is connected and" +
                     " answering -- the client is stale, so it is refreshed")
@@ -1583,7 +1580,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (wrapper.pkg != norm) continue
             val client = wrapper.tts ?: return null
             if (wrapper.state != 2 || wrapper.restoring) return null
-            if (!isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) return null
             return client
         }
         return null
@@ -1760,16 +1756,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val wrapper = enginePool[myIndex]
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Init " + wrapper.pkg }
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "res " + status }
-            val wantedPkg = walkList[myIndex]
-            val boundPkg = if (status == TextToSpeech.SUCCESS) EngineFinder.boundEngineOf(initializingTts, wantedPkg) else wantedPkg
-            if (status == TextToSpeech.SUCCESS && !isSameEnginePkg(boundPkg, wantedPkg)) {
-    // AOSP HANDED US SOMEBODY ELSE'S ENGINE AND CALLED IT SUCCESS: EngineFinder.boundEngineOf has the two AOSP lines that make it reachable, and what it costs is in the note above onInit. CODE_NOTES, SERVICE SLICE AAK.
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                    "asked for " + wantedPkg + " and got a client bound to " + boundPkg + " -- refusing it")
-                try { initializingTts?.shutdown() } catch (_: Throwable) {}
-                wrapper.tts = null; wrapper.forgetClientState(); wrapper.state = -1
-                afterStartupFailure(wrapper, "its first start came back bound to " + boundPkg)
-            } else if (status == TextToSpeech.SUCCESS) {
+            if (status == TextToSpeech.SUCCESS) {
                 applyAudioAttributes(wrapper, initializingTts)
                 wrapper.tts = initializingTts; wrapper.forgetClientState(); wrapper.state = 2
             } else {
@@ -1967,17 +1954,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // DELIBERATE DEPARTURE (owner, 2026-09-03): a new client carries none of the old attributes, and AutoTTS
                 // never clears k0.h here, which left the force-accessibility switch dead after a restore (SLICE AK).
                 wrapper.audioAttrSet = false; wrapper.audioAttrFor = null
-                val restoredPkg = if (status == TextToSpeech.SUCCESS) EngineFinder.boundEngineOf(initializingTts, wrapper.rawPkg) else wrapper.rawPkg
-                if (status == TextToSpeech.SUCCESS && !isSameEnginePkg(restoredPkg, wrapper.rawPkg)) {
-                    // THE AOSP FALLBACK: the public constructor passes useFallback = true, so a missing engine binds Easy Voice
-                    // and reports SUCCESS - refused, and -1 leaves it for the next event (CODE_NOTES: SERVICE SLICE AK).
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                        "restore of " + wrapper.pkg + " came back bound to " + restoredPkg + " -- refusing it")
-                    try { initializingTts?.shutdown() } catch (_: Throwable) {}
-                    wrapper.tts = null; wrapper.forgetClientState()
-                    wrapper.state = -1
-                    failure = "it came back bound to " + restoredPkg
-                } else if (status == TextToSpeech.SUCCESS) {
+                if (status == TextToSpeech.SUCCESS) {
                     applyAudioAttributes(wrapper, initializingTts)
                     wrapper.tts = initializingTts; wrapper.forgetClientState()
                     wrapper.state = 2
@@ -2341,7 +2318,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 if (wrapper.pkg != norm) continue
                 val client = wrapper.tts ?: return null
                 if (wrapper.state != 2) return null
-                if (!isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) return null
                 return wrapper
             }
             return null
@@ -4090,7 +4066,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (wrapper.pkg != speakingPkg) return
             val tts = wrapper.tts ?: return
             if (wrapper.state != 2) return
-            if (!isSameEnginePkg(EngineFinder.boundEngineOf(tts, wrapper.rawPkg), wrapper.rawPkg)) return
             // From here on, what onDone's step and speakChunk(false) do, in order.
             val savedCounter = chunkCounter
             val savedLang = prefetchedLang
@@ -4329,18 +4304,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " is not ready (state " + wrapper.state + ")")
                 if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " is not ready", FAIL_AWAY)) return
                 releaseWaitWithoutSpeaking("engine is not ready", TextToSpeech.ERROR_SERVICE)
-                return
-            }
-            // A client can be re-bound behind our back (AOSP's Connection re-runs initTts on a RemoteException, and no
-            // listener of ours hears it): the check has to be here, on the client about to speak (CODE_NOTES: SERVICE SLICE G).
-            val boundNow = EngineFinder.boundEngineOf(tts, wrapper.rawPkg)
-            if (!isSameEnginePkg(boundNow, wrapper.rawPkg)) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                    "client for " + wrapper.rawPkg + " is bound to " + boundNow +
-                    " -- not speaking through it")
-                try { clientIsDead(wrapper, "its client was re-bound to " + boundNow) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restore after re-bind: " + ex.toString()) }
-                if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " is not reachable", FAIL_AWAY)) return
-                releaseWaitWithoutSpeaking("engine client re-bound to another engine", TextToSpeech.ERROR_SERVICE)
                 return
             }
             // "Current engine: " logs the wrapper that is about to speak, the engine actually selected, as AutoTTS

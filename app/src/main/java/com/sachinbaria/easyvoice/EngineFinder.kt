@@ -450,7 +450,18 @@ object EngineFinder {
         }
     }
 
-    // The 3-arg constructor falls back to us silently and the platform will not say which engine a client is on. CODE_NOTES, "the eighth slice" (the silent fallback).
+    // WHAT THIS CAN AND CANNOT ANSWER (2026-12-30, the owner's decision). The 3-arg constructor falls back to us
+    // silently, and the platform offers NO public way to say which engine a client is bound to: the private field that
+    // answered it was removed on the owner's instruction, 2026-12-24. So boundEngineOrNull answers null - "cannot
+    // tell" - and boundEngineOf answers the package you asked for.
+    // TEN CALL SITES USED TO COMPARE THAT ANSWER WITH THE PACKAGE THEY HAD ASKED FOR, and the comparison cannot fail:
+    // eight stood in a condition and two in a `val boundPkg = ...` compared on the next line. The owner had them
+    // deleted (2026-12-30) rather than left as guards a future reader would trust, and the branches they guarded - a
+    // client refused for coming back bound elsewhere, a chunk not spoken through a re-bound client - went with them,
+    // because neither could ever run. NOTHING CALLS THIS NOW, ON PURPOSE: it is the one place the question is asked,
+    // and it keeps the answer and the reason together. The day a public answer exists, this returns it and the ten
+    // comparisons come back as a real check; the two AOSP lines that made them look reachable are in CODE_NOTES,
+    // "the eighth slice" (the silent fallback).
     fun boundEngineOrNull(client: TextToSpeech?): String? {
         if (client == null) return null
         saidCannotTell()
