@@ -107,6 +107,9 @@ class Svc {
     // proven elsewhere: speakpipe, restore)
     val available = ArrayList<String>()
     val restores = ArrayList<String>()
+    // WHICH SITE RESTORED (2026-12-30): the reason, not just the package. Without it a clause cannot tell the
+    // deferred release from a refusal, and an assertion that cannot tell two restores apart cannot fail for either.
+    val restoreWhys = ArrayList<String>()
     val moves = ArrayList<String>()
     val appMoves = ArrayList<String>()
     val appStandIns = HashMap<String, Pair<String, String>>()
@@ -169,7 +172,7 @@ class Svc {
     // a new utterance: its own memo and stand-ins (the cache is the service's)
     fun newUtterance() { appVoiceMemo.clear(); appStandIns.clear() }
     fun setUpAlternative(lang: String, pkg: String, loc: Locale) { LangStore.config[lang] = pkg; moves.add("$lang->$pkg") }
-    fun restoreEngine(pkg: String, why: String) { restores.add(pkg) }
+    fun restoreEngine(pkg: String, why: String) { restores.add(pkg); restoreWhys.add(pkg + " | " + why) }
     fun setUpAppAlternative(appPkg: String, voice: AppVoice, pkg: String, loc: String) { voice.enginePkg = pkg; appMoves.add(voice.iso3 + "->" + pkg) }
     //LIFTED//
 }
@@ -380,9 +383,10 @@ fun main() {
     // three, plus that the same binder instance was let go of again rather than trusted. The last two are gone with
     // the keep-alive: nothing of ours is started or bound, so the platform destroys the engine's service when our
     // last client unbinds, and the binder identity the old guard tested no longer exists. What is left to prove: an
-    // empty voice list lets go of the CLIENT and counts it (the "and is not followed by a restore" half of this sentence
-    // went on 2026-12-30 with the clause that asserted it - see S31's own note: the rebuild 0178 added lives at the call
-    // site, which this harness does not lift); one rebuild is permitted
+    // empty voice list lets go of the CLIENT and counts it, and WHICH SITE restored it is asserted by name (the clause
+    // came back on 2026-12-30, after the retirement note below was proved half wrong: the rebuild 0178 added does live
+    // at a call site, but the reason it was invisible here was that this harness's stand-in dropped the reason, and the
+    // deferred sweep was not lifted at all - both are fixed, so the site can now be named and can now fail); one rebuild is permitted
     // after a release and a second ask is refused; a second release re-opens that question; a list that could not be
     // read is not evidence; and three failed clients make a WEDGED engine.
     run {   // S31: the first empty list releases the client
@@ -391,17 +395,27 @@ fun main() {
         expect("S31 an empty voice list lets go of the client", w.tts == null && w.state == -1,
             "tts=${w.tts} state=${w.state}")
         expect("S31 and counts it as a failed build", w.failedBuilds == 1, "failed=${w.failedBuilds}")
-        // THE RESTORE CLAUSE IS RETIRED, NOT INVERTED (2026-12-30), and this is the honest reason: 0178 puts the rebuild
-        // at the CALL SITE of releaseHeldEngine (the setLanguage and setVoice refusals, and the deferred release), and
-        // this harness lifts the FUNCTION, not its callers - gen.py lifts `fun("releaseHeldEngine")` and the driver
-        // simulates the refusal itself. So this harness cannot see either version of the question: it could not see the
-        // old "not restored" rule, and it cannot see the new rebuild. Asserting "the engine IS restored" here would be
-        // asserting the driver's own simulation, and it would go red on CI for a harness reason, not an app one. The
-        // clause is therefore removed rather than flipped, and the app's rebuild is covered where it can be: the
-        // compiler, and the refusal path's own log line ("rebuilt after a refused language").
-        // WHAT WOULD MAKE IT PROVABLE HERE: lifting the two refusal blocks in gen.py the way speakpipe lifts a region, so
-        // the driver runs the app's own if-branch instead of simulating it. That is a real change to this harness and it
-        // is not in this patch.
+        // THE REFUSAL SITE, NAMED (2026-12-30): the app's own line inside the lifted setLanguageFailed block. It fails
+        // if that line goes, and it cannot be satisfied by the deferred release, whose reason is a different sentence.
+        expect("S31 the refused language is why the engine was restored",
+            s.restoreWhys.any { it.endsWith("rebuilt after a refused language") }, "whys=${s.restoreWhys}")
+        // THE CLAUSE IS BACK, AND IT IS PROVABLE NOW (2026-12-30). The retirement note that stood here was right that the
+        // rebuild lives at call sites this harness did not lift, and wrong about the fix: two things were missing and both
+        // are in this patch. (1) The stand-in dropped the reason - `restoreEngine(pkg, why)` recorded only the package - so
+        // no assertion here could tell the deferred release from a refusal, however many restores it saw. It keeps the
+        // reason now (restoreWhys). (2) The deferred sweep in endSynthesis was not lifted at all; gen.py lifts it as a
+        // REGION, the way speakpipe does, so S31r below runs the app's own lines.
+        // TWO SITES, TWO CLAUSES, TWO BREAKS, proved on 2026-12-30: removing the deferred rebuild fails only S31r, and
+        // removing the refused-language rebuild fails only the refusal clause. Neither can stand in for the other.
+    }
+    run {   // S31r: THE DEFERRED RELEASE, the site the retirement note said this harness could not see
+        val s = fresh(); val w = s.wrap(A, voices = mutableSetOf())
+        w.tts = TextToSpeech(A)
+        w.releaseWanted = true
+        s.deferredReleaseSweep()
+        expect("S31r the sentence end releases and rebuilds the engine it was holding",
+            w.tts == null && s.restoreWhys.any { it == w.pkg + " | rebuilt as its sentence ended" },
+            "tts=${w.tts} whys=${s.restoreWhys}")
     }
     // S31b AND S31c RETIRED WITH THE GUARD (2026-12-27, out loud). What they covered: that the rebuild after a
     // release was permitted on a cold engine and refused once the engine had ANSWERED, and that a second release

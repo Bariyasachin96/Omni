@@ -48,6 +48,22 @@ def stmt(start, nlines):
     pad = min(len(l) - len(l.lstrip()) for l in lines if l.strip())
     return "\n".join("        " + l[pad:] for l in lines)
 
+
+# A REGION, VERBATIM (2026-12-30). speakpipe lifts regions; this harness lifted whole functions only, which is why
+# the deferred release could not be measured here: the rebuild lives at a call site inside endSynthesis, not inside
+# releaseHeldEngine. The region is the app's own lines, copied, and BOTH markers are required - a marker that moved
+# exits with a message rather than silently lifting nothing.
+def region(start_marker, end_marker):
+    i = text.find(start_marker)
+    if i < 0: sys.exit("no region start: " + start_marker)
+    j = text.find(end_marker, i)
+    if j < 0: sys.exit("no region end: " + end_marker)
+    j = text.index("\n", j) + 1
+    a = text.rindex("\n", 0, i) + 1
+    lines = text[a:j].rstrip("\n").split("\n")
+    pad = min(len(l) - len(l.lstrip()) for l in lines if l.strip())
+    return "\n".join("        " + l[pad:] for l in lines)
+
 FUNS = ["setLanguageFailed", "clientIsDead", "clientListsNoVoices", "engineGoneForGood", "engineUpAndAnswering",
         "failureIsLasting", "mayMoveSetting", "switchToAlternative", "wrapperFor", "normPkg",
         "isSameEnginePkg", "walkPending", "appEngineUsable", "findAppBackup"]
@@ -62,6 +78,10 @@ body = "\n".join(fun(n) for n in FUNS)
 # started set, the component map, the binding map and stopService. invert and prefetch keep a stand-in because
 # their scenarios end where this one begins.
 body = body + "\n" + fun("releaseHeldEngine")
+# THE DEFERRED RELEASE IS LIFTED TOO (2026-12-30): the sweep in endSynthesis that rebuilds an engine whose release
+# was waiting for the sentence to end. Without it this harness cannot see the rebuild at all, and its assertion
+# could not tell that site from the refusal's.
+body = body + "\n    fun deferredReleaseSweep() {\n" + region("// A RELEASE THAT WAITED FOR THIS SENTENCE", '"deferred release: "') + "\n    }"
 body = body.replace("stopService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(component))", "stopService(pkg)")
 
 # THE PLATFORM VOICE NAME, AS THE OTHER HARNESSES DO IT (2026-12-24): the lifted voicesOf is typed
