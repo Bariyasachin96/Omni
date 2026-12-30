@@ -30,6 +30,19 @@ python3 -I "$HERE/gen.py" "$ROOT/app/src/main/java/com/sachinbaria/easyvoice" "$
   || { cat "$WORK/kotlinc.log"; fail "the harness did not compile"; }
 grep -vE "^(warning:|Picked up)" "$WORK/kotlinc.log" || true
 
+# A LIFT THAT NAMES SOMETHING NOTHING PROVIDES IS A RED HERE, NOT AT RUN TIME (2026-12-30). This harness has no
+# `[ -f "$WORK/check.jar" ]` line to hang the gate on, and its generated file is Clock.kt rather than Check.kt, so the
+# hook is its own: the generated file AND this harness's Driver.kt, which is compiled beside it and is where a stand-in
+# for an app function would be written. liftcheck names a call that is a function in PiperEngine.kt but declared in
+# neither. Proved both ways on 2026-12-30: silent on the lift as it stands, and it names the probe when one is planted
+# (a call to espeakInit from Driver.kt, reported at Driver.kt:189).
+set +e
+LC=$(python3 "$ROOT/tools/ci/liftcheck.py" --app "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt" \
+      --declares "$HERE/Driver.kt" "$WORK/Clock.kt" "$HERE/Driver.kt")
+lcrc=$?
+set -e
+if [ "$lcrc" -ne 0 ] || [ -n "$LC" ]; then echo "$LC"; echo "streamclock: liftcheck - the lift names something nothing provides (see above)"; exit 1; fi
+
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh). The gate builds every harness and runs
 # none, and it refuses to run at all if a harness does not honour this - which is how this one landed unwired.
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
