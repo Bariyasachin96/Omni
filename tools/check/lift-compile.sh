@@ -18,6 +18,17 @@
 #   tools/check/lift-compile.sh --harness piper compile that harness whether or not its list changed
 #   tools/check/lift-compile.sh --allow-skip    record a no-base checkout as a SKIP and say so; without this a
 #                                               checkout it cannot compare FAILS, which is what CI needs
+#   tools/check/lift-compile.sh --files "A B C" select as if those app files had changed, ignoring git
+#   tools/check/lift-compile.sh --selftest      prove the selection picks the harnesses it must, and only those
+#
+# WHO IT SELECTS, AND WHY THAT CHANGED (2026-12-31). This used to grep each run.sh for "$APP/Name.kt". A harness that
+# names its subject by full path (SVC=app/src/main/java/.../EasyVoiceTtsService.kt) named nothing that grep could see,
+# so on the night speakpipe broke, a --dry-run over the change that broke it selected six harnesses and not speakpipe.
+# A selection check that cannot select the harness that actually failed is worse than none, because it buys confidence
+# it has not earned. Selection now comes from tools/ci/liftlist.py, the same derivation tools/check-all.sh checks
+# against the tree, so the list and this selection cannot disagree. The cost is that a change to a widely lifted file
+# now compiles every harness on its rows - EasyVoiceTtsService.kt is 23 of them, and speechtext is slow wherever it
+# appears - which is the honest price of selecting the right set.
 #
 # WHAT IT COSTS: a named-list harness compiles in about five seconds, so the whole set is a minute or so when nothing
 # changed (it compiles nothing), and a handful of harnesses on an ordinary app change. speechtext is the exception --
@@ -35,12 +46,16 @@ SINCE=""
 DRY=0
 ALLOW_SKIP=0
 ONLY=()
+FILES=""
+SELFTEST=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --since) SINCE="${2:-}"; shift 2 ;;
     --dry-run) DRY=1; shift ;;
     --harness) ONLY+=("${2:-}"); shift 2 ;;
     --allow-skip) ALLOW_SKIP=1; shift ;;
+    --files) FILES="${2:-}"; shift 2 ;;
+    --selftest) SELFTEST=1; shift ;;
     *) echo "lift-compile: unknown argument '$1'" >&2; exit 2 ;;
   esac
 done
@@ -61,6 +76,9 @@ if [ -n "$SINCE" ]; then
 else
   git rev-parse --verify --quiet HEAD >/dev/null || no_base="this checkout has no commit to compare against (no git history)"
 fi
+if [ -n "$FILES" ]; then
+  no_base=""
+fi
 if [ -n "$no_base" ]; then
   if [ "$ALLOW_SKIP" = 1 ]; then
     echo "lift-compile: NO BASE TO COMPARE, NOT A PASS (tolerated by --allow-skip) -- $no_base"
@@ -72,6 +90,10 @@ if [ -n "$no_base" ]; then
   exit 1
 fi
 
+# --files names the change set instead of git, which is what the selftest drives.
+if [ -n "$FILES" ]; then
+  changed=$(printf '%s\n' $FILES | sort -u)
+else
 # THE CHANGED APP FILES, as basenames. Untracked files count: a new app file that a listed file starts calling is
 # exactly the case this exists for, and `git diff` alone does not see it.
 changed=$(
@@ -89,48 +111,55 @@ changed=$(
     fi
   } | grep -E "^$APP_REL/[^/]+\.kt$" | sed 's|.*/||; s|\.kt$||' | sort -u
 )
+fi
 
-# THE FILES A HARNESS NAMES. Three shapes are in the tree and all three are read: "$APP/Name.kt" anywhere on a line,
-# ${APP}/Name.kt, and the for-loop shape (`for f in A B C; do ... "$APP/$f.kt"`) that speechtext uses. A harness that
-# copies the whole directory instead (chars, unicode) names no list and is not this check's business -- it compiles
-# whatever the app has, so it cannot be short of a file.
-named_files() {
-  local runsh="$1" names
-  names=$(
-    { grep -oE '\$\{?APP\}?/[A-Za-z0-9_]+\.kt' "$runsh" | sed 's|.*/||; s|\.kt$||'
-      awk '
-        /for[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]+in[ \t]+/ {
-          line=$0
-          sub(/.*for[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]+in[ \t]+/, "", line)
-          sub(/[ \t]*;.*/, "", line)
-          n=split(line, a, /[ \t]+/)
-          for (i=1;i<=n;i++) if (a[i] ~ /^[A-Za-z0-9_]+$/) print a[i]
-        }' "$runsh"
-    } | sort -u
-  )
-  # the for-loop shape only counts when the loop body really builds "$APP/$f.kt", otherwise the names are unrelated
-  if ! grep -qE '\$APP/\$[A-Za-z_][A-Za-z0-9_]*\.kt' "$runsh"; then
-    names=$(grep -oE '\$\{?APP\}?/[A-Za-z0-9_]+\.kt' "$runsh" | sed 's|.*/||; s|\.kt$||' | sort -u)
-  fi
-  printf '%s\n' "$names" | grep -v '^$' || true
-}
-
+# THE SELECTION COMES FROM THE LIST, NOT FROM A GREP OF THE HARNESSES (2026-12-31). tools/ci/liftlist.py derives which
+# harnesses lift which app file from the harnesses' own run.sh, reading all three shapes in the tree (a full repo path, a
+# variable set to the package directory, and the for-loop speechtext/segmenter/unicode2 copy their list in). The grep
+# that used to live here read only the second, so it could not select a harness that names its subject by full path -
+# speakpipe among them. The list is checked against the tree by tools/check-all.sh, so this cannot drift from it.
 pick=()
-for runsh in tools/verify/*/run.sh; do
-  h=$(basename "$(dirname "$runsh")")
-  if [ ${#ONLY[@]} -gt 0 ]; then
-    for o in "${ONLY[@]}"; do [ "$o" = "$h" ] && pick+=("$h"); done
-    continue
+if [ ${#ONLY[@]} -gt 0 ]; then
+  pick=("${ONLY[@]}")
+elif [ -n "$changed" ]; then
+  lifters=$(python3 tools/ci/liftlist.py --basenames $(printf '%s\n' "$changed"))
+  lrc=$?
+  if [ "$lrc" -ne 0 ]; then
+    echo "lift-compile: FAILED -- tools/ci/liftlist.py could not name the harnesses that lift the changed files (rc=$lrc);"
+    echo "  nothing was selected, so nothing is known about any harness's list."
+    exit 1
   fi
-  [ -n "$changed" ] || continue
-  names=$(named_files "$runsh")
-  [ -n "$names" ] || continue
-  hit=""
-  for n in $names; do
-    printf '%s\n' "$changed" | grep -qx "$n" && { hit="$n"; break; }
+  for h in $lifters; do pick+=("$h"); done
+fi
+
+if [ "$SELFTEST" = 1 ]; then
+  # THE SELECTION IS TESTED ON THE CASE THAT BROKE IT. Each of these is a fact about the tree, not about a mock: the
+  # first is the harness CI found red while this script's own dry run could not select it.
+  st=0
+  sel() { bash "$0" --files "$1" --dry-run 2>&1; }
+  out=$(sel EasyVoiceTtsService)
+  for h in speakpipe approute coldstart endsynth callbackid enginepool route; do
+    printf '%s\n' "$out" | grep -qw "$h" || { echo "SELFTEST FAIL: $h was not selected for a change to EasyVoiceTtsService.kt, which it lifts"; st=1; }
   done
-  [ -n "$hit" ] && pick+=("$h")
-done
+  out=$(sel PiperVoices)
+  printf '%s\n' "$out" | grep -qw modelfmt && { echo "SELFTEST FAIL: modelfmt was selected for PiperVoices.kt, which it names in a comment and does not lift"; st=1; }
+  printf '%s\n' "$out" | grep -qw downloadgate || { echo "SELFTEST FAIL: downloadgate was not selected for PiperVoices.kt, which it lifts"; st=1; }
+  out=$(sel Segmenter)
+  printf '%s\n' "$out" | grep -qw speechtext || { echo "SELFTEST FAIL: speechtext was not selected for Segmenter.kt, which its for-loop copies"; st=1; }
+  # MORE THAN ONE CHANGED FILE IS ITS OWN CASE (2026-12-31): the first version of this selection passed one name and
+  # failed on several, because the list's argument took exactly one and the shell handed it the rest as stray words.
+  out=$(sel "EasyVoiceTtsService Segmenter")
+  for h in speakpipe speechtext; do
+    printf '%s\n' "$out" | grep -qw "$h" || { echo "SELFTEST FAIL: $h was not selected when two files changed at once"; st=1; }
+  done
+  out=$(sel VoiceStaging)
+  printf '%s\n' "$out" | grep -q "no harness that names app files lifts one of them" || { echo "SELFTEST FAIL: a file nothing lifts did not say so: $out"; st=1; }
+  if [ "$st" = 0 ]; then
+    echo "lift-compile selftest: the service's full-path harnesses are selected (speakpipe among them), a comment is not"
+    echo "  a lift, the for-loop harnesses are selected, and a file nothing lifts selects nothing"
+  fi
+  exit "$st"
+fi
 
 if [ ${#pick[@]} -eq 0 ]; then
   if [ -z "$changed" ]; then

@@ -73,6 +73,7 @@ step "harness work directories" bash   tools/check/harness-workdirs.sh
 # both ways - a dropped row and an invented one.
 step "harness lift list" python3 tools/ci/liftlist.py
 step "harness lift list selftest" python3 tools/ci/liftlist.py --selftest
+step "harness list selection selftest" bash tools/check/lift-compile.sh --selftest
 step "harness lists lift what they use" bash tools/check/lift-compile.sh
 step "gradle compile (app + androidTest)" bash tools/check/gradle-compile.sh
 step "android lint (Android + AndroidX rules)" bash tools/check/lint.sh

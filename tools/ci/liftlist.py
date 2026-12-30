@@ -255,6 +255,12 @@ def main():
     ap.add_argument("--list", default=DEFAULT_LIST)
     ap.add_argument("--for", dest="for_file", metavar="FILE")
     ap.add_argument("--changed", metavar="BASE")
+    ap.add_argument(
+        "--basenames",
+        metavar="NAME",
+        nargs="+",
+        help="app file basenames (with or without .kt); print the harnesses that lift any of them",
+    )
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
 
@@ -276,6 +282,12 @@ def main():
 
     if args.changed:
         return changed_harnesses(d, args.changed)
+
+    if args.basenames:
+        want = {n[:-3] if n.endswith(".kt") else n for n in args.basenames}
+        for h in sorted(h for h, srcs in d.items() if any(s.split("/")[-1][:-3] in want for s in srcs)):
+            print(h)
+        return 0
 
     if not os.path.isfile(args.list):
         print("liftlist: no list at %s - it is part of the record, not optional" % args.list)
