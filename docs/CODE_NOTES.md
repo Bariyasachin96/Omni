@@ -13222,3 +13222,27 @@ compiler's, as ktresolve's own output says. So "a name that is spelled right but
 error where a green tree means nothing, and no regex closes it - the fix is the compile in the lane, plus the habit
 of grepping a new identifier for its declaration before cutting. INVARIANTS #79 now requires the declaration for this
 one record, which is a narrow guard, not a general one.
+
+## A SILENT FALLBACK IS NOW UNDETECTABLE, AND THE HARNESS SAYS SO (2026-12-30)
+
+On 2026-12-24 the owner had the private field removed that answered "which engine is this client bound to", because
+the platform offers no public way to ask it. The consequence is one sentence: **a client silently re-bound to another
+engine cannot be noticed.** The app speaks through it as if it were its own, and a refusal it produces is read as a
+refusal from the engine that was asked. Until 2026-12-30 ten comparisons against `EngineFinder.boundEngineOf` stood in
+the code and could not fail - `boundEngineOrNull` answers null, `boundEngineOf` answers the package it was asked about -
+and the owner had them deleted rather than left as guards a later reader would trust. The branches they guarded went
+with them: a client refused for coming back bound elsewhere, and a chunk not spoken through a re-bound client.
+
+What that costs, written here rather than left in a diff: when AOSP's Connection re-runs `initTts` after a
+RemoteException, no listener of ours hears it, and the check that used to sit on the client about to speak is gone. The
+app will speak through a client bound to another engine and will not restore. `EngineFinder.boundEngineOrNull` carries
+the app-side sentence and says once per process that the scan cannot detect a silent fallback; this is the CI-side twin
+of that sentence.
+
+`tools/verify/invert` is where the loss is measured, and it measures it by inversion rather than by silence. S9 runs
+the same refusal twice - once with the client bound elsewhere, once bound to us - and requires the two answers to be
+identical, so the harness fails if the app ever starts seeing the re-bind. The combination rule carries `bound` as an
+axis that must change nothing, and carries no `bound` term: put one back while the app still cannot see it and every
+case on that axis disagrees with the app and the run goes red. Before today S9 asserted the opposite, "restore asked,
+stays", and had been green until 09e37ca5 deleted the code it described. That red was correct; the fix was to invert
+the assertion, not to retire it. A retired assertion protects nothing, an inverted one protects the fact.

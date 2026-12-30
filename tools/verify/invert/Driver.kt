@@ -256,10 +256,19 @@ fun main() {
         s.refused(w, -2); s.loadSite("hin", A)
         expect("S8 client does not answer: restore asked, stays", s.stays() && s.restores == listOf(normPkgOf(A)) && w.state == -1)
     }
-    run {   // S9: the client was re-bound to Easy Voice
+    run {   // S9: the client was re-bound to another engine, and the app CANNOT TELL (2026-12-30)
+        // EngineFinder.boundEngineOrNull answers null on purpose: the platform offers no public way to say which engine
+        // a client is bound to, and the private field that answered it went on the owner's instruction, 2026-12-24. So
+        // the app never asks, and a client re-bound elsewhere behaves exactly like one of our own. THIS CASE IS THE
+        // GUARD ON THAT: the same refusal is run twice, once with the client bound elsewhere and once bound to us, and
+        // the two answers must be identical. If they ever differ the app has started seeing the re-bind, and this case
+        // goes back to asserting a restore - the state it was in until 09e37ca5 deleted the code it described.
         val s = fresh(); val w = s.wrap(A, voices = mutableSetOf(v("hi", "IN"))); w.tts!!.boundTo = SELF
         s.refused(w, -2); s.loadSite("hin", A)
-        expect("S9 client re-bound elsewhere: restore asked, stays", s.stays() && s.restores.size == 1)
+        val t = fresh(); val u = t.wrap(A, voices = mutableSetOf(v("hi", "IN")))
+        t.refused(u, -2); t.loadSite("hin", A)
+        expect("S9 a client re-bound elsewhere cannot be detected: same answer as our own client, no restore asked",
+            s.stays() && s.restores.isEmpty() && t.stays() && t.restores.isEmpty())
     }
     run {   // S10: uninstalled
         val s = fresh(); s.wrap(A, state = -1, live = false); EngineFinder.installed[A] = 0
@@ -448,6 +457,12 @@ fun main() {
     for (inst in listOf(1, 0, -1))
     for (result in listOf(-1, -2))
     for (vs in voiceSets.indices)
+    // `bound` is "the client is bound elsewhere". The app CANNOT SEE IT any more (EngineFinder: the platform offers no
+    // public way, the private field went on the owner's instruction 2026-12-24), so this axis must change NOTHING. It is
+    // kept so the case count stays comparable with yesterday's run, and because the two answers being equal is what
+    // says the app still cannot see it. The rule below therefore carries no `bound` term: if one is put back while the
+    // app still cannot see it, every case on this axis disagrees with the app and the run goes red - which is what
+    // should happen to anyone who assumes bound-elsewhere is a state the app can see.
     for (bound in listOf(true, false))
     for (cfgSame in listOf(true, false))
     for (walk in listOf(false, true))
@@ -486,7 +501,7 @@ fun main() {
         val refusalLasting = when {
             kind != 1 || w == null -> false
             live && result == -1 -> true
-            live && voiceSets[vs] != null && bound -> {
+            live && voiceSets[vs] != null -> {
                 val set = voiceSets[vs]!!
                 set.isNotEmpty() && set.none { it.locale.isO3Language == "hin" && !(it.features?.contains("notInstalled") ?: false) }
             }

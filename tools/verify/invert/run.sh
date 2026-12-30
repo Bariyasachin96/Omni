@@ -4,6 +4,15 @@
 # REAL decision functions and call-site lines are lifted by gen.py and driven by
 # Driver.kt through every failure an engine can produce.
 #   run.sh             EV_NEG=<name> breaks one piece on purpose (see gen.py)
+#
+# WHAT THIS HARNESS NO LONGER TESTS, AND WHY (2026-12-30). It used to assert that a client re-bound to another engine
+# was noticed - the setting stayed and a restore was asked for. The app cannot notice it any more: EngineFinder offers
+# no public way to say which engine a client is bound to, the private field that answered it went on the owner's
+# instruction on 2026-12-24, and 09e37ca5 deleted the ten comparisons that could no longer fail. So S9 is now the
+# inverse assertion - the same scenario run with the client bound elsewhere and bound to us must give the SAME answer -
+# and the combination rule carries `bound` as an axis that must change nothing. A retired assertion protects nothing;
+# this one fails if the app starts seeing the re-bind, or if the rule starts assuming it can. The loss itself is
+# recorded in docs/CODE_NOTES.md, "A SILENT FALLBACK IS NOW UNDETECTABLE".
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
