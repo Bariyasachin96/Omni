@@ -105,6 +105,12 @@ const val PHONE_SPEAKER_KEY = "speech_on_phone_speaker"
 // in main() - a departure that is only dropped from the comparison is a departure nothing checks, and this one has to stay
 // a fact about the tree rather than a licence for the row to come back.
 const val FORCE_KEY = "force_accessibility_stream"
+// THE KEEP-ALIVE WENT THE SAME WAY, ONE COMMIT LATER (2026-12-30). a62120b6 removed the keep-alive from the app on
+// the owner's order, so persistFlags no longer writes this row - and the old side still does, which put the key in
+// `lost` on every case that reaches it and read as 4000 differences that said nothing was wrong. Dropped from the
+// comparison for the same reason FORCE_KEY is, and ASSERTED the same way below: a row for a setting that no longer
+// exists being written again is a failure, not a diff.
+const val KEEPALIVE_KEY = "keep_alive_mode"
 // THE ANNOUNCEMENTS FLAG'S KEY, NAMED HERE SO A FAILURE CAN NAME IT (2026-12-24): persistFlags began writing
 // it in 4c8c9e42, and it is the one key the tip persists that the harness's October ref does not.
 const val ANNOUNCEMENTS_KEY = "announcements"
@@ -118,7 +124,7 @@ fun rowKeys(m: Map<String, Any>): Set<String> {
     return m.filter { (k, v) -> k.contains("#") || (v is String && v in shaped) }.keys
 }
 fun comparable(m: Map<String, Any>): HashMap<String, Any> =
-    HashMap(m).also { it.remove(PHONE_SPEAKER_KEY); it.remove(FORCE_KEY); if (!OLD_DS) { it.remove("engine_fallback"); it.remove("backup_languages") } }
+    HashMap(m).also { it.remove(PHONE_SPEAKER_KEY); it.remove(FORCE_KEY); it.remove(KEEPALIVE_KEY); if (!OLD_DS) { it.remove("engine_fallback"); it.remove("backup_languages") } }
 fun prefs(ctx: Context) = current
 // The NEW side (2026-10-07) reads and writes the REAL Jetpack DataStore, one
 // fresh store file per case, through the library's own PreferenceDataStoreFactory.
@@ -206,6 +212,12 @@ fun main() {
             if (newMap.containsKey(FORCE_KEY)) {
                 bad++
                 if (bad < 5) println("DIFF fn#$i step $step: the removed force switch's row is written again: " + FORCE_KEY)
+            }
+            // AND THE KEEP-ALIVE'S ROW, BY THE SAME RULE (2026-12-30): the setting is gone from the app, so the tip must
+            // not write it. Without this the drop above would be a silence rather than a check.
+            if (newMap.containsKey(KEEPALIVE_KEY)) {
+                bad++
+                if (bad < 5) println("DIFF fn#$i step $step: the removed keep-alive's row is written again: " + KEEPALIVE_KEY)
             }
             // #6: the same persist again must keep the service's list OBJECTS
             // (the service caches parsed voices by identity) when content-equal.

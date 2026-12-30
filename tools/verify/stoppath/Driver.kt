@@ -44,12 +44,11 @@ object Svc {
     // ---- the state onStop reads and writes, all of it an input ----
     val chunkQueue = ArrayList<String>()
     val syncLock = java.lang.Object()
-    var stopsSeen = 0
+    var stoppedByClient = false
     var isStopped = false
     var isFlushed = false
     var speakingPkg: String? = null
     var synthesisGeneration = -1
-    var lastStoppedGeneration = -1
     var piperAheadGeneration = -1
     var utteranceId = "utt"
     var instanceSerial = 1L
@@ -63,8 +62,8 @@ fun check(what: String, ok: Boolean) { if (!ok) { println("FAIL " + what); bad++
 fun orderOf(g: Int): Long = (Svc.instanceSerial shl 32) or (g.toLong() and 0xffffffffL)
 
 fun reset() {
-    Svc.chunkQueue.clear(); Svc.stopsSeen = 0; Svc.isStopped = false; Svc.isFlushed = false
-    Svc.speakingPkg = null; Svc.synthesisGeneration = -1; Svc.lastStoppedGeneration = -1
+    Svc.chunkQueue.clear(); Svc.stoppedByClient = false; Svc.isStopped = false; Svc.isFlushed = false
+    Svc.speakingPkg = null; Svc.synthesisGeneration = -1
     Svc.piperAheadGeneration = -1; Svc.utteranceId = "utt"; Svc.instanceSerial = 1L
     Svc.enginePool = ArrayList()
     InAppVoices.stops.clear()
@@ -83,7 +82,11 @@ fun main() {
             InAppVoices.stops == listOf(Pair(PiperVoices.ENGINE, orderOf(5))))
         // and the native engine is handed the generation itself, not an order: different consumers, different space
         check("the native engine is handed the captured generation", w.stopped == listOf(5))
-        check("the stopped generation is remembered", Svc.lastStoppedGeneration == 5)
+        // THE GENERATION IS NO LONGER REMEMBERED (2026-12-30, 0172): the owner had lastStoppedGeneration removed with the
+        // counting, and what the app keeps now is one fact - the client itself stopped this utterance. The assertion is
+        // inverted rather than retired: it fails if that record stops being written, and the engine's own captured
+        // generation is proved on the line above.
+        check("the stop is recorded as the client's own", Svc.stoppedByClient)
         check("the utterance is marked stopped and flushed", Svc.isStopped && Svc.isFlushed)
     }
 
@@ -104,7 +107,8 @@ fun main() {
         Svc.onStop()
         cases++
         check("nothing speaking means no engine is stopped", InAppVoices.stops.isEmpty())
-        check("nothing speaking still marks the utterance stopped", Svc.isStopped && Svc.lastStoppedGeneration == 5)
+        check("nothing speaking still marks the utterance stopped, and the stop is the client's own",
+            Svc.isStopped && Svc.stoppedByClient)
     }
 
     // ---- 4. THE RACE: the next utterance's generation arrives while the stop is being handed out ----
@@ -122,7 +126,8 @@ fun main() {
         check("the next utterance arrived during the stop", Svc.synthesisGeneration == 6)
         check("the in-app stop handed out the CAPTURED order", InAppVoices.stops == listOf(Pair(PiperVoices.ENGINE, orderOf(5))))
         check("the native engine was handed the CAPTURED generation, not the one that arrived after it", w.stopped == listOf(5))
-        check("and the captured generation was remembered, not the new one", Svc.lastStoppedGeneration == 5)
+        check("and no stop generation is remembered: the client's own stop is the record, and the new utterance's generation is untouched",
+            Svc.stoppedByClient && Svc.synthesisGeneration == 6)
     }
 
     // OWED, NAMED RATHER THAN IMPLIED: the speak path's two sites (EasyVoiceTtsService.kt `if (isFlushed)

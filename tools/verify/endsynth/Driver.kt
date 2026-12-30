@@ -285,9 +285,7 @@ fun resetUtterance() {
     Svc.isFlushed = false
     Svc.endedByEngine = null
     Svc.callbackCarriesAudio = false
-    Svc.stopsSeen = 0L
-    Svc.stopsAtLastEnd = 0L
-    Svc.stopsAtUtteranceStart = 0L
+    Svc.stoppedByClient = false
 }
 
 val AUDIO = ByteArray(1600) { (it and 0xFF).toByte() }

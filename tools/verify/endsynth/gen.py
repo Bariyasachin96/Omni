@@ -101,9 +101,11 @@ for pat in (
     r"(?m)^    @Volatile private var isFlushed = .*$",
     r"(?m)^    @Volatile private var endedByEngine: .*$",
     r"(?m)^    @Volatile private var callbackCarriesAudio = .*$",
-    r"(?m)^    private var stopsSeen = .*$",
-    r"(?m)^    private var stopsAtLastEnd = .*$",
-    r"(?m)^    private var stopsAtUtteranceStart = .*$",
+    # THE THREE STOP COUNTERS ARE GONE FROM THE APP (2026-12-30, 0172/a62120b6): the owner had the counting removed, so
+    # these declarations no longer exist and lifting them stopped the harness building. What replaced them is one flag,
+    # and the lifted finishCallback reads it - so that is what is carried now. Nothing in this harness asserted on the
+    # counters: they were lifted only because the lifted code read them.
+    r"(?m)^    @Volatile private var stoppedByClient = .*$",
 ):
     found = re.findall(pat, t)
     if len(found) != 1:
