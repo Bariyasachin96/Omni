@@ -1,6 +1,6 @@
 package com.sachinbaria.easyvoice
 
-// Per-app voice has its own tab and the same screens one level down (owner, 2026-11-10). CODE_NOTES, PERAPP SLICE SN.
+// App voice configuration has its own tab and the same screens one level down (owner, 2026-11-10). CODE_NOTES, PERAPP SLICE SN.
 
 import android.content.Context
 import android.content.Intent

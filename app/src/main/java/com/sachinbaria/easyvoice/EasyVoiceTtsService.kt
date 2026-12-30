@@ -724,7 +724,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             set(value) { field = value; if (!value) paramLocale = null }
     // The current voice's locale as loadVoice last read it from the client's params while the voice NAME was unknown, kept exactly as long as voiceNow() would keep the voice. CODE_NOTES, SERVICE SLICE AAI.
         @Volatile var paramLocale: Array<String>? = null
-        // WHOSE NAMED VOICE THE CLIENT IS ON (per-app voice, owner 2026-11-11):
+        // WHOSE NAMED VOICE THE CLIENT IS ON (App voice configuration, owner 2026-11-11):
         // 0 the engine's own default for its language, or nothing loaded yet;
         // 1 a named voice a language's MAIN setup asked for; 2 a named voice an
         // APP's voice (or its Test) asked for. See docs/CODE_NOTES.md.
@@ -1229,7 +1229,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 }
             }
             var effectiveVariant = variant
-            // THE MAIN SETUP'S VARIANT REPLACED THE ONE ASKED FOR (per-app voice, owner 2026-11-11); an exact load
+            // THE MAIN SETUP'S VARIANT REPLACED THE ONE ASKED FOR (App voice configuration, owner 2026-11-11); an exact load
             // keeps what it asked for (CODE_NOTES: SERVICE SLICE R).
             if (!exact) run {
                 val localeTag = locale.toString()
@@ -2978,7 +2978,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "language state: " + why }
             // The load is inline: an utterance may be waiting on the latch for exactly this, and on a cold start there
             // is nothing speaking yet for it to disturb. Perfetto sees it where it always did.
-            traced("EV.langload") { reloadLanguagesIfMissing() }
+            // ONE PUSH PER PASS (2026-12-30): the load below already pushed the sets when it had to load the list, so
+            // the parked block must not push them a second time for the same version. The inline push is the one kept:
+            // it is what has the hints right before the first utterance can speak, and the block can be parked behind
+            // speech. Counted before this: 2 pushes per start on a list that had not been loaded, 1 after.
+            var loadedAndPushed = false
+            traced("EV.langload") { loadedAndPushed = reloadLanguagesIfMissing() }
             // AN ENGINE INSTALLED BEFORE ITS SCREEN WAS OPENED STILL SPEAKS (on a fresh install nothing has scanned, so
             // the stored list wins when it exists). When it does not, the scan is what fills it: ask for one here rather
             // than waiting for it inside an utterance - the latch is released by the scan's apply (onCreate's
@@ -2995,8 +3000,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     initIsoMaps()
                     // Both, and each for its own reason: pushLanguageSets carries the language HINTS, which is the
                     // only way a language the user has just enabled reaches the port, and refreshEnabledLangs keeps
-                    // the detect-set push that every rebuild made before this change.
-                    pushLanguageSets()
+                    // the detect-set push that every rebuild made before this change. The push is skipped only when
+                    // reloadLanguagesIfMissing already made it for this same list.
+                    if (!loadedAndPushed) pushLanguageSets()
                     refreshEnabledLangs()
                     ensuredListVersion = version
                 } catch (ex: Throwable) {
@@ -3019,16 +3025,19 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (!open) EasyVoiceLogger.info(EasyVoiceLogger.TAG, "language state not ready after " + waited + " ms: speaking with what is loaded")
         else if (waited >= 50L) EasyVoiceLogger.info(EasyVoiceLogger.TAG, "language state ready after " + waited + " ms")
     }
-    private fun reloadLanguagesIfMissing() {
+    // TRUE when it loaded the list, and then it has already pushed the sets: the caller must not push them again
+    // (ensureLanguageState, 2026-12-30). False is the ordinary case - the list was already there.
+    private fun reloadLanguagesIfMissing(): Boolean {
         val missing = synchronized(LangStore.languages) {
             !languagesLoaded || LangStore.languages.isEmpty()
         }
-        if (!missing) return
+        if (!missing) return false
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "languages missing at point of use - reloading" }
         synchronized(this) { LangStore.loadLanguages(LangStore.prefs(applicationContext)) }
         // e0() ends with s0(); this is that.
         pushLanguageSets()
         languagesLoaded = true
+        return true
     }
 
     // ==========================================================================
@@ -3208,7 +3217,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Speak: " + EasyVoiceLogger.shape(trimmedText) + " id: " + utteranceId }
         var requestedLang = request?.language ?: ""
         val bypassPrefix = trimmedText.length >= 11 && trimmedText.substring(0, 11) == "[EasyVoice:"
-    // PER-APP VOICE (owner, 2026-11-10): the app in front and the languages set up for it there, resolved once per utterance; the switch off, no Usage Access, the Test button's own text, or an app with nothing set up leave it null, and then nothing below differs from the path without the feature - no query runs either. CODE_NOTES, SERVICE SLICE ABZ.
+    // APP VOICE CONFIGURATION (owner, 2026-11-10): the app in front and the languages set up for it there, resolved once per utterance; the switch off, no Usage Access, the Test button's own text, or an app with nothing set up leave it null, and then nothing below differs from the path without the feature - no query runs either. CODE_NOTES, SERVICE SLICE ABZ.
         // THE CALLER FIRST, THE USAGE HISTORY ONLY FOR A READER (2026-12-29): the uid the platform hands us answers
         // "which app asked" exactly, and only a screen reader's caller has to be looked past.
         // THE CALLER IS NOT ASKED (2026-12-30, the owner's rule: "पर वॉइस सेट हो तब भी. कोई ज़रूरत नहीं है. यह नियम होना
@@ -3492,7 +3501,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         rawDetected
                     } else spanChunk.lang
                     var resolved = IsoCodes.toIso3(detected) ?: autoModeF
-                    // The app in front's own language (per-app voice) needs no
+                    // The app in front's own language (App voice configuration) needs no
                     // engine in the main setup.
                     if (!appRoutesLanguage(resolved)) {
                         val engAuto = LangStore.engineFor(resolved, modeInt)
@@ -3592,7 +3601,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 "): answering the client, gen " + myGeneration)
             releaseWaitWithoutSpeaking(why, TextToSpeech.ERROR_SYNTHESIS)
         }        // The app's voice a chunk is spoken with, or null: the language's main
-        // voice, and the whole path exactly as it is without per-app voice.
+        // voice, and the whole path exactly as it is without App voice configuration.
         fun appVoiceOf(chunk: TextChunk): LangStore.AppLangVoice? =
             if (appChunkVoices.isEmpty()) null else appChunkVoices[chunk]
         // THE NEXT CHUNK'S LANGUAGE IS LOADED WHILE THIS ONE IS STILL SPEAKING (owner, 2026-09-16): setLanguage is four blocking
@@ -4796,7 +4805,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // answer cache, and the order decides which 64 survive the cap. CODE_NOTES, SERVICE SLICE FB.
             val hints = enabledSet.toTypedArray()
             // The main setup's sets and hints, for applyAppLanguages to add an
-            // app's languages to (per-app voice).
+            // app's languages to (App voice configuration).
             synchronized(sentDetectLock) { mainDetectOk = HashSet(detectOk); mainEnabled = HashSet(enabledSet); mainHints = hints }
             val sameHints = synchronized(sentDetectLock) { sentHints?.contentEquals(hints) == true }
             if (!sameHints) {
@@ -4852,7 +4861,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 synchronized(sentDetectLock) { pushedListVersion = version }
             }
         }
-        // AN APP'S LANGUAGES IN THE DETECTOR (per-app voice, owner 2026-11-10): held alongside the main sets while
+        // AN APP'S LANGUAGES IN THE DETECTOR (App voice configuration, owner 2026-11-10): held alongside the main sets while
         // that app is in front, and sent only when they change. CODE_NOTES, SERVICE SLICE EB.
         @JvmStatic
         fun applyAppLanguages(appIso3: Collection<String>) {
@@ -4955,7 +4964,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // Announcements from the developer (Announcements.kt): on unless switched off.
         @Volatile @JvmField var announcementsFlag = true
         @Volatile @JvmField var localeSpansFlag = false
-        // Per-app voice is a pure override; the map is replaced whole, never changed in place. CODE_NOTES, SERVICE SLICE IG.
+        // App voice configuration is a pure override; the map is replaced whole, never changed in place. CODE_NOTES, SERVICE SLICE IG.
         // THE ONE SWITCH THAT SURVIVES (owner, 2026-12-30): ON removes the accessibility attributes from every request,
         // so the engine's own default applies and the speech leaves the accessibility stream. OFF is the default and
         // it is not a decision anybody makes - the attributes are put on. The force switch that used to sit beside it
@@ -4964,7 +4973,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile @JvmField var perAppVoiceFlag = false
         @Volatile @JvmField var perAppSetups: Map<String, LangStore.AppSetup> = emptyMap()
 
-        // The foreground app the user is reading, for the per-app voice feature. There is no timer here any more
+        // The foreground app the user is reading, for the App voice configuration feature. There is no timer here any more
         // (J-24, 2026-12-23): the whole history the store holds is read every time and the last resume is the answer,
         // so nothing is cached and nothing can be stale. What that costs on each Android version, and why no event
         // callback exists for a non-system app: CODE_NOTES, SERVICE SLICE CI.

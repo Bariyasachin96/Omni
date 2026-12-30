@@ -265,8 +265,9 @@
       to already hota hai na ... bhale vah to bolta hi rahata hai, to aapko yah
       extra fix karne ki jarurat hi nahin hai."
     -->
-    <!-- App configuration (owner, 2026-11-10; named so on 2026-11-19, it was
-         "Per-app voice"): an app chosen here reads with the languages, TTS and
+    <!-- App voice configuration (owner, 2026-11-10; it was "Per-app voice"
+         until 2026-11-19 and "App configuration" until the tab took its own
+         name on 2026-11-20): an app chosen here reads with the languages, TTS and
          voices set up for it, as the Configuration tab sets them up for every
          app. -->
     <!-- Heading of the App voice configuration tab (named so on 2026-11-20; it was "App configuration"). -->

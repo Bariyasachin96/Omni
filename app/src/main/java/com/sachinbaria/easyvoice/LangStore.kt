@@ -852,14 +852,14 @@ object LangStore {
         }
     }
     // ==========================================================================
-    //  PER-APP VOICE (owner, 2026-11-10): each chosen app keeps its OWN list of languages and each of those its own
+    //  APP VOICE CONFIGURATION (owner, 2026-11-10): each chosen app keeps its OWN list of languages and each of those its own
     //  voice, the same fields the main voice screen sets. While the app is in front, a language set up for it is read
     //  with the app's voice; everything else uses the main setup unchanged.
     //  THE KEYS, AND NOWHERE ELSE (INVARIANTS #4b): per_app_voice, per_app_list, app_<pkg>_langs,
     //  app_<pkg>_<iso3> = "<engine>#<locale>", and its _variant, _speed, _volume, _pitch, _backup. An app or language
     //  taken off a list keeps its keys, so ticking it again brings its voices back; only Delete configuration removes
     //  them. A LANGUAGE TICKED FOR AN APP STARTS WITH NOTHING OF ITS OWN (owner, 2026-11-11): no voice, *Default
-    //  variant, every slider at 100. The three passes and their owners' words: CODE_NOTES, "per-app voice".
+    //  variant, every slider at 100. The three passes and their owners' words: CODE_NOTES, "App voice configuration".
     // ==========================================================================
     class AppLangVoice(@JvmField val iso3: String) {
         @Volatile @JvmField var enginePkg: String = ""

@@ -44,7 +44,7 @@ class VoiceSetupActivity : EvActivity() {
     // State now, not a local, so Previous/Next can move within this one screen.
     private var langIndex by mutableIntStateOf(-1)
     private var total by mutableIntStateOf(0)
-    // Per-app voice: the same screen walking one app's languages and saving into that app's setup; null is the main voice (owner, 2026-11-10). CODE_NOTES, VOICESETUP SLICE RI.
+    // App voice configuration: the same screen walking one app's languages and saving into that app's setup; null is the main voice (owner, 2026-11-10). CODE_NOTES, VOICESETUP SLICE RI.
     private var appPkg: String? = null
     private var appName = ""
     // The sample is asked for by this Activity only; the launcher is registered in onCreate, before STARTED. CODE_NOTES, VOICESETUP SLICE RA.

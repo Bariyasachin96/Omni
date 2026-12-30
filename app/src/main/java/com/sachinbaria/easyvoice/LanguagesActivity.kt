@@ -61,7 +61,7 @@ class LanguagesActivity : EvActivity() {
         // This screen persists in onPause, so it must not run with unloaded statics: Android can restore it alone into
         // a fresh process.
         LangStore.ensureLoaded(this)
-        // PER-APP VOICE (owner, 2026-11-10): opened from an app's screen this is that app's Add language - the same screen
+        // APP VOICE CONFIGURATION (owner, 2026-11-10): opened from an app's screen this is that app's Add language - the same screen
         // and the same list, the ticks being the app's own languages.
         val appPkg = intent.getStringExtra(IntentExtras.APP_PKG)?.takeIf { it.isNotEmpty() }
         val appName = if (appPkg != null) appLabel(packageManager, appPkg) else ""

@@ -1690,7 +1690,7 @@ object PiperEngine {
     }
 
     // ONE VOICE, HELD NOW: the language the service is about to speak with, when that language
-    // is not in the enabled list it already held (a per-app voice, a stand-in).
+    // is not in the enabled list it already held (an app voice, a stand-in).
     // `then` for the same reason as holdAll's: the load is posted, so a caller that has to
     // know when the voice is really in is told, and does not sleep and hope.
     @JvmStatic @JvmOverloads fun hold(context: Context, key: String, then: (() -> Unit)? = null) {

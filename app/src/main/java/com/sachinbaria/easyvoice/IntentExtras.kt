@@ -6,7 +6,7 @@ package com.sachinbaria.easyvoice
 // (and opens on nothing) with no error anywhere -- which is why these are consts rather than
 // tidiness. One const per extra, spelled as the literals were, so nothing on the wire changes.
 object IntentExtras {
-    // The package a per-app screen is about.
+    // The package an app voice screen is about.
     const val APP_PKG = "app_pkg"
     // The index of the language a setup screen was opened for (-1 when absent).
     const val LANG_INDEX = "lang_index"
