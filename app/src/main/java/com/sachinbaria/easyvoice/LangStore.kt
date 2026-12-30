@@ -690,24 +690,25 @@ object LangStore {
     }
     @JvmStatic
     fun loadMode(ctx: Context, settings: Preferences) {
-        var index = (settings[intPreferencesKey("auto_mode")] ?: 3)
-        if (index == 3) {
-            EngineFinder.attach(ctx)
-            // An empty built-in engine is not a reason to leave Google mode; only an answered query is (J-51). CODE_NOTES, LANGSTORE SLICE OF.
-            if (EngineFinder.builtInEngineKnown() && EngineFinder.builtInEngine.isEmpty()) index = 0
-        }
+        // NONE MODE IS DELETED (owner, 2026-12-30, through main), and nothing replaced it: the fallback that sent a phone
+        // with no built-in engine to it went with it. The stored value is read as it is, and the two `when`s below answer
+        // a value they do not know with the same mode an unset key gets here - google.
+        val index = (settings[intPreferencesKey("auto_mode")] ?: 3)
         EasyVoiceTtsService.modeInt = index
         EasyVoiceTtsService.localeSpansFlag = (settings[booleanPreferencesKey("locale_spans")] ?: false)
     }
     // The reading mode by the name the screens use; it reaches the file with the other settings. CODE_NOTES, LANGSTORE SLICE AEM.
+    // NONE IS GONE (owner, 2026-12-30, through main: "उसका वो मोड ही नहीं चाहिए हमें"). 0 is a hole: nothing writes it,
+    // loadMode leaves a stored 0 as it found it, and a value this does not know answers google - the same mode an unset
+    // key gets - rather than a mode that no longer exists.
     @JvmStatic
     fun readingMode(): String = when (EasyVoiceTtsService.modeInt) {
-        0 -> "none"; 1 -> "dual"; 2 -> "auto"; 3 -> "google"; 4 -> "mix"; 5 -> "multilingual"; else -> "auto"
+        1 -> "dual"; 2 -> "auto"; 3 -> "google"; 4 -> "mix"; 5 -> "multilingual"; else -> "google"
     }
     @JvmStatic
     fun setReadingMode(mode: String) {
         EasyVoiceTtsService.modeInt = when (mode) {
-            "none" -> 0; "dual" -> 1; "auto" -> 2; "google" -> 3; "mix" -> 4; "multilingual" -> 5; else -> 2
+            "dual" -> 1; "auto" -> 2; "google" -> 3; "mix" -> 4; "multilingual" -> 5; else -> 3
         }
     }
     // THE LOGGING SWITCH is saved the moment it changes and read first, to seed EasyVoiceLogger. CODE_NOTES, LANGSTORE SLICE AEV.

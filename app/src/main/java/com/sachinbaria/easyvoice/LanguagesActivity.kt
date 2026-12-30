@@ -132,7 +132,8 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
     val focus = LocalFocusManager.current
     val readingMode = remember { LangStore.readingMode() }
     // An app in Dual languages mode is offered the two languages that mode reads.
-    if (readingMode == "none" || (readingMode == "dual" && appPkg == null)) {
+    // None mode is deleted (owner, 2026-12-30, through main): dual is the only mode that replaces the list with a line.
+    if (readingMode == "dual" && appPkg == null) {
         ResponsiveContent {
             Column(modifier = Modifier.fillMaxWidth()) {
                 SectionHeader(stringResource(R.string.languages_header))

@@ -222,7 +222,8 @@ fun MainScreen(
     val configTitles = listOf(stringResource(R.string.tab_system_voice), stringResource(R.string.tab_per_app))
     // A var, because the Modes tab changes the mode without bumping modeRefresh, and both FABs read it.
     var readingMode by remember(modeRefresh) { mutableStateOf(LangStore.readingMode()) }
-    val showAddLanguage = readingMode != "none" && readingMode != "dual"
+    // None mode is deleted (owner, 2026-12-30, through main), so dual is the only mode without a language list.
+    val showAddLanguage = readingMode != "dual"
     // Plain state, not a PagerState: see the Box below.
     var currentPage by rememberSaveable { mutableIntStateOf(0) }
     // 0 = System voice, 1 = App voice.

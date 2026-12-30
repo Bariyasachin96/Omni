@@ -166,7 +166,6 @@
 
     <!-- Voice setup screen -->
     <string name="voices_header">Voices</string>
-    <string name="voices_none">This mode has no voice settings.</string>
     <string name="voices_language_gone">This language is no longer in the list. Go back and choose a language again.</string>
     <string name="language_voices"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> voices</string>
     <string name="voices_intro">Pick a voice for this language. Keeping to one engine per language makes switching quickest.</string>

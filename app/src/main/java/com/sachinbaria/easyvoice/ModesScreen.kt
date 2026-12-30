@@ -31,11 +31,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import android.os.Bundle
 import androidx.activity.compose.setContent
+// NONE MODE WAS DELETED (owner, 2026-12-30, through main), so an unknown name is no longer a mode: it resolves to the
+// same mode an unset setting gets, google, exactly as `LangStore.readingMode()` answers an unknown integer.
+// "Google TTS" is NOT mapped (owner, 2026-08-27): the mode is hidden, not converted. CODE_NOTES, MODES SCREEN SLICE.
 fun modeIntOf(mode: String): Int =
-    when (mode) { "dual" -> 1; "auto" -> 2; "google" -> 3; "mix" -> 4; "multilingual" -> 5; else -> 0 }
-// "None" is never a row, and a stored "none" resolves to "auto" the caller writes back. "Google TTS" is NOT mapped (owner, 2026-08-27): the mode is hidden, not converted. CODE_NOTES, MODES SCREEN SLICE.
-private fun shownMode(stored: String): String =
-    if (stored == "none") "auto" else stored
+    when (mode) { "dual" -> 1; "auto" -> 2; "google" -> 3; "mix" -> 4; "multilingual" -> 5; else -> 3 }
 // THE MODE'S SETTINGS ARE REACHED FROM THE FAB, NOT FROM A BUTTON IN THE ROW (owner, 2026-09-09): on the selected row its position moved every time the mode changed. CODE_NOTES, MODES SCREEN SLICE.
 @Composable
 fun ModesScreen(
@@ -43,10 +43,10 @@ fun ModesScreen(
     onModeChanged: (String) -> Unit
 ) {
     val context = LocalContext.current
-    var selectedMode by remember { mutableStateOf(shownMode(LangStore.readingMode())) }
+    var selectedMode by remember { mutableStateOf(LangStore.readingMode()) }
     val haptic = LocalHapticFeedback.current
     LaunchedEffect(refreshKey) {
-        val mode = shownMode(LangStore.readingMode())
+        val mode = LangStore.readingMode()
         selectedMode = mode
         LangStore.setReadingMode(mode)
         LangStore.ensureList(context, modeIntOf(mode))
@@ -271,8 +271,8 @@ fun ModeSettingsScreen(mode: String) {
     }
 }
 
-// The two modes NEVER drawn as a row, and never given a settings button: "none" and "google" still exist in the store and the service, and ONE list is read by this screen's row loop and MainScreen's FAB. CODE_NOTES, MODES SCREEN SLICE.
-val HIDDEN_MODES = setOf("none", "google")
+// THE ONE MODE NEVER DRAWN AS A ROW, and never given a settings button: "google" still exists in the store and the service, and ONE list is read by this screen's row loop and MainScreen's FAB. "none" was the other until it was deleted (owner, 2026-12-30, through main). CODE_NOTES, MODES SCREEN SLICE.
+val HIDDEN_MODES = setOf("google")
 // Each mode's key, its name and its description (res/values/strings.xml).
 val modeRowSpecs = listOf(
     Triple("dual", R.string.mode_dual, R.string.mode_dual_description),

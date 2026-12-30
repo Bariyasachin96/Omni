@@ -3197,7 +3197,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // language pays it once; a reader alternating two languages pays one feedPortSettings("setReadingSettings")
         // per switch. It is not cached, and calling it cached is what made the first description wrong.
         val readingLocale = requestLocaleOf(request)
-        val readingMode = when (modeInt) { 1 -> "dual"; 2 -> "auto"; 3 -> "google"; 4 -> "mix"; 5 -> "multilingual"; else -> "none" }
+        // NONE IS DELETED (owner, 2026-12-30, through main); an unknown value answers google here exactly as LangStore.readingMode() does.
+        val readingMode = when (modeInt) { 1 -> "dual"; 2 -> "auto"; 3 -> "google"; 4 -> "mix"; 5 -> "multilingual"; else -> "google" }
         // Forces our attributes only when the reader has not asked for that stream. CODE_NOTES, FIFTH SLICE.
         val fallbacks = fallbacksFor(readingMode)
         val latinFallback = fallbacks.latin
@@ -3329,16 +3330,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
             readingMode == "dual" -> "dual"
             readingMode == "mix" -> "mix"
             readingMode == "multilingual" -> "multilingual"
-            else -> "none"
+            // Every mode is covered above; this is what the compiler asks for, and it answers what an unknown mode answers elsewhere - google.
+            else -> "google"
         }
         // Begin before the try, one unconditional end in the finally: CODE_NOTES, the UnclosedTrace section.
         android.os.Trace.beginSection("EV.segment")
         try {
         if (!bypassed) when (effectiveMode) {
-            "none" -> {
-                val noneLang = normalizeLangCode(request?.language ?: latinFallback)
-                chunks.add(TextChunk(trimmedText, noneLang))
-                    }
+            // THE NONE BRANCH IS GONE (owner, 2026-12-30, through main): it read the whole text in the requested language
+            // as one chunk. A stored 0 now answers google above, so this text takes the branch below that google takes,
+            // with the built-in engine forced - the reading that was already there, not a new one.
 
             // ==========================================================================
             //  branch: MIXED               spans, then segment, then detect each run
@@ -3537,13 +3538,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
             android.os.Trace.endSection()
         }
         // A LATIN RUN INSIDE A SCRIPT THE CHOSEN VOICE CANNOT SAY IS ROUTED, NOT DROPPED (2026-12-28). Auto and
-        // Google read a whole locale span in one language and none reads the whole text in the requested one, so a
+        // Google read a whole locale span in one language - and none, until it was deleted on 2026-12-30, read the whole
+        // text in the requested one - so a
         // Latin word inside a Chinese sentence reached the Chinese voice as one string and the pinyin frontend
         // dropped it in silence (Pinyin.tokens("iPhone") answers no tokens, droppedLatin = 6, and the id map has no
         // English IPA mark to merge eSpeak's answer into). Mixed and multilingual already cut the text by script
         // run and are left alone; dual already separates Latin by type. The pass is a no-op -- one piece -- unless
         // the chunk's own voice is measured to drop a run, so a reading that was spoken by one voice still is.
-        if (!bypassed && (effectiveMode == "auto" || effectiveMode == "none")) routeLatinRuns(chunks)
+        if (!bypassed && effectiveMode == "auto") routeLatinRuns(chunks)
         if (forceGoogle && !bypassed) { chunks.forEach { it.forcedEngine = EngineFinder.builtInEngine } }
         // The app's engine, voice and variant, forced as the Test button does. CODE_NOTES, SERVICE SLICE GQ.
         if (appSetup != null) for (chunk in chunks) {
@@ -3559,7 +3561,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         var firstChunkForced = false
         if (chunks.isNotEmpty()) {
             firstChunkForced = (bypassed || appChunkVoices.containsKey(chunks[0])) && (chunks[0].forcedEngine != null || chunks[0].forcedLocale != null)
-            if (!firstChunkForced && (bypassed || effectiveMode == "none") && !isStopped && !isFlushed) {
+            if (!firstChunkForced && bypassed && !isStopped && !isFlushed) {
                 val requestLang = request?.language ?: ""
                 val firstLangLoad = onLoadLanguage(requestLang, request?.country ?: "", request?.variant ?: "")
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "load " + firstLangLoad }

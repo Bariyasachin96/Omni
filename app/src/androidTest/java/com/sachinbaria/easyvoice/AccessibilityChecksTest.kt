@@ -152,12 +152,12 @@ class AccessibilityChecksTest {
         EasyVoiceTtsService.emojiSpecificLang = "eng"
         // THE READING MODE HAS TO BE STATED, and leaving it out was a real hole
         // rather than an omission. `LangStore.readingMode()` reads
-        // `EasyVoiceTtsService.modeInt`, whose default is 0 = "none", and
-        // `LangStore.ensureLoaded` may then set it from `auto_mode` -- which is
-        // 3 when Google TTS is on the emulator image and 0 when it is not. So
-        // the mode was whatever the device and the previous test left behind,
-        // and `LanguagesScreen` answers "none" and "dual" with a one-line
-        // "not available" message INSTEAD of the list. The 137-row list, its
+        // `EasyVoiceTtsService.modeInt`, which `LangStore.ensureLoaded` sets from
+        // `auto_mode` (3 when the key is absent). So the mode was whatever the
+        // device and the previous test left behind, and `LanguagesScreen` answers
+        // "dual" with a one-line "not available" message INSTEAD of the list
+        // (none mode, which answered the same way, was deleted on 2026-12-30).
+        // The 137-row list, its
         // search field, its filter chip and its buttons could therefore have
         // been going unchecked without anything saying so.
         //
@@ -971,8 +971,9 @@ class AccessibilityChecksTest {
         sweepSchemes()
     }
 
-    // The OTHER half of LanguagesScreen. In "none" and "dual" the whole list is
-    // replaced by one explanatory line, and that line is the entire screen --
+    // The OTHER half of LanguagesScreen. In "dual" the whole list is replaced by
+    // one explanatory line (and in none mode until it was deleted on 2026-12-30),
+    // and that line is the entire screen --
     // if it is unreadable there is nothing else to fall back on.
     // The Languages list has TWO layouts and only one of them could ever run
     // on a given device, so one of the two has always gone unchecked. Both are

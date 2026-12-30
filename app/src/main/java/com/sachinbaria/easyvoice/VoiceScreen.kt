@@ -237,9 +237,10 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
         ResponsiveContent {
             Column(modifier = Modifier.fillMaxWidth()) {
                 SectionHeader(stringResource(R.string.voices_header))
-                // "This mode has no voice settings" is true only of mode none (2026-12-16).
+                // "This mode has no voice settings" belonged to mode none, which is deleted (owner, 2026-12-30, through
+                // main); every mode left has voice settings, so a missing entry here means the language is gone.
                 Text(
-                    text = stringResource(if (appPkg == null && readingMode == "none") R.string.voices_none else R.string.voices_language_gone),
+                    text = stringResource(R.string.voices_language_gone),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(16.dp)
                 )
@@ -382,7 +383,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
             SettingSwitch(
                 label = stringResource(R.string.dedicated_engines),
                 checked = dedicated,
-                enabled = readingMode != "none" && readingMode != "google"
+                enabled = readingMode != "google"
             ) { picked -> dedicated = picked; EasyVoiceTtsService.dedicatedEnginesFlag = picked }
             SettingDescription(stringResource(R.string.dedicated_engines_description))
             // Hidden with one language; at the ends the buttons are disabled rather than removed, so the layout holds and the

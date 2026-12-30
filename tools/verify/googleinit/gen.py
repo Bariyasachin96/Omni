@@ -41,6 +41,12 @@ ef = os.path.join(root, "app/src/main/java/com/sachinbaria/easyvoice/EngineFinde
 ls = os.path.join(root, "app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt")
 body = "\n".join(lift(ef, n) for n in ("attach", "refreshBuiltInEngine", "pickBuiltIn"))
 mode = lift(ls, "loadMode")
+# NONE MODE IS DELETED (2026-12-30): `readingMode` is lifted beside `loadMode` so this harness can assert what a stored
+# value READS AS, not only what loadMode leaves in modeInt. Both are members of the same object in the app.
+try:
+    mode = mode + "\n" + lift(ls, "readingMode")
+except SystemExit:
+    sys.exit("googleinit: readingMode could not be lifted - the else arm this harness asserts has moved")
 
 if neg == "vendorfb":
     old = ".firstOrNull { it.pkg.startsWith(GOOGLE_NAMESPACE) }?.pkg ?: \"\""

@@ -90,21 +90,27 @@ fun main() {
     expect("recovered: known", EngineFinder.builtInKnown, true)
 
     println("== INIT: a screen opens (loadMode), every stored mode, each answer")
+    // NONE MODE IS DELETED (owner, 2026-12-30, through main) AND NOTHING REPLACED IT: loadMode no longer rewrites the
+    // stored value at all. The two rows that used to expect 0 - a phone with no built-in engine, and a missing key on
+    // one - are gone with the mode; what is asserted now is that every stored value, 0 included, is kept as it is and
+    // that a missing key gets the default. Shown failing when the fallback is put back: see the patch note.
     for (stored in listOf(3, 4, 2, 1, 0, null)) {
         for ((label, engines, answerable) in listOf(
             Triple("google", listOf(maker, google), true),
-            Triple("none", listOf(maker), true),
+            Triple("no-google", listOf(maker), true),
             Triple("unanswerable", listOf(maker, google), false))) {
             reset(engines, answerable)
             LangStore.loadMode(Context(), settings(stored))
-            val wantMode = when {
-                stored == 3 && label == "none" -> 0
-                stored == 3 -> 3
-                stored == null -> if (label == "none") 0 else 3
-                else -> stored!!
-            }
-            expect("stored $stored / $label: mode", EasyVoiceTtsService.modeInt, wantMode)
+            expect("stored $stored / $label: mode", EasyVoiceTtsService.modeInt, stored ?: 3)
         }
+    }
+
+    // WHAT A STORED VALUE READS AS (owner, 2026-12-30, through main): none is deleted and nothing replaced it, so a value
+    // the app does not know answers the same mode an unset key gets - google. Change either else arm and this fails by
+    // name, which is the point: a hole at 0 must not be read as a mode that no longer exists.
+    for ((m, want) in listOf(0 to "google", 1 to "dual", 2 to "auto", 3 to "google", 4 to "mix", 5 to "multilingual", 9 to "google")) {
+        EasyVoiceTtsService.modeInt = m
+        expect("modeInt $m reads as", LangStore.readingMode(), want)
     }
 
     println("== INIT: an utterance in the unanswerable state is not dropped")

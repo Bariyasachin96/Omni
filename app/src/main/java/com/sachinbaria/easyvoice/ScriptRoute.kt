@@ -4,7 +4,8 @@ package com.sachinbaria.easyvoice
 //
 // Mixed and multilingual cut a text into script runs and give each run the voice for its own language
 // (MixChunker.build, SpanNamer). The other readings do not: auto and Google take one language for a whole locale
-// span and "none" takes the requested language for the whole text, so a Latin word inside a Chinese sentence
+// span, and none mode (deleted 2026-12-30, owner, through main) took the requested language for the whole text, so a
+// Latin word inside a Chinese sentence
 // reaches the Chinese voice as one string. zh_CN-chaowen-medium's frontend is pinyin: it counts the Latin letters
 // and says nothing (measured on this tree, 2026-12-28: Pinyin.tokens("iPhone") answers no tokens with
 // droppedLatin = 6), and its id map holds pinyin syllables, not one English IPA mark, so eSpeak's phonemes cannot
