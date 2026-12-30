@@ -924,21 +924,30 @@ fun runOne(sc: Scenario, newCode: Boolean): Run {
 
 
 // ---- THE EMPTY POOL: THE FIRST UTTERANCE ON A FRESH INSTALL (2026-12-26) ----
-// The app holds the first utterance while NOTHING is attached, bounded, and then answers -4 (ERROR_SERVICE)
-// rather than a silent -3. Both cases are deterministic and run once, beside the sweep, because the sweep's
-// random scenarios always build a pool.
-//   A  nothing ever attaches: the utterance waits the whole bound and ends with exactly one error, -4, and a
-//      completed callback; both lines name the package and the timeout line carries the elapsed time.
-//   B  an engine attaches inside the bound: the utterance goes on, is told no error at all, and the
-//      "attached after N ms" line names the package with a time under the bound.
-// THE BOUND IS MEASURED ON THE WALL CLOCK, ON PURPOSE. The hold's clock is System.nanoTime() in the app and
-// this harness does not virtualise it (gen.py's only use of nanoTime is `System.nanoTime() < 0` as a
-// dead-code guard in negatives), so case A really costs its thirty seconds. The assertion is therefore
-// "the wait lasted at least 30000 ms", never "the virtual clock advanced 30000": a virtual-clock version
-// would pass whether the hold ran or not, which is the exact failure this harness exists to catch. The
-// case's name carries the 30 s so a slow harness is read as deliberate, not as rot.
+// The app used to HOLD the first utterance while nothing was attached, bounded at 30000 ms, and then answer
+// -4 (ERROR_SERVICE) rather than a silent -3. THE HOLD IS DELETED (owner, 2026-12-30, through main: "30 सेकंड
+// वाला इंतजार ... बिल्कुल तुरंत"), so these cases now assert what is true without it. Both are deterministic
+// and run once, beside the sweep, because the sweep's random scenarios always build a pool.
+//   A  nothing ever attaches: the utterance is answered at once - one error, -4, a completed callback, no
+//      chunk played - and NO line says it is holding the utterance or that a bound expired.
+//   B  an engine attaches after the utterance began: it does NOT get that utterance. The client is answered
+//      -4 at once, nothing is played on the late engine, and the callback completes. That is the behaviour
+//      the owner chose when he deleted the wait; the harness records it instead of mourning the old hand-over.
+// THE CEILING IS MEASURED, NOT CHOSEN BY TASTE: with the wait gone these cases measured 0 ms, so anything that
+// is a wait has to fit under NO_WAIT_CEILING_MS (1000) to hide here. The old assertion was "the hold lasted at
+// least 30000 ms" - the same wall clock, read in the other direction.
+// WHERE A PLANT HAS TO GO, so the next person does not repeat it (2026-12-30). The clauses that read the log
+// were proved by planting a line in the app, and the first two plants went where the code reads most naturally
+// rather than where THIS case executes: the string never reached the sink and the clause stayed green for the
+// wrong reason. A plant belongs in the branch the case actually takes - for these, the `wrapper == null` branch
+// and the `tts == null` branch of the speak path - and it must be built from a value that is in scope in the
+// lifted region (`normPkg(failedPkg)`, `normPkg(wrapper.rawPkg)`); `wantedPkg` is not, and the harness refusing
+// to compile is how the wrong place was found.
 fun emptyPoolCases(): Int {
     var fails = 0
+    // THE CEILING THE NO-WAIT CASES ARE MEASURED AGAINST (2026-12-30): 1000 ms. The case it guards measured 0 ms; the
+    // bound it replaces was 30000. Anything between those two that is a wait has to fit under a second to pass.
+    val NO_WAIT_CEILING_MS = 1000L
     fun check(ok: Boolean, what: String) { if (!ok) { fails++; println("EMPTYPOOL FAIL: " + what) } else println("EMPTYPOOL ok: " + what) }
     // A LINE THE APP DID NOT WRITE IS NOT A LINE THE APP GOT WRONG (2026-12-27). Four of these checks read the app's
     // log, and with EV_NOSINK=1 there is no log to read: they failed, and turned the no-sink arm red for a reason
@@ -1017,18 +1026,22 @@ fun emptyPoolCases(): Int {
             check(cb != null, label + ": the client's callback exists at all")
             check(errors == 1 && code == TextToSpeech.ERROR_SERVICE, label + ": exactly one error and it is -4 (ERROR_SERVICE), not -3 and not silence (errors=" + errors + " code=" + code + ")")
             check(dones >= 1, label + ": the callback was completed, so the client was told something (dones=" + dones + ")")
-            check(elapsedMs >= 30000L, label + ": the hold lasted its bound on the wall clock (elapsed=" + elapsedMs + " ms)")
-            checkLine(heldLine, label + ": the line that says it is holding the utterance names " + norm + " and the 30000 ms bound")
-            checkLine(timedOut != null && (timedOut.groupValues[1].toLongOrNull() ?: 0L) >= 30000L, label + ": the timeout line names " + norm + " and an elapsed figure at or over the bound")
+            // THE CEILING COMES FROM THE MEASUREMENT, NOT FROM TASTE: this case measured 0 ms (no engine, no clock in it,
+            // only the pool lookup and the callback). NO_WAIT_CEILING_MS is 1000 - thirty times the whole scenario's own
+            // work, and thirty times under the bound that used to stand here, so a wait of any shape that came back
+            // would have to be under a second to hide.
+            check(elapsedMs <= NO_WAIT_CEILING_MS, label + ": the utterance was answered at once, with no wait (elapsed=" + elapsedMs + " ms, ceiling " + NO_WAIT_CEILING_MS + ")")
+            check(plays == 0, label + ": no chunk was handed to an engine, because there was none (plays=" + plays + ")")
+            checkLine(!heldLine, label + ": no line says it is holding the utterance")
+            checkLine(timedOut == null, label + ": no line says a bound expired")
         } else {
-            check(errors == 0, label + ": the utterance was NOT told an error when an engine arrived inside the bound (errors=" + errors + " code=" + code + ")")
-            // THE GREEN THAT HEARD NOTHING IS NOT A GREEN: a chunk has to reach the engine and the client's
-            // utterance has to complete, or this case proves only that nothing complained.
-            check(plays >= 1, label + ": a chunk was actually handed to the engine and played (plays=" + plays + ")")
+            // AN ENGINE THAT ATTACHES AFTER THE UTTERANCE BEGAN DOES NOT GET THAT UTTERANCE. That is the behaviour the
+            // owner chose when he deleted the wait, and the harness records it rather than mourning the old hand-over.
+            check(errors == 1 && code == TextToSpeech.ERROR_SERVICE, label + ": the late engine does NOT get the utterance: it is answered -4 (errors=" + errors + " code=" + code + ")")
+            check(plays == 0, label + ": no chunk was handed to the engine that attached late (plays=" + plays + ")")
             check(dones >= 1, label + ": the client's utterance completed rather than being left open (dones=" + dones + ")")
-            checkLine(wentOn != null && (wentOn.groupValues[1].toLongOrNull() ?: 30001L) < 30000L, label + ": the line says the engine attached after a time under the bound, and names " + norm)
-            checkLine(timedOut == null, label + ": no timeout line, so the hold released rather than expiring")
-            check(elapsedMs < 30000L, label + ": the utterance went on before the bound (elapsed=" + elapsedMs + " ms)")
+            check(elapsedMs <= NO_WAIT_CEILING_MS, label + ": the answer came at once, not at a bound (elapsed=" + elapsedMs + " ms, ceiling " + NO_WAIT_CEILING_MS + ")")
+            checkLine(!heldLine && timedOut == null, label + ": no hold line and no bound line")
         }
     }
     return fails
