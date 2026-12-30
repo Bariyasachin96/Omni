@@ -4371,44 +4371,21 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // (CODE_NOTES: SERVICE SLICE J).
         val firstChunkLang = try { chunks[0].lang } catch (_: Throwable) { "" }
         val wantedPkg = try { if (firstChunkLang.isEmpty()) "" else LangStore.engineFor(iso3OfCode(firstChunkLang.lowercase()), modeInt) } catch (_: Throwable) { "" }
-        // The wait itself: 30000L is RESTORE_INIT_BOUND_MS, written out because this function is lifted into a JVM
-        // harness that carries none of this file's constants; it holds only while NOTHING is attached, and polls
-        // under syncLock.wait(50), which engineSettled() notifies (CODE_NOTES: SERVICE SLICE J).
-        val normWanted = normPkg(wantedPkg)
-        var engineReady = wantedPkg.isEmpty() || wantedPkg.equals("disable", true) || !enginePool.isEmpty()
-        if (!engineReady) {
-            val began = System.nanoTime()
-            var noted = false
-            while (true) {
-                if (!enginePool.isEmpty()) {
-                    EasyVoiceLogger.info(EasyVoiceLogger.TAG, "engine wait: " + normWanted + " attached after " +
-                        ((System.nanoTime() - began) / 1_000_000L) + " ms, the utterance goes on")
-                    engineReady = true
-                    break
-                }
-                val waited = (System.nanoTime() - began) / 1_000_000L
-                if (waited >= 30000L) {
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "engine wait: no client for " + normWanted + " after " +
-                        waited + " ms, so this utterance ends with " + TextToSpeech.ERROR_SERVICE + " rather than a silent -3")
-                    break
-                }
-                if (!noted) {
-                    noted = true
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "engine wait: no client for " + normWanted +
-                        " yet, holding the utterance up to 30000 ms")
-                }
-                synchronized(syncLock) { try { syncLock.wait(50) } catch (_: InterruptedException) { break } }
-            }
-        }
-        if (engineReady && engineIndex < 0 && firstChunkLang.isNotEmpty() && !enginePool.isEmpty()) {
-            // An engine that arrived inside the bound has to be picked up, not just waited for (2026-12-26, patch 301
-            // case B): the load that failed with an empty pool is redone here, once (CODE_NOTES: SERVICE SLICE J).
+        // THE WAIT IS DELETED, NOT SHORTENED (owner, 2026-12-30, through main: "30 सेकंड वाला इंतजार फिर भी नहीं चाहिए,
+        // ऐसा चाहिए ही नहीं, बिल्कुल तुरंत"). What stood here held the utterance for up to 30000 ms while polling
+        // `syncLock.wait(50)` for an engine to attach, and it was the pause he had been reporting all along: a wait on the
+        // utterance path IS the gap between the swipe and the first sound. Worse, when the pool stayed empty because an
+        // init had failed, it turned every label into a thirty-second silence instead of an immediate answer - a slower
+        // version of the same failure, not protection from it. Nothing replaces it: no shorter bound, no one-shot, no
+        // timer. The utterance goes straight at whatever is there, and the existing paths answer honestly and at once -
+        // a wrapper with no client at :4254 (another engine for the language, or -4), and no wrapper at all at :4245
+        // (`enginePool.getOrNull(engineIndex)` is null, then `retryChunkElsewhere`, then -4 through
+        // releaseWaitWithoutSpeaking). The engine that arrives late is still picked up by the load below, which is the
+        // part of the old block that was doing work.
+        if (engineIndex < 0 && firstChunkLang.isNotEmpty() && !enginePool.isEmpty()) {
+            // An engine that arrived after the load was tried has to be picked up: the load that failed with an empty
+            // pool is redone here, once (CODE_NOTES: SERVICE SLICE J).
             try { onLoadLanguage(firstChunkLang, "", "") } catch (_: Throwable) { }
-        }
-        if (!engineReady) {
-            // A TIMEOUT IS AN ENGINE FAULT, NEVER SILENCE AND NEVER -3: the client is told -4 and the utterance ends here.
-            finishCallback(callback, TextToSpeech.ERROR_SERVICE)
-            return
         }
         speakChunk(true)
         // THE KEEP-ALIVE IS DELETED, NOT SWITCHED OFF (owner, 2026-12-30, through main). What stood here started the
