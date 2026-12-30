@@ -68,17 +68,33 @@ def derived():
     that, a variable holding the harness's own directory ($HERE/Driver.kt) reads
     as a lift of an app file, and the list fills with rows no change can ever
     make anyone act on.
+
+    THREE SHAPES, because the tree uses three and a list that reads one of them
+    is wrong about the other two: a full repo path on the line, a variable set
+    to the app's package directory followed by the file name, and the for-loop
+    (speechtext, segmenter, unicode2 copy their list in a loop, which the first
+    two shapes do not see at all - that omission was found on 2026-12-31, after
+    the list had already been checked in).
     """
     out = {}
     for h in harness_dirs():
         path = os.path.join(VERIFY, h, "run.sh")
         with open(path, encoding="utf-8", errors="replace") as fh:
-            lines = fh.read().splitlines()
+            raw = fh.read().splitlines()
+        lines = []
+        joined = ""
+        for line in raw:
+            if line.rstrip().endswith("\\"):
+                joined += line.rstrip()[:-1] + " "
+                continue
+            lines.append(joined + line)
+            joined = ""
+        if joined:
+            lines.append(joined)
+        code = [ln for ln in lines if not ln.lstrip().startswith("#")]
         srcs = set()
         pkg_vars = set()
-        for line in lines:
-            if line.lstrip().startswith("#"):
-                continue
+        for line in code:
             m = VAR_DEF.match(line)
             if m:
                 pkg_vars.add(m.group(1))
@@ -86,14 +102,21 @@ def derived():
         if pkg_vars:
             names = "|".join(sorted(pkg_vars))
             var_re = re.compile(r"\$\{?(?:%s)\}?/([A-Za-z0-9_]+\.(?:kt|java))" % names)
-        for line in lines:
-            if line.lstrip().startswith("#"):
-                continue
+        for line in code:
             for m in FULL.finditer(line):
                 srcs.add(m.group(1))
             if var_re is not None:
                 for m in var_re.finditer(line):
                     srcs.add(m.group(1))
+        for loop_var, names in for_loops("\n".join(code)):
+            # The loop only counts when its body really copies "$APP/$f" - the
+            # names of any other for-loop are unrelated to the app.
+            if not re.search(r"\$\{?APP\}?/\$\{?%s\}?" % re.escape(loop_var), "\n".join(code)):
+                continue
+            for n in names:
+                n = n[:-3] if n.endswith(".kt") else n
+                if re.fullmatch(r"[A-Za-z0-9_]+", n):
+                    srcs.add(n + ".kt")
         srcs = {
             "%s/com/sachinbaria/easyvoice/%s" % (APP_SRC, n)
             for n in srcs
@@ -101,6 +124,26 @@ def derived():
         }
         if srcs:
             out[h] = srcs
+    return out
+
+
+FOR = re.compile(
+    r"\bfor\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+([^;]*?)\s*;?\s*do\b", re.S
+)
+
+
+def for_loops(text):
+    """[(loop var, [literal names])] for every `for v in A B C; do` in the text.
+
+    A list that is itself a variable ($NEG_FILES) yields no names: it cannot be
+    read from the harness, and inventing names for it would be a guess.
+    """
+    out = []
+    for m in FOR.finditer(text):
+        var, items = m.group(1), m.group(2).split()
+        if any(i.startswith("$") for i in items):
+            continue
+        out.append((var, items))
     return out
 
 
@@ -133,8 +176,32 @@ def compare(d, r):
 
 
 def selftest(d):
-    """The check must fail on a dropped row and on an invented one, or it proves nothing."""
+    """The check must fail on a dropped row and on an invented one, or it proves nothing.
+
+    The derivation is tested too, on the four shapes that have each been wrong at
+    least once: a full repo path (speakpipe, enginefinder), the for-loop
+    (speechtext), and a name that appears only in a comment, which is NOT a lift
+    (modelfmt mentions PiperVoices.kt and does not copy it).
+    """
     ok = True
+
+    def expect(harness, name, present):
+        nonlocal ok
+        path = "%s/com/sachinbaria/easyvoice/%s" % (APP_SRC, name)
+        got = path in d.get(harness, set())
+        if got != present:
+            print(
+                "SELFTEST FAIL: %s %s lift %s, and the derivation says %s"
+                % (harness, "does not" if present else "does", name, "it does" if got else "it does not")
+            )
+            ok = False
+
+    expect("speakpipe", "EasyVoiceTtsService.kt", True)
+    expect("enginefinder", "EngineFinder.kt", True)
+    expect("speechtext", "Segmenter.kt", True)      # the for-loop shape
+    expect("unicode2", "UnicodeData.kt", True)      # the for-loop shape, names carrying .kt
+    expect("modelfmt", "PiperVoices.kt", False)     # named in a comment only
+
     full = {h: set(v) for h, v in d.items()}
     h0 = sorted(full)[0]
     s0 = sorted(full[h0])[0]
@@ -155,8 +222,9 @@ def selftest(d):
 
     if ok:
         print(
-            "liftlist selftest: a dropped row and an invented row are both reported "
-            "(dropped %s/%s, invented no-such-harness/NoSuch.kt)" % (h0, s0)
+            "liftlist selftest: the derivation reads a full path, a package variable and a for-loop, ignores a "
+            "comment, and the check reports a dropped row and an invented one "
+            "(dropped %s/%s, invented no-such-harness/NoSuch.kt)" % (h0, s0.split("/")[-1])
         )
     return 0 if ok else 1
 
