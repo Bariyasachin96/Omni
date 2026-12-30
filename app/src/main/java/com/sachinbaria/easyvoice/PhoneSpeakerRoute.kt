@@ -95,15 +95,12 @@ object PhoneSpeakerRoute {
     }
 
     // Bluetooth outputs that carry media (A2DP, LE audio). A hearing aid or a calls-only headset is not one: the speech
-    // stays where Android puts it. One predicate, so the sentence and the sync can never disagree about "wanted".
+    // stays where Android puts it.
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun hasBluetoothMedia(am: AudioManager): Boolean = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
         it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
             it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER || it.type == AudioDeviceInfo.TYPE_BLE_BROADCAST
     }
-    private fun wantsSpeaker(am: AudioManager): Boolean =
-        EasyVoiceTtsService.phoneSpeakerFlag && am.mode == AudioManager.MODE_NORMAL && hasBluetoothMedia(am)
-
     // THE OLD API, ON PURPOSE (owner, 2026-12-30, through main: "if it is the old API then it will work ... do the
     // old-API route", and the new one is removed rather than kept beside it). setSpeakerphoneOn is deprecated and it
     // reaches the same client stack as setCommunicationDevice from Android 12, with the same six-second idle check from
