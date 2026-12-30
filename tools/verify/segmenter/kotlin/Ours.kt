@@ -52,7 +52,10 @@ fun main() {
         if (mode == 1) { if (deviceIso3 == dualLang) neutralType = 2 }
         else if (mode == 4 || mode == 5) { if (deviceIso3 == mixNonLat) neutralType = 2 }
         val chunks: List<ChunkResult> = MixChunker.build(
-            listOf(text), "LAT", "NONLAT", modes, "ND", neutralType, hints, isDual = mode == 1)
+            // isDual went with dual mode (deleted from the app 2026-12-30). The parameter never changed the chunker's
+            // output - it was declared and not read - so the port is the same chunker for every mode here, and the
+            // C++ side's mode 1 rows still compare against it.
+            listOf(text), "LAT", "NONLAT", modes, "ND", neutralType, hints)
         println(chunks.joinToString(" | ") { "${it.type}:'${esc(it.text)}'" })
     }
 }

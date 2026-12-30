@@ -35,7 +35,7 @@ import androidx.activity.compose.setContent
 // same mode an unset setting gets, google, exactly as `LangStore.readingMode()` answers an unknown integer.
 // "Google TTS" is NOT mapped (owner, 2026-08-27): the mode is hidden, not converted. CODE_NOTES, MODES SCREEN SLICE.
 fun modeIntOf(mode: String): Int =
-    when (mode) { "dual" -> 1; "auto" -> 2; "google" -> 3; "mix" -> 4; "multilingual" -> 5; else -> 3 }
+    when (mode) { "auto" -> 2; "google" -> 3; "mix" -> 4; else -> 3 }
 // THE MODE'S SETTINGS ARE REACHED FROM THE FAB, NOT FROM A BUTTON IN THE ROW (owner, 2026-09-09): on the selected row its position moved every time the mode changed. CODE_NOTES, MODES SCREEN SLICE.
 @Composable
 fun ModesScreen(
@@ -248,12 +248,7 @@ fun ModeSettingsScreen(mode: String) {
                 LanguageChoice(stringResource(R.string.preferred_language), codes, labels,
                     EasyVoiceTtsService.autoLang) { EasyVoiceTtsService.autoLang = it }
             }
-            if (mode == "dual") {
-                LanguageChoice(stringResource(R.string.secondary_language), codes, labels,
-                    EasyVoiceTtsService.dualLang) { EasyVoiceTtsService.dualLang = it }
-                ReadingSettings(codes, labels)
-            }
-            if (mode == "mix" || mode == "multilingual") {
+            if (mode == "mix") {
                 // NO SectionHeader here either (owner, 2026-09-03): both dropdowns are already named in full, so it only repeated them. CODE_NOTES, MODES SCREEN SLICE.
                 LanguageChoice(stringResource(R.string.preferred_latin), codes, labels,
                     EasyVoiceTtsService.mixLatinLang) { EasyVoiceTtsService.mixLatinLang = it }
@@ -275,11 +270,9 @@ fun ModeSettingsScreen(mode: String) {
 val HIDDEN_MODES = setOf("google")
 // Each mode's key, its name and its description (res/values/strings.xml).
 val modeRowSpecs = listOf(
-    Triple("dual", R.string.mode_dual, R.string.mode_dual_description),
     Triple("auto", R.string.mode_auto, R.string.mode_auto_description),
     Triple("google", R.string.mode_google, R.string.mode_google_description),
-    Triple("mix", R.string.mode_mix, R.string.mode_mix_description),
-    Triple("multilingual", R.string.mode_multilingual, R.string.mode_multilingual_description)
+    Triple("mix", R.string.mode_mix, R.string.mode_mix_description)
 )
 
 class ModeSettingsActivity : EvActivity() {

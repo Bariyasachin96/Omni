@@ -137,7 +137,6 @@ class AccessibilityChecksTest {
         }
 
         EasyVoiceTtsService.autoLang = "eng"
-        EasyVoiceTtsService.dualLang = "hin"
         EasyVoiceTtsService.mixLatinLang = "eng"
         EasyVoiceTtsService.mixNonLatinLang = "hin"
         // These are companion statics, so they survive from one test to the
@@ -155,7 +154,7 @@ class AccessibilityChecksTest {
         // `EasyVoiceTtsService.modeInt`, which `LangStore.ensureLoaded` sets from
         // `auto_mode` (3 when the key is absent). So the mode was whatever the
         // device and the previous test left behind, and `LanguagesScreen` answers
-        // "dual" with a one-line "not available" message INSTEAD of the list
+        // "dual" with a one-line "not available" message INSTEAD of the list (dual is deleted since 2026-12-30)
         // (none mode, which answered the same way, was deleted on 2026-12-30).
         // The 137-row list, its
         // search field, its filter chip and its buttons could therefore have
@@ -346,14 +345,10 @@ class AccessibilityChecksTest {
     }
 
     // One per mode, because the settings screen shows a different set of
-    // controls for each and they are built by different branches: dual has one
-    // dropdown, mix and multilingual have the Latin/non-Latin pair, and auto
-    // hides the numbers-punctuation-emojis block entirely.
-    @Test
-    fun dualModeSettings() {
-        check { ModeSettingsScreen("dual") }
-    }
-
+    // controls for each and they are built by different branches: mix has the
+    // Latin/non-Latin pair, and auto hides the numbers-punctuation-emojis block
+    // entirely. Dual and multilingual had a test each until both modes were
+    // deleted on 2026-12-30 (owner, through main), and those went with them.
     @Test
     fun autoModeSettings() {
         check { ModeSettingsScreen("auto") }
@@ -362,11 +357,6 @@ class AccessibilityChecksTest {
     @Test
     fun mixedModeSettings() {
         check { ModeSettingsScreen("mix") }
-    }
-
-    @Test
-    fun multilingualModeSettings() {
-        check { ModeSettingsScreen("multilingual") }
     }
 
     @Test
@@ -769,37 +759,23 @@ class AccessibilityChecksTest {
     //  something INSIDE the open menu checks the menu's own view.
     // ======================================================================
 
-    // "Select secondary language, Hindi (hin)" -- the label, then the value, as
-    // LabeledDropdown names its anchor.
-    @Test
-    fun languageDropdownOpen() {
-        themed { ModeSettingsScreen("dual") }
-        rule.enableAccessibilityChecks()
-        val anchor = rule.onNodeWithContentDescription("Select secondary language, Hindi (hin)")
-        // The combobox states required by W3C's pattern: collapsed while shut,
-        // expanded while open, and SELECTED on the one option shown as chosen
-        // -- with nothing on the others, so they do not say "Not selected".
-        anchor.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
-        anchor.performClick()
-        anchor.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
-        rule.onNodeWithContentDescription("Hindi (hin)").assertIsSelected()
-        rule.onNodeWithContentDescription("Gujarati (guj)")
-            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
-        // Acting on an item is what puts the OPEN menu through the checks.
-        rule.onNodeWithContentDescription("Gujarati (guj)").performClick()
-        sweepSchemes()
-    }
+    // THE SECONDARY-LANGUAGE DROPDOWN IS GONE WITH DUAL (owner, 2026-12-30, through main), and this test went with it
+    // rather than being repointed: its whole subject was that one control, and no surviving mode draws it. The same
+    // widget is still exercised through mix by specificLanguageDropdownOpen below, and the two-dropdown screen by
+    // mixedModeSettings. What is lost is the W3C collapsed/expanded/selected state sweep on a LANGUAGE dropdown, which
+    // no test performs any more - said here so the gap is on the record rather than hidden by a green run.
 
     // Mode 3 is a screen STATE nothing else covers: choosing "Specific language"
     // for numbers reveals a second dropdown, and with all three set it reveals
-    // three. None of the four mode-settings tests above ever renders them,
-    // because the seed leaves every mode int at 0.
+    // three. None of the mode-settings tests above ever renders them, because
+    // the seed leaves every mode int at 0. Rendered through mix, a mode that still
+    // draws ReadingSettings; it was dual until dual was deleted (2026-12-30).
     @Test
     fun specificLanguageDropdownOpen() {
         EasyVoiceTtsService.numberModeInt = 3
         EasyVoiceTtsService.punctuationModeInt = 3
         EasyVoiceTtsService.emojiModeInt = 3
-        themed { ModeSettingsScreen("dual") }
+        themed { ModeSettingsScreen("mix") }
         rule.enableAccessibilityChecks()
         rule.onNodeWithContentDescription("Specific language for reading numbers, English (eng)")
             .performClick()
@@ -971,9 +947,9 @@ class AccessibilityChecksTest {
         sweepSchemes()
     }
 
-    // The OTHER half of LanguagesScreen. In "dual" the whole list is replaced by
-    // one explanatory line (and in none mode until it was deleted on 2026-12-30),
-    // and that line is the entire screen --
+    // The OTHER half of LanguagesScreen. Until 2026-12-30 "dual" and "none" replaced
+    // the whole list with one explanatory line; both modes are deleted, so that
+    // line is gone from the app and this comment now covers only the list itself --
     // if it is unreadable there is nothing else to fall back on.
     // The Languages list has TWO layouts and only one of them could ever run
     // on a given device, so one of the two has always gone unchecked. Both are

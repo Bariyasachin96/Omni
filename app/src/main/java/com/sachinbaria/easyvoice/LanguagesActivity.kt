@@ -131,33 +131,19 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     val readingMode = remember { LangStore.readingMode() }
-    // An app in Dual languages mode is offered the two languages that mode reads.
-    // None mode is deleted (owner, 2026-12-30, through main): dual is the only mode that replaces the list with a line.
-    if (readingMode == "dual" && appPkg == null) {
-        ResponsiveContent {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                SectionHeader(stringResource(R.string.languages_header))
-                Text(
-                    text = stringResource(R.string.languages_not_used),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(16.dp)
-                )
-            }
-        }
-        return
-    }
-    val modeInt = when (readingMode) { "dual" -> 1; "auto" -> 2; "google" -> 3; "mix" -> 4; "multilingual" -> 5; else -> 0 }
+    // THE ONE-LINE SCREEN IS GONE WITH DUAL (owner, 2026-12-30, through main): dual was the last mode that did not
+    // read this list, so every surviving mode shows it. None mode's arm went on 2026-12-30 with none.
+    val modeInt = when (readingMode) { "auto" -> 2; "google" -> 3; "mix" -> 4; else -> 3 }
     val loaded = remember {
         LangStore.ensureList(context, modeInt)
         val pkgFilter = if (readingMode == "google") EngineFinder.builtInEngine else null
-        val dualPair = if (modeInt == 1) LangStore.voiceView(1) else null
-        val loadedLabels = dualPair?.map { it.displayName + " (" + it.iso3 + ")" } ?: LangStore.languageLabelsFor(pkgFilter)
-        val loadedCodes = dualPair?.map { it.iso3 } ?: LangStore.languageCodesFor(pkgFilter)
+        val loadedLabels = LangStore.languageLabelsFor(pkgFilter)
+        val loadedCodes = LangStore.languageCodesFor(pkgFilter)
         val loadedChecked = if (appPkg != null) {
             val mine = EasyVoiceTtsService.perAppSetups[appPkg]?.langs?.map { it.iso3 }?.toHashSet() ?: HashSet()
             ArrayList(loadedCodes.map { mine.contains(it) })
         } else LangStore.checkedStatesFor(pkgFilter, modeInt, EasyVoiceTtsService.autoLang,
-            EasyVoiceTtsService.dualLang, EasyVoiceTtsService.mixLatinLang, EasyVoiceTtsService.mixNonLatinLang)
+            EasyVoiceTtsService.mixLatinLang, EasyVoiceTtsService.mixNonLatinLang)
         Triple(loadedLabels, loadedCodes, loadedChecked)
     }
     val labels = loaded.first
@@ -183,7 +169,7 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
         out
     }
     fun requiredNow(): ArrayList<String> = LangStore.requiredLangs(modeInt,
-        EasyVoiceTtsService.autoLang, EasyVoiceTtsService.dualLang,
+        EasyVoiceTtsService.autoLang,
         EasyVoiceTtsService.mixLatinLang, EasyVoiceTtsService.mixNonLatinLang)
     // The app's languages from the ticks: those it had, in their order, then the new ones in list order. An app has
     // no required languages.

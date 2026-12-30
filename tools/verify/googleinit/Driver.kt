@@ -101,16 +101,34 @@ fun main() {
             Triple("unanswerable", listOf(maker, google), false))) {
             reset(engines, answerable)
             LangStore.loadMode(Context(), settings(stored))
-            expect("stored $stored / $label: mode", EasyVoiceTtsService.modeInt, stored ?: 3)
+            // A stored 1 or 5 is MIGRATED to mix (4) on the read, so that is what the app holds afterwards.
+            expect("stored $stored / $label: mode", EasyVoiceTtsService.modeInt,
+                if (stored == 1 || stored == 5) 4 else (stored ?: 3))
         }
     }
 
     // WHAT A STORED VALUE READS AS (owner, 2026-12-30, through main): none is deleted and nothing replaced it, so a value
     // the app does not know answers the same mode an unset key gets - google. Change either else arm and this fails by
     // name, which is the point: a hole at 0 must not be read as a mode that no longer exists.
-    for ((m, want) in listOf(0 to "google", 1 to "dual", 2 to "auto", 3 to "google", 4 to "mix", 5 to "multilingual", 9 to "google")) {
+    // THE DELETED MODES READ AS MIX AND ARE MIGRATED TO IT (owner, 2026-12-30, through main): multilingual (5) and dual
+    // (1) both move to mix (4) and the new number is written once. None (0) and anything unrecognised (9) still answer
+    // google - the default a fresh install already had.
+    for ((m, want) in listOf(0 to "google", 1 to "mix", 2 to "auto", 3 to "google", 4 to "mix", 5 to "mix", 9 to "google")) {
         EasyVoiceTtsService.modeInt = m
         expect("modeInt $m reads as", LangStore.readingMode(), want)
+    }
+
+    // THE MIGRATION ITSELF: a stored 1 or 5 is rewritten to 4 exactly once, and nothing else is written at all.
+    for ((stored, wantWrite) in listOf(1 to 4, 5 to 4, 0 to null, 3 to null, 4 to null)) {
+        LangStore.writtenMode = null
+        reset(listOf(maker, google), true)
+        LangStore.loadMode(Context(), settings(stored))
+        expect("stored $stored: written", LangStore.writtenMode, wantWrite)
+        expect("stored $stored: mode after the migration", EasyVoiceTtsService.modeInt, if (stored == 1 || stored == 5) 4 else stored)
+        // IDEMPOTENT: the migrated value is read back and written again only if it is still 1 or 5.
+        LangStore.writtenMode = null
+        LangStore.loadMode(Context(), settings(EasyVoiceTtsService.modeInt))
+        expect("stored $stored: second read writes nothing", LangStore.writtenMode, null)
     }
 
     println("== INIT: an utterance in the unanswerable state is not dropped")

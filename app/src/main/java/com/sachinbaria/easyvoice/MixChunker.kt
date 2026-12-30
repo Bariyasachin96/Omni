@@ -50,7 +50,6 @@ internal object MixChunker {
         neutralDefault: String,
         neutralType: Int,
         hints: String,
-        isDual: Boolean = false,
     ): List<ChunkResult> {
         val result = ArrayList<ChunkResult>()
         val joined = StringBuilder()

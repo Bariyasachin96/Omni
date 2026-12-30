@@ -70,7 +70,12 @@ wrapped = ("object EngineFinder {\n"
            "    var appContext: Context? = null\n"
            "    fun builtInEngineKnown(): Boolean = builtInKnown\n"
            + body + "\n}\n"
-           + "object LangStore {\n    " + mode + "\n}\n")
+           # THE MIGRATION'S WRITE IS RECORDED, NOT PERFORMED (2026-12-30): loadMode calls writeModeOnce for a stored 1
+           # or 5, and this harness has no DataStore, so the stub keeps the value it was asked to write. That is the
+           # whole question the harness can answer about the migration - which modes are migrated, and that a migrated
+           # mode is not written again.
+           + "object LangStore {\n    " + mode + "\n    var writtenMode: Int? = null\n"
+           + "    fun writeModeOnce(ctx: Context, mode: Int) { writtenMode = mode }\n}\n")
 
 open(out, "w", encoding="utf-8").write(
     "// lifted verbatim from the tree; nothing above the driver is hand-written\n" + wrapped + "\n"

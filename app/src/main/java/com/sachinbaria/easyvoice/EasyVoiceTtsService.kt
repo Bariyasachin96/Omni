@@ -2750,7 +2750,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // The language list never reads the onCreate snapshot: the rebuild writes its flags after that read.
         if (LangStore.languages.isEmpty()) {
             val fresh = LangStore.prefs(applicationContext)
-            val required = LangStore.requiredLangs(modeInt, autoLang, dualLang, mixLatinLang, mixNonLatinLang)
+            val required = LangStore.requiredLangs(modeInt, autoLang, mixLatinLang, mixNonLatinLang)
             val probe = required.firstOrNull { it.isNotEmpty() } ?: ""
             EasyVoiceLogger.info(EasyVoiceLogger.TAG, "languages from a fresh read, not the onCreate snapshot: " +
                 (if (probe.isEmpty()) "no required language" else
@@ -2821,27 +2821,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // THE READING SETTINGS, WORKED OUT WHEN THEY CHANGE (owner, 2026-11-20): the fallbacks are kept with the
     // settings they come from, and the core is told only when they differ. CODE_NOTES, SERVICE SLICE DX.
     private class Fallbacks(val readingMode: String, val mixLatinRaw: String, val mixNonLatinRaw: String,
-                            val dualRaw: String, val autoRaw: String,
+                            val autoRaw: String,
                             val latin: String, val nonLatin: String, val autoIso3: String)
     // What fallbacksFor worked out last, and what the core's segmenter was last told (tellCoreReading); both are used on the synthesis thread, and a new service instance starts without them and tells the core once. CODE_NOTES, SERVICE SLICE AAP.
     @Volatile private var readingFallbacks: Fallbacks? = null
     @Volatile private var coreReading: CoreReadingKey? = null
-    // The one mapping of type code to language: CODE_NOTES, SERVICE SLICE HG (J-29).
-    private fun dualLoadLang(typeCode: Int): String = when (typeCode) {
-        1 -> "eng"
-        2 -> dualLang
-        3 -> numberSpecificLang
-        4 -> puncSpecificLang
-        5 -> emojiSpecificLang
-        else -> ""
+    // THE LANGUAGE A CHUNK IS SPOKEN IN (J-29, 2026-12-23): every surviving mode takes the chunk's own language. Dual
+    // mode read by type code through this function and through dualLoadLang; both went with dual (owner, 2026-12-30,
+    // through main), so there is one answer now, at the same three places. CODE_NOTES, SERVICE SLICE ABY.
+    private fun effectiveLangOf(chunk: TextChunk): String {
+        return chunk.iso3()
     }
-    // THE LANGUAGE A CHUNK IS SPOKEN IN (J-29, 2026-12-23): dual mode reads by type code, every other mode takes the chunk's own language - also written out at three places (the queue-ahead's handover and the two speakChunk paths). CODE_NOTES, SERVICE SLICE ABY.
-    private fun effectiveLangOf(chunk: TextChunk): String =
-        if (modeInt == 1) when (chunk.typeCode) {
-            2 -> iso3OfCode(dualLang)
-            3, 4, 5 -> chunk.iso3()
-            else -> "eng"
-        } else chunk.iso3()
 
     // ----- a run the chosen voice cannot say (2026-12-28) ----------------------
 
@@ -2926,13 +2916,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
     }
     private fun fallbacksFor(readingMode: String): Fallbacks {
-        val mixLatin = mixLatinLang; val mixNonLatin = mixNonLatinLang; val dual = dualLang; val auto = autoLang
+        val mixLatin = mixLatinLang; val mixNonLatin = mixNonLatinLang; val auto = autoLang
         val held = readingFallbacks
         if (held != null && held.readingMode == readingMode && held.mixLatinRaw == mixLatin &&
-            held.mixNonLatinRaw == mixNonLatin && held.dualRaw == dual && held.autoRaw == auto) return held
-        val latin = when (readingMode) { "mix", "multilingual" -> normalizeLangCode(mixLatin); "dual" -> "en"; else -> auto }
-        val nonLatin = when (readingMode) { "mix", "multilingual" -> normalizeLangCode(mixNonLatin); "dual" -> dual; else -> auto }
-        return Fallbacks(readingMode, mixLatin, mixNonLatin, dual, auto, latin, nonLatin, iso3OfCode(auto)).also { readingFallbacks = it }
+            held.mixNonLatinRaw == mixNonLatin && held.autoRaw == auto) return held
+        // DUAL AND MULTILINGUAL ARE DELETED (owner, 2026-12-30, through main). Dual's "en"/secondary pair went with it,
+        // and multilingual shared mix's pair, so mix is the only mode that reads the two slots now.
+        val latin = when (readingMode) { "mix" -> normalizeLangCode(mixLatin); else -> auto }
+        val nonLatin = when (readingMode) { "mix" -> normalizeLangCode(mixNonLatin); else -> auto }
+        return Fallbacks(readingMode, mixLatin, mixNonLatin, auto, latin, nonLatin, iso3OfCode(auto)).also { readingFallbacks = it }
     }
     // Everything the core's segmenter reads, kept raw so the comparison costs no conversion; equal to the last key means the core holds these settings already. CODE_NOTES, SERVICE SLICE AAQ.
     private data class CoreReadingKey(
@@ -3198,7 +3190,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // per switch. It is not cached, and calling it cached is what made the first description wrong.
         val readingLocale = requestLocaleOf(request)
         // NONE IS DELETED (owner, 2026-12-30, through main); an unknown value answers google here exactly as LangStore.readingMode() does.
-        val readingMode = when (modeInt) { 1 -> "dual"; 2 -> "auto"; 3 -> "google"; 4 -> "mix"; 5 -> "multilingual"; else -> "google" }
+        val readingMode = when (modeInt) { 1, 4, 5 -> "mix"; 2 -> "auto"; 3 -> "google"; else -> "google" }
         // Forces our attributes only when the reader has not asked for that stream. CODE_NOTES, FIFTH SLICE.
         val fallbacks = fallbacksFor(readingMode)
         val latinFallback = fallbacks.latin
@@ -3326,10 +3318,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         val forceGoogle = readingMode == "google"
         val effectiveMode = when {
-            (requestedLang == "zxx" && readingMode != "dual") || readingMode == "auto" || readingMode == "google" -> "auto"
-            readingMode == "dual" -> "dual"
+            (requestedLang == "zxx") || readingMode == "auto" || readingMode == "google" -> "auto"
             readingMode == "mix" -> "mix"
-            readingMode == "multilingual" -> "multilingual"
             // Every mode is covered above; this is what the compiler asks for, and it answers what an unknown mode answers elsewhere - google.
             else -> "google"
         }
@@ -3400,98 +3390,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 }
             }
 
-            // ==========================================================================
-            //  branch: MULTILINGUAL        as mixed, but a locale span with an engine wins
-            // ==========================================================================
-            "multilingual" -> {
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Multilingual mode" }
-                val localeChunks = splitByLocaleSpans(rawCharSeq, rawText)
-                val quick = quickCharacterFlag
-                val runLangMemo = RunLangMemo()
-                // NO DETECTOR IN MIXED MODE (owner, 2026-12-30, through main: "स्वाइप वाले में हर स्वाइप पे जो डिटेक्टर आ
-                // रहा है वो हटा दो ... कहीं पर भी हो, स्वाइप स्वाइप पे कुछ भी नहीं"). Mixed mode reaches the detector through
-                // this argument and the twin below it, and through nothing else: the core stops detecting here and each
-                // run's language comes from its script slot by the enabled order (`languageForDetectedRun`'s `byScript`,
-                // :2709). WHAT IT FIXES, not only what it saves: the detector's answer survived whenever ANY engine
-                // claimed the language, so an English label CLD2 read as French was spoken in a French voice although
-                // English was the only Latin language enabled. auto/google and dual keep their own flags; the reading
-                // path in those modes is untouched.
-                tellCoreReading(latinFallback, nonLatinFallback, "mix", requestedLang, detect = false, singleStops = quick, readingLocale)
-                val joiner = ChunkJoiner(chunks)
-                for (spanChunk in localeChunks) {
-                    if (isFlushed) break
-                    // the span's language as the list keys it: see the mix branch
-                    val spanLang = if (spanChunk.lang.equals("unknown", ignoreCase = true)) "" else iso3OfCode(spanChunk.lang.lowercase())
-                    if (spanLang.isNotEmpty() && hasEngineForLang(spanLang)) {
-                        joiner.separate(TextChunk(spanChunk.text, spanLang))
-                    } else {
-                        val chunkOutput = PortDirect.records(spanChunk.text)
-                        forEachRecord(chunkOutput) { at, n ->
-                            if (n < 4) return@forEachRecord
-                            // Same branch as mixed above, and for the same reason.
-                            val spanMixType = fieldInt(chunkOutput[at]) ?: 0
-                            if (spanMixType == 3 || spanMixType == 4 || spanMixType == 5) {
-                                joiner.separate(TextChunk(chunkOutput[at + 3], iso3OfCode(normalizeLangCode(chunkOutput[at + 2]))))
-                            } else {
-                                forEachDetectedRun(chunkOutput, at, n, quick) { lang, latin, text ->
-                                    joiner.detected(text, detectedLangOf(lang, latin, latinFallback, nonLatinFallback, runLangMemo))
-                                }
-                            }
-                        }
-                    }
-                }
-                if (chunks.isEmpty()) {
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "lstLanString is empty!")
-                    finishCallback(callback, TextToSpeech.ERROR_NOT_INSTALLED_YET)
-                    return
-                }
-                if (appVoiceForLang(iso3OfCode(chunks[0].lang)) == null && !preflightLanguage(chunks[0].lang)) {
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                        "Language is not supported: " + chunks[0].lang + ", text: " + chunks[0].text)
-                    finishCallback(callback, TextToSpeech.ERROR_NOT_INSTALLED_YET)
-                    return
-                }
-            }
+            // DUAL AND MULTILINGUAL ARE DELETED (owner, 2026-12-30, through main: "मल्टीलिंगुअल मोड और डुअल मोड दोनों
+            // मोड जड़ से ही हटा देने चाहिए। कोई काम के नहीं हैं।"). Dual read by segment type with its own "en"/secondary
+            // pair; multilingual was mix's behaviour under a second name and read the same two slots. Neither has a
+            // branch, a mode value or a setting any more, and nothing took their place: an unknown or unset mode
+            // answers google, which is the default a fresh install already had.
 
-            // ==========================================================================
-            //  branch: DUAL                no detection at all -- the segment TYPE picks it
-            // ==========================================================================
-            "dual" -> {
-                run {
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Dual mode" }
-                    tellCoreReading(latinFallback, nonLatinFallback, "dual", requestedLang, detect = false, singleStops = false, readingLocale)
-                    val chunkOutput = PortDirect.records(trimmedText)
-                    forEachRecord(chunkOutput) { at, n ->
-                        if (n == 4) {
-                            val resolved = normalizeLangCode(chunkOutput[at + 2])
-                            chunks.add(TextChunk(chunkOutput[at + 3], resolved, typeCode = fieldInt(chunkOutput[at]) ?: 0))
-                        }
-                    }
-                    val segmenterEmpty = chunks.isEmpty()
-                    if (segmenterEmpty) {
-                        chunks.add(TextChunk(trimmedText, requestedLang.ifEmpty { latinFallback }))
-                    }
-                    if (!segmenterEmpty) {
-                        val preflight = when (chunks[0].typeCode) {
-                            1 -> "eng"
-                            2 -> dualLang
-                            3 -> numberSpecificLang
-                            4 -> puncSpecificLang
-                            5 -> emojiSpecificLang
-                            else -> ""
-                        }
-                        if (preflight.isNotEmpty()) {
-                            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "language: " + preflight }
-                            if (appVoiceForLang(iso3OfCode(preflight)) == null && !preflightLanguage(preflight)) {
-                                EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                                    "Language is not supported: " + preflight + ", text: " + chunks[0].text)
-                                finishCallback(callback, TextToSpeech.ERROR_NOT_INSTALLED_YET)
-                                return
-                            }
-                        }
-                    }
-                }
-            }
             else -> {
                 val autoModeF = iso3OfCode(autoLang)
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Auto mode || Google mode" }
@@ -3656,7 +3560,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (appVoiceOf(next) != null) { prefetchAppVoice(next); return }
             // The same three branches onDone resolves the next language with, and
             // they must stay the same three: this only decides WHEN the load runs.
-            val lang = if (modeInt == 1) dualLoadLang(next.typeCode) else next.iso3()
+            val lang = next.iso3()
             if (lang.isEmpty()) return
             // NEVER INTO ANOTHER ENGINE'S SENTENCE (2026-12-24): a load into a DIFFERENT engine waits for its own turn,
             // because it is a setVoice and a setLanguage inside someone else's utterance. CODE_NOTES, SERVICE SLICE EJ.
@@ -3917,17 +3821,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         // or the one prefetchAppVoice already made for it.
                         if (appVoiceOf(next) != null) { speakChunkRef(false); return@post }
                         var advance = true
-                        if (modeInt == 1) {
-                            val nextLang = dualLoadLang(next.typeCode)
-                            if (nextLang.isNotEmpty()) {
-                                val loadRes = loadOrPrefetched(nextLang)
-                                if (loadRes == TextToSpeech.LANG_NOT_SUPPORTED || loadRes == TextToSpeech.LANG_MISSING_DATA) {
-                                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Language " + nextLang + " is not supported. " + EasyVoiceLogger.shape(next.text))
-                                    endSynthesis(callback, if (next.typeCode == 1) "2" else "3")
-                                    advance = false
-                                }
-                            }
-                        } else if (modeInt == 4 || modeInt == 5) {
+                        // DUAL'S ARM IS GONE (owner, 2026-12-30, through main): it loaded by segment type through
+                        // dualLoadLang, which went with the mode. Mix keeps its own arm; every other mode takes the
+                        // chunk's language, which is what the else arm below has always done.
+                        if (modeInt == 4) {
                             val nextLang = next.iso3()
                             // AutoTTS's answer here was discarded, and with the language index it is not asked. CODE_NOTES, SERVICE SLICE GV.
                             val loadRes = loadOrPrefetched(nextLang)
@@ -4084,7 +3981,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val nextApp = appVoiceOf(next)
             if (nextApp != null && prefetchedApp !== next) return
             // The language onDone would load for it, by the same three branches.
-            val loadLang = if (nextApp != null) "" else if (modeInt == 1) dualLoadLang(next.typeCode) else next.iso3()
+            val loadLang = if (nextApp != null) "" else next.iso3()
             if (loadLang.isNotEmpty()) {
                 if (prefetchedLang != loadLang) return
                 if (prefetchedResult == TextToSpeech.LANG_NOT_SUPPORTED || prefetchedResult == TextToSpeech.LANG_MISSING_DATA) return
@@ -5008,7 +4905,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile @JvmField var smartNumberGroupSize = 1
         @Volatile @JvmField var modeInt = 0
         @Volatile @JvmField var autoLang = ""
-        @Volatile @JvmField var dualLang = ""
         @Volatile @JvmField var mixLatinLang = ""
         @Volatile @JvmField var mixNonLatinLang = ""
         // "Screen reader voice on the phone" (2026-11-21, PhoneSpeakerRoute): a

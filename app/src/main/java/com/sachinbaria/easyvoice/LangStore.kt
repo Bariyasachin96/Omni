@@ -300,7 +300,7 @@ object LangStore {
         val inputs = ListInputs(
             EngineFinder.lastScanVoices,
             modeInt,
-            requiredLangs(modeInt, EasyVoiceTtsService.autoLang, EasyVoiceTtsService.dualLang,
+            requiredLangs(modeInt, EasyVoiceTtsService.autoLang,
                 EasyVoiceTtsService.mixLatinLang, EasyVoiceTtsService.mixNonLatinLang),
             if (modeInt == 3) EngineFinder.builtInEngine else "",
             java.util.Locale.getDefault(java.util.Locale.Category.DISPLAY).toLanguageTag(),
@@ -326,18 +326,17 @@ object LangStore {
     @JvmStatic
     fun voiceView(modeInt: Int): List<LangEntry> = synchronized(languages) {
         val builtIn = EngineFinder.builtInEngine
-        val dual = EasyVoiceTtsService.dualLang
         val out = ArrayList<LangEntry>()
         var position = 0
         while (position < languages.size) {
             val entry = languages[position]
             position++
-            val dualPair = entry.iso3.equals("eng", true) || entry.iso3.equals(dual, true)
+            // DUAL AND MULTILINGUAL ARE DELETED (owner, 2026-12-30, through main), so the two modes that showed a PAIR
+            // of rows are gone with their pair. What is left: auto and mix show the whole list, google shows the rows
+            // its engine offers, and an unknown or unset mode answers google - the same rule 0183 gave none.
             val shown = when (modeInt) {
-                2, 4, 5 -> !entry.disabled
-                3 -> !entry.disabled && entry.enginePkgs.contains(builtIn)
-                1 -> dualPair
-                else -> dualPair && !entry.disabled
+                2, 4 -> !entry.disabled
+                else -> !entry.disabled && entry.enginePkgs.contains(builtIn)
             }
             if (shown) out.add(entry)
         }
@@ -448,12 +447,11 @@ object LangStore {
         if (later) writeLater(ctx) { put(it) } else write(ctx) { put(it) }
     }
     @JvmStatic
-    fun requiredLangs(modeInt: Int, autoLang: String, dualLang: String, mixLatin: String, mixNonLatin: String): ArrayList<String> {
+    fun requiredLangs(modeInt: Int, autoLang: String, mixLatin: String, mixNonLatin: String): ArrayList<String> {
         val out = ArrayList<String>()
         when (modeInt) {
-            1 -> { out.add(dualLang); out.add("eng") }
             2, 3 -> { out.add(autoLang); return out }
-            4, 5 -> { out.add(mixLatin); out.add(mixNonLatin) }
+            4 -> { out.add(mixLatin); out.add(mixNonLatin) }
             else -> return out
         }
         if (EasyVoiceTtsService.numberModeInt == 3) out.add(EasyVoiceTtsService.numberSpecificLang)
@@ -631,7 +629,7 @@ object LangStore {
         }
     }
     @JvmStatic
-    fun checkedStatesFor(pkg: String?, modeInt: Int, autoLang: String, dualLang: String, mixLatin: String, mixNonLatin: String): ArrayList<Boolean> {
+    fun checkedStatesFor(pkg: String?, modeInt: Int, autoLang: String, mixLatin: String, mixNonLatin: String): ArrayList<Boolean> {
         synchronized(languages) {
             val out = ArrayList<Boolean>()
             var index = 0
@@ -640,9 +638,8 @@ object LangStore {
                 index++
                 if (pkg != null && !entry.enginePkgs.contains(pkg)) continue
                 when (modeInt) {
-                    1 -> if (entry.iso3.equals(dualLang, true)) setLanguageOn(entry.iso3)
                     2, 3 -> if (entry.iso3.equals(autoLang, true)) setLanguageOn(entry.iso3)
-                    4, 5 -> if (entry.iso3.equals(mixLatin, true) || entry.iso3.equals(mixNonLatin, true)) setLanguageOn(entry.iso3)
+                    4 -> if (entry.iso3.equals(mixLatin, true) || entry.iso3.equals(mixNonLatin, true)) setLanguageOn(entry.iso3)
                 }
                 out.add(!entry.disabled)
             }
@@ -680,7 +677,6 @@ object LangStore {
         EasyVoiceTtsService.autoLang = (settings[stringPreferencesKey("auto_mode_language")] ?: "").ifEmpty { deviceIso3 }
         EasyVoiceTtsService.mixLatinLang = (settings[stringPreferencesKey("mixed_mode_latin_language")] ?: "").ifEmpty { deviceIso3 }
         EasyVoiceTtsService.mixNonLatinLang = (settings[stringPreferencesKey("mixed_mode_non_latin_language")] ?: "").ifEmpty { deviceIso3 }
-        EasyVoiceTtsService.dualLang = (settings[stringPreferencesKey("dual_mode_language")] ?: "").ifEmpty { deviceIso3 }
         EasyVoiceTtsService.numberModeInt = (settings[intPreferencesKey("number_mode_language")] ?: 0)
         EasyVoiceTtsService.punctuationModeInt = (settings[intPreferencesKey("punc_mode_language")] ?: 0)
         EasyVoiceTtsService.emojiModeInt = (settings[intPreferencesKey("emoji_mode_language")] ?: 0)
@@ -693,9 +689,29 @@ object LangStore {
         // NONE MODE IS DELETED (owner, 2026-12-30, through main), and nothing replaced it: the fallback that sent a phone
         // with no built-in engine to it went with it. The stored value is read as it is, and the two `when`s below answer
         // a value they do not know with the same mode an unset key gets here - google.
-        val index = (settings[intPreferencesKey("auto_mode")] ?: 3)
+        var index = (settings[intPreferencesKey("auto_mode")] ?: 3)
+        // THE DELETED MODES MOVE TO MIX, ONCE (owner, 2026-12-30, through main: "जो लोग मल्टी लैंग्वेज मोड में होंगे, वो
+        // ऑटोमैटिकली मिक्स मोड पे चले जाएंगे"). Multilingual (5) was mix's behaviour under a second name, so it lands on
+        // mix. DUAL (1) IS INCLUDED BY THIS LANE'S REASONING AND NOT BY HIS WORDS - he named multilingual only; dual was
+        // the other two-language mode and mix is the surviving one, so leaving it to fall on google would be the odd
+        // one out. The number is WRITTEN, not only interpreted: a deleted value left in the file would be re-read on
+        // every start and would come back to life if this branch were ever dropped. Idempotent by construction - after
+        // the write the stored value is 4, so this branch is not taken again and a user who picks google afterwards
+        // stays on google. Any OTHER unknown value (0, 9, ...) still answers google, as 0183 made it.
+        if (index == 1 || index == 5) {
+            index = 4
+            writeModeOnce(ctx, 4)
+        }
         EasyVoiceTtsService.modeInt = index
         EasyVoiceTtsService.localeSpansFlag = (settings[booleanPreferencesKey("locale_spans")] ?: false)
+    }
+    // THE ONE WRITE THE DELETED MODES NEED (owner, 2026-12-30, through main). It goes through writeLater, not write:
+    // loadMode runs while a screen or the service is starting, and a blocking disk write there is the kind of cost this
+    // app has spent the day removing. If the write does not land the value in memory is still mix and the next start
+    // repeats the migration, which is why it is safe to make it lazy.
+    @JvmStatic
+    fun writeModeOnce(ctx: Context, mode: Int) {
+        writeLater(ctx) { it[intPreferencesKey("auto_mode")] = mode }
     }
     // The reading mode by the name the screens use; it reaches the file with the other settings. CODE_NOTES, LANGSTORE SLICE AEM.
     // NONE IS GONE (owner, 2026-12-30, through main: "उसका वो मोड ही नहीं चाहिए हमें"). 0 is a hole: nothing writes it,
@@ -703,12 +719,12 @@ object LangStore {
     // key gets - rather than a mode that no longer exists.
     @JvmStatic
     fun readingMode(): String = when (EasyVoiceTtsService.modeInt) {
-        1 -> "dual"; 2 -> "auto"; 3 -> "google"; 4 -> "mix"; 5 -> "multilingual"; else -> "google"
+        1, 4, 5 -> "mix"; 2 -> "auto"; 3 -> "google"; else -> "google"
     }
     @JvmStatic
     fun setReadingMode(mode: String) {
         EasyVoiceTtsService.modeInt = when (mode) {
-            "dual" -> 1; "auto" -> 2; "google" -> 3; "mix" -> 4; "multilingual" -> 5; else -> 3
+            "auto" -> 2; "google" -> 3; "mix" -> 4; else -> 3
         }
     }
     // THE LOGGING SWITCH is saved the moment it changes and read first, to seed EasyVoiceLogger. CODE_NOTES, LANGSTORE SLICE AEV.
@@ -1099,7 +1115,6 @@ object LangStore {
     }
     private fun putModeLangs(editor: MutablePreferences) {
         editor[stringPreferencesKey("auto_mode_language")] = EasyVoiceTtsService.autoLang
-        editor[stringPreferencesKey("dual_mode_language")] = EasyVoiceTtsService.dualLang
         editor[stringPreferencesKey("mixed_mode_latin_language")] = EasyVoiceTtsService.mixLatinLang
         editor[stringPreferencesKey("mixed_mode_non_latin_language")] = EasyVoiceTtsService.mixNonLatinLang
         editor[intPreferencesKey("number_mode_language")] = EasyVoiceTtsService.numberModeInt

@@ -65,20 +65,15 @@
     <string name="reading_emojis_specific">Specific language for reading emojis</string>
     <string name="locale_spans">Supports multilingual text with locale spans</string>
     <string name="preferred_language">Select preferred language:</string>
-    <string name="secondary_language">Select secondary language:</string>
     <string name="preferred_latin">Preferred language for Latin text</string>
     <string name="preferred_non_latin">Preferred language for non-Latin text</string>
     <string name="other_options">Other options</string>
-    <string name="mode_dual">Dual languages</string>
-    <string name="mode_dual_description">Reads Latin words in English and seamlessly switches to your secondary language for non-Latin text. Choose that language in Settings.</string>
     <string name="mode_auto">Auto language detect</string>
     <string name="mode_auto_description">Auto-detects the full sentence language and applies the ideal reading voice.</string>
     <string name="mode_google"><xliff:g id="company">Google</xliff:g> TTS</string>
     <string name="mode_google_description">The same as Auto, except it only uses <xliff:g id="company">Google</xliff:g>\'s voices.</string>
     <string name="mode_mix">Mixed mode</string>
     <string name="mode_mix_description">Intelligently splits and reads mixed-script text, switching voices for each language segment.</string>
-    <string name="mode_multilingual">Multilingual mode</string>
-    <string name="mode_multilingual_description">Analyzes and reads complex multi-language text using the most accurate voice for each specific language.</string>
 
     <!-- Advanced tab -->
     <!-- REWRITTEN, NOT DELETED (owner, 2026-12-30): the two settings became one, and the OEM fact this sentence records is the
@@ -133,7 +128,6 @@
 
     <!-- Languages screen -->
     <string name="languages_header">Languages</string>
-    <string name="languages_not_used">Dual languages mode does not use this list.</string>
     <string name="languages_intro">Pick the languages you use. The list only shows what your installed engines can speak, so install another engine if the one you want is missing.</string>
     <string name="select_all">Select all</string>
     <string name="clear_all">Clear all</string>

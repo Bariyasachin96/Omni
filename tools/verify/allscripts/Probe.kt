@@ -115,6 +115,8 @@ private fun mixAnswer(text: String): String {
 }
 
 private fun dualTypes(text: String): String {
+    // DUAL IS DELETED FROM THE APP (owner, 2026-12-30, through main). This asks the segmenter for the DUAL mode's
+    // records as a parity question about the core's own mode string, not as a mode the app can enter.
     publish("dual", detect = false)
     val r = PortDirect.records(text)
     val out = StringBuilder()

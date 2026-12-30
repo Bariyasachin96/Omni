@@ -36,7 +36,7 @@ object VoiceRows {
         val mixLatinIso3 = EasyVoiceTtsService.mixLatinLang
         val mixNonLatinIso3 = EasyVoiceTtsService.mixNonLatinLang
         if (readingMode == "auto" && selectedIso != autoModeC) rows.add(null)
-        if ((readingMode == "mix" || readingMode == "multilingual") && selectedIso != mixLatinIso3 && selectedIso != mixNonLatinIso3) rows.add(null)
+        if (readingMode == "mix" && selectedIso != mixLatinIso3 && selectedIso != mixNonLatinIso3) rows.add(null)
         val sorted = sortedRows(settings, rows, selectedIso)
         val stored = try { settings[stringPreferencesKey(selectedIso)] ?: "" } catch (_: Exception) { "" }
         val pinned = pinConfigured(context, sorted, stored, selectedIso, readingMode) {

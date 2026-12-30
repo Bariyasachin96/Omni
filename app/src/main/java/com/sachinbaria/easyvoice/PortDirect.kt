@@ -32,17 +32,16 @@ internal object PortDirect {
     // looked the same. The per-call line cannot be missed by a later window.
     private val calls = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
-    // processDirect's records, mix and multilingual: the chunks built from the
-    // text under the reading settings the setters last published, then the record
-    // array. The dual path is the same function with isDual, and writes no extras.
+    // processDirect's records, mix: the chunks built from the text under the
+    // reading settings the setters last published, then the record array. The dual
+    // path was the same function with isDual; it went with dual (2026-12-30).
     fun records(text: String): Array<String> = measured("processDirect") {
             val r = EngineSettings.reading
             // THE CORE WRITES NO RECORD FOR ANY OTHER MODE (tts_engine_core.cpp:1713-1722): it
-            // answers an empty array unless the mode is "mix" or "dual". Only those two reach
-            // here today, and parity that rests on "no caller does that" is what broke six
-            // harnesses this morning.
-            if (r.mode != "mix" && r.mode != "dual") emptyArray() else run {
-                val dual = r.mode == "dual"
+            // answers an empty array unless the mode is "mix" - or "dual", which the app no longer
+            // has (deleted 2026-12-30), so mix is the only caller left. Parity that rests on "no
+            // caller does that" is what broke six harnesses this morning.
+            if (r.mode != "mix") emptyArray() else run {
             // THE TEXT IS THE BYTES THE CORE READ (2026-12-26). processDirect took a String and
             // encoded it with javaUtf8Bytes before cutting a single chunk, so an unpaired
             // surrogate was already '?' by the time the chunker saw it
@@ -53,9 +52,9 @@ internal object PortDirect {
                 listOf(JavaUtf8.text(text)), r.latinFallback, r.nonLatinFallback,
                 ReadingModes(r.numberMode, r.numberSpecific, r.punctuationMode, r.punctuationSpecific,
                     r.emojiMode, r.emojiSpecific, r.punctuationInFlow, r.smartNumber, r.smartNumberGroupSize),
-                r.neutralDefault, r.neutralType, EngineSettings.hints.list, isDual = dual)
+                r.neutralDefault, r.neutralType, EngineSettings.hints.list)
             SpanNamer.processDirectRecords(chunks, r.singleStops, EngineSettings.hints, Detectors.cld2,
-                detect = !dual && r.detect).toTypedArray()
+                detect = r.detect).toTypedArray()
             }
         }
 
