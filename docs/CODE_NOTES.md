@@ -13285,3 +13285,34 @@ axis that must change nothing, and carries no `bound` term: put one back while t
 case on that axis disagrees with the app and the run goes red. Before today S9 asserted the opposite, "restore asked,
 stays", and had been green until 09e37ca5 deleted the code it described. That red was correct; the fix was to invert
 the assertion, not to retire it. A retired assertion protects nothing, an inverted one protects the fact.
+
+## A PATCH IS NOT APPLIED UNTIL A HASH SAYS SO, AND A COMMIT IS NOT PROVEN BY ITS DIFF (2026-12-31)
+
+On 2026-12-31 a four-hunk patch went through `git apply -p1` with `APPLIED` printed, the shell file among its targets
+showed the new line in `sed -n`, and `git status` called the tree clean apart from the other file the patch touched. The
+shell change was on disk and it was not in the commit that went out with it: `.git/index` had been restored from a
+snapshot taken before the sandbox restarted, and the stat cache it carried - mtime and size per path - still matched the
+file's mtime to the second, because the patch wrote the same length of content at the same recorded time. Git compares
+stat before content, so it answered "unchanged" about a file whose bytes it had not read.
+
+**The index can lie about a file it has not read.** `git apply` writes the working tree and says nothing about the index;
+`git status`, `git diff --stat` and an mtime all consult the same stat cache. So the only thing that settles whether a
+change is in a tree is a hash of the bytes: `git hash-object <path>` for what is on disk, `git rev-parse HEAD:<path>` for
+what the tip holds, and `git show :<path> | git hash-object --stdin` for the index between them. If disk and index
+disagree, add the file. If disk and index agree and status is still silent, `touch` the file so the cache re-reads it and
+look again. If the applied content is not the content the patch promised, stop and report it rather than tidying it into
+a commit of its own.
+
+**A patch is checked before it is applied, and a commit is proved after it.** Before: the `.patch` file's sha256 and byte
+size against what the sender stated, the base sha it was cut against, and that every file it touches is unchanged
+between that base and the tip - a touched file that moved in between makes the patch stale even when it applies cleanly.
+After: `git show <sha>:<path>` contains the line the commit says it added, and `git show <sha>^:<path>` does not, so the
+change is proved to be that commit's and not an earlier one's. That second half is the part a diff stat cannot do: a
+commit message is a claim, the blob is the record, and the working directory is neither.
+
+**An APK's provenance is the run, not the file name.** What a delivered build contains is settled by the workflow run -
+its `head_sha`, and the artifact the run names with the full sha (`r8-mapping-<versionCode>-<full sha>`) - and then by
+resource names in the APK's `resources.arsc`, compared against an older build to show they are new. Not by class names:
+R8 renames app classes, so a composable's name is not in the dex at all, while resource names survive and are the
+stronger evidence. The mapping file that would name both is published encrypted, so the resource comparison is what is
+actually available, and it is enough when the two builds it compares straddle the change.
