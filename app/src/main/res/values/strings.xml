@@ -32,7 +32,6 @@
     <!-- Tab name in the tab bar at the bottom of the main screen. -->
     <string name="tab_modes">Modes</string>
     <string name="tab_configuration">Configuration</string>
-    <string name="tab_download_voices">Download voices</string>
     <string name="tab_advanced">Advanced</string>
     <!-- The two tabs at the top of the Configuration tab: the voices the system uses, and each app's own. -->
     <string name="tab_system_voice">System voice configuration</string>
@@ -309,10 +308,7 @@
     <string name="app_languages_intro">Select the languages to set up for this app.</string>
     <string name="app_language_voices"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> voices in <xliff:g id="app" example="WhatsApp">%2$s</xliff:g></string>
     <!-- The Download voices tab: the voices Easy Voice can download and speak itself (Piper's). Its first heading. -->
-    <string name="download_voices_title">Voices to download</string>
     <!-- Piper is the name of the voice software; keep it. -->
-    <string name="download_piper_button"><xliff:g id="piper" example="Piper">Piper</xliff:g> voices</string>
-    <string name="download_piper_description">Many languages. Each voice is its own small download.</string>
     <!-- The Download Piper voices screen. Piper is the name of the voice software; keep it. -->
     <string name="piper_title">Download <xliff:g id="piper" example="Piper">Piper</xliff:g> voices</string>
     <string name="piper_header"><xliff:g id="piper" example="Piper">Piper</xliff:g> voices</string>
@@ -377,10 +373,7 @@
          gets the in-place fetch, and this is said when even that has no room. -->
     <string name="piper_failed_storage_double">There is not enough free space for this voice. While it installs it needs room for twice its size. Free some space and try again.</string>
     <!-- Download voices: the button to the list of voices already on the phone. -->
-    <string name="downloaded_voices_button">Downloaded voices</string>
-    <string name="downloaded_voices_description">The voices on your phone, each with its own Delete button.</string>
     <!-- The Downloaded voices screen. -->
-    <string name="downloaded_voices_title">Downloaded voices</string>
     <string name="downloaded_voices_intro">These voices are on your phone. Delete the ones you do not need; a deleted voice can be downloaded again.</string>
     <string name="downloaded_voices_none">No voices are downloaded yet. Download them from Piper voices.</string>
     <!-- A downloaded voice's size on the phone: "61 MB on the phone". -->

@@ -131,8 +131,6 @@ class MainActivity : EvActivity() {
                     onOpenApp = { pkg ->
                         startActivity(Intent(this, AppConfigActivity::class.java).putExtra(IntentExtras.APP_PKG, pkg))
                     },
-                    onOpenPiperVoices = { startActivity(Intent(this, PiperVoicesActivity::class.java)) },
-                    onOpenDownloadedVoices = { startActivity(Intent(this, DownloadedVoicesActivity::class.java)) },
                     onDeleteConfiguration = { index ->
                         val entry = LangStore.voiceEntryAt(modeIntOf(LangStore.readingMode()), index)
                         if (entry != null) {
@@ -212,18 +210,21 @@ fun MainScreen(
     requestNotificationPermission: () -> Unit,
     onAddApp: () -> Unit = { },
     onOpenApp: (String) -> Unit = { },
-    onOpenPiperVoices: () -> Unit = { },
-    onOpenDownloadedVoices: () -> Unit = { }
 ) {
     val context = LocalContext.current
+    // THREE TABS, NOT FOUR (owner through main, 2026-12-31): the download-voices tab is gone, because the setup screen
+    // now lists the Piper voices and downloads them in place. The icons and titles stay in step with the pages below.
     val pageTitles = listOf(stringResource(R.string.tab_modes), stringResource(R.string.tab_configuration),
-        stringResource(R.string.tab_download_voices), stringResource(R.string.tab_advanced))
-    val pageIcons = listOf(R.drawable.ic_tab_modes, R.drawable.ic_tune, R.drawable.ic_download, R.drawable.ic_tab_advanced)
+        stringResource(R.string.tab_advanced))
+    val pageIcons = listOf(R.drawable.ic_tab_modes, R.drawable.ic_tune, R.drawable.ic_tab_advanced)
     val configTitles = listOf(stringResource(R.string.tab_system_voice), stringResource(R.string.tab_per_app))
     // A var, because the Modes tab changes the mode without bumping modeRefresh, and both FABs read it.
     var readingMode by remember(modeRefresh) { mutableStateOf(LangStore.readingMode()) }
     // Plain state, not a PagerState: see the Box below.
     var currentPage by rememberSaveable { mutableIntStateOf(0) }
+    // A page index saved when there were four tabs (0..3) is restored into a three-tab row: without this, a phone that
+    // was left on Advanced comes back asking for a page that no longer exists.
+    if (currentPage > pageTitles.lastIndex) currentPage = pageTitles.lastIndex
     // 0 = System voice, 1 = App voice.
     var configTab by rememberSaveable { mutableIntStateOf(0) }
     var dragTotal by remember { mutableFloatStateOf(0f) }
@@ -442,7 +443,6 @@ fun MainScreen(
                                 }
                             }
                         }
-                        2 -> DownloadVoicesScreen(onPiper = onOpenPiperVoices, onDownloaded = onOpenDownloadedVoices)
                         else -> AdvancedScreen(modeRefresh, requestNotificationPermission)
                     }
                 }
