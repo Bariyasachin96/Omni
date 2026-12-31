@@ -1,10 +1,16 @@
 package com.sachinbaria.easyvoice
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioManager
+import android.media.MediaPlayer
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -40,6 +46,80 @@ class VoiceSetupActivity : EvActivity() {
         )
     }
     private val testFocus by lazy { AudioFocus(this, SpeechRoute.accessibility, sentence) }
+    // THE PUBLISHER'S OWN RECORDING, BEHIND THE ONE TEST BUTTON (2026-12-31, owner through main: "fold Preview into the
+    // Test button"). Test speaks the composed voice when it is on the phone and plays the publisher's sample when it is
+    // not, so a voice can be heard before it is downloaded. This is the machinery the deleted Piper voices screen had -
+    // MediaPlayer on the accessibility route, the audio asked for and given back, the output leaving ends the sample -
+    // and it lives here rather than in the composable because this screen's audio focus already lives here.
+    private var previewPlayer: MediaPlayer? = null
+    private var previewFailed: (() -> Unit)? = null
+    private val previewSound = object : AudioFocus.Sound {
+        override val playing: Boolean
+            get() = try { previewPlayer?.isPlaying == true } catch (_: Exception) { false }
+        override fun setVolume(volume: Float) { try { previewPlayer?.setVolume(volume, volume) } catch (_: Exception) { } }
+        override fun pause() { try { previewPlayer?.pause() } catch (_: Exception) { } }
+        override fun resume() { try { previewPlayer?.start() } catch (_: Exception) { stopPreview() } }
+        override fun end() { stopPreview() }
+    }
+    private val previewSample by lazy { AudioFocus.Sample { previewSound } }
+    private val previewNoisy = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) previewSample.noisy()
+        }
+    }
+    private var previewNoisyRegistered = false
+    private val previewFocus by lazy { AudioFocus(this, SpeechRoute.accessibility, previewSample) }
+
+    // Plays it, or says it cannot. A Test that does nothing and says nothing is the fault he named: for a reader who
+    // navigates by ear an empty press is indistinguishable from a broken screen, so every failure path here answers.
+    private fun playPreview(url: String, onFail: () -> Unit) {
+        stopPreview()
+        val mp = MediaPlayer()
+        previewFailed = onFail
+        try {
+            // Accessibility speech, not media: the sample is the voice the screen reader will use, so it goes to the
+            // same device the reader's voice goes to.
+            mp.setAudioAttributes(SpeechRoute.accessibility)
+            mp.setDataSource(url)
+            mp.setOnPreparedListener { if (previewPlayer === it) it.start() }
+            mp.setOnCompletionListener { if (previewPlayer === it) stopPreview() }
+            mp.setOnErrorListener { which, _, _ ->
+                if (previewPlayer === which) { stopPreview(); reportPreviewFailed() }
+                true
+            }
+            previewPlayer = mp
+            previewSample.ended()
+            previewFocus.request()
+            try {
+                ContextCompat.registerReceiver(this, previewNoisy,
+                    IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
+                previewNoisyRegistered = true
+            } catch (_: Throwable) { }
+            mp.prepareAsync()
+        } catch (ex: Exception) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "preview: " + ex.toString())
+            if (previewPlayer === mp) stopPreview() else try { mp.release() } catch (_: Exception) { }
+            reportPreviewFailed()
+        }
+    }
+    // Said once per failure: the flag is taken before the call so a second error on a dying player cannot say it twice.
+    private fun reportPreviewFailed() {
+        val failed = previewFailed
+        previewFailed = null
+        try { failed?.invoke() } catch (_: Throwable) { }
+    }
+    private fun stopPreview() {
+        if (previewNoisyRegistered) {
+            previewNoisyRegistered = false
+            try { unregisterReceiver(previewNoisy) } catch (_: Throwable) { }
+        }
+        previewSample.ended()
+        previewFocus.abandon()
+        val mp = previewPlayer ?: return
+        previewPlayer = null
+        try { mp.stop() } catch (_: Exception) { }
+        try { mp.release() } catch (_: Exception) { }
+    }
     private var testTts: android.speech.tts.TextToSpeech? = null
     // State now, not a local, so Previous/Next can move within this one screen.
     private var langIndex by mutableIntStateOf(-1)
@@ -142,7 +222,8 @@ class VoiceSetupActivity : EvActivity() {
                     key(langIndex) {
                         VoiceScreen(langIndex, total, goTo, ::engineSample, appPkg = appPkg, appName = appName,
                             testWhenReady = { enginePkg, retry -> testWhenReady(testScope, enginePkg, retry) },
-                            onTestSpeak = { text -> testSpoken(text) }) { testTts }
+                            onTestSpeak = { text -> testSpoken(text) },
+                            onPreview = { url, onFail -> playPreview(url, onFail) }) { testTts }
                     }
                 }
             }
@@ -219,6 +300,7 @@ class VoiceSetupActivity : EvActivity() {
     override fun onStop() {
         sentence.ended()
         testFocus.abandon()
+        stopPreview()
         super.onStop()
     }
     override fun onPause() {

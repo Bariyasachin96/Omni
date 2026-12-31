@@ -339,6 +339,10 @@
     <string name="piper_stop_preview">Stop preview</string>
     <string name="piper_preview_failed">The preview could not be played.</string>
     <string name="piper_download">Download</string>
+    <!-- THE TEST BUTTON'S SPOKEN FAILURE (2026-12-31, owner through main): the publisher's recording needs the network,
+         so a press that cannot play must say so and say what to do instead. A button that does nothing and says nothing
+         is worse than no button for someone who navigates by ear. -->
+    <string name="preview_unavailable">Cannot play the sample now. You can hear this voice after you download it.</string>
     <string name="piper_cancel">Cancel download</string>
     <string name="piper_delete">Delete</string>
     <string name="piper_downloading">Downloading: <xliff:g id="percent" example="40%">%1$s</xliff:g></string>

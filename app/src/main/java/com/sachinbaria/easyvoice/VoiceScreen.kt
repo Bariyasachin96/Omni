@@ -244,6 +244,9 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 appPkg: String? = null, appName: String = "",
                 testWhenReady: ((String, () -> Unit) -> Boolean)? = null,
                 onTestSpeak: ((String) -> Unit)? = null,
+                // The publisher's recording, played by the activity that owns this screen's audio focus. Null only where
+                // no one supplies it, and then Test says it cannot play rather than pressing into silence.
+                onPreview: ((String, () -> Unit) -> Unit)? = null,
                 testTtsProvider: () -> TextToSpeech?) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -290,6 +293,9 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
         mutableStateOf(if (appPkg != null) VoiceRows.loadForApp(context, readingMode, selectedIso, startApp)
                        else VoiceRows.load(context, readingMode, selectedIso))
     }
+    // Whether the last Test could not play the publisher's recording. A state and not a toast: it is said in a live
+    // region beside the button, so a reader who is already there hears it, and it is cleared on the next press.
+    var previewFailed by remember { mutableStateOf(false) }
     var voiceIndex by remember { mutableIntStateOf(0) }
     var variantOptions by remember { mutableStateOf(VoiceRows.variantsFor(voiceRows, variantNow())) }
     var variantIndex by remember { mutableIntStateOf(0) }
@@ -507,6 +513,12 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 }
                 // Standard size and centred (owner, 2026-09-17). `Modifier.align` is a ColumnScope member: importing it is an
                 // unresolved reference, the scope-only trap ktimports catches.
+                // ONE TEST BUTTON, TWO BEHAVIOURS (owner through main, 2026-12-31: "fold Preview into the Test button").
+                // The voice on screen is spoken by the engine when it is on the phone, and played from the publisher's own
+                // recording when it is not - so a voice can be heard before it is downloaded, and Preview is not a second
+                // control. One label, one position, and it says so out loud when it cannot play.
+                val shownKey = if (piperCode != null && piperVoice != null) piperComposed else null
+                val shownOnPhone = shownKey != null && PiperVoices.isInstalled(context, PiperVoices.keyOf(shownKey))
                 EvButton(
                     stringResource(R.string.test_voice),
                     Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -514,14 +526,38 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     // speakTest reaches a TextToSpeech client that may already be dead; the click is wrapped as 5.7.7.26 does.
                     onClick = {
                         try {
-                            VoiceRows.speakTest(voiceRows, variantNow(), selectedIso, testTtsProvider(), sampleProvider, appPkg ?: "",
-                                onNoSample = {
-                                    InAppMessage.show(resources.getString(R.string.toast_test_no_sample))
-                                }, whenReady = testWhenReady, beforeSpeak = onTestSpeak)
+                            previewFailed = false
+                            val key = shownKey
+                            if (key != null && !shownOnPhone) {
+                                val url = catalogue.firstOrNull { it.key == PiperVoices.keyOf(key) }
+                                    ?.let { voice -> PiperVoices.previewUrlFor(voice, piperSpeakerId.toLong()) }
+                                if (url != null && onPreview != null) onPreview(url) { previewFailed = true }
+                                else previewFailed = true
+                            } else {
+                                // The row list the engine is spoken through: the Piper row for the voice on screen when
+                                // one is shown (a previewed country is not in front yet), else the screen's own rows.
+                                val code = piperCode
+                                val rowsForTest = if (key != null && code != null) {
+                                    val loc = PiperVoices.localeOfCode(code, code.substringBefore('_'))
+                                    listOf(EngineFinder.ScanVoice(PiperVoices.ENGINE, PiperVoices.ENGINE_NAME, loc,
+                                        arrayListOf(key)))
+                                } else voiceRows
+                                VoiceRows.speakTest(rowsForTest, key ?: variantNow(), selectedIso, testTtsProvider(),
+                                    sampleProvider, appPkg ?: "",
+                                    onNoSample = {
+                                        InAppMessage.show(resources.getString(R.string.toast_test_no_sample))
+                                    }, whenReady = testWhenReady, beforeSpeak = onTestSpeak)
+                            }
                         } catch (_: Exception) {
                             InAppMessage.show(resources.getString(R.string.toast_test_error))
                         }
                     }
+                )
+                if (previewFailed) Text(
+                    text = stringResource(R.string.preview_unavailable),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite }
                 )
                 // THE ONE NEW CONTROL (owner through main, 2026-12-31): Download when the chosen voice is not on the
                 // phone, Delete when it is, in the same place as Test. A voice that is not downloaded is still in the
