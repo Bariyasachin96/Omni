@@ -522,13 +522,15 @@ class AccessibilityChecksTest {
         // help wala Jo aapane tab banaya tha vah fir se Mor option Mein Hi Dal
         // Do"), and it is no tab: its name is on the menu alone. Since
         // 2026-12-09 the menu holds nothing else but the TTS settings: the
-        // donation is part of About, and Download voices is a tab -- so its name
-        // is found once, on the tab, while the menu is open.
+        // donation is part of About. The Download voices tab existed until
+        // 2026-12-31 and its name is gone from the whole screen now, which is
+        // what the assertion below says.
         rule.onNodeWithContentDescription("About and help").assertExists()
         rule.onNodeWithContentDescription("Text to speech settings").assertExists()
         rule.onNodeWithContentDescription("Donate").assertDoesNotExist()
         org.junit.Assert.assertEquals(1, rule.onAllNodesWithContentDescription("About and help").fetchSemanticsNodes().size)
-        org.junit.Assert.assertEquals(1, rule.onAllNodesWithContentDescription("Download voices").fetchSemanticsNodes().size)
+        // THE DOWNLOAD VOICES TAB IS GONE (2026-12-31), so its name is nowhere: not on the row, and not in this menu.
+        rule.onNodeWithContentDescription("Download voices").assertDoesNotExist()
         sweepSchemes()
     }
 
@@ -559,10 +561,9 @@ class AccessibilityChecksTest {
                 ) { mainScreen(scanning = false, scanLine = "")() }
             }
         }
-        // The four main tabs (owner, 2026-12-09), and the Configuration tab's
-        // own two at its top -- on screen once Configuration is selected, and
-        // held to the same rule.
-        val titles = listOf("Modes", "Configuration", "Download voices", "Advanced",
+        // The three main tabs (the download-voices tab went on 2026-12-31), and the Configuration tab's own two at its
+        // top -- on screen once Configuration is selected, and held to the same rule.
+        val titles = listOf("Modes", "Configuration", "Advanced",
             "System voice configuration", "App voice configuration")
         val isTab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
         rule.onNode(hasContentDescription("Configuration").and(isTab)).performClick()
@@ -668,26 +669,15 @@ class AccessibilityChecksTest {
         }
     }
 
-    // THE DOWNLOAD VOICES TAB (owner, 2026-12-09: "download voiceis wala uska
-    // alag se tab rakhiye"): its two buttons on the main screen, and no floating
-    // button of another tab with them.
-    @Test
-    fun mainScreenDownloadVoicesTab() {
-        themed { mainScreen(scanning = false, scanLine = "")() }
-        rule.enableAccessibilityChecks()
-        rule.onNodeWithContentDescription("Download voices").performClick()
-        rule.onNodeWithContentDescription("Piper voices").assertExists()
-        rule.onNodeWithContentDescription("Downloaded voices").assertExists()
-        rule.onNodeWithContentDescription("Add language").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Add app").assertDoesNotExist()
-        sweepSchemes()
-    }
+    // THE DOWNLOAD VOICES TAB IS GONE (owner through main, 2026-12-31) and its case went with it: the tab, its screen
+    // and the two buttons this asserted are no longer in the app. What it used to check - that the page it opened had
+    // its own two buttons and no other tab's floating button - has no subject now; the download lives on the language's
+    // setup screen, which has no accessibility case of its own yet.
 
-    // A SWIPE MOVES BETWEEN THE FOUR MAIN TABS ONLY (owner, 2026-12-10:
+    // A SWIPE MOVES BETWEEN THE THREE MAIN TABS ONLY (owner, 2026-12-10; three since 2026-12-31:
     // "configuration Mein Jaate Hain FIR Jo donon system voice Mein bich mein jo
     // swiping Hoti Hai vah swiping nahin rakhni hai"): from Modes a swipe
-    // leftwards goes to Configuration, Download voices, Advanced, and back the
-    // same way. Configuration's own two tabs are chosen on their own row, a
+    // leftwards goes to Configuration then Advanced, and back the same way. Configuration's own two tabs are chosen on their own row, a
     // swipe never moves between them, and the one last chosen is the one a
     // swipe into Configuration shows again.
     @Test
@@ -701,13 +691,11 @@ class AccessibilityChecksTest {
             if (sub != null) rule.onNode(hasContentDescription(sub).and(isTab)).assertIsSelected()
         }
         on("Modes", null)
-        for ((main, sub) in listOf("Configuration" to "System voice configuration",
-                "Download voices" to null, "Advanced" to null)) {
+        for ((main, sub) in listOf("Configuration" to "System voice configuration", "Advanced" to null)) {
             pane.performTouchInput { swipeLeft() }
             on(main, sub)
         }
-        for ((main, sub) in listOf("Download voices" to null,
-                "Configuration" to "System voice configuration", "Modes" to null)) {
+        for ((main, sub) in listOf("Configuration" to "System voice configuration", "Modes" to null)) {
             pane.performTouchInput { swipeRight() }
             on(main, sub)
         }
@@ -717,7 +705,7 @@ class AccessibilityChecksTest {
         rule.onNode(hasContentDescription("App voice configuration").and(isTab)).performClick()
         on("Configuration", "App voice configuration")
         pane.performTouchInput { swipeLeft() }
-        on("Download voices", null)
+        on("Advanced", null)
         pane.performTouchInput { swipeRight() }
         on("Configuration", "App voice configuration")
         pane.performTouchInput { swipeRight() }
