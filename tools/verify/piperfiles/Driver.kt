@@ -47,7 +47,7 @@ fun main(args: Array<String>) {
         base.deleteRecursively()
         val ctx = Context(File(base, "files"))
         val voices = File(ctx.filesDir, "piper/voices").also { it.mkdirs() }
-        PV.downloadsFlow.value = emptyMap(); PV.claimed.clear()
+        PV.downloadsFlow.value = emptyMap(); PV.jobs.clear()
         val stray = File(voices, "stray.txt").also { it.writeText("x") }
         val count = 1 + rnd.nextInt(6)
         val expected = HashMap<String, Boolean>()
@@ -65,7 +65,7 @@ fun main(args: Array<String>) {
             if (rnd.nextInt(5) == 0) File(dir, "sub").mkdirs()
             val downloading = rnd.nextInt(5) == 0
             if (downloading) {
-                if (rnd.nextBoolean()) PV.registerDownload(V(key, 100)) else PV.claimed[key] = true
+                if (rnd.nextBoolean()) PV.registerDownload(V(key, 100)) else PV.jobs[key] = Job()
             }
             expected[key] = downloading || readable(dir, key)
             before[key] = snapshot(dir)
@@ -77,7 +77,7 @@ fun main(args: Array<String>) {
             val now = dir.exists()
             if (keep && (!now || snapshot(dir) != before[key])) { wrong++; if (wrong <= 5) println("WRONG: $key was to stay as it was") }
             if (!keep && now) { wrong++; if (wrong <= 5) println("WRONG: $key was to be deleted: " + before[key]?.keys) }
-            if (keep && now) { kept++; if (PV.downloadsFlow.value.containsKey(key) || PV.claimed[key] != null) keptDownloading++ }
+            if (keep && now) { kept++; if (PV.downloadsFlow.value.containsKey(key) || PV.jobs[key] != null) keptDownloading++ }
             if (!keep && !now) deleted++
         }
     }
@@ -89,7 +89,7 @@ fun main(args: Array<String>) {
         base.deleteRecursively()
         val ctx = Context(File(base, "files"))
         val voices = File(ctx.filesDir, "piper/voices").also { it.mkdirs() }
-        PV.downloadsFlow.value = emptyMap(); PV.claimed.clear()
+        PV.downloadsFlow.value = emptyMap(); PV.jobs.clear()
         val keys = (0 until 24).map { "voice$it" }
         for (key in keys) File(voices, key).also { it.mkdirs() }.let { File(it, "$key.onnx.part").writeText("left by a process that died") }
         val wrote = ConcurrentHashMap<String, Boolean>()

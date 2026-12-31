@@ -7,7 +7,7 @@
 //
 // WHAT IS LIFTED: syncNotices and showNotice, the app's own. WHAT IS STUBBED, and each stub is an input the driver sets:
 // the flows and sets they read, VoiceDownloadNotice (a RECORDER - what Android does with a notification is the
-// platform's), the ticker (a recorder), and Context.getString, which returns the app's own R id so the text asserted is
+// platform's), and Context.getString, which returns the app's own R id so the text asserted is
 // the id the app asked for and not a string this harness wrote.
 // THE APP'S Progress, FIELD FOR FIELD (2026-12-31): `system` went with the in-place fetch (d8ec678, "voice setup: one
 // downloader - the phone's"), so this stand-in must not carry it either - a stand-in with a field the app deleted
@@ -54,9 +54,6 @@ object Piper {
     val noticeBytes = HashMap<String, Long>()
     val noticeLabels = HashMap<String, String>()
     val catalogFlow = MutableStateFlow<List<CatalogueVoice>?>(listOf(CatalogueVoice("en_US-amy")))
-    var tickerStarts = 0; var tickerStops = 0
-    fun startNoticeTicker() { tickerStarts++ }
-    fun stopNoticeTicker() { tickerStops++ }
 //PIP//
 }
 
@@ -67,7 +64,6 @@ fun check(what: String, ok: Boolean) { if (!ok) { println("FAIL " + what); bad++
 fun reset() {
     Piper.downloadsFlow.value = emptyMap()
     Piper.noticeKeys.clear(); Piper.noticeBytes.clear(); Piper.noticeLabels.clear()
-    Piper.tickerStarts = 0; Piper.tickerStops = 0
     VoiceDownloadNotice.shown.clear(); VoiceDownloadNotice.cancelled.clear()
 }
 
@@ -113,23 +109,15 @@ fun main() {
         check("an ending is cancelled once, not on every pass", VoiceDownloadNotice.cancelled.size == 1)
     }
 
-    // ---- 4. the ticker runs while a download is in flight, and stops when nothing is ----
-    run {
-        reset()
-        Piper.syncNotices(Piper.ctx, mapOf("en_US-amy" to Progress(0, 100)))
-        cases++
-        check("a download in flight starts the ticker", Piper.tickerStarts == 1)
-        Piper.syncNotices(Piper.ctx, emptyMap())
-        cases++
-        check("nothing in flight stops the ticker", Piper.tickerStops >= 1)
-        // THE IN-PLACE CASE WENT WITH ITS SUBJECT (2026-12-31). It asserted that a download which is NOT the phone's
-        // downloader leaves the ticker alone. d8ec678 removed the in-place fetch - "drop ours, keep the phone's
-        // downloader" - so there is no such download any more, Progress has no `system` field, and syncNotices starts
-        // the ticker for every download that is not preparing. A case kept here would have had to invent a state the
-        // app cannot be in. Deleted rather than re-aimed: nothing is left of the distinction it was written against.
-    }
+    // ---- 4. THE TICKER WENT WITH ITS SUBJECT (2026-12-31) ----
+    // Two cases lived here: a system download starts the ticker, and nothing in flight stops it. The ticker existed to
+    // ask DownloadManager for a byte count once a second, because it broadcasts nothing while bytes arrive. The owner
+    // chose the in-place fetch and the downloader was deleted with everything that watched it, so syncNotices no longer
+    // starts or stops anything: the fetch counts its own bytes into downloadsFlow and the notice is drawn from that map.
+    // A case kept here would assert a call the app no longer makes. Deleted rather than re-aimed, and the two baseline
+    // rows below record it as coverage down by two, quality flat.
 
-    println("$cases cases: waiting, preparing, a percentage, an ending cancels, the ticker")
+    println("$cases cases: waiting, preparing, a percentage, an ending cancels")
     println("HARNESS VERDICT: " + (if (bad == 0) "PASS" else "FAIL") + " notices cases=$cases wrong=$bad")
     kotlin.system.exitProcess(if (bad == 0) 0 else 1)
 }

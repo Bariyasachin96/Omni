@@ -344,9 +344,9 @@ run "#33 hand the core its settings from somewhere else" "#33" \
 run "#17 Voice setup saves without loading" "#17" \
     "sed -i '/LangStore.ensureLoaded(this)/d' $K/VoiceSetupActivity.kt"
 run "#34 persistAll writes Voice setup's rows again" "#34" \
-    "sed -i 's/fun persistAll(ctx: Context, withVoiceRows: Boolean = false) { persistEverything(ctx, withVoiceRows) }/fun persistAll(ctx: Context, withVoiceRows: Boolean = true) { persistEverything(ctx, withVoiceRows) }/' $K/LangStore.kt"
+    "sed -i 's/fun persistAll(ctx: Context) { persistEverything(ctx, withVoiceRows = false) }/fun persistAll(ctx: Context) { persistEverything(ctx, withVoiceRows = true) }/' $K/LangStore.kt"
 run "#34 another screen saves Voice setup's rows" "#34" \
-    "sed -i 's/LangStore.persistAll(this)/LangStore.persistAll(this, withVoiceRows = true)/' $K/MainActivity.kt"
+    "sed -i 's/LangStore.persistAll(this)/LangStore.persistVoiceSetup(this)/' $K/MainActivity.kt"
 run "#35 a voice row names its country through Locale" "#35" \
     "sed -i 's/LangStore.countryName(row.locale.country)/row.locale.getDisplayCountry()/' $K/VoiceRows.kt"
 run "#35 the Languages search lowers and contains again" "#35" \
@@ -465,13 +465,9 @@ run "#44 unfinished Piper folders are never cleaned" "#44" \
 run "#44 the clean-up decides outside the lock" "#44" \
     "sed -i 's/^            synchronized(filesLock) {$/            run {/; s/return@synchronized/return@run/' $K/PiperVoices.kt"
 run "#44 the clean-up may take a download" "#44" \
-    "sed -i 's/downloadsFlow.value.containsKey(key) || claimed.containsKey(key) || finished(ctx, key)/finished(ctx, key)/' $K/PiperVoices.kt"
-run "#44 a download is not visible to the clean-up" "#44" \
-    "sed -i 's/^            synchronized(filesLock) { downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) } }$/            synchronized(filesLock) { }/' $K/PiperVoices.kt"
+    "sed -i 's/if (downloadsFlow.value.containsKey(key) || jobs/if (jobs/' $K/PiperVoices.kt"
 run "#44 a download registers outside the lock" "#44" \
-    "sed -i 's/^            synchronized(filesLock) { \(downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) }\) }$/            \1/' $K/PiperVoices.kt"
-run "#44 the re-adoption registers outside the lock" "#44" \
-    "perl -0pi -e 's/^                synchronized\(filesLock\) \{\n                    downloadsFlow\.update \{ it \+ \(voice.key to Progress\(0, voice.downloadSize\)\) \}\n                    claimed\.putIfAbsent\(voice.key, true\)\n                \}\n/                downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) }\n                claimed.putIfAbsent(voice.key, true)\n/m' $K/PiperVoices.kt"
+    "sed -i 's/synchronized(filesLock) { downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) } }/downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) }/' $K/PiperVoices.kt"
 run "#44 a deleted voice's folder goes beside its split" "#44" \
     "sed -i 's/splitThread.post { then() }/then()/' $K/PiperEngine.kt"
 run "#45 the Test waits on the synthesis thread again" "#45" \
@@ -533,7 +529,7 @@ run "#57 the retired first-sound timing comes back" "#57" \
 run "#57 the routing listener drops the first sound" "#57" \
     "sed -i '/override fun onAudioAvailable(id: String?, audio: ByteArray?) { route(id).onAudioAvailable(id, audio) }/d' $K/EasyVoiceTtsService.kt"
 run "#55 a download starts with no room check" "#55" \
-    "sed -i 's/if (!roomFor(ctx, voice.downloadSize \* 2)) R.string.piper_failed_storage_double else R.string.piper_failed_network/if (false) R.string.piper_failed_storage_double else R.string.piper_failed_network/' $K/PiperVoices.kt"
+    "sed -i 's/^                if (!roomFor(ctx, voice.downloadSize)) {$/                if (false) {/' $K/PiperVoices.kt"
 # AND THE BREAK DOES NOT NAME THE VARIABLE EITHER (2026-12-28). It matched `info.size` exactly and stopped applying
 # when the app renamed it to `size`, so the case printed NOT CAUGHT while the check was fine - the same shape as #40.
 # Any `if (... received < ...) {` is the comparison #55 asserts, so that is what this breaks.
@@ -541,14 +537,12 @@ run "#55 a cut-short body said as damage" "#55" \
     "sed -i -E 's/^(\s*)if \([^)]*received < [^)]*\) \{/\1if (false) {/' $K/PiperVoices.kt"
 run "#55 the stored names keep the old phone language" "#55" \
     "sed -i 's/^            val again = shownIn != storedNamesIn$/            val again = false/' $K/LangStore.kt"
-run "#54 Cancel leaves the request running" "#54" \
-    "sed -i 's/if (running(listOf(row))) try { dm.remove(row.id) } catch (_: Exception) {}/if (running(listOf(row))) try { row.id } catch (_: Exception) {}/' $K/PiperVoices.kt"
-# DELETED 2026-12-31, NOT RE-AIMED. This broke the in-place fetch's `if (!isActive) return@launch`, the line that made a
-# cancel not read as a failure. That fetch is gone (one transport - the phone's downloader), so there is no line whose
-# removal means "a cancel is a failure"; the connection-cancel property that survives is Nakdimon's fetch, and invariant
-# #54 still pins that its connection is registered and closed. A case that matched something else would prove nothing.
+run "#54 Cancel leaves the read blocked" "#54" \
+    "sed -i 's/        scope.launch { conn.disconnect() }/        conn.hashCode()/' $K/PiperVoices.kt"
+run "#54 the read's IOException after a Cancel said as a failure" "#54" \
+    "sed -i '/^                if (!isActive) return@launch$/d' $K/PiperVoices.kt"
 run "#54 a second download of a voice while the first lives" "#54" \
-    "sed -i 's/^        if (claimed.putIfAbsent(voice.key, true) != null) {$/        if (false) {/' $K/PiperVoices.kt"
+    "sed -i 's/^        if (jobs.putIfAbsent(voice.key, job) != null) { job.cancel(); return }$/        if (jobs[voice.key]?.isActive == true) { job.cancel(); return }; jobs[voice.key] = job/' $K/PiperVoices.kt"
 run "#53 a screen opens without taking the saved scan" "#53" \
     "sed -i 's/^            if (restored != null) EngineFinder.applyMemory(restored)$//' $K/LangStore.kt"
 run "#53 the service waits for the saved scan" "#53" \
@@ -578,7 +572,7 @@ run "#46 init replaces a file already set" "#46" \
 run "#40 Configuration has no fixed row of its own two tabs" "#40" \
     "sed -i 's/SecondaryTabRow(selectedTabIndex = configTab) {/PrimaryScrollableTabRow(selectedTabIndex = configTab) {/' $K/MainActivity.kt"
 run "#40 a swipe walks into Configuration's own tabs again" "#40" \
-    "sed -i 's/onNext = { if (currentPage < pageTitles.lastIndex) currentPage++ }/onNext = { if (currentPage == 1 \&\& configTab == 0) configTab = 1 else if (currentPage < pageTitles.lastIndex) currentPage++ }/' $K/MainActivity.kt"
+    "sed -i 's/                                    if (currentPage < pageTitles.lastIndex) currentPage++$/                                    if (currentPage == 1 \&\& configTab == 0) configTab = 1 else if (currentPage < pageTitles.lastIndex) currentPage++/' $K/MainActivity.kt"
 run "#41 the Piper chunk queued ahead is not held" "#41" \
     "sed -i 's/^                held = true)$/                held = false)/' $K/EasyVoiceTtsService.kt"
 run "#41 promote never lets the held chunk play" "#41" \

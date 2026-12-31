@@ -131,12 +131,10 @@ class EngineCompatTest {
                 // about the device than one that started on its own.
                 val waiting = PiperVoices.meteredWaiting.value
                 if (waiting != null) {
-                    // AN OBSERVER THAT IS NOT THIS SCREEN ASKS WHAT THE ASK IS DOING (2026-12-30). The screen reads
-                    // meteredWaiting; everything else in the app reads downloadStates, and there a voice waiting for an
-                    // answer and a voice nobody started were the same fact - nothing was recorded. This is the
-                    // assertion the 29 Dec red could not make: it failed with "no state recorded" twenty minutes later.
-                    assertEquals("a metered ask is not on the download record, so nothing outside the voice screen can see it",
-                        PiperVoices.DOWNLOAD_METERED_ASKED, PiperVoices.downloadStates.value[waiting.key])
+                    // THE ASK IS VISIBLE TO EVERY OBSERVER THROUGH meteredWaiting, WHICH IS WHAT THE LINE ABOVE READS
+                    // (2026-12-31): the second record this used to assert on (downloadStates) was the downloader's, and
+                    // it went with the downloader. There is no other state to compare against, and inventing one to keep
+                    // an assertion would measure nothing.
                     println("EVNET: the app asked before downloading ${waiting.key} (metered network); answering yes")
                     PiperVoices.downloadAnyway(ctx)
                 }
@@ -196,17 +194,16 @@ class EngineCompatTest {
             Thread.sleep(250)
         }
         // WHY IT TIMED OUT, NOT JUST THAT IT DID (2026-12-24, run 51619355590). On API 24 this line was the only
-        // witness to a download that ended with neither outcome, and it said nothing a reader could act on. The
-        // download path now records the state it is in; the last one it wrote is what this says. WATCHING means the
-        // downloader never called us at all; TERMINAL_STATUS means a completion arrived and its row said it ended
-        // unsuccessfully; QUERY_EMPTY means the downloader had no row for our ids; no state at all means the path
-        // never got as far as listening.
-        val state = PiperVoices.downloadStates.value[voiceKey]
+        // witness to a download that ended with neither outcome, and it said nothing a reader could act on.
+        // THE PROGRESS MAP IS THE WITNESS NOW (2026-12-31): the downloader's own state record went with the downloader,
+        // and the fetch writes its bytes into downloads, so a voice with an entry there got as far as fetching and one
+        // without never started.
+        val state = PiperVoices.downloads.value[voiceKey]?.let { "${it.done}/${it.total}" }
         // AND THE ASK IS NAMED IN THE MESSAGE TOO (2026-12-29): "no state recorded" is true of a download the app is
         // waiting to be allowed to start, and that is not the same defect as one that never got as far as listening.
         val asking = PiperVoices.meteredWaiting.value
         throw AssertionError("timed out waiting for the voice download" +
-            (if (state != null) " (last state: $state)" else " (no state recorded)") +
+            (if (state != null) " (last progress: $state bytes)" else " (no progress recorded)") +
             (if (asking != null) " (the app is waiting for an answer about mobile data for ${asking.key})" else ""))
     }
 

@@ -55,9 +55,6 @@ parts = [
     lift(r"^[ \t]*private const val METERED_ASK_BYTES", "METERED_ASK_BYTES"),
     lift(r"^[ \t]*private val meteredFlow", "meteredFlow"),
     lift(r"^[ \t]*val meteredWaiting", "meteredWaiting"),
-    lift(r"^[ \t]*private val downloadStatesFlow", "downloadStatesFlow"),
-    lift(r"^[ \t]*val downloadStates:", "downloadStates"),
-    lift(r"^[ \t]*const val DOWNLOAD_METERED_ASKED", "DOWNLOAD_METERED_ASKED"),
     lift(r"^[ \t]*private fun root\(", "root"),
     lift(r"^[ \t]*private fun meteredAsked\(", "meteredAsked"),
     lift(r"^[ \t]*private inline fun bestEffort\(", "bestEffort"),
@@ -81,9 +78,11 @@ BREAKS = {
     "noask": ("if (voice.downloadSize > METERED_ASK_BYTES && meteredNow(ctx) && !meteredAsked(ctx))",
               "if (false)"),
     "yesforgot": ("markMeteredAsked(context.applicationContext)", ""),
+    # THE silentask BREAK WENT WITH ITS SUBJECT (2026-12-31): it removed the downloader-era state write to prove an
+    # observer could see the ask. That record is gone and meteredWaiting is the one every observer reads, so there is no
+    # second write to remove - a break here would mutate the only record and fail every case for the wrong reason.
     "boundary": ("voice.downloadSize > METERED_ASK_BYTES", "voice.downloadSize >= METERED_ASK_BYTES"),
     "novalidated": ("internet && validated", "internet"),
-    "silentask": ("downloadStatesFlow.update { it + (voice.key to DOWNLOAD_METERED_ASKED) }", ""),
 }
 if neg:
     if neg not in BREAKS:

@@ -48,9 +48,7 @@ parts = [
     declaration(r'^\s*private const val SPLIT_VERSION ='),
     declaration(r'^\s*class Progress\('),
     declaration(r'^\s*private val downloadsFlow ='),
-    # THE IN-FLIGHT REGISTRY WAS RENAMED (2026-12-31): `jobs` (a map of Job) is now `claimed` (a map of Boolean), set
-    # where a download is claimed; the progress map is still downloadsFlow. The lift follows the code.
-    declaration(r'^\s*private val claimed ='),
+    declaration(r'^\s*private val jobs ='),
     declaration(r'^\s*private val filesLock ='),
 ]
 for name in ['root', 'voicesDir', 'voiceDir', 'modelFile', 'configFile', 'markerFile', 'encoderFile',
@@ -58,16 +56,10 @@ for name in ['root', 'voicesDir', 'voiceDir', 'modelFile', 'configFile', 'marker
     parts.append(function(name))
 # THE FILE HELPER, NOT THE DOWNLOADER'S ROW PICKER: see function() above.
 parts.append(function('finished', 'ctx: Context, key: String'))
-# THE REGISTRATION MOVED OUT OF filesLock (2026-12-31): the line that used to be `synchronized(filesLock) { downloadsFlow.update ... }`
-# no longer exists. Registration is now a bare progress entry, written at two sites.
-PAT = 'downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) }'
-# TWO SITES WRITE THAT ENTRY: the enqueue path, which registers a download it just started, and the re-adoption path,
-# which registers one already running (there the claim is taken on the very next line). registerDownload models the
-# first - a download this process started - so the re-adoption pair is excluded by its claim line, not by position.
-reg = [i for i, l in enumerate(lines) if PAT in l and 'claimed.putIfAbsent(voice.key, true)' not in lines[i + 1]]
+reg = [l for l in lines if 'synchronized(filesLock) { downloadsFlow.update' in l]
 if len(reg) != 1:
     sys.exit("gen.py: the download's registration line found %d times" % len(reg))
-parts.append('    fun registerDownload(voice: V) {\n' + lines[reg[0]] + '\n    }')
+parts.append('    fun registerDownload(voice: V) {\n' + reg[0] + '\n    }')
 
 body = '\n'.join(parts)
 body = re.sub(r'(?m)^(\s*)private (const val|val|fun)', r'\1\2', body)

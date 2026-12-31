@@ -6,9 +6,9 @@
 // harness at all, so a change that removed the ask, forgot the yes, or moved the 5 MB line by one byte is invisible.
 //
 // WHAT IS LIFTED (gen.py, from PiperVoices.kt): METERED_ASK_BYTES, meteredFlow, meteredWaiting, root, meteredAsked,
-// bestEffort, markMeteredAsked, download, downloadAnyway, dismissMetered, hasInternet, and - since 2026-12-30, when the
-// ask became a state of the download path and not only a dialog - downloadStatesFlow, downloadStates and
-// DOWNLOAD_METERED_ASKED. The code under test is the app's own.
+// bestEffort, markMeteredAsked, download, downloadAnyway, dismissMetered, hasInternet. The code under test is the app's
+// own. THE THREE downloadStates LIFTS WENT WITH THEIR SUBJECT (2026-12-31): the downloader's state record was deleted
+// with the downloader, and meteredWaiting - already lifted - is the one record every observer reads.
 //
 // WHAT IS AN INPUT, AND WHY IT IS NOT AN INVENTED VALUE:
 //   * meteredNow() - the platform's own answer about the link (ConnectivityManager, NET_CAPABILITY_NOT_METERED).
@@ -44,10 +44,10 @@ object Piper {
     val started = ArrayList<String>()
     fun meteredNow(ctx: Context): Boolean = meteredAnswer
     fun start(ctx: Context, voice: Voice) { started.add(voice.key) }
-    // A CASE STARTS FROM A FRESH PROCESS (2026-12-30). downloadStates is memory only - a new process begins with an
-    // empty one - so every tap below begins from an empty record rather than the previous case's. This is the harness
-    // clearing app state between cases; it is not a behaviour the app has, and the app has no public way to clear it.
-    fun resetRecord() { downloadStatesFlow.value = emptyMap() }
+    // THE SECOND RECORD IS GONE (2026-12-31). This harness used to clear downloadStates between cases and assert on it
+    // as "what an observer that is not the screen reads". The downloader's state record went with the downloader, and
+    // meteredWaiting is now the one record every observer reads - the same field the cases below already answer the
+    // question through, so there is nothing left to clear and nothing else to compare it against.
 //PIP//
 }
 
@@ -76,7 +76,6 @@ fun main() {
             // and failed for the wrong reason. Clearing it through the app's own dismissMetered() is the no path, and
             // it is the only public way to clear it - which is itself worth knowing.
             Piper.dismissMetered()
-            Piper.resetRecord()
             val v = Voice("en_US-amy", size)
             Piper.download(ctx, v)
             cases++
@@ -90,19 +89,14 @@ fun main() {
                 check("$label: the question is about this voice and this size",
                     Piper.meteredWaiting.value?.key == "en_US-amy" && Piper.meteredWaiting.value?.downloadSize == size)
                 check("$label: no marker was written by asking", !markerFile(dir).isFile)
-                // ---- AN OBSERVER THAT IS NOT THE PIPERVOICES SCREEN (2026-12-30) ----
-                // The screen reads meteredWaiting. Everything else in the app reads downloadStates, and there a voice
-                // waiting for an answer and a voice nobody had started recorded the same thing: nothing. That is the
-                // red the CI lane hit on 29 Dec ("timed out waiting for the voice download (no state recorded)"),
-                // and this is the question its timeout could not ask until the record carried the ask.
-                check("$label: the record says the ask is pending, to an observer that is not the screen",
-                    Piper.downloadStates.value[v.key] == Piper.DOWNLOAD_METERED_ASKED)
+                // AN OBSERVER THAT IS NOT THE SCREEN READS THE SAME FIELD (2026-12-31): the second record this case
+                // asserted on was the downloader's and went with it. meteredWaiting is public, the screen and the test
+                // read it alike, and the two checks above already assert what it says about this voice.
             } else {
                 check("$label: no question, so the download started", Piper.started == listOf("en_US-amy"))
                 check("$label: nothing is waiting for an answer", Piper.meteredWaiting.value == null)
-                // AND NOTHING IS RECORDED AS ASKING: the state is written only where the question is actually raised.
-                check("$label: a tap that did not ask is not recorded as an ask",
-                    Piper.downloadStates.value[v.key] != Piper.DOWNLOAD_METERED_ASKED)
+                // AND NOTHING IS RECORDED AS ASKING: meteredWaiting is the record now, and the check above says it is
+                // null - a tap that did not ask leaves nothing pending for anyone to read.
                 startedWithoutAsk++
             }
 
@@ -131,30 +125,24 @@ fun main() {
                 Piper.meteredAnswer = metered
                 Piper.started.clear()
                 Piper.dismissMetered()
-                Piper.resetRecord()
                 Piper.download(ctx2, v)
                 cases++
-                // THE SAME OBSERVER, ON A FRESH TAP AND A FRESH DIRECTORY: the ask is recorded again, so what the
-                // no path below clears is this case's record and not a leftover.
-                check("$label/no: the fresh tap records the ask",
-                    Piper.downloadStates.value[v.key] == Piper.DOWNLOAD_METERED_ASKED)
+                // THE SAME OBSERVER, ON A FRESH TAP AND A FRESH DIRECTORY: the ask is raised again, so what the no
+                // path below clears is this case's question and not a leftover.
+                check("$label/no: the fresh tap raises the ask again", Piper.meteredWaiting.value != null)
                 Piper.dismissMetered()
                 cases++
                 check("$label/no: nothing was downloaded", Piper.started.isEmpty())
                 check("$label/no: the question was cleared", Piper.meteredWaiting.value == null)
-                // A NO ENDS THE WAIT, SO THE RECORD MUST NOT GO ON SAYING ONE IS PENDING: an observer that reads it
-                // after the person declined would otherwise be told a question is waiting for an answer nobody is
-                // going to give.
-                check("$label/no: the record stops saying a question is pending",
-                    Piper.downloadStates.value[v.key] != Piper.DOWNLOAD_METERED_ASKED)
+                // A NO ENDS THE WAIT, SO NOTHING MAY GO ON SAYING ONE IS PENDING: meteredWaiting is the record an
+                // observer reads, and the check above says it is null after the no.
                 check("$label/no: a no sets nothing, so the marker is still absent", !markerFile(dir2).isFile)
                 // AND THE NEXT TAP ASKS AGAIN: a no used nothing, so there is nothing to remember.
                 Piper.download(ctx2, v)
                 cases++
                 check("$label/no: the next tap asks again", Piper.meteredWaiting.value != null)
                 check("$label/no: the next tap downloaded nothing", Piper.started.isEmpty())
-                check("$label/no: the next tap records the ask again",
-                    Piper.downloadStates.value[v.key] == Piper.DOWNLOAD_METERED_ASKED)
+                check("$label/no: the next tap raises the ask again", Piper.meteredWaiting.value != null)
             }
         }
     }

@@ -55,10 +55,7 @@ import sys
 MIN = 25
 # THE SIZE IS ASSERTED, NOT JUST PRINTED (2026-12-30). The count the registry held the day it was written; a registry
 # that loses entries would otherwise pass by being empty. Raise it when --write adds plants; never lower it to go green.
-# LOWERED ONCE, WITH THE CODE IT COUNTED (2026-12-31): the in-place voice downloader was deleted (one transport - the
-# phone's downloader), and the five sed plants that lived in it went with it. 256 -> 251 is that deletion, not a plant
-# dropped for being inconvenient; the guard is here to catch the second kind.
-MIN_ENTRIES = 251
+MIN_ENTRIES = 255
 REGISTRY = "tools/check/plants.txt"
 # THE TREE A PLANT PLANTS INTO IS NOT ONLY app/ (2026-12-30): keybytes lifts sender/.../KeyBytes.kt and sender lifts
 # sender/.../FcmSender.kt, so a check that read only app/src/main would have called their plants unwatchable when the

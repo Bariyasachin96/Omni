@@ -151,7 +151,7 @@ allscripts	ownerset	up	0	ci-health	living scripts that do not name their own lan
 # not preparing. The case asserted a distinction that no longer exists, and the harness's own Progress stand-in carried the
 # deleted field, which would have let it keep constructing a state the app cannot be in. EV_NEG=stuck (wrong=3), always (1)
 # and nopreparing (1) each still fail by name on this tree.
-notices	cases	down	7	ci-health	cases run over the download notice: waiting, preparing, a percentage, an ending cancels, the ticker	a fall means fewer of the notice's behaviours were exercised than it claims
+notices	cases	down	5	ci-health	cases run over the download notice: waiting, preparing, a percentage, an ending cancels	a fall means fewer of the notice's behaviours were exercised than it claims; 7 -> 5 on 2026-12-31, when the two ticker cases went with the ticker that watched the deleted downloader
 notices	wrong	up	0	ci-health	cases where the notice disagreed with what the app must show	nothing - a notice that shows the wrong thing is red at any number, and 0 is the baseline that keeps it so
 # persist, measured on this tree 2026-12-25 (its own default: 2000 steps, 8000 cases). cases and voicesetup are coverage - a
 # fall in either is this harness walking less than it claims - and the four differ figures are quality, red at any number.
