@@ -103,3 +103,11 @@
 # androidx's @Keep, and androidx.annotation's own rule (app-wide) keeps it --
 # R8's -whyareyoukeeping says so.
 -keep class !ai.onnxruntime.telemetry.**, !ai.onnxruntime.TelemetryInitializer, ai.onnxruntime.** { *; }
+
+# JNA, WHICH PHONON CALLS ITS C LIBRARY THROUGH (2026-12-31). R8 full mode renames the interface and the callback class
+# that JNA looks up BY NAME from native code, and the release build then fails when it loads the library - upstream's
+# Android README says exactly this and ships these two lines (xn-ptts android/README.md). java.awt is referenced by JNA's
+# desktop classes, which this app never touches; without the warning suppression R8 fails the build on the missing ones.
+-keep class com.sun.jna.** { *; }
+-keep class * implements com.sun.jna.** { *; }
+-dontwarn java.awt.**

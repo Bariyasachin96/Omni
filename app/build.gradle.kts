@@ -530,7 +530,10 @@ dependencies {
     implementation(libs.onnxruntime.android)
     // The eSpeak NG data's decoder (PiperEngine.ensureEspeak): the data ships as
     // a stored zip compressed with xz, 2.0 MB smaller than a zip (2026-12-11).
-    implementation(libs.tukaani.xz)
+    // PHONON'S C LIBRARY, CALLED THROUGH JNA (2026-12-31). The aar, not the jar: it is the artifact that carries
+    // libjnidispatch.so for every ABI, and the plain jar has the classes and none of the native side. Upstream's own
+    // Android binding is this shape (xn-ptts android/README.md), and its R8 rules are in proguard-rules.pro.
+    implementation(libs.jna) { artifact { type = "aar" } }
     implementation(libs.kotlinx.coroutines.android)
     // Announcements from the developer: Firebase Cloud Messaging (Announcements.kt,
     // AnnouncementService.kt). The BoM sets the Firebase versions together.

@@ -69,6 +69,10 @@ material3Adaptive = "1.3.0"
 # Okio (Square): already in the APK through DataStore, which reads and writes
 # its file with it; declared for the logger's UTF-8 byte count (2026-11-19).
 okio = "3.19.0"
+# Phonon calls its C library through JNA, which upstream's own Android binding uses and ships rules for
+# (xn-ptts android/README.md). The aar is the artifact that carries libjnidispatch.so for each ABI; the plain
+# jar has the classes and none of the native side.
+jna = "5.17.0"
 # pinyin4j (BSD, 324 KB): the reading of each Chinese character for the pinyin
 # voices (phoneme_type "pinyin"), whose frontend is Pinyin.kt (2026-12-23).
 pinyin4j = "2.5.1"
@@ -155,6 +159,7 @@ androidx-lifecycle-common = { group = "androidx.lifecycle", name = "lifecycle-co
 androidx-lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-process", version.ref = "lifecycle" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
 squareup-okio = { group = "com.squareup.okio", name = "okio", version.ref = "okio" }
+jna = { group = "net.java.dev.jna", name = "jna", version.ref = "jna" }
 belerweb-pinyin4j = { group = "com.belerweb", name = "pinyin4j", version.ref = "pinyin4j" }
 onnxruntime-android = { group = "com.microsoft.onnxruntime", name = "onnxruntime-android", version.ref = "onnxruntime" }
 tukaani-xz = { group = "org.tukaani", name = "xz", version.ref = "xz" }

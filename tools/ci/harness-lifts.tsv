@@ -236,6 +236,7 @@ oldnewreplay	app/src/main/java/com/sachinbaria/easyvoice/Wtf8.kt
 persist	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
 phoneroute	app/src/main/java/com/sachinbaria/easyvoice/PhoneSpeakerRoute.kt
 phononfiles	app/src/main/java/com/sachinbaria/easyvoice/PhononVoices.kt
+phononload	app/src/main/java/com/sachinbaria/easyvoice/PhononTTS.kt
 piper	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt
 piper	app/src/main/java/com/sachinbaria/easyvoice/PiperJson.kt
 piper	app/src/main/java/com/sachinbaria/easyvoice/PiperSplit.kt
