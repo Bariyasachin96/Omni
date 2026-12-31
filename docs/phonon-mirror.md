@@ -61,5 +61,19 @@ and that is also why our existing `en` folder exists at all - someone put it the
 `ptts-ffi/src/cpu.rs` names the weight files it will load, and the list is
 `[("model.q8.gguf", Quant::Q80), ("model.safetensors", Quant::F32)]`: **q4k is not in it**, so the owner's "low"
 quality cannot load through the C API the app calls, while the Rust crate itself supports it. Adding the third entry is
-the fix, and it is applied by our library build rather than by editing a copy of their repository: one line, in one
-place, failing loudly if the surrounding code moves. The exact diff belongs in this file when it lands.
+the fix, and it is applied by our library build rather than by editing a copy of their repository:
+`tools/ci/phonon-q4k.patch`, applied in `.github/workflows/phonon-lib.yml` with `git apply --check` first, so a pinned
+commit that no longer carries that line stops the job instead of building a library without the tier it exists for.
+Every record the job writes says `upstream_patch_q4k=1`.
+
+The whole diff is that one list, and the entry goes LAST so the order the other two are tried in does not change:
+
+```diff
+-const WEIGHTS: [(&str, Quant); 2] =
+-    [("model.q8.gguf", Quant::Q80), ("model.safetensors", Quant::F32)];
++const WEIGHTS: [(&str, Quant); 3] =
++    [("model.q8.gguf", Quant::Q80), ("model.safetensors", Quant::F32), ("model.q4k.gguf", Quant::Q4k)];
+```
+
+With it, a voice folder holding only `model.q4k.gguf` loads at Q4K; without it, that folder is refused with "no weights
+in ...; expected one of model.q8.gguf, model.safetensors". It is the only change this tree makes to upstream's source.

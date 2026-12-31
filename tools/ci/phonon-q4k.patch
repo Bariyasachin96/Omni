@@ -1,0 +1,21 @@
+diff --git a/ptts-ffi/src/cpu.rs b/ptts-ffi/src/cpu.rs
+index 9684469..e1709ce 100644
+--- a/ptts-ffi/src/cpu.rs
++++ b/ptts-ffi/src/cpu.rs
+@@ -12,8 +12,14 @@ use ptts::synth::{DeviceKind, Quant, SpeechOptions, Synth, SynthBuilder};
+ use std::path::Path;
+ 
+ /// Weight files tried in order, with the format each loads as.
+-const WEIGHTS: [(&str, Quant); 2] =
+-    [("model.q8.gguf", Quant::Q80), ("model.safetensors", Quant::F32)];
++///
++/// Q4K IS THE THIRD, AND IT IS EASY VOICE'S ONE CHANGE TO UPSTREAM (2027-01-01). The app offers the owner's "low"
++/// quality, which is model.q4k.gguf, and without this entry the C API refuses a folder that holds only it ("no weights
++/// in ...; expected one of model.q8.gguf, model.safetensors") even though the Rust crate loads q4k happily
++/// (ptts/src/checkpoint.rs's weight_candidates). IT IS APPENDED LAST on purpose: the order the other two are tried in -
++/// q8, then f32 - is exactly what it was, so nothing that loaded before loads differently.
++const WEIGHTS: [(&str, Quant); 3] =
++    [("model.q8.gguf", Quant::Q80), ("model.safetensors", Quant::F32), ("model.q4k.gguf", Quant::Q4k)];
+ 
+ pub struct Engine {
+     synth: Synth,

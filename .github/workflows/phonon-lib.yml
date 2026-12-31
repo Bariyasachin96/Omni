@@ -46,6 +46,24 @@ jobs:
           repository: ${{ env.PHONON_REPO }}
           ref: ${{ env.PHONON_SHA }}
           path: xn-ptts
+      # THE ONE CHANGE UPSTREAM'S SOURCE NEEDS (2027-01-01, the owner's "low" quality). ptts-ffi's weight list has no
+      # q4k entry, so the C API refuses a folder that holds only model.q4k.gguf even though the Rust crate loads it. The
+      # patch adds that one entry, last, and touches nothing else; it is a FILE in this tree rather than an edit made in
+      # a runner, so the next reader can see exactly what it is.
+      # IT FAILS LOUDLY WHEN UPSTREAM MOVES: --check first, so a pinned commit that no longer carries the line this
+      # patch changes stops the job instead of building a library without the tier it exists for. The grep after it is
+      # the same proof from the other side - the file on disk now names q4k.
+      - name: The one change upstream's source needs (q4k)
+        run: |
+          set -euo pipefail
+          patch="$GITHUB_WORKSPACE/tools/ci/phonon-q4k.patch"
+          if ! git -C xn-ptts apply --check "$patch"; then
+            echo "::error::tools/ci/phonon-q4k.patch no longer applies to the pinned upstream commit - the weight list moved, so the q4k tier would be silently missing from the library"
+            exit 1
+          fi
+          git -C xn-ptts apply "$patch"
+          grep -q 'model.q4k.gguf' xn-ptts/ptts-ffi/src/cpu.rs
+          echo "phonon: the q4k weights entry is in this build"
       # RUSTUP'S OWN TARGETS, ADDED FOR THE TWO ABIS UPSTREAM BUILDS: arm64-v8a for phones and
       # x86_64 for emulators. There is no 32-bit library upstream, so there is none to add.
       - name: Rust and the Android targets
@@ -106,6 +124,7 @@ jobs:
             echo "upstream_build_sh=not edited"
             echo "cargo_profile_release_lto=true"
             echo "cargo_profile_release_codegen_units=1"
+            echo "upstream_patch_q4k=$(grep -c 'model.q4k.gguf' xn-ptts/ptts-ffi/src/cpu.rs || true)"
           } > phonon-lib-armv7.txt
           # THE FIRST ATTEMPT COMPILED BUT NOT WITH UPSTREAM'S FLAGS, and the artifact said so: `.symtab` was
           # still there (not stripped) and the LOAD segments were aligned to 4096 rather than 16384. Both come

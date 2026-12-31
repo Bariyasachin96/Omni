@@ -48,6 +48,9 @@ bash "$SRC/android/build.sh"
   echo "cargo_profile_release_lto=$CARGO_PROFILE_RELEASE_LTO"
   echo "cargo_profile_release_codegen_units=$CARGO_PROFILE_RELEASE_CODEGEN_UNITS"
   echo "upstream_cargo_toml=not edited"
+  # THE ONE PATCH, AND WHETHER IT IS IN THIS BUILD: a library without it cannot load the owner's "low" quality, and the
+  # record has to say which one this is (tools/ci/phonon-q4k.patch).
+  echo "upstream_patch_q4k=$(grep -c 'model.q4k.gguf' "$SRC/ptts-ffi/src/cpu.rs" || true)"
   echo "ndk=${ANDROID_NDK_HOME##*/}"
   echo "rustc=$(rustc --version 2>/dev/null || echo unknown)"
   for so in "$SRC"/android/jniLibs/*/libptts_ffi.so; do
