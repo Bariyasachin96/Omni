@@ -43,6 +43,7 @@ on:
                                       # running is the defect this list exists to stop. workflow-paths found it missing 2026-12-30.
       - 'tools/ci/standins.sh'        # 0161b: the check that a stand-in cannot carry the real file's name in silence
       - 'tools/ci/screenswitch.py'    # 0163: which setting each screen control writes, and whether anything reads it
+      - 'tools/ci/counters.sh'        # 0218: the check that a printed counter is actually incremented
       - 'tools/ci/app-classpath.sh'
       - 'tools/ci/harness-run.sh'
       - 'tools/ci/harness-inputs.sh'
@@ -284,6 +285,12 @@ jobs:
       # failed check. The route step below is after the build and is unrelated to this one.
       - name: every stand-in says it is a stand-in
         run: bash tools/ci/standins.sh
+      # A COUNTER THAT IS PRINTED AND NEVER INCREMENTED LOOKS LIKE DATA (2026-12-31, 0218). Two lived in
+      # phoneroute/Sim.kt (`uncounted`, `taken`) and printed a plausible zero on every run this tree ever produced,
+      # and both were quoted in this workstream as evidence. It needs python3 and no build, so it runs here before
+      # kotlinc like the two checks above, and its own selftest proves it can fail.
+      - name: every printed counter is actually counted
+        run: bash tools/ci/counters.sh
       # A SCREEN'S CONTROL MUST WRITE THE SETTING IT IS LABELLED WITH (2026-12-30, 0163). No harness drives a click -
       # there is no emulator here and no Compose test runtime - so what is read is the source the click runs: which
       # setting each control writes, whether that is the one its label names (for the controls recorded in the table),
