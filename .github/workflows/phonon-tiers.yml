@@ -113,6 +113,33 @@ jobs:
           echo "app: $apk"; echo "test: $test_apk"
           bash tools/check/phonon-abis.sh --emulator "$apk"
 
+      # KVM, OR THE EMULATOR NEVER BOOTS (2027-01-01). The first run of this job failed exactly there: the action
+      # launched with -accel off, the emulator came up in software, and the boot timed out with "device
+      # 'emulator-5554' not found" twenty times and then "Timeout waiting for emulator to boot". The udev rule is
+      # what piper-emulators.yml does for the same reason, and without it every run of this job would fail before the
+      # test started.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || echo "::warning::/dev/kvm is not there -- the emulator will run without acceleration"
+
+      # The emulator's userdata partition is 7.2 GB and the hosted image keeps growing; piper-emulators.yml reclaims
+      # the same space for the same reason.
+      - name: Free disk space for the emulator
+        run: |
+          echo "before:"; df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet || true
+          sudo rm -rf /usr/local/lib/node_modules || true
+          sudo rm -rf /opt/ghc /usr/local/.ghcup || true
+          sudo rm -rf /usr/share/swift || true
+          sudo rm -rf /usr/local/share/powershell || true
+          sudo rm -rf /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune -af || true
+          echo "after:"; df -h / | tail -1
+
       - name: Boot the emulator and run the three tiers
         id: tiers
         uses: reactivecircus/android-emulator-runner@v2
