@@ -90,6 +90,36 @@ jobs:
           bash tools/ci/phonon-lib.sh xn-ptts portable phonon-lib-portable.txt
           cp xn-ptts/android/jniLibs/arm64-v8a/libptts_ffi.so libptts_ffi-arm64-v8a-portable.so
           cp xn-ptts/android/jniLibs/x86_64/libptts_ffi.so libptts_ffi-x86_64.so
+      # THE OWNER ASKED FOR 32-BIT (2026-12-31): "we need both architectures". Upstream says there is none -
+      # their Android guide: "Only these two ABIs are built: there is no 32-bit (armeabi-v7a) library" - and
+      # their build.sh names two targets. So the attempt is made with cargo-ndk directly and their script is
+      # NOT edited: a script that says it builds two ABIs and is quietly made to build three is a lie the next
+      # reader inherits. The answer is this log: if it builds, the size and sha are here; if it does not, the
+      # exact crate and error are, which is what a decision about 32-bit phones has to rest on.
+      - name: Try the 32-bit target
+        run: |
+          set -uo pipefail
+          rustup target add armv7-linux-androideabi || true
+          {
+            echo "# the 32-bit attempt, for the record"
+            echo "target=armv7-linux-androideabi (cargo ndk -t armeabi-v7a)"
+            echo "upstream_build_sh=not edited"
+          } > phonon-lib-armv7.txt
+          cd xn-ptts
+          if cargo ndk -t armeabi-v7a -o /tmp/v7a build --release -p ptts-ffi >> ../phonon-lib-armv7.txt 2>&1; then
+            so=/tmp/v7a/armeabi-v7a/libptts_ffi.so
+            if [ -f "$so" ]; then
+              echo "so=armeabi-v7a size=$(stat -c%s "$so") sha256=$(sha256sum "$so" | cut -d' ' -f1)" >> ../phonon-lib-armv7.txt
+              cp "$so" ../libptts_ffi-armeabi-v7a.so
+            else
+              echo "result=cargo reported success but no armeabi-v7a/libptts_ffi.so was produced" >> ../phonon-lib-armv7.txt
+            fi
+          else
+            echo "result=the build failed; the error is above" >> ../phonon-lib-armv7.txt
+          fi
+          cd ..
+          echo "== the 32-bit record =="
+          tail -60 phonon-lib-armv7.txt
       - name: What was built
         run: |
           cat phonon-lib-default.txt phonon-lib-portable.txt
@@ -102,7 +132,17 @@ jobs:
           path: |
             phonon-lib-default.txt
             phonon-lib-portable.txt
+            phonon-lib-armv7.txt
             libptts_ffi-arm64-v8a-default.so
             libptts_ffi-arm64-v8a-portable.so
             libptts_ffi-x86_64.so
           if-no-files-found: error
+      # THE 32-BIT LIBRARY ONLY IF THERE IS ONE: the answer above may be an error, and an upload that demands a
+      # file which may not exist would turn "the attempt was answered" into a failed job.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: phonon-lib-armv7
+          path: |
+            phonon-lib-armv7.txt
+            libptts_ffi-armeabi-v7a.so
+          if-no-files-found: ignore
