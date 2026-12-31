@@ -68,7 +68,7 @@ composeBom = "2026.12.00"
 material3Adaptive = "1.3.0"
 # Okio (Square): already in the APK through DataStore, which reads and writes
 # its file with it; declared for the logger's UTF-8 byte count (2026-11-19).
-okio = "3.18.2"
+okio = "3.19.0"
 # pinyin4j (BSD, 324 KB): the reading of each Chinese character for the pinyin
 # voices (phoneme_type "pinyin"), whose frontend is Pinyin.kt (2026-12-23).
 pinyin4j = "2.5.1"
