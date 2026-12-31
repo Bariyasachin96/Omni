@@ -622,7 +622,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                                 R.drawable.ic_play_arrow,
                                 outlined = true
                             ) {
-                                PiperVoices.cancel(context, piperKey)
+                                PiperVoices.cancel(piperKey)
                             }
                         }
                         onPhone -> EvButton(
