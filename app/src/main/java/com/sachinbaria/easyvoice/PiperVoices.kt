@@ -385,7 +385,7 @@ object PiperVoices {
             if (!dir.isDirectory) continue
             val key = dir.name
             synchronized(filesLock) {
-                if (downloadsFlow.value.containsKey(key) || finished(ctx, key)) return@synchronized
+                if (downloadsFlow.value.containsKey(key) || claimed.containsKey(key) || finished(ctx, key)) return@synchronized
                 val bytes = dir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
                 dir.deleteRecursively()
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper: an unfinished voice folder " + key + " deleted (" + bytes + " bytes)")
@@ -1033,8 +1033,13 @@ object PiperVoices {
                 // this process started is in the downloader but our map knew nothing about it, so the screen offered
                 // Download - and a tap enqueued a second pair. The entry is what the screen reads for "downloading",
                 // and the claim is taken with it, so the guard covers the same window.
-                downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) }
-                claimed.putIfAbsent(voice.key, true)
+                // THE ENTRY IS WRITTEN UNDER THE SAME LOCK THE CLEAN-UP READS IT UNDER (2026-12-31): it read
+                // downloadsFlow inside synchronized(filesLock) while this wrote it outside, so a folder the downloader
+                // was already given could be decided on and deleted between the two lines.
+                synchronized(filesLock) {
+                    downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) }
+                    claimed.putIfAbsent(voice.key, true)
+                }
                 watchCompletion(ctx, voice.key, runningIds(rows, urls))
                 return
             }
@@ -1139,7 +1144,10 @@ object PiperVoices {
             watchCompletion(ctx, voice.key, listOf(configId, modelId))
             File(root(ctx), "re-enqueued-" + voice.key).delete()
             markerFile(ctx, voice.key).delete()
-            downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) }
+            // THE REGISTRATION IS THE LOCK'S BUSINESS (2026-12-31): deleteUnfinished decides and deletes under
+            // filesLock, so the entry its guard reads is written under the same lock and it never sees a half-registered
+            // download. It cannot be deleted between the claim and this line.
+            synchronized(filesLock) { downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) } }
             true
         } catch (ex: Exception) {
             // The system refused it: nothing is left staged, and the caller says which reason it was.

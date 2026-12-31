@@ -465,9 +465,13 @@ run "#44 unfinished Piper folders are never cleaned" "#44" \
 run "#44 the clean-up decides outside the lock" "#44" \
     "sed -i 's/^            synchronized(filesLock) {$/            run {/; s/return@synchronized/return@run/' $K/PiperVoices.kt"
 run "#44 the clean-up may take a download" "#44" \
-    "sed -i 's/downloadsFlow.value.containsKey(key) || finished(ctx, key)/finished(ctx, key)/' $K/PiperVoices.kt"
+    "sed -i 's/downloadsFlow.value.containsKey(key) || claimed.containsKey(key) || finished(ctx, key)/finished(ctx, key)/' $K/PiperVoices.kt"
+run "#44 a download is not visible to the clean-up" "#44" \
+    "sed -i 's/^            synchronized(filesLock) { downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) } }$/            synchronized(filesLock) { }/' $K/PiperVoices.kt"
 run "#44 a download registers outside the lock" "#44" \
-    "sed -i 's/^            downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) }$/            Unit/' $K/PiperVoices.kt"
+    "sed -i 's/^            synchronized(filesLock) { \(downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) }\) }$/            \1/' $K/PiperVoices.kt"
+run "#44 the re-adoption registers outside the lock" "#44" \
+    "perl -0pi -e 's/^                synchronized\(filesLock\) \{\n                    downloadsFlow\.update \{ it \+ \(voice.key to Progress\(0, voice.downloadSize\)\) \}\n                    claimed\.putIfAbsent\(voice.key, true\)\n                \}\n/                downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) }\n                claimed.putIfAbsent(voice.key, true)\n/m' $K/PiperVoices.kt"
 run "#44 a deleted voice's folder goes beside its split" "#44" \
     "sed -i 's/splitThread.post { then() }/then()/' $K/PiperEngine.kt"
 run "#45 the Test waits on the synthesis thread again" "#45" \
