@@ -100,6 +100,7 @@ The table is the translation. Read a citation against the left column, then find
 | #86 | #86 | The package manager's flags calls go through one place |
 | #87 | #87 | A notification's level and sound are the channel's |
 | #88 | #88 | A thread-safe collection is the platform's concurrent one |
+| #89 | #89 | The download notice is drawn from the download map |
 
 Three checker labels have no entry in this document at all - the advanced-detection default, the baseline rows, and a
 language turned back on clearing both carriers. They are rules the gate enforces and this list does not describe, which

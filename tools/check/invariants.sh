@@ -2171,7 +2171,7 @@ TT76=app/src/androidTest/java/com/sachinbaria/easyvoice/TtsLatencyTest.kt
 RP76=tools/verify/ttslatency/report.py
 st76=$(awk '/^    class Stages \{/{f=1;next} f&&/^    \}$/{f=0} f' $PE76 | sed -n 's/^ *@Volatile var \([A-Za-z]*\).*/\1/p')
 for core in order loadNs phonemesNs pieces encoderNs firstChunkNs decodeNs deliverNs chunks ownFrames contextFrames frameMs; do
-  printf '%s\n' "$st76" | grep -qx "$core" || f76="$f76 the-$core-stage-is-gone;"
+  grep -qx "$core" <<<"$st76" || f76="$f76 the-$core-stage-is-gone;"
 done
 grep -q 'fun lastStages(): Stages = stages' $PE76 || f76="$f76 nothing-reads-the-stages;"
 for fld in $st76; do
@@ -2206,6 +2206,11 @@ f77=$(grep -rn --include='*.kt' -e 'setSmallIcon(android\.R\.drawable\.' app/src
 # ensureLanguageState, anchored at the moment the user's setup changes (LangStore.ensureList, via listVersion) and,
 # for a new process, once at start. The utterance waits on a latch and does nothing else.
 #
+# A CHECK MUST NOT PRINT ITS OWN NOISE INTO A RED'S FIRST LINE (2026-12-31). These five reads piped a string into
+# `grep -q`, and grep -q exits the moment it matches: printf then writes to a closed pipe and bash prints
+# "write error: Broken pipe" to stderr. Nothing here failed - the message is noise - but why-failed.sh publishes the
+# last error line it finds as the reason a job went red, and on run 52975452260 it published this one, titling a red
+# in the invariant-numbering step as a compile error. A here-string cannot raise it: nothing is being written to a pipe.
 # THIS IS THE POINT OF THE CHECK: a gate that passed because the work was fast would be worthless, and the work
 # coming back is invisible in a green build - it only shows as a pause on a phone. The mutation that proves it: put
 # reloadLanguagesIfMissing() back into onSynthesizeTextImpl and this fails by name.
@@ -2213,10 +2218,10 @@ f78=""
 SV78=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
 body78=$(awk '/private fun onSynthesizeTextImpl\(/{f=1} f{print} /"onSynthesizeText ended"/{if(f){exit}}' $SV78 | sed 's://.*::')
 for tok in 'reloadLanguagesIfMissing(' 'awaitFirstScan(' 'initIsoMaps(' 'refreshEnabledLangs(' 'pushLanguageSets(' 'pushDetectSetsOnly(' 'LangStore.loadLanguages(' 'LangStore.prefs(' 'LangStore.ensureList('; do
-  printf '%s\n' "$body78" | grep -qF "$tok" && f78="$f78 ${tok%(}-is-back-in-the-utterance;"
+  grep -qF "$tok" <<<"$body78" && f78="$f78 ${tok%(}-is-back-in-the-utterance;"
 done
 # The notification's foreground retry may stay, but only behind the one-shot latch that settles it.
-printf '%s\n' "$body78" | grep -qF 'startForegroundIfPossible(' && ! printf '%s\n' "$body78" | grep -qF '!notificationSettled' \
+grep -qF 'startForegroundIfPossible(' <<<"$body78" && ! grep -qF '!notificationSettled' <<<"$body78" \
   && f78="$f78 the-notification-retry-is-not-behind-its-latch;"
 [ -z "$f78" ] \
   && ok "#78 the utterance does no language, ISO-map or notification work: it waits on one latch, and the notification retry is one-shot" \
@@ -2284,8 +2289,8 @@ grep -q 'HashSet(features)' $SV80 || f80="$f80 the-voices-carry-an-empty-feature
 f81=""
 SV81=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
 fg81=$(grep -A 4 'private fun isForegroundActive()' $SV81)
-printf '%s\n' "$fg81" | grep -q 'getForegroundServiceType()' || f81="$f81 the-foreground-state-is-remembered-not-asked;"
-printf '%s\n' "$fg81" | grep -q 'foregroundStarted' || f81="$f81 the-pre-29-path-is-gone;"
+grep -q 'getForegroundServiceType()' <<<"$fg81" || f81="$f81 the-foreground-state-is-remembered-not-asked;"
+grep -q 'foregroundStarted' <<<"$fg81" || f81="$f81 the-pre-29-path-is-gone;"
 [ -z "$f81" ] \
   && ok "#81 whether the service is in the foreground is asked of the system on 29+, and the flag still answers below" \
   || bad "#81 the foreground state is not asked of the platform:$f81"
