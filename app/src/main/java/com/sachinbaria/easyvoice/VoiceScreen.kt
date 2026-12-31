@@ -254,7 +254,15 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     val appIso3 = remember(appPkg, langIndex) {
         if (appPkg == null) null else EasyVoiceTtsService.perAppSetups[appPkg]?.langs?.getOrNull(langIndex)?.iso3
     }
-    val entry = remember(langIndex) { if (appPkg == null) LangStore.voiceEntryAt(modeIntOf(readingMode), langIndex) else null }
+    // THE STORE MOVES UNDER THIS SCREEN, SO THE SCREEN FOLLOWS IT (2026-12-31, owner through main): the service moves a
+    // language off an engine that failed to load, and that is the same field this screen shows. The version the store
+    // already keeps for "the list was replaced or an entry was written" is collected here, the entry is resolved afresh
+    // on every move (a rebuild replaces the objects, not just their fields), and the rows are re-read when the engine the
+    // store names is not the engine the screen is showing. Nothing here writes: the screen reads, the store owns.
+    val storeVersion by LangStore.versionFlow.collectAsStateWithLifecycle()
+    val entry = remember(langIndex, storeVersion) {
+        if (appPkg == null) LangStore.voiceEntryAt(modeIntOf(readingMode), langIndex) else null
+    }
     if ((appPkg == null && entry == null) || (appPkg != null && appIso3 == null)) {
         ResponsiveContent {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -327,6 +335,23 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     // engine with no voice behind it. Keyed on the language: the whole subtree is rebuilt per language, but the row list
     // is not, so a preview must not survive a move to the next language.
     var previewCode by remember(selectedIso) { mutableStateOf<String?>(null) }
+    // The engine the store names for this language, as a VALUE, so a change in it is a change this screen can see. The
+    // refresh below is deliberately narrow: it runs only when the store's engine differs from the row on screen, so this
+    // screen's own commit (which sets the engine it just promoted) is not a rebuild, and the service's move is exactly
+    // one. A language moved while the screen is open is then shown as the store has it, which is also what will speak.
+    val storedEngine = remember(storeVersion, langIndex, appPkg) {
+        if (appPkg != null) appVoice()?.enginePkg ?: "" else entry?.enginePkg ?: ""
+    }
+    LaunchedEffect(storedEngine) {
+        val shown = voiceRows.firstOrNull()?.pkg ?: ""
+        if (storedEngine.isEmpty() || storedEngine == shown) return@LaunchedEffect
+        voiceRows = if (appPkg != null) VoiceRows.loadForApp(context, readingMode, selectedIso, appVoice())
+                   else VoiceRows.load(context, readingMode, selectedIso)
+        voiceIndex = 0
+        variantOptions = VoiceRows.variantsFor(voiceRows, variantNow())
+        variantIndex = 0
+        previewCode = null
+    }
     val piperCode = previewCode ?: activePiperCode
     val piperVoices = remember(piperCode, catalogue, installedNow) {
         piperCode?.let { VoiceChoices.voicesFor(it, catalogue, installedNow) } ?: emptyList()

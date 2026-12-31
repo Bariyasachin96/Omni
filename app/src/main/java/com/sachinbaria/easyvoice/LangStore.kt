@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -62,9 +63,9 @@ class LangEntry(
     // Writing any of these three fields moves listVersion, so a per-utterance push need not walk the list. CODE_NOTES, LANGSTORE SLICE NQ.
     @Volatile @JvmField var attached = false
     var iso3: String = iso3
-        set(value) { field = value; if (attached) LangStore.listVersion.incrementAndGet() }
+        set(value) { field = value; if (attached) LangStore.bumpListVersion() }
     var enginePkg: String = enginePkg
-        set(value) { field = value; if (attached) LangStore.listVersion.incrementAndGet() }
+        set(value) { field = value; if (attached) LangStore.bumpListVersion() }
     var disabled: Boolean = false
         set(value) {
             // The probe that settles who clears an attached entry's disabled flag, and why only it can. CODE_NOTES, LANGSTORE SLICE NR.
@@ -74,7 +75,7 @@ class LangEntry(
                         it.className.substringAfterLast('.') + "." + it.methodName + ":" + it.lineNumber
                     })
             }
-            field = value; if (attached) LangStore.listVersion.incrementAndGet()
+            field = value; if (attached) LangStore.bumpListVersion()
         }
     @JvmField val enginePkgs: java.util.LinkedHashSet<String> = java.util.LinkedHashSet()
 }
@@ -267,7 +268,7 @@ object LangStore {
         }
         // ONLY WHEN WHAT THE VERSION GUARDS ACTUALLY CHANGED (owner, 2026-10-01): every screen resume rebuilds from
         // the same scan, and bumping anyway threw away the service's detect sets and its onGetVoices list for nothing.
-        if (changed) listVersion.incrementAndGet()
+        if (changed) bumpListVersion()
     }
     private fun sameDerivedContent(old: List<LangEntry>, fresh: List<LangEntry>): Boolean {
         if (old.size != fresh.size) return false
@@ -280,6 +281,14 @@ object LangStore {
     }
     // Moves when the list is replaced or an entry is written; only compared for equality; a lost race still counts. CODE_NOTES, LANGSTORE SLICE AEK.
     @JvmField val listVersion = java.util.concurrent.atomic.AtomicLong()
+    // THE SAME SIGNAL, IN A SHAPE A SCREEN CAN COLLECT (2026-12-31, owner through main). A screen showing a language's
+    // voice is not the only writer of that choice: the service moves a language off an engine that failed to load
+    // (EasyVoiceTtsService.setUpAlternative), and before this the screen kept its own copy in composition state and went
+    // on showing the voice the service had just replaced. The version is what every writer already moves, so it is the
+    // thing to collect - one owner of the value, one place that moves it, and screens that follow it instead of copying
+    // it. Bumped only by bumpListVersion(), beside the counter, so the two can never disagree.
+    @JvmField val versionFlow = MutableStateFlow(0L)
+    @JvmStatic fun bumpListVersion() { versionFlow.value = listVersion.incrementAndGet() }
     // THE LANGUAGE LIST IS BUILT WHEN WHAT IT IS BUILT FROM CHANGES, NOT PER SCREEN (owner, 2026-11-20): one list in
     // memory, filtered by the screens that show fewer, rebuilt only when an input changes (CODE_NOTES, "the list is
     // built from its inputs").
