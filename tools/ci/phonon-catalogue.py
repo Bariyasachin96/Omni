@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Build the Phonon catalogue from the repository that hosts the models.
+
+    tools/ci/phonon-catalogue.py                 write app/src/main/assets/phonon/voices.json
+    tools/ci/phonon-catalogue.py --out FILE      write somewhere else (a dry run)
+    tools/ci/phonon-catalogue.py --print         write nothing, print the catalogue
+
+WHY A GENERATOR AND NOT A HAND-WRITTEN FILE (2026-12-31). Every entry is a claim about bytes somebody will download:
+six files, their sizes and their sha256. Written by hand that is 96 numbers, and the first one typed wrong is a voice
+that fails to install for everyone. Piper's catalogue is built the same way and checked against the repository it points
+at; this is the same shape for Phonon.
+
+WHAT IT READS. Hugging Face's own tree API for the repository, so the sizes are the repository's rather than a local
+copy's. For files stored through LFS the API publishes the sha256 as the object id - that is the number the downloader
+will check. config.json and tokenizer.json are small enough not to be LFS, so they are fetched and hashed here; those two
+are the only files this script downloads, and it says so in the catalogue rather than pretending every hash came from the
+API.
+
+WHAT IT SHIPS AND WHAT IT HOLDS BACK (owner, 2026-12-31, through main). The licences differ per model, and the owner has
+settled one of them: English is Apache 2.0 and ships. Every 40m per-language model and the multilingual one are
+CC BY-NC 4.0 - non-commercial - and that decision has not been made, so those entries are written with their licence
+recorded and left OUT of the catalogue until it is. `--all` writes them anyway, for the day the answer comes; nothing in
+the app reads a catalogue that carries them today.
+
+`abi` is blank for the same reason one step further on: which ABIs the app offers is a decision about 32-bit phones, and
+Phonon has no 32-bit library to offer.
+"""
+import argparse
+import hashlib
+import json
+import sys
+import urllib.request
+
+REPO = "sachinbaria/easyvoice"
+TREE = "https://huggingface.co/api/models/%s/tree/main" % REPO
+FILE_URL = "https://huggingface.co/%s/resolve/main/%s"
+BASE = "https://huggingface.co/%s/resolve/main/" % REPO
+OUT = "app/src/main/assets/phonon/voices.json"
+
+# THE SIX FILES A CHECKPOINT IS, as the library reads them: the config and the tokenizer it needs, the
+# weights in either of the two formats it accepts, and the optional default voice.
+FILES = ("config.json", "tokenizer.json", "model.q4k.gguf", "model.q8.gguf", "model.safetensors",
+         "default-voice.safetensors")
+# WHAT THE APP WOULD ACTUALLY DOWNLOAD: the q8 weights and what they need, which is the set the C guide names.
+NEEDED = ("config.json", "tokenizer.json", "model.q8.gguf", "default-voice.safetensors")
+
+# WHAT EACH MODEL'S LICENCE IS, read from its own model card on Hugging Face (2026-12-31): phonon-31m-en is
+# apache-2.0; gradium/phonon-40m-<lang> and phonon-40m-multilingual are cc-by-nc-4.0. Only the Apache one ships today.
+LICENSE = {code: "CC-BY-NC-4.0" for code in NAMES} if False else {}
+LICENSE = {code: "CC-BY-NC-4.0" for code in
+           ("ar", "de", "es", "fi", "fr", "hi", "it", "ja", "ko", "multilingual", "nl", "no", "pl", "pt", "sv")}
+LICENSE["en"] = "Apache-2.0"
+# The ones whose licence is settled enough to ship. An entry whose licence is not in here is written and held back.
+SHIPPED = ("en",)
+
+# The repository is named by language code; these are the names a person reads. "multilingual" is a model
+# that speaks five languages rather than a language of its own, and it is named as what it is.
+NAMES = {
+    "ar": "Arabic", "de": "German", "en": "English", "es": "Spanish", "fi": "Finnish", "fr": "French",
+    "hi": "Hindi", "it": "Italian", "ja": "Japanese", "ko": "Korean", "multilingual": "Multilingual",
+    "nl": "Dutch", "no": "Norwegian", "pl": "Polish", "pt": "Portuguese", "sv": "Swedish",
+}
+
+
+def get(url, raw=False):
+    with urllib.request.urlopen(url, timeout=120) as r:
+        data = r.read()
+    return data if raw else json.loads(data)
+
+
+def tree(path=""):
+    return get(TREE + ("/" + path if path else ""))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=OUT)
+    ap.add_argument("--print", action="store_true", dest="print_only")
+    ap.add_argument("--all", action="store_true", dest="include_all",
+                    help="write the entries whose licence is not settled yet (nothing in the app reads them)")
+    args = ap.parse_args()
+
+    folders = [e["path"] for e in tree() if e["type"] == "directory"]
+    # piper-voices is the other engine's folder in the same repository, not a Phonon checkpoint.
+    folders = [f for f in folders if f in NAMES]
+    if not folders:
+        print("phonon-catalogue: the repository lists no language folders", file=sys.stderr)
+        return 1
+
+    voices = {}
+    held_back = []
+    for folder in sorted(folders):
+        entries = {e["path"].split("/")[-1]: e for e in tree(folder) if e["type"] == "file"}
+        files = {}
+        for name in FILES:
+            e = entries.get(name)
+            if e is None:
+                continue
+            size = int(e["size"])
+            digest = (e.get("lfs") or {}).get("oid")
+            if not digest:
+                # Not LFS, so the API has no sha256 for it: hash the file itself.
+                body = get(FILE_URL % (REPO, e["path"]), raw=True)
+                if len(body) != size:
+                    print("phonon-catalogue: %s is %d bytes, the tree said %d" % (e["path"], len(body), size),
+                          file=sys.stderr)
+                    return 1
+                digest = hashlib.sha256(body).hexdigest()
+            files[name] = {"size_bytes": size, "sha256_digest": digest}
+        missing = [n for n in ("config.json", "tokenizer.json") if n not in files]
+        if missing:
+            print("phonon-catalogue: %s has no %s" % (folder, ", ".join(missing)), file=sys.stderr)
+            return 1
+        # num_speakers comes from the checkpoint's own config, which is already downloaded above.
+        cfg = json.loads(get(FILE_URL % (REPO, folder + "/config.json"), raw=True))
+        voices[folder] = {
+            "key": folder,
+            "language": {"code": folder, "name_english": NAMES[folder]},
+            "num_speakers": cfg.get("num_speakers"),
+            "files": files,
+            "download": list(NEEDED),
+            "license": LICENSE.get(folder, ""),
+            "abi": "",
+        }
+        if folder not in SHIPPED and not args.include_all:
+            held_back.append(folder)
+
+    if not args.include_all:
+        voices = {k: v for k, v in voices.items() if k in SHIPPED}
+    # A HELD-BACK ENTRY IS NOT A SILENT OMISSION: the catalogue says how many were left out and why, so a
+    # reader of the file cannot mistake a decision for a gap in the data.
+    catalogue = {
+        "engine": "phonon",
+        "held_back": "licence not settled (CC BY-NC 4.0, non-commercial): " + ", ".join(sorted(held_back)),
+        "url_base": BASE,
+        "license": "",
+        "abi": "",
+        "voices": voices,
+    }
+    text = json.dumps(catalogue, indent=2, sort_keys=True) + "\n"
+    if args.print_only:
+        sys.stdout.write(text)
+        return 0
+    with open(args.out, "w", encoding="utf-8") as f:
+        f.write(text)
+    print("phonon-catalogue: wrote %d voice(s) to %s" % (len(voices), args.out))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

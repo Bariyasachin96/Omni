@@ -134,6 +134,12 @@ jobs:
           # fnmatch's would have said `*.gradle.kts` covers app/build.gradle.kts, which is the quiet yes this check is
           # for. Its own first version missed seven inputs because the tree it was run on did not contain them.
           bash tools/check/annotate.sh workflow-paths python3 tools/check/workflow-paths.py
+          # THE PHONON CATALOGUE IS A PROMISE ABOUT BYTES (2026-12-31): six files per voice, each with a size
+          # and a sha256 the downloader compares, and a licence for every entry that ships. Its own falsifier
+          # plants six defects - no sha256, no size, no licence, a download naming a file it does not carry,
+          # no language name, a key that disagrees with its name - and requires each to be named.
+          bash tools/check/annotate.sh phononcatalog python3 tools/check/phononcatalog.py
+          bash tools/check/annotate.sh phononcatalog-selftest python3 tools/check/phononcatalog.py --selftest
           python3 tools/check/xmlcheck.py
           bash tools/check/deprecated.sh
           bash tools/check/frozen-inputs.sh

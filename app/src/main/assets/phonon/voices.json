@@ -1,0 +1,51 @@
+{
+  "abi": "",
+  "engine": "phonon",
+  "held_back": "licence not settled (CC BY-NC 4.0, non-commercial): ar, de, es, fi, fr, hi, it, ja, ko, multilingual, nl, no, pl, pt, sv",
+  "license": "",
+  "url_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/",
+  "voices": {
+    "en": {
+      "abi": "",
+      "download": [
+        "config.json",
+        "tokenizer.json",
+        "model.q8.gguf",
+        "default-voice.safetensors"
+      ],
+      "files": {
+        "config.json": {
+          "sha256_digest": "3e89e90b9e7ae5a74c6b4e694960c37fd2ec85906d84adfcc1440c64307aa4f1",
+          "size_bytes": 4634
+        },
+        "default-voice.safetensors": {
+          "sha256_digest": "0de1098d1051686a138d068e83ff09deb5053328bc74ec9541a1fdb90bfc24da",
+          "size_bytes": 256136
+        },
+        "model.q4k.gguf": {
+          "sha256_digest": "f03214b30b77e8ce92bccd6fc48450bf0a9a85e68e0376df3f96d91d8cd4dc72",
+          "size_bytes": 60397792
+        },
+        "model.q8.gguf": {
+          "sha256_digest": "f6acc8f43cb296be31341b4428a6f01b6402659cd0039b624c4aea224936cf95",
+          "size_bytes": 74553568
+        },
+        "model.safetensors": {
+          "sha256_digest": "dcd22ffd4944e7dcce19762f2a34fa6e57b70ed5307b63784ec234656975daad",
+          "size_bytes": 121713400
+        },
+        "tokenizer.json": {
+          "sha256_digest": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936",
+          "size_bytes": 277967
+        }
+      },
+      "key": "en",
+      "language": {
+        "code": "en",
+        "name_english": "English"
+      },
+      "license": "Apache-2.0",
+      "num_speakers": 1
+    }
+  }
+}
