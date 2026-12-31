@@ -62,6 +62,18 @@ elif neg == "nostop":
                   "            speaking = false\n            cut = last", 1)
 elif neg:
     sys.exit("unknown EV_NEG " + neg)
+# THE LIFT RECORDS WHICH ENTRY POINT STOPPED THE SENTENCE (2026-12-31). Sentence.onPause and Sentence.ended both call
+# the same stop(), so from the fake the two are identical - and a driver that keeps its own copy of the app's `speaking`
+# bit would be a second model of the app, which is the fault this lane exists to remove. So the lifted copy says it:
+# a flag the harness owns is set immediately before the pause path's stop() and cleared before the end path's. The app
+# file is untouched; what changes is the copy the harness compiles, which is already rewritten here for every break.
+MARK_PAUSE = "            cut = last\n            stop()"
+MARK_END = "            cut = null\n            last = null\n            stop()"
+if MARK_PAUSE not in t or MARK_END not in t:
+    sys.exit("the lift could not find the pause and end paths of Sentence - the marker would control nothing")
+t = t.replace(MARK_PAUSE, "            cut = last\n            pausedStop = true\n            stop()", 1)
+t = t.replace(MARK_END, "            cut = null\n            last = null\n            pausedStop = false\n            stop()", 1)
+t = "// WHICH PATH STOPPED THE SENTENCE, recorded by the lift (tools/verify/audiofocus/run.sh).\nvar pausedStop = false\n" + t
 if neg and t == before: sys.exit("EV_NEG " + neg + " changed nothing")
 # THE PAIR'S ONE OWNER, LIFTED BESIDE THE FOCUS CODE (2026-12-30). AppSpeech lived at the bottom of AudioFocus.kt and
 # 0157b deleted it, so this lift stopped carrying the pair while Driver.kt still named it - eleven unresolved
@@ -101,10 +113,13 @@ res=$(grep '^RESULT' "$WORK/out.txt" || true)
 [ -n "$res" ] || { echo "the run printed no RESULT"; exit 1; }
 val() { printf '%s\n' "$res" | sed -n "s/.* $1=\([0-9-]*\).*/\1/p"; }
 fail=""
-# `stale`, `notresumed` and `notresaid` are gone (2026-12-31): declared, printed and summed into `bad` in Driver.kt and
-# never assigned at any commit of that file, so each read 0 without measuring anything. The properties they name are
-# asserted in the scripted half; covering them over random histories is a case to write, not a counter to leave standing.
-for k in leaked doubleask overduck saidaway unasked wronggain wrongattrs fails; do
+# `notresumed` AND `notresaid` ARE BACK, AND THEY COUNT NOW (2026-12-31). They were deleted with `stale` when 0222 found
+# all three uncounted; these two are the random-history cases, written on a fact the lift records - which path of
+# Sentence called stop(), set by the marker above - rather than on a counter left standing. Each has a break that makes
+# it go red by name: EV_NEG=nospeech gives notresaid=539 and EV_NEG=noresume gives notresumed=466 on this tree.
+# `stale` STAYS GONE, deliberately: this model cannot deliver a callback into an abandoned sound, so a zero there would
+# not be a measurement - the reason is written where the counter was.
+for k in leaked doubleask overduck notresumed notresaid saidaway unasked wronggain wrongattrs fails; do
   [ "$(val $k)" = 0 ] || fail="$fail $k=$(val $k);"
 done
 [ "$(val paused)" != 0 ] || fail="$fail no-history-ever-paused-a-sound;"

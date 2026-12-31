@@ -32,7 +32,18 @@ class RecSpeech {
     var stops = 0
     var inFront = true
     var saidAway = 0
-    val sentence = AudioFocus.Sentence({ t -> if (!inFront) saidAway++; said.add(t) }, { stops++ }, { inFront })
+    // A SENTENCE CUT BY A TRANSIENT LOSS IS SAID AGAIN FROM ITS START (AudioFocus.kt:72). `stops` says it was cut; this
+    // says it came back, which is the half nothing recorded: the same text said twice is a re-say.
+    var resaid = 0
+    // A RE-SAY IS A SAY THAT FOLLOWS A STOP, not a repeat of a text: a sentence cut before it was ever spoken is said
+    // for the first time when the focus comes back, and counting that as "not said again" was 679 histories of a clean
+    // tree reading as swallowed sentences.
+    private var cutSeen = false
+    val sentence = AudioFocus.Sentence({ t ->
+        if (!inFront) saidAway++
+        if (cutSeen) { resaid++; cutSeen = false }
+        said.add(t)
+    }, { stops++; cutSeen = true }, { inFront })
 }
 
 // ----- judging ---------------------------------------------------------------
@@ -60,17 +71,30 @@ fun main(args: Array<String>) {
     var leaked = 0
     var doubleask = 0
     var overduck = 0
-    // THREE COUNTERS WENT (2026-12-31): `stale`, `notresumed` and `notresaid` were declared here, printed in RESULT and
+    // THREE COUNTERS WENT AND TWO CAME BACK (2026-12-31). `stale`, `notresumed` and `notresaid` were declared here,
+    // printed in RESULT and
     // summed into `bad`, and none of them was ever assigned - not in this file at any commit back to 1ba57ac. So each read
     // 0 on every run and read as evidence that three properties held, while measuring nothing. tools/ci/counters.sh,
     // which arrived on 2026-12-31, is what found them. Deleted rather than implemented because the properties they name
     // are asserted in the SCRIPTED half already ("sample: resumed after the call", "sentence: said again", "a permanent
     // loss ... is not said again"); covering them over RANDOM histories is a case to write deliberately, with its own
     // notion of when the focus really came back, and that is not something to invent inside a dead counter.
+    // `notresumed` and `notresaid` were written that way on the same day and are declared below: each counts a case whose
+    // "when the focus really came back" is the platform's own rule (a leave tells us GAIN only when our request is on top)
+    // and whose "which path stopped it" is a fact the lift records. `stale` stays out: this model cannot deliver a
+    // callback into an abandoned sound, so it cannot be shown non-zero, and a zero that cannot be shown non-zero is the
+    // thing counters.sh exists to stop.
     var saidaway = 0
     var unasked = 0
     var wronggain = 0
     var wrongattrs = 0
+    // TWO OF THE THREE ARE BACK, AND THEY COUNT NOW (2026-12-31). `notresumed` and `notresaid` were deleted with
+    // `stale` when 0222 found them uncounted; these two are the random-history cases, written deliberately on top of a
+    // fact the lift records (which path of Sentence called stop()) rather than on a counter left standing. `stale`
+    // stays gone and its sentence stays above: this model cannot deliver a callback into an abandoned sound, so a
+    // zero there would not be a measurement.
+    var notresumed = 0
+    var notresaid = 0
     var paused = 0
     var stopped = 0
     var endsOk = 0
@@ -246,13 +270,22 @@ fun main(args: Array<String>) {
         val s = RecSound()
         val focus = AudioFocus(ctx, SpeechRoute.accessibility, AudioFocus.Sample { s })
         var ended = false
+        // A TRANSIENT LOSS IS OUTSTANDING BETWEEN THE OTHER APP'S ASK AND ITS LEAVING, and a PERMANENT one, or the
+        // output leaving, ENDS the sound for good - after that a sound that stays stopped is the app's correct answer,
+        // not a failed resume. Both facts are the platform's, and without them the counter read 1,219 on a clean tree.
+        var lossOutstanding = false
+        var pausedByLoss = false
+        var endedForGood = false
         repeat(18) {
-            when (rnd.nextInt(7)) {
+            val pausesBefore = s.pauses; val resumesBefore = s.resumes; val endsBefore = s.ends
+            val e = rnd.nextInt(7)
+            val otherLeaves = e == 5
+            when (e) {
                 0 -> if (!ended) { s.isPlaying = true; focus.request() }
                 1 -> if (!ended) { ended = true; s.isPlaying = false; focus.abandon() }
                 2 -> am.otherApp(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                3 -> am.otherApp(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-                4 -> am.otherApp(AudioManager.AUDIOFOCUS_GAIN)
+                3 -> { am.otherApp(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT); lossOutstanding = true }
+                4 -> { am.otherApp(AudioManager.AUDIOFOCUS_GAIN); endedForGood = true; pausedByLoss = false }
                 5 -> am.otherAppLeaves()
                 else -> if (!ended) focus.request()
             }
@@ -260,6 +293,13 @@ fun main(args: Array<String>) {
             if (am.oursCount() > 1) doubleask++
             if (ended && am.oursCount() > 0) leaked++
             if (s.level > 1f || s.level < 0f) overduck++
+            if (s.ends > endsBefore) endedForGood = true
+            if (lossOutstanding && s.pauses > pausesBefore) pausedByLoss = true
+            if (s.resumes > resumesBefore) pausedByLoss = false
+            if (otherLeaves) {
+                if (lossOutstanding && pausedByLoss && !ended && !endedForGood && !s.isPlaying) notresumed++
+                lossOutstanding = false; pausedByLoss = false
+            }
         }
         if (am.oursCount() > 1) doubleask++
         if (ended && am.oursCount() > 0) leaked++
@@ -273,14 +313,26 @@ fun main(args: Array<String>) {
         val sp = RecSpeech()
         val focus = AudioFocus(ctx, SpeechRoute.accessibility, sp.sentence)
         var asked = false
+        var lossOutstanding = false
+        var cutByPause = false
+        var endedForGood = false
+        var resaidBefore = 0
+        // NOTHING TO SAY AGAIN IS NOT A SWALLOWED SENTENCE: Sentence.onPause copies `last` into `cut`, and `last` is null
+        // until the client has spoken a text - so a cut before any text existed cannot be re-said and the app is right
+        // not to. `ended()` clears `last`, which is the only other thing that can.
+        var textKnown = false
+        pausedStop = false
         repeat(18) {
-            when (rnd.nextInt(8)) {
-                0 -> { sp.sentence.spoken("s"); asked = true; focus.request() }
+            val stopsBefore = sp.stops
+            val e = rnd.nextInt(8)
+            val otherLeaves = e == 6
+            when (e) {
+                0 -> { sp.sentence.spoken("s"); asked = true; textKnown = true; focus.request() }
                 1 -> sp.sentence.started()
                 2 -> sp.sentence.finished()
                 3 -> am.otherApp(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                4 -> am.otherApp(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-                5 -> am.otherApp(AudioManager.AUDIOFOCUS_GAIN)
+                4 -> { am.otherApp(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT); lossOutstanding = true }
+                5 -> { am.otherApp(AudioManager.AUDIOFOCUS_GAIN); endedForGood = true; cutByPause = false }
                 6 -> am.otherAppLeaves()
                 else -> sp.inFront = rnd.nextBoolean()
             }
@@ -288,6 +340,26 @@ fun main(args: Array<String>) {
             if (am.oursCount() > 1) doubleask++
             saidaway += sp.saidAway
             if (sp.said.isNotEmpty() && !asked) unasked++
+            // THE APP ITSELF SAID WHICH PATH STOPPED IT (pausedStop, set by the lift), so this is a recorded fact and
+            // not an inference: a pause-cut promises a re-say, an ended-cut does not.
+            if (lossOutstanding && sp.stops > stopsBefore) { cutByPause = pausedStop; resaidBefore = sp.resaid }
+            if (sp.stops > stopsBefore && !pausedStop) textKnown = false   // ended(): the app cleared `last`
+            // A NEW SENTENCE CANCELS THE OLD ONE'S PROMISE: Sentence.spoken() sets `cut = null`, so a client that has
+            // moved on is not owed a re-say of what it left behind.
+            if (e == 0 || e == 2 || (e == 7 && !sp.inFront)) cutByPause = false
+            if (otherLeaves) {
+                // "SAID AGAIN FROM ITS START ... AND NEVER INTO ANOTHER SCREEN" (AudioFocus.kt:72): a cut that must be
+                // answered, with the screen in front and no re-say since the loss ended, is a swallowed sentence.
+                // THE APP IS ONLY TOLD WHEN THE FOCUS ACTUALLY COMES BACK (2026-12-31). otherAppLeaves() tells our
+                // client GAIN only if our request is on top of the stack after the other app leaves; when another app
+                // asked after us, the loss ends and we are told nothing, so the app cannot re-say and must not be
+                // counted for it. That was 679 histories of a clean tree reading as swallowed sentences.
+                val told = am.oursOnTop()
+                if (told && textKnown && lossOutstanding && cutByPause && !endedForGood && sp.inFront && sp.resaid == resaidBefore) {
+                    notresaid++
+                }
+                lossOutstanding = false; cutByPause = false
+            }
         }
         if (sp.stops > 0) stopped++
         if (am.lastGain != 0 && am.lastGain != AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) wronggain++
@@ -296,11 +368,12 @@ fun main(args: Array<String>) {
     println("scenarios judged, " + n + " random histories")
     println("RESULT leaked=" + leaked + " doubleask=" + doubleask +
         " overduck=" + overduck +
+        " notresumed=" + notresumed + " notresaid=" + notresaid +
         " saidaway=" + saidaway + " unasked=" + unasked + " wronggain=" + wronggain +
         " wrongattrs=" + wrongattrs + " paused=" + paused + " stopped=" + stopped + " ends=" + endsOk +
         " fails=" + j.fails)
     if (j.fails > 0) System.exit(1)
-    val bad = leaked + doubleask + overduck + saidaway + unasked + wronggain + wrongattrs
+    val bad = leaked + doubleask + overduck + notresumed + notresaid + saidaway + unasked + wronggain + wrongattrs
     if (bad > 0) System.exit(1)
     if (paused == 0 || stopped == 0 || endsOk == 0) {
         println("FAIL the histories never exercised a pause, a stop or an end -- the run proves nothing")
