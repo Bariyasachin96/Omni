@@ -384,15 +384,14 @@ fun MainScreen(
             ) {
                 // A Box, not a pager: a scroll container auto-scrolls under TalkBack. CODE_NOTES, "a Box, not a pager".
                 // The gesture itself is SwipeBetween's, shared with Voice setup's languages (2026-12-31).
-                val swipe = swipeBetweenPages(
-                    // The three main tabs only (owner, 2026-12-10); Configuration's own are chosen on its row.
-                    onNext = { if (currentPage < pageTitles.lastIndex) currentPage++ },
-                    onPrevious = { if (currentPage > 0) currentPage-- }
-                )
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(swipe)
+                        .swipeBetweenPages(
+                            // The three main tabs only (owner, 2026-12-10); Configuration's own are chosen on its row.
+                            onNext = { if (currentPage < pageTitles.lastIndex) currentPage++ },
+                            onPrevious = { if (currentPage > 0) currentPage-- }
+                        )
                 ) {
                     when (currentPage) {
                         0 -> ModesScreen(

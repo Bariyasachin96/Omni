@@ -343,7 +343,6 @@
          sentences on purpose: the first says what happened, the second says whose problem it is
          or what state the phone is in. A screen reader pauses at the full stop, and that pause is
          the message - do not merge them into one sentence with a comma. -->
-    <string name="piper_failed_offline">There is no internet connection right now. Nothing was downloaded.</string>
     <string name="piper_failed_status">The download server refused the file. The problem is at their end, not with your connection.</string>
     <string name="piper_failed_partway">The connection dropped part-way through, so the file did not arrive whole.</string>
     <string name="piper_failed_storage">There is not enough free storage on the phone for this voice. Free some space, then try again.</string>

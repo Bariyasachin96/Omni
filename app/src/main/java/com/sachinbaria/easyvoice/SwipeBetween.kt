@@ -24,11 +24,13 @@ val SWIPE_THRESHOLD = 48.dp
 //
 // Acted on ONCE, on release, when the drag has passed the threshold: a drag that never reaches it does nothing.
 // Leftwards is next on both screens (owner, 2026-10-29).
+// AN EXTENSION ON MODIFIER, because that is what a Modifier factory is (lint ModifierFactoryExtensionFunction, and it is
+// right: this returns a Modifier and composes state, so it reads at the call site as the rest of the chain does).
 @Composable
-fun swipeBetweenPages(onNext: () -> Unit, onPrevious: () -> Unit): Modifier {
+fun Modifier.swipeBetweenPages(onNext: () -> Unit, onPrevious: () -> Unit): Modifier {
     var dragTotal by remember { mutableFloatStateOf(0f) }
     val thresholdPx = with(LocalDensity.current) { SWIPE_THRESHOLD.toPx() }
-    return Modifier.draggable(
+    return this.draggable(
         orientation = Orientation.Horizontal,
         state = rememberDraggableState { delta -> dragTotal += delta },
         onDragStarted = { dragTotal = 0f },

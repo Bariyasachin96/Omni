@@ -202,14 +202,13 @@ class VoiceSetupActivity : EvActivity() {
                 }
                 // A swipe moves one language, acted on once at the threshold; leftwards is Next (owner, 2026-10-29). The
                 // gesture is SwipeBetween's, shared with the tab row (2026-12-31).
-                val swipe = swipeBetweenPages(
-                    onNext = { goTo(langIndex + 1) },
-                    onPrevious = { goTo(langIndex - 1) }
-                )
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(swipe)
+                        .swipeBetweenPages(
+                            onNext = { goTo(langIndex + 1) },
+                            onPrevious = { goTo(langIndex - 1) }
+                        )
                 ) {
                     // key() rebuilds the subtree on a language change, or the previous language's remembered rows would show. CODE_NOTES, VOICESETUP SLICE RM.
                     key(langIndex) {
