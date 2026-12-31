@@ -13245,6 +13245,23 @@ error where a green tree means nothing, and no regex closes it - the fix is the 
 of grepping a new identifier for its declaration before cutting. INVARIANTS #79 now requires the declaration for this
 one record, which is a narrow guard, not a general one.
 
+## THE SAME GAP FROM THE OTHER SIDE: A TYPE, NOT A NAME (2026-12-31)
+
+**A SIGNATURE CHANGE THAT KEEPS ITS ARITY IS INVISIBLE TO EVERY GATE IN `tools/check`.** On 2026-12-31 commit 79e1bf0
+restored the in-place fetch, whose `cancel` takes a key alone - it cancels that voice's job and closes the connection
+registered under that key, and it never needed a `Context`; the parameter existed for the downloader's cancel, which
+asks `DownloadManager` to remove a request. `VoiceScreen.kt:625` was the only caller and still passed a `Context`. The
+tree did not compile, and every local gate was green on it: `ktresolve` printed "signature mismatches at call sites: 0
+(arity, named arguments and required parameters; types are the compiler's)" - which is exactly what it says and exactly
+what it does not check. `ktcheck`, `ktimports` and `brace` read structure, imports and braces, and none of them resolves
+a type.
+
+So the compile red in the lane is the expected way this class surfaces, not a process failure, and it is information:
+the compiler is the only thing in this repository that reads a type. A check that every caller of a changed function is
+named in the same commit would catch the qualified call sites - `PiperVoices.cancel(` - and miss every unqualified one,
+which is worse than knowing the gap is the compiler's. Treat a compile failure as the app's defect until proven
+otherwise; the app-compile workflow's own line calling it "neither a test result nor an app defect" was wrong about that.
+
 ## A SILENT FALLBACK IS NOW UNDETECTABLE, AND THE HARNESS SAYS SO (2026-12-30)
 
 On 2026-12-24 the owner had the private field removed that answered "which engine is this client bound to", because
