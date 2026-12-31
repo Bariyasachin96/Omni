@@ -436,6 +436,9 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 // lists above, carrying that state here rather than being hidden.
                 if (piperCode != null && piperComposed != null && piperVoice != null) {
                     val piperKey = VoiceChoices.keyWithoutSpeaker(piperComposed)
+                    // The catalogue's own entry for what is composed: it is what Download fetches, and it is what
+                    // InAppVoices.fullLabel needs - a VoiceChoices.Voice is this screen's row, not the catalogue's.
+                    val catalogueVoice = catalogue.firstOrNull { it.key == piperKey }
                     val progress = downloads[piperKey]
                     val failure = downloadFailures[piperKey]
                     val onPhone = PiperVoices.isInstalled(context, piperKey)
@@ -469,7 +472,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                             R.drawable.ic_restore,
                             outlined = true
                         ) {
-                            val label = InAppVoices.fullLabel(context, piperVoice)
+                            val label = if (catalogueVoice != null) InAppVoices.fullLabel(context, catalogueVoice) else piperKey
                             InAppVoices.delete(context, piperKey) { gone ->
                                 scope.launch {
                                     InAppMessage.show(resources.getString(if (gone) R.string.voice_deleted else R.string.voice_delete_failed, label))
@@ -481,7 +484,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             R.drawable.ic_download
                         ) {
-                            catalogue.firstOrNull { it.key == piperKey }?.let { voice -> PiperVoices.download(context, voice) }
+                            catalogueVoice?.let { voice -> PiperVoices.download(context, voice) }
                         }
                     }
                     if (failure != null) Text(
