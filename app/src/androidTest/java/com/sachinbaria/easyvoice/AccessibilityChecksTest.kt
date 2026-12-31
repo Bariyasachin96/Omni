@@ -1231,49 +1231,11 @@ class AccessibilityChecksTest {
             "Check that the phone has free storage and try again.").assertExists()
     }
 
-    // THE DOWNLOAD VOICES SCREEN (owner, 2026-11-25; Downloaded voices came on
-    // 2026-12-02; since 2026-12-03 Piper's voices alone -- Ninada and MMS stood
-    // beside them until 2026-12-02): its two buttons, each with its sentence, and
-    // no button of a removed engine.
-    @Test
-    fun downloadVoicesScreen() {
-        check { DownloadVoicesScreen(onPiper = { }, onDownloaded = { }) }
-        rule.onNodeWithContentDescription("Piper voices").assertExists()
-        rule.onNodeWithContentDescription("Downloaded voices").assertExists()
-        rule.onNodeWithContentDescription("Ninada voices").assertDoesNotExist()
-        rule.onNodeWithContentDescription("MMS voices by Meta").assertDoesNotExist()
-    }
-
-    // THE DOWNLOADED VOICES SCREEN (owner, 2026-12-02: "uski Ek vaisi list honi
-    // chahie ... Jahan se Ham voice isko delete Kar Paye"): every voice on the
-    // phone under Piper's heading, each Delete button named for its voice
-    // (several share the word, so DuplicateSpeakableTextCheck would otherwise
-    // flag them); the empty list; the list still being read.
-    @Test
-    fun downloadedVoicesScreen() {
-        check {
-            DownloadedVoicesScreen(
-                piper = listOf(
-                    DownloadedVoiceRow("hi_IN-rohan-medium", "Hindi, India, rohan, Medium", "61 MB on the phone, Used for Hindi"),
-                    DownloadedVoiceRow("en_US-kathleen-low", "English, United States, kathleen, Low", "20 MB on the phone")
-                ),
-                onDelete = { }
-            )
-        }
-        rule.onNodeWithContentDescription("Delete Hindi, India, rohan, Medium").assertExists()
-        rule.onNodeWithContentDescription("Delete English, United States, kathleen, Low").assertExists()
-    }
-
-    @Test
-    fun downloadedVoicesEmpty() {
-        check { DownloadedVoicesScreen(piper = emptyList(), onDelete = { }) }
-        rule.onNodeWithText("No voices are downloaded yet. Download them from Piper voices.").assertExists()
-    }
-
-    @Test
-    fun downloadedVoicesLoading() {
-        check { DownloadedVoicesScreen(piper = null, onDelete = { }) }
-    }
+    // THE DOWNLOAD VOICES SCREEN AND ITS DOWNLOADED-VOICES LIST ARE GONE (owner through main, 2026-12-31), so their
+    // four cases go with them: the screen is no longer reachable, and a test of an unreachable screen is a green about
+    // nothing. What replaced them is on the language's setup screen - the voice list, the quality list, the speaker
+    // list and one Download/Delete control - and none of that is covered here yet, which is said plainly rather than
+    // left for someone to assume.
 
     // THE SCREEN OPENS ON A DOWNLOADED VOICE (owner, 2026-12-02): Hindi's voice
     // is on the phone and Hindi comes after English in the list -- the dropdowns
