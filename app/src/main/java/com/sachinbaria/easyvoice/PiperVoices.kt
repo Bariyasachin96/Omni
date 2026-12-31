@@ -5,7 +5,6 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.storage.StorageManager
-import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import java.io.File
@@ -502,34 +501,18 @@ object PiperVoices {
     // ONE DOWNLOAD OF A VOICE AT A TIME, UNTIL IT HAS ENDED (2026-12-16): "a job that is still active" was the wrong
     // test, because a cancelled download lives on until its read returns. ONE TRANSPORT SINCE 2026-12-31, AND IT IS
     // OURS: the owner chose the in-place fetch and the phone's downloader was deleted with everything that watched it.
-    // What that cost is written where the transport is, below. MOBILE DATA IS ASKED, NOT REFUSED: CODE_NOTES, "one
-    // download at a time".
+    //
+    // NOBODY IS ASKED ABOUT MOBILE DATA ANY MORE (owner, 2027-01-01, through main: "Mobile data मतलब ऐसा रखो कि दोनों से
+    // ही download हो जाए... कोई ऐसा restriction नहीं रखना है download में. चाहे Piper हो या Phonon हो"). The ask, its
+    // marker file and the whole gate that stood here are gone, from both engines, with the harness that tested them.
+    // A download starts on whatever link the phone has. THE SPACE IS STILL CHECKED (roomFor, below) - that is not a
+    // permission, it is whether the bytes will fit, and it stays.
     @JvmStatic fun download(context: Context, voice: Voice) {
-        val ctx = context.applicationContext
-        if (voice.downloadSize > METERED_ASK_BYTES && meteredNow(ctx) && !meteredAsked(ctx)) {
-            meteredFlow.value = voice
-            return
-        }
-        start(ctx, voice)
-    }
-
-    // The user said yes to the mobile-data question. The flag is set HERE, after the ask and only on a yes: a download
-    // over mobile data is never started without having asked, and a yes is not asked about twice. A no sets nothing.
-    @JvmStatic fun downloadAnyway(context: Context) {
-        val voice = meteredFlow.value ?: return
-        meteredFlow.value = null
-        markMeteredAsked(context.applicationContext)
         start(context.applicationContext, voice)
     }
 
-    // The user said no (or dismissed it): nothing is downloaded, nothing is left behind.
-    @JvmStatic fun dismissMetered() {
-        meteredFlow.value = null
-    }
-
     private fun start(ctx: Context, voice: Voice) {
-        // Both ways into a download pass here - download() and downloadAnyway() - so this is where the notice machinery
-        // is started and the voice is named.
+        // The one way into a download, so this is where the notice machinery is started and the voice is named.
         startNotices(ctx)
         noteLabel(ctx, voice)
         // A SECOND TAP WHILE THIS ONE IS IN FLIGHT DOES NOTHING, and the fetch's own job map is the claim: it is taken
@@ -683,17 +666,6 @@ object PiperVoices {
     // The phoneme type as Piper's PiperConfig.from_dict reads it: absent means eSpeak.
     @JvmStatic fun phonemeType(config: PiperConfigJson): String = config.phonemeType ?: "espeak"
 
-    // A DOWNLOAD OVER THIS MUCH IS ASKED ABOUT ON A METERED CONNECTION BEFORE IT IS MADE (owner, 2026-12-30): a yes is
-    // remembered, a no sets nothing, and the question is shown once rather than on every tap.
-    private const val METERED_ASK_BYTES = 5L * 1024 * 1024
-
-    private val meteredFlow = MutableStateFlow<Voice?>(null)
-    val meteredWaiting: StateFlow<Voice?> = meteredFlow.asStateFlow()
-
-    // ASKED ONCE, AND THE FLAG IS SET ONLY AFTER THE ASK (the file "metered-asked" in root()): a yes is not asked
-    // about twice, and a no sets nothing, so the next tap asks again - nothing was downloaded, nothing was used.
-    private fun meteredAsked(ctx: Context): Boolean = File(root(ctx), "metered-asked").isFile
-
     // BEST-EFFORT WORK: an Exception here is swallowed, because the caller re-reads the state this tried to write and a
     // failure costs a retry later. A CancellationException is NOT swallowed - it is how a coroutine is told to stop, and
     // runCatching was wrong here for exactly that reason (it catches Throwable), so the net is written out.
@@ -705,17 +677,6 @@ object PiperVoices {
         } catch (_: Exception) {
             return
         }
-    }
-
-    // A marker that cannot be written costs one more question, nothing else.
-    private fun markMeteredAsked(ctx: Context) {
-        bestEffort { root(ctx).mkdirs(); File(root(ctx), "metered-asked").writeText("") }
-    }
-
-    private fun meteredNow(ctx: Context): Boolean {
-        val cm = ContextCompat.getSystemService(ctx, android.net.ConnectivityManager::class.java) ?: return false
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-        return !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 
     // A DOWNLOAD THIS PROCESS NEVER STARTED IS NOTHING THIS PROCESS HAS TO FINISH (2026-12-31): with one transport the

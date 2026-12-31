@@ -365,12 +365,6 @@
     <string name="phonon_failed_partway">The connection dropped part-way through, so the file did not arrive whole.</string>
     <string name="phonon_failed_storage">There is not enough free storage on the phone for this voice. Free some space, then try again.</string>
     <string name="phonon_failed_damaged">The downloaded file was damaged. Try again.</string>
-    <!-- ASKED BEFORE A DOWNLOAD OVER MOBILE DATA (PiperVoices.METERED_ASK_BYTES).
-         %1$s is the voice, %2$s its size already formatted ("461 MB"). Two sentences
-         on purpose: the fact, then the consequence. piper_cancel is the no. -->
-    <string name="piper_metered_title">Download over mobile data?</string>
-    <string name="piper_metered_question">%1$s is %2$s. This will use your mobile data. Connect to Wi-Fi to avoid the cost.</string>
-    <string name="piper_metered_continue">Use mobile data</string>
     <!-- The row of a voice the system downloader is fetching. No percentage here: the
          app's own notification carries the number (VoiceDownloadNotice), read from the
          downloader's row, and a second number on this row would only chatter at a screen

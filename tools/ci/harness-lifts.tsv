@@ -127,7 +127,6 @@ detectsplit	app/src/main/java/com/sachinbaria/easyvoice/UnicodeData.kt
 detectsplit	app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt
 detectsplit	app/src/main/java/com/sachinbaria/easyvoice/WindowedDetector.kt
 detectsplit	app/src/main/java/com/sachinbaria/easyvoice/Wtf8.kt
-downloadgate	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt
 endsynth	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
 enginefinder	app/src/main/java/com/sachinbaria/easyvoice/EngineFinder.kt
 enginepool	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt

@@ -292,7 +292,6 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     val installedList by PiperVoices.installedVoices.collectAsStateWithLifecycle()
     val downloads by PiperVoices.downloads.collectAsStateWithLifecycle()
     val downloadFailures by PiperVoices.failures.collectAsStateWithLifecycle()
-    val metered by PiperVoices.meteredWaiting.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { PiperVoices.installed(context) } }
     val catalogue = catalog ?: emptyList()
     val installedNow = installedList ?: emptyList()
@@ -731,31 +730,5 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 }
             }
         }
-    }
-    // MOBILE DATA IS ASKED FOR, NOT REFUSED (moved here from the download screen, 2026-12-31). The copy of the question
-    // is the owner's: res/values/strings.xml, piper_metered_question. Without this a download over mobile data waits for
-    // an answer no screen offers.
-    metered?.let { voice ->
-        AlertDialog(
-            onDismissRequest = { PiperVoices.dismissMetered() },
-            confirmButton = {
-                TextButton(onClick = { PiperVoices.downloadAnyway(context) }) {
-                    Text(stringResource(R.string.piper_metered_continue))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { PiperVoices.dismissMetered() }) {
-                    Text(stringResource(R.string.piper_cancel))
-                }
-            },
-            title = { Text(stringResource(R.string.piper_metered_title)) },
-            text = {
-                Text(stringResource(
-                    R.string.piper_metered_question,
-                    InAppVoices.fullLabel(context, voice),
-                    Formatter.formatShortFileSize(context, voice.downloadSize)
-                ))
-            }
-        )
     }
 }

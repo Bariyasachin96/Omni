@@ -273,49 +273,12 @@ object PhononVoices {
     // Held while a download registers itself, and while the clean-up decides on and deletes a folder.
     private val filesLock = Any()
 
-    // A DOWNLOAD OVER THIS MUCH IS ASKED ABOUT ON A METERED CONNECTION BEFORE IT IS MADE (owner, 2026-12-30): a yes is
-    // remembered, a no sets nothing, and the question is shown once rather than on every tap. Every Phonon download is
-    // over it - the q8 set is 75 MB - but the line is the same one Piper asks over, because it is about the user's data
-    // rather than about this engine.
-    private const val METERED_ASK_BYTES = 5L * 1024 * 1024
-
-    private val meteredFlow = MutableStateFlow<Voice?>(null)
-    val meteredWaiting: StateFlow<Voice?> = meteredFlow.asStateFlow()
-
-    // ASKED ONCE PER ENGINE, AND THE FLAG IS SET ONLY AFTER THE ASK (the file "metered-asked" in root()): Phonon keeps
-    // its own, so a yes to a Piper download does not silently authorise this one. Two engines that share a folder would
-    // share the answer; they do not share one, and being asked twice is the smaller surprise of the two.
-    private fun meteredAsked(ctx: Context): Boolean = File(root(ctx), "metered-asked").isFile
-
+    // NOBODY IS ASKED ABOUT MOBILE DATA (owner, 2027-01-01, through main: "चाहे Piper हो या Phonon हो, ऐसा कुछ भी नहीं
+    // रखना"). A download starts on whatever link the phone has, exactly as in PiperVoices, and there is no marker, no
+    // question and no record of one. THE SPACE IS STILL CHECKED before the first byte (roomFor, below): that is not a
+    // permission but whether the bytes will fit, and the owner's instruction was about the ask, not about that.
     fun download(context: Context, voice: Voice) {
-        val ctx = context.applicationContext
-        if (voice.downloadSize > METERED_ASK_BYTES && meteredNow(ctx) && !meteredAsked(ctx)) {
-            meteredFlow.value = voice
-            return
-        }
-        start(ctx, voice)
-    }
-
-    // The user said yes to the mobile-data question.
-    fun downloadAnyway(context: Context) {
-        val voice = meteredFlow.value ?: return
-        meteredFlow.value = null
-        markMeteredAsked(context.applicationContext)
         start(context.applicationContext, voice)
-    }
-
-    fun dismissMetered() {
-        meteredFlow.value = null
-    }
-
-    private fun markMeteredAsked(ctx: Context) {
-        try {
-            val dir = root(ctx)
-            dir.mkdirs()
-            File(dir, "metered-asked").writeText("")
-        } catch (_: Exception) {
-            // Best effort: a marker that cannot be written costs a second question, not a failed download.
-        }
     }
 
     private fun start(ctx: Context, voice: Voice) {
@@ -504,13 +467,6 @@ object PhononVoices {
         if (storage.getAllocatableBytes(uuid) < bytes) return false
         storage.allocateBytes(uuid, bytes)
         return true
-    }
-
-    // The link as the platform answers it: metered means mobile data, which is the user's money.
-    private fun meteredNow(ctx: Context): Boolean {
-        val cm = ctx.getSystemService<ConnectivityManager>() ?: return false
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-        return !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 
     // A write that failed for want of space: ENOSPC, wherever it is in the causes.

@@ -64,18 +64,12 @@
 #            IT DOES NOT NEED THE BUILD JOB'S 21: it lifts Kotlin source and compiles against no app bytecode, so the
 #            push job's 17 builds and runs it. Held out, it was compiled by the compile job and run by nothing - the
 #            orphan shape the set check below exists to prevent, one list entry away.
-#   MOVED TO PUSH_SET 2026-12-30  downloadgate, after it was measured rather than assumed: built and run on kotlinc 17,
-#            PASS in 7 s (cases=26 asked=2 direct=14 online=4 wrong=0). The subject: the mobile-data gate - whether a tap
-#            asks before 60 MB goes out over mobile data, whether a yes is remembered, whether the 5 MB line is where the
-#            app says it is, and whether the phone is really online. It lifts
-#            download/downloadAnyway/dismissMetered/the marker, meteredWaiting (the one record every observer reads) and the
-#            online answer from PiperVoices.kt, stubs the link (the platform's own metered answer) and start (the
-#            transport), and sweeps 4 sizes x metered x marker, with a yes and a no after every question it raises. 7 s is
-#            the LOCAL figure and stays labelled local until this commit's run writes its CI number here. Its breaks
-#            (EV_NEG=noask|yesforgot|boundary|novalidated) mutate the gate and each must fail by name; they are not run on
-#            a push. EV_NEG=silentask went on 2026-12-31 with the second record it broke: downloadStates was the
-#            downloader's, it was deleted with the downloader, and meteredWaiting is now the only record there is - a break
-#            there would fail every case for the wrong reason.
+#   DELETED 2027-01-01  downloadgate. Its subject was the mobile-data gate, and the owner removed the gate from both
+#            engines ("चाहे Piper हो या Phonon हो, ऐसा कुछ भी नहीं रखना"): the ask, its marker, the 5 MB line, the
+#            downloadAnyway/dismissMetered pair and the whole harness went in one change, because a check whose subject
+#            no longer exists is a check that passes for the wrong reason. What replaced it is a static check -
+#            tools/check/metered-absent.py, with a selftest that plants the name again and must go red - because the
+#            new behaviour is the ABSENCE of a gate rather than a branch that can be driven.
 #   MOVED TO PUSH_SET 2026-12-30  stoppath, for the same reason inappvoices moves in the same commit: held out, it
 #            had never run in CI and never could. The subject: the service's stop path - the generation onStop captures
 #            under the lock, which engine it stops, and the order it hands that engine, which nothing executed before.
@@ -284,7 +278,7 @@ export EV_APP_CP
 #            routed English voice makes it audible. Two controls, both red as they must be: EV_NEG=drop (the run
 #            answered by nothing) and EV_NEG=mergeipa (eSpeak's IPA merged into the pinyin voice, which has no such
 #            symbol). It fetches two voices from our own catalogue into tools/.cache, as hebrewlatin does.
-PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chars chunkiso3 cld2tables coldstart datespeak downloadgate endsynth enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick hebrew hebrewlatin inappplayer inappvoices invert isocache japanese keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modekeep modelfmt namesearch normalizer notices persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch readymarker rebuild runjoin runlang route scanblob scanmemory scanmerge scansched scanyield scriptfamily scriptroute segmenter sender setters settingsread sortkeys speakpipe speechtext stopexec stoppath streamclock streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
+PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chars chunkiso3 cld2tables coldstart datespeak endsynth enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick hebrew hebrewlatin inappplayer inappvoices invert isocache japanese keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modekeep modelfmt namesearch normalizer notices persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch readymarker rebuild runjoin runlang route scanblob scanmemory scanmerge scansched scanyield scriptfamily scriptroute segmenter sender setters settingsread sortkeys speakpipe speechtext stopexec stoppath streamclock streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
 # WHO RUNS EACH NAME LEFT IN THIS LIST, MEASURED 2026-12-30 - because a name in a list is not a job, and for months this
 # list read as if every name in it ran somewhere. Nothing below is a claim; each line names the file and the step that

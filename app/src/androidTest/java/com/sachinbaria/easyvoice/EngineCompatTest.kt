@@ -105,13 +105,10 @@ class EngineCompatTest {
             val voice = PiperVoices.catalog.value?.first { it.key == voiceKey }
             assertNotNull("the catalogue does not list $voiceKey", voice)
 
-            // THE RUNNER'S NETWORK, SAID OUT LOUD BEFORE ANYTHING WAITS (2026-12-29, run 52520385032). That run
-            // failed here with "timed out waiting for the voice download (no state recorded)", and the message
-            // described the wrong thing: PiperVoices.download() returns BEFORE any download state exists when the
-            // voice is bigger than its metered threshold and the active network is metered, because the app asks the
-            // user first. Nothing in the log said whether this runner's emulator was metered, so the only reading of
-            // the failure was a guess between "the download never started" and "the app is waiting for a person".
-            // Both facts are printed now, so the next red answers that itself.
+            // THE RUNNER'S NETWORK IS STILL PRINTED (2026-12-29, kept 2027-01-01): it was printed to tell "the
+            // download never started" from "the app is waiting for a person", and the second reason is gone - nobody
+            // is asked about mobile data any more. The line stays because a download that fails on a runner's network
+            // still needs that network named in the log, and it costs one line.
             val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
             val caps = cm?.let { it.getNetworkCapabilities(it.activeNetwork) }
             val notMetered = caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
@@ -125,19 +122,6 @@ class EngineCompatTest {
             var attempt = 0
             while (true) {
                 PiperVoices.download(ctx, voice!!)
-                // THE ASK IS NOT A STALL. When the app has asked whether to spend mobile data, this answers it the
-                // way a person answers it - the test's subject is the engine speaking, not the question - and says so
-                // in the log, because a download that only started because the test said yes is a different fact
-                // about the device than one that started on its own.
-                val waiting = PiperVoices.meteredWaiting.value
-                if (waiting != null) {
-                    // THE ASK IS VISIBLE TO EVERY OBSERVER THROUGH meteredWaiting, WHICH IS WHAT THE LINE ABOVE READS
-                    // (2026-12-31): the second record this used to assert on (downloadStates) was the downloader's, and
-                    // it went with the downloader. There is no other state to compare against, and inventing one to keep
-                    // an assertion would measure nothing.
-                    println("EVNET: the app asked before downloading ${waiting.key} (metered network); answering yes")
-                    PiperVoices.downloadAnyway(ctx)
-                }
                 val reason = awaitDownload(timeoutMs = 20 * 60 * 1000)
                 if (reason == null) break
                 if (reason != "network" || attempt >= 1) throw AssertionError("the voice download failed: $reason")
@@ -199,12 +183,8 @@ class EngineCompatTest {
         // and the fetch writes its bytes into downloads, so a voice with an entry there got as far as fetching and one
         // without never started.
         val state = PiperVoices.downloads.value[voiceKey]?.let { "${it.done}/${it.total}" }
-        // AND THE ASK IS NAMED IN THE MESSAGE TOO (2026-12-29): "no state recorded" is true of a download the app is
-        // waiting to be allowed to start, and that is not the same defect as one that never got as far as listening.
-        val asking = PiperVoices.meteredWaiting.value
         throw AssertionError("timed out waiting for the voice download" +
-            (if (state != null) " (last progress: $state bytes)" else " (no progress recorded)") +
-            (if (asking != null) " (the app is waiting for an answer about mobile data for ${asking.key})" else ""))
+            (if (state != null) " (last progress: $state bytes)" else " (no progress recorded)"))
     }
 
     // PiperVoices' failures are string resources (its screens show them); a test
