@@ -51,6 +51,11 @@ step "c++ syntax"              bash    tools/check/cpp-syntax.sh
 step "native PGO profile fresh" bash   tools/check/pgo-fresh.sh
 step "minSdk API usage"        bash    tools/check/minsdk-api.sh
 step "workflow shell"          bash    tools/check/workflow-shell.sh
+# A WORKFLOW THAT IS NOT A WORKFLOW AT ALL (2027-01-01). GitHub refuses a file with a duplicate top-level key, and it
+# refuses it as a run named after the file path with no jobs and a "failure" - which phonon-mirror.yml was, on the day
+# it was written, because it declared `name:` twice. Neither the shell check nor the paths check can see that.
+step "workflow yaml"           python3 tools/check/workflow-yaml.py
+step "workflow yaml selftest"  python3 tools/check/workflow-yaml.py --selftest
 step "every source parses"     bash    tools/check/sources-parse.sh
 step "every source parses selftest" bash tools/check/sources-parse.sh --selftest
 step "manifest and build scripts" python3 tools/check/manifest-gradle.py
