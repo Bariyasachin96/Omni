@@ -54,7 +54,7 @@ tools/verify/namesearch/run.sh	31	py	app/src/main/java/com/sachinbaria/easyvoice
 tools/verify/namesearch/run.sh	35	py	app/src/main/java/com/sachinbaria/easyvoice/NameSearch.kt	collator.getCollationElementIterator(String(Character.toChars(letter)))
 tools/verify/namesearch/run.sh	37	py	app/src/main/java/com/sachinbaria/easyvoice/NameSearch.kt	    fun weights(text: String): IntArray {
 tools/verify/namesearch/run.sh	35	py	app/src/main/java/com/sachinbaria/easyvoice/NameSearch.kt	private fun letterWeights(letter: Int): IntArray {
-tools/verify/persist/gen.py	128	py	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt	if (languagesKnown) putLanguages
+tools/verify/persist/gen.py	132	py	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt	if (languagesKnown) putLanguages
 tools/verify/piper/gen.py	64	py	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	System.loadLibrary("easyvoicepiper")
 tools/verify/piper/gen.py	139	py	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	PiperText.prepare(spoken, localeOfVoice(key, config))
 tools/verify/piper/run.sh	100	sed	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	languageFlag.replace(fields

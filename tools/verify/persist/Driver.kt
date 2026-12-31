@@ -193,7 +193,7 @@ fun main() {
             { o -> if (o === OldP) { val keep = currentVoiceRows; currentVoiceRows = emptyList(); OldP.persistAll(ctx); currentVoiceRows = keep }
                    else { val before = dsReads; NewP.persistAll(ctx); allReads += dsReads - before } },
             // Voice setup's own save is everything the old persistAll wrote, rows included.
-            { o -> if (o === OldP) OldP.persistAll(ctx) else NewP.persistVoiceSetup(ctx) })
+            { o -> if (o === OldP) OldP.persistAll(ctx) else NewP.persistAll(ctx, withVoiceRows = true) })
         for ((i, r) in runs.withIndex()) {
             cases++
             EasyVoiceTtsService.engineList = emptyList(); EasyVoiceTtsService.voiceList = emptyList()
@@ -238,7 +238,7 @@ fun main() {
             //   announcements  4c8c9e42 (2026-12-17) made the tip persist a preference the October ref never
             //                  had. Equality turned that into 4000 red cases that said nothing was wrong.
             //                  (speech_on_phone_speaker, a7ac3dcd, is already dropped by comparable().)
-            //   the rows       persistAll stopped writing Voice setup's rows on 2026-11-20; persistVoiceSetup
+            //   the rows       persistAll stopped writing Voice setup's rows on 2026-11-20; the voice-setup save
             //                  writes them, and fn#3 compares those two functions.
             // So each run states what it expects to differ, by name. A THIRD key appearing later is a
             // failure, not a diff nobody reads - which is the whole point of naming these two.
@@ -280,7 +280,7 @@ fun main() {
                 if (rowsInAll.isNotEmpty()) {
                     bad++
                     if (bad < 5) println("DIFF fn#3 step $step: persistAll wrote voice setup rows again: " +
-                            rowsInAll.sorted() + " (persistVoiceSetup wrote " + rowsInSetup.sorted() + ")")
+                            rowsInAll.sorted() + " (persistAll(ctx, true) wrote " + rowsInSetup.sorted() + ")")
                 }
                 if (rowsInSetup.isNotEmpty()) rowsSeen++
             }
@@ -307,7 +307,7 @@ fun main() {
         for (side in listOf<Any>(OldP, NewP)) {
             if (side === OldP && !OLD_DS) continue
             freshStore(seed)
-            if (side === OldP) OldP.persistAll(ctx) else NewP.persistVoiceSetup(ctx)   // Voice setup left
+            if (side === OldP) OldP.persistAll(ctx) else NewP.persistAll(ctx, withVoiceRows = true)   // Voice setup left
             dsWrite(ctx) { if (delete) it.remove(stringPreferencesKey(iso)) else it[stringPreferencesKey(iso)] = moved }
             if (side === OldP) OldP.persistAll(ctx) else NewP.persistAll(ctx)          // another screen left
             val now = dsMap()[iso]
@@ -336,7 +336,7 @@ fun main() {
             when (how) {
                 0 -> if (side === OldP) OldP.persistAll(ctx) else NewP.persistAll(ctx)
                 1 -> if (side === OldP) OldP.persistLanguages(ctx) else NewP.persistLanguages(ctx)
-                else -> if (side === OldP) OldP.persistAll(ctx) else NewP.persistVoiceSetup(ctx)
+                else -> if (side === OldP) OldP.persistAll(ctx) else NewP.persistAll(ctx, withVoiceRows = true)
             }
             val stored = dsMap()
             if ((0..n).any { stored["language_$it"] != seed["language_$it"] }) { if (side === OldP) oldEmptied++ else newEmptied++ }
@@ -351,7 +351,7 @@ fun main() {
     if (newUndone != 0 || allReads != 0) bad++
     // THE LABEL SAID ONE THING AND THE FIGURE MEANT ANOTHER (2026-12-25). This line read "rows persistAll must not write seen
     // $rowsSeen", which reads as 1747 violations of the rule that persistAll must not write voice setup rows - and it is not
-    // that at all: rowsSeen counts the cases in which persistVoiceSetup wrote any rows, so it is coverage, and the violation
+    // that at all: rowsSeen counts the cases in which the voice-setup save wrote any rows, so it is coverage, and the violation
     // check is the one above that compares the two sets. A figure whose own line names the wrong cause is the same defect as
     // a fetch that blames the network for a missing directory.
     println("cases $cases  differ $bad  cases where the voice setup wrote rows $rowsSeen  content-equal lists replaced on a repeat persist: $replacedSame")

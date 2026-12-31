@@ -24,7 +24,11 @@ def lift(path, name):
         j += 1
     return text[i:j+1]
 # A side lifts the names its file has: persistVoiceRows went on 2026-11-20 (Voice
-# setup's rows are written by persistVoiceSetup alone, through persistEverything).
+# setup's rows are written by the voice-setup save alone, through persistEverything).
+# THE TWO SAVES ARE ONE FUNCTION AT THE TIP (2026-12-31, 39d6d15 'lang store: one name for the whole save'):
+# persistAll(ctx, withVoiceRows) is the merged entry and persistVoiceSetup no longer exists. A side lifts the
+# names its file has, so the old ref still lifts persistAll alone and the tip lifts persistAll +
+# persistEverything; the harness's voice-setup arm calls persistAll(ctx, withVoiceRows = true).
 # A GREEN HERE DOES NOT COVER: seedIfNeverConfigured, markNotificationChosen, loggingEnabled, persistLogging,
 # lastExitLogged, persistLastExitLogged. These have never been lifted, so this harness has never compiled them.
 # If you add a function to the app file below and want this harness to see it, add its name here AND ITS WHOLE
@@ -33,7 +37,7 @@ def lift(path, name):
 # references are the reason it is not in the list). Until then a green here is silent about them, and a green
 # here must never be cited as evidence about seeding or about the logging switch.
 FUNS = ["persistLanguages", "persistDisabled", "persistEngines", "persistVoiceList", "persistVoiceRows", "voiceRowKey",
-        "persistAll", "persistVoiceSetup", "persistEverything", "persistModeLangs", "persistMode", "persistFlags"]
+        "persistAll", "persistEverything", "persistModeLangs", "persistMode", "persistFlags"]
 HELPERS = ["putLanguages", "putEngines", "putVoiceList", "putModeLangs", "putMode", "putFlags", "putVoiceRows", "publishEngines", "publishVoices",
            "enginesToWrite", "voicesToWrite"]
 def body(path):
