@@ -36,7 +36,10 @@ def cls(text):
 # both: the two rebuilds are compared, not the sort.
 i = n.index("fun <T> sortedByName("); shared = n[i:n.index("\n    }\n", i)+6]
 with open(out, "w") as f:
-    f.write(cls(n).replace("LangStore.listVersion", "Ver.v") + "\nobject Ver { val v = java.util.concurrent.atomic.AtomicLong() }\n")
+    f.write(cls(n).replace("LangStore.listVersion", "Ver.v")
+            # THE ENTRY'S SETTERS NAME THE STORE (2026-12-31): the same rewrite langstore needed, onto this
+            # harness's own listVersion (Ver.v), because no harness reads the flow bump itself.
+            .replace("LangStore.bumpListVersion()", "Ver.v.incrementAndGet()") + "\nobject Ver { val v = java.util.concurrent.atomic.AtomicLong() }\n")
     f.write("object Shared {\n" + shared + "\n}\n")
     # THE KEY THE LIFTED rebuildFromScan NAMES (2026-12-26): it writes the never-configured mark through
     # booleanPreferencesKey(SEEDED_KEY), a private const of LangStore's that no lift list carries. Read from the
@@ -74,3 +77,7 @@ with open(out, "w") as f:
             " fun info(tag: String, message: String) {}\n fun warn(tag: String, message: String) {}\n"
             " fun error(tag: String, message: String) {}\n fun debug(tag: String, message: () -> String) {}\n}\n")
     f.write(open(driver).read())
+
+_t = open(out, encoding="utf-8").read()
+_t = _t.replace("bumpListVersion()", "Ver.v.incrementAndGet()")
+open(out, "w", encoding="utf-8").write(_t)

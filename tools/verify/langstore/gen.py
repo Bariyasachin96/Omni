@@ -72,7 +72,14 @@ PREV = ["indexOf", "variantForEngineLocale", "engineFor", "localeFor", "variantF
 SVC = ["refillEnabledIso2", "detectOkIso3", "pushDetectSetsOnly", "pushLanguageSets", "sendDetectSets", "onGetVoices", "applyAppLanguages"]
 with open(out, "w", encoding="utf-8") as f:
     f.write('@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "NAME_SHADOWING", "unused")\n')
-    f.write(cls(new_ls, "LangEntry").replace("LangStore.listVersion", "Lists.listVersion") + "\n")
+    f.write(cls(new_ls, "LangEntry")
+            .replace("LangStore.listVersion", "Lists.listVersion")
+            # THE ENTRY'S SETTERS NOW NAME THE STORE (2026-12-31). LangStore.kt qualifies its own calls -
+            # "if (attached) LangStore.bumpListVersion()" - and the entry is emitted beside Lists, not inside
+            # LangStore, so the qualifier has nowhere to resolve. bumpListVersion is one line in the app
+            # (versionFlow.value = listVersion.incrementAndGet()); no harness reads versionFlow, so the rewrite
+            # keeps the part they do read, the increment, on the object that owns listVersion here.
+            .replace("LangStore.bumpListVersion()", "Lists.listVersion.incrementAndGet()") + "\n")
     f.write("object OldLS {\n val languages get() = Lists.languages\n" +
             "\n".join(lift(old_ls, n) for n in OLD) + "\n}\n")
     # replaceAll forgets what ensureList built the list from (2026-11-20); the
@@ -136,3 +143,12 @@ with open(out, "w", encoding="utf-8") as f:
     # app builds, so a different string here would make the comparison say something the app does not.
     f.write('object TextToSpeech { object Engine { const val KEY_FEATURE_EMBEDDED_SYNTHESIS = "embeddedTts" } }\n')
     f.write(open(driver, encoding="utf-8").read())
+
+# THE BARE CALL THE QUALIFIER HID (2026-12-31). With the qualified form rewritten, one lifted body still calls
+# bumpListVersion() unqualified - the same one-line function, seen from inside LangStore in the app and from nowhere in
+# particular here. No definition exists in this harness and nothing else in it may be called that, so the last pass is
+# the same rewrite without the qualifier. It runs after the qualified one, which is why it cannot leave "LangStore." in
+# front of it.
+_t = open(out, encoding="utf-8").read()
+_t = _t.replace("bumpListVersion()", "Lists.listVersion.incrementAndGet()")
+open(out, "w", encoding="utf-8").write(_t)

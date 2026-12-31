@@ -62,7 +62,9 @@ with open(out, "w") as f:
     _seed = re.search(r'private const val SEEDED_KEY = ("[^"]*")', open(new_ls, encoding="utf-8").read())
     assert _seed, "LangStore no longer declares SEEDED_KEY - this harness must be told what replaced it"
     f.write("const val SEEDED_KEY = " + _seed.group(1) + "\n")
-    k = n.index("class LangEntry("); f.write(n[k:n.index("\n}\n", k) + 3].replace("LangStore.listVersion", "Ver.v") + "\n")
+    k = n.index("class LangEntry("); f.write(n[k:n.index("\n}\n", k) + 3].replace("LangStore.listVersion", "Ver.v")
+        # THE ENTRY'S SETTERS NAME THE STORE (2026-12-31): same rewrite as langstore and rebuild, onto Ver.v.
+        .replace("LangStore.bumpListVersion()", "Ver.v.incrementAndGet()") + "\n")
     f.write("object Ver { val v = java.util.concurrent.atomic.AtomicLong() }\n")
     # THE LOGGER THE LIFTED CODE NAMES (2026-12-26). rebuildFromScan now says what it decided, in one line, through
     # EasyVoiceLogger.info. That is a log, not behaviour: this harness measures the list, so the shim swallows the
@@ -85,3 +87,7 @@ with open(out, "w") as f:
     f.write("object OldScreens {\n" + clean(block(ov, "fun voiceLanguageLabels("), "OldLS") + "\n" + clean(block(ov, "fun voiceLanguageEngines("), "OldLS") + "\n}\n")
     f.write("object NewScreens {\n" + clean(block(nv, "fun voiceLanguageLabels("), "NewLS") + "\n" + clean(new_vr_eng, "NewLS") + "\n}\n")
     f.write(open(driver).read())
+
+_t = open(out, encoding="utf-8").read()
+_t = _t.replace("bumpListVersion()", "Ver.v.incrementAndGet()")
+open(out, "w", encoding="utf-8").write(_t)
