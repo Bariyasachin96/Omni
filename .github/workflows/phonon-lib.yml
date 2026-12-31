@@ -15,6 +15,15 @@ name: Phonon library
 # the record this job writes is the only provenance the .so will have in the tree.
 on:
   workflow_dispatch:
+  # AND WHEN THIS JOB'S OWN DEFINITION CHANGES, which is the only other time its answer can move:
+  # a dispatch cannot start a workflow that is not on the default branch yet (GitHub answers 404),
+  # so the run that proves this job works has to be started by a push. The paths are the job itself
+  # and the script it runs - nothing else, because the alternative is compiling 566 crates on every
+  # push to prove a number that did not change.
+  push:
+    paths:
+      - '.github/workflows/phonon-lib.yml'
+      - 'tools/ci/phonon-lib.sh'
 
 permissions:
   contents: read
