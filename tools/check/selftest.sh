@@ -538,7 +538,7 @@ run "#55 a cut-short body said as damage" "#55" \
 run "#55 the stored names keep the old phone language" "#55" \
     "sed -i 's/^            val again = shownIn != storedNamesIn$/            val again = false/' $K/LangStore.kt"
 run "#90 the message is not kept at all" "#90" \
-    "sed -i '/AnnouncementInbox.record(ctx, title, body, messageId)/d' $K/Announcements.kt"
+    "sed -i '/AnnouncementInbox.record(ctx, title, body, messageId,/d' $K/Announcements.kt"
 run "#90 a dialog message also posts a notification" "#90" \
     "sed -i 's/if (mode == MODE_DIALOG) {/if (false) {/' $K/Announcements.kt"
 run "#90 a message with no mode stops being a notification" "#90" \

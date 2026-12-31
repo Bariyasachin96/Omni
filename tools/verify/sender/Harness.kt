@@ -103,7 +103,7 @@ fun main(args: Array<String>) {
     val now = 1_800_000_000L
 
     // 1. A whole send.
-    val id = FcmSender.send(account, "Title ✓ हिंदी", "Body \"quoted\"\nline two", "https://example.com/a?b=c", now, base)
+    val id = FcmSender.send(account, "Title ✓ हिंदी", "Body \"quoted\"\nline two", "https://example.com/a?b=c", nowSeconds = now, endpoint = base)
     check(id == "0:123", "send: message id '$id'")
     val parts = assertion.split(".")
     check(parts.size == 3, "jwt: three parts")
@@ -138,26 +138,37 @@ fun main(args: Array<String>) {
     check(!message.has("notification") && !message.has("token") && !message.has("condition"), "send: a data message to the topic only")
     check(message.getJSONObject("android").optString("priority") == "HIGH", "send: android priority HIGH")
     val data = message.getJSONObject("data")
+    // THE MODE KEY (2026-12-31): the sender gained one per message and sends it every time, defaulting to
+    // "notification". The length is asserted so a new key cannot arrive unread, which is how this assertion went stale
+    // the first time.
     check(data.optString("title") == "Title ✓ हिंदी" && data.optString("body") == "Body \"quoted\"\nline two" &&
-        data.optString("link") == "https://example.com/a?b=c" && data.length() == 3, "send: data $data")
+        data.optString("link") == "https://example.com/a?b=c" && data.optString("mode") == "notification" &&
+        data.length() == 4, "send: data $data")
 
     // 2. No link given: no link key at all.
-    FcmSender.send(account, "T", "B", "", now, base)
+    FcmSender.send(account, "T", "B", "", nowSeconds = now, endpoint = base)
     check(!JSONObject(sendBody).getJSONObject("message").getJSONObject("data").has("link"), "send: no link key without a link")
+
+    // 2b. THE MODE REACHES THE MESSAGE (2026-12-31): a dialog message says so in its own payload, and the choice is per
+    // message - the same sender, the same topic, only the key differs. Without this the parameter is never exercised and
+    // a build that ignored it would pass every case above.
+    FcmSender.send(account, "T", "B", "", FcmSender.MODE_DIALOG, nowSeconds = now, endpoint = base)
+    val dialogData = JSONObject(sendBody).getJSONObject("message").getJSONObject("data")
+    check(dialogData.optString("mode") == FcmSender.MODE_DIALOG, "send: a dialog message does not say so: $dialogData")
 
     // 3. Google's refusals come back as their own reasons.
     tokenMode = "grant"
     val before = tokenCalls
     sendPath = ""
-    expectFailure("invalid_grant: Invalid JWT Signature.", "token refused") { FcmSender.send(account, "T", "B", "", now, base) }
+    expectFailure("invalid_grant: Invalid JWT Signature.", "token refused") { FcmSender.send(account, "T", "B", "", nowSeconds = now, endpoint = base) }
     check(tokenCalls == before + 1 && sendPath == "", "token refused: nothing sent")
     tokenMode = "html"
-    expectFailure("HTTP 502", "token endpoint HTML") { FcmSender.send(account, "T", "B", "", now, base) }
+    expectFailure("HTTP 502", "token endpoint HTML") { FcmSender.send(account, "T", "B", "", nowSeconds = now, endpoint = base) }
     tokenMode = "ok"
     sendMode = "unauth"
-    expectFailure("UNAUTHENTICATED: Request had invalid authentication credentials.", "send refused") { FcmSender.send(account, "T", "B", "", now, base) }
+    expectFailure("UNAUTHENTICATED: Request had invalid authentication credentials.", "send refused") { FcmSender.send(account, "T", "B", "", nowSeconds = now, endpoint = base) }
     sendMode = "html"
-    expectFailure("HTTP 404", "send endpoint HTML") { FcmSender.send(account, "T", "B", "", now, base) }
+    expectFailure("HTTP 404", "send endpoint HTML") { FcmSender.send(account, "T", "B", "", nowSeconds = now, endpoint = base) }
     sendMode = "ok"
 
     // 4. Key files that are not a usable service account key.
@@ -189,7 +200,7 @@ fun main(args: Array<String>) {
     // two servers below are stopped, leaving the harness hanging instead of red (found by running
     // EV_NEG=redirect, 2026-12-24).
     val redirectOutcome = try {
-        FcmSender.send(redirected, "T", "B", "", now, base)
+        FcmSender.send(redirected, "T", "B", "", nowSeconds = now, endpoint = base)
         "no failure"
     } catch (ex: FcmSender.Failure) {
         ex.message
