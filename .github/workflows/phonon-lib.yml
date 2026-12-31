@@ -77,10 +77,19 @@ jobs:
           echo "ANDROID_NDK_HOME=$PWD/android-ndk-${NDK_VERSION}" >> "$GITHUB_ENV"
       # THE TWO VARIANTS, EACH WITH ITS OWN RECORD: upstream's default (dotprod + fp16) and their
       # documented portable build. Same commit, same script, one environment variable between them.
+      # EACH VARIANT'S LIBRARY IS COPIED OUT BEFORE THE NEXT BUILD STARTS. The second build overwrites
+      # jniLibs, and the first run of this job left only the portable .so behind: the default variant
+      # survived as a record with nothing to match it against. Upstream's script is untouched - the copy
+      # happens here, in the step that made the file.
       - name: Build, upstream's default arm64
-        run: bash tools/ci/phonon-lib.sh xn-ptts default phonon-lib-default.txt
+        run: |
+          bash tools/ci/phonon-lib.sh xn-ptts default phonon-lib-default.txt
+          cp xn-ptts/android/jniLibs/arm64-v8a/libptts_ffi.so libptts_ffi-arm64-v8a-default.so
       - name: Build, the portable arm64
-        run: bash tools/ci/phonon-lib.sh xn-ptts portable phonon-lib-portable.txt
+        run: |
+          bash tools/ci/phonon-lib.sh xn-ptts portable phonon-lib-portable.txt
+          cp xn-ptts/android/jniLibs/arm64-v8a/libptts_ffi.so libptts_ffi-arm64-v8a-portable.so
+          cp xn-ptts/android/jniLibs/x86_64/libptts_ffi.so libptts_ffi-x86_64.so
       - name: What was built
         run: |
           cat phonon-lib-default.txt phonon-lib-portable.txt
@@ -93,6 +102,7 @@ jobs:
           path: |
             phonon-lib-default.txt
             phonon-lib-portable.txt
-            xn-ptts/android/jniLibs/arm64-v8a/libptts_ffi.so
-            xn-ptts/android/jniLibs/x86_64/libptts_ffi.so
+            libptts_ffi-arm64-v8a-default.so
+            libptts_ffi-arm64-v8a-portable.so
+            libptts_ffi-x86_64.so
           if-no-files-found: error
