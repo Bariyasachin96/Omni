@@ -1,0 +1,76 @@
+name: Phonon mirror
+
+# THE BYTES THE APP DOWNLOADS ARE OURS TO CHECK (owner, 2027-01-01, through main: "जो भी original repo में है और चाहिए,
+# सब ले आओ"). Every Phonon model and voice the app can offer is fetched from huggingface.co/sachinbaria/easyvoice, so
+# every one of them has to be there, at a name we control, with the sha256 we checked. tools/ci/phonon-mirror.py is that
+# copy, and a later upstream addition is a re-run of this job rather than hand work.
+#
+# IT IS NOT ON A PUSH EXCEPT FOR ITS OWN DEFINITION: --apply moves about 4.5 GB (21 checkpoints at three weights each,
+# and 165 voice files), which is not a thing to do on every commit. A push runs --plan, which reads the two upstream
+# repositories and says what would be copied and what is left out - cheap, and it fails if the tool can no longer see
+# the repositories it exists to read.
+#
+# THE TOKEN IS THE OWNER'S: gradium's 40m models are GATED on the Hub ("Access to model ... is restricted"), so a
+# mirror of them needs a token whose account has been granted access, not merely a write token for our repo. HF_TOKEN
+# is that token, and it must also be allowed to write sachinbaria/easyvoice.
+name: phonon mirror
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'one model repo or one voice locale/name (empty: everything)'
+        required: false
+        default: ''
+  push:
+    paths:
+      - '.github/workflows/phonon-mirror.yml'
+      - 'tools/ci/phonon-mirror.py'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: What would be mirrored, and what is left out
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: The plan, and the repositories it cannot see
+        run: |
+          set -o pipefail
+          python3 tools/ci/phonon-mirror.py --plan | tee "$EV_STEP_LOG"
+          # A PLAN THAT FOUND NOTHING IS A BROKEN READ, NOT AN EMPTY UPSTREAM.
+          grep -q '== models to mirror: [1-9]' "$EV_STEP_LOG"
+          grep -q '== voices to mirror: [1-9]' "$EV_STEP_LOG"
+        env:
+          EV_STEP_LOG: /tmp/phonon-mirror-plan.log
+
+  mirror:
+    name: Mirror it into our repository
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: huggingface_hub, the Hub's own client
+        run: python3 -m pip install --quiet huggingface_hub
+      # THE TOKEN IS CHECKED BEFORE ANYTHING IS DOWNLOADED: a missing secret must say so in one line, not after 4 GB.
+      - name: the token
+        run: |
+          if [ -z "${HF_TOKEN:-}" ]; then
+            echo "::error::HF_TOKEN is not set: the mirror needs a token with write access to sachinbaria/easyvoice and read access to gradium's gated models"
+            exit 1
+          fi
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      - name: mirror
+        run: python3 tools/ci/phonon-mirror.py --apply ${{ github.event.inputs.only && format('--only {0}', github.event.inputs.only) || '' }}
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
