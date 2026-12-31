@@ -73,6 +73,11 @@ class VoiceSetupActivity : EvActivity() {
     // Plays it, or says it cannot. A Test that does nothing and says nothing is the fault he named: for a reader who
     // navigates by ear an empty press is indistinguishable from a broken screen, so every failure path here answers.
     private fun playPreview(url: String, onFail: () -> Unit) {
+        // ONE SOUND AT A TIME ON THIS SCREEN (2026-12-31, owner through main): the Test sentence and the publisher's
+        // sample are two sounds with two owners, and pressing Test on a downloaded voice and then on one that is not
+        // left both playing at once. Whichever starts stops the other first, the same way leaving the screen gives the
+        // audio back.
+        stopTest()
         stopPreview()
         val mp = MediaPlayer()
         previewFailed = onFail
@@ -289,8 +294,15 @@ class VoiceSetupActivity : EvActivity() {
     }
     // The audio is asked for first, so the Test is the newest request and the rest ducks. CODE_NOTES, VOICESETUP SLICE RX.
     private fun testSpoken(text: String) {
+        stopPreview()
         sentence.spoken(text)
         testFocus.request()
+    }
+    // The Test sentence's own ending, callable from the other sound's start.
+    private fun stopTest() {
+        sentence.ended()
+        testFocus.abandon()
+        try { testTts?.stop() } catch (_: Exception) { }
     }
     override fun onResume() {
         super.onResume()
