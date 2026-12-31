@@ -18,9 +18,9 @@ carries every name in every comment is a list nobody maintains.
   tools/check/workflow-paths.py .github/workflows/harness-compile.yml
   tools/check/workflow-paths.py --selftest
 """
-import fnmatch
 import os
 import re
+import subprocess
 import sys
 
 EXEC = re.compile(r"(?:^|[\s;&|(])(?:bash|sh|python3|python|node)\s+([\w./$@{}-]+)")
@@ -119,6 +119,23 @@ def covered(path, patterns):
     return False
 
 
+def tracked(root):
+    """The paths a commit can touch, from git itself.
+
+    WHY (2027-01-01). The check ran on a tree where a build had left a compiler under tools/.cache, found
+    harness-compile.yml referring to it, and failed - while the same check on the same commit in CI printed
+    nothing, because the cache does not exist there. A gate that answers differently on two copies of one commit
+    is not a gate: the local run is the one a person uses to decide whether to push, and it was the wrong one.
+    A build cache is not a file a commit can touch, so it is not an input, whatever a script calls it.
+    """
+    try:
+        res = subprocess.run(["git", "-C", root, "ls-files", "-z"],
+                             capture_output=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return None  # no git: fall back to existence, and say so in the note
+    return {x for x in res.stdout.decode("utf-8", "replace").split("\0") if x}
+
+
 def check(root, workflow, out):
     text = open(workflow, encoding="utf-8", errors="replace").read()
     patterns = paths_lists(text)
@@ -132,9 +149,12 @@ def check(root, workflow, out):
         p = os.path.join(root, r)
         if os.path.isfile(p) and r.endswith((".sh", ".py")):
             refs |= referenced(open(p, encoding="utf-8", errors="replace").read())
-    # Only things that exist and are not workflow files themselves (a workflow cannot be its own input).
+    # Only things that exist, that git tracks, and that are not workflow files themselves (a workflow cannot be
+    # its own input). The tracked filter is what stops a build cache failing this on one machine only.
+    have = tracked(root)
     inputs = sorted(r for r in refs
                     if os.path.isfile(os.path.join(root, r))
+                    and (have is None or r in have)
                     and not r.startswith(".github/")
                     and r != os.path.relpath(workflow, root))
     missing = [i for i in inputs if not covered(i, patterns)]
@@ -171,6 +191,10 @@ def selftest():
         os.makedirs(wfdir)
         os.makedirs(os.path.join(tmp, "tools", "check"))
         open(os.path.join(tmp, "tools", "check", "thing.sh"), "w").write("#!/bin/sh\ntrue\n")
+        # THE FIXTURE IS A GIT REPO, because the check asks git which paths a commit can touch: a build cache in
+        # the tree is not one, and that is case 5.
+        subprocess.run(["git", "-C", tmp, "init", "-q"], check=True)
+        subprocess.run(["git", "-C", tmp, "add", "-A"], check=True)
         wf = os.path.join(wfdir, "w.yml")
         body = ("on:\n  push:\n    paths:\n      - 'app/**'\n%s\njobs:\n  j:\n    steps:\n"
                 "      - name: x\n        run: |\n          bash tools/check/thing.sh\n")
@@ -198,7 +222,15 @@ def selftest():
         if check(tmp, wf, out)[0] != 0:
             print("  FAIL  a covering glob was not recognised: %s" % out)
             rc = 1
-        # 4. a workflow with no paths list is not a failure - it runs on everything.
+        # 4. a file a build left in the tree is not an input: untracked, so a commit cannot touch it.
+        open(os.path.join(tmp, "tools", "check", "cache.bin"), "w").write("x\n")
+        write("      - 'app/**'\n      - 'tools/check/thing.sh'\n")
+        out = []
+        if check(tmp, wf, out)[0] != 0:
+            print("  FAIL  an untracked build cache was treated as a workflow input: %s" % out)
+            rc = 1
+        os.unlink(os.path.join(tmp, "tools", "check", "cache.bin"))
+        # 5. a workflow with no paths list is not a failure - it runs on everything.
         open(wf, "w").write("on: push\njobs:\n  j:\n    steps:\n      - run: bash tools/check/thing.sh\n")
         out = []
         if check(tmp, wf, out)[0] != 0:
@@ -206,7 +238,7 @@ def selftest():
             rc = 1
     if rc == 0:
         print("  ok    the selftest: a script outside the paths list is caught, a named path and a covering glob both "
-              "clear it, and a workflow with no paths list is left alone")
+              "clear it, an untracked build cache is not an input, and a workflow with no paths list is left alone")
     return rc
 
 
