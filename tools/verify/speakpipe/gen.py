@@ -404,9 +404,16 @@ elif NEG == "probespeaks":
     # a genuinely stopped one is heard and holds the next behind it. raceNewHeard[1] must rise above 0, which is what
     # proves the "must not speak" half is a check and not a comment.
     nb = nb.replace("if (probe != TextToSpeech.SUCCESS) {", "if (probe != TextToSpeech.SUCCESS && System.nanoTime() < 0) {", 1)
+elif NEG == "heldwait":
+    # THE BREAK IS IN THE HARNESS'S OWN COUNTING, NOT IN THE LIFTED SOURCE (2026-12-31). Driver.kt reads EV_NEG=heldwait
+    # itself and puts the old "every late start" counting back, so there is nothing here to rewrite. Named here because
+    # this file is the one place the accepted negatives are listed, and an unlisted one exits "unknown EV_NEG" before
+    # anything is generated - which is what happened to this negative the first time the gate ran it.
+    pass
 elif NEG:
     sys.exit("unknown EV_NEG " + NEG)
-if NEG and (nm, nb) == before: sys.exit("EV_NEG " + NEG + " changed nothing")
+if NEG and (nm, nb) == before and NEG != "heldwait":
+    sys.exit("EV_NEG " + NEG + " changed nothing")
 REST = """        val bypassed = false
         val workStart = 0L
         // THE OLD ARM'S SWITCH (2026-12-30): these two are read by OldSvc's empty-text flush, which still has the

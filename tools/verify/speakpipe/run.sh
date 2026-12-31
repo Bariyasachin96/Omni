@@ -32,11 +32,9 @@ rm -rf "$WORK"; mkdir -p "$WORK"
 # did not", and the counter used to read every late start. The predicate is narrowed to a delay a stop landed inside, and
 # this negative puts the old counting back so the narrowed version can be shown to fail: a narrowed predicate that cannot
 # go red is the same trap as a figure nobody can read.
-case "${EV_NEG:-}" in
-  "") ;;
-  heldwait) ;;   # read by Driver.kt from the environment
-  *) echo "unknown EV_NEG=$EV_NEG"; exit 2 ;;
-esac
+# THE LIST OF NEGATIVES LIVES IN ONE PLACE: gen.py. A case here as well accepted heldwait and then gen.py rejected it as
+# unknown, so the negative the gate had just been told to run died in 0s with "unknown EV_NEG heldwait" - caught by the
+# first CI run of it, not by any reading of this file. Two lists that must agree is the fault; there is one list now.
 SVC=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
 git -C "$ROOT" show "$REF:$SVC" > "$WORK/Old.kt"
 python3 "$HERE/gen.py" "$WORK/Old.kt" "$ROOT/$SVC" "$HERE/Driver.kt" "$WORK/Check.kt"
