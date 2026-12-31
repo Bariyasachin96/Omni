@@ -9,7 +9,10 @@
 // the flows and sets they read, VoiceDownloadNotice (a RECORDER - what Android does with a notification is the
 // platform's), the ticker (a recorder), and Context.getString, which returns the app's own R id so the text asserted is
 // the id the app asked for and not a string this harness wrote.
-class Progress(val done: Long, val total: Long, val preparing: Boolean = false, val system: Boolean = false)
+// THE APP'S Progress, FIELD FOR FIELD (2026-12-31): `system` went with the in-place fetch (d8ec678, "voice setup: one
+// downloader - the phone's"), so this stand-in must not carry it either - a stand-in with a field the app deleted
+// lets a case construct a state the app cannot be in, and then measure the app against it.
+class Progress(val done: Long, val total: Long, val preparing: Boolean = false)
 class CatalogueVoice(val key: String)
 // THE APP'S OWN STRINGS, by id: getString returns the id it was asked for, so a check can say WHICH string the app
 // asked for without this harness inventing text a person would read.
@@ -110,19 +113,20 @@ fun main() {
         check("an ending is cancelled once, not on every pass", VoiceDownloadNotice.cancelled.size == 1)
     }
 
-    // ---- 4. the ticker runs only while a system download is in flight ----
+    // ---- 4. the ticker runs while a download is in flight, and stops when nothing is ----
     run {
         reset()
-        Piper.syncNotices(Piper.ctx, mapOf("en_US-amy" to Progress(0, 100, system = true)))
+        Piper.syncNotices(Piper.ctx, mapOf("en_US-amy" to Progress(0, 100)))
         cases++
-        check("a system download starts the ticker", Piper.tickerStarts == 1)
+        check("a download in flight starts the ticker", Piper.tickerStarts == 1)
         Piper.syncNotices(Piper.ctx, emptyMap())
         cases++
         check("nothing in flight stops the ticker", Piper.tickerStops >= 1)
-        reset()
-        Piper.syncNotices(Piper.ctx, mapOf("en_US-amy" to Progress(10, 100)))
-        cases++
-        check("an in-place download does not start the ticker", Piper.tickerStarts == 0)
+        // THE IN-PLACE CASE WENT WITH ITS SUBJECT (2026-12-31). It asserted that a download which is NOT the phone's
+        // downloader leaves the ticker alone. d8ec678 removed the in-place fetch - "drop ours, keep the phone's
+        // downloader" - so there is no such download any more, Progress has no `system` field, and syncNotices starts
+        // the ticker for every download that is not preparing. A case kept here would have had to invent a state the
+        // app cannot be in. Deleted rather than re-aimed: nothing is left of the distinction it was written against.
     }
 
     println("$cases cases: waiting, preparing, a percentage, an ending cancels, the ticker")

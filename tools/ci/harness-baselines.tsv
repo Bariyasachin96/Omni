@@ -144,12 +144,21 @@ allscripts	mix	up	0	ci-health	living scripts the owner's set {hi, en, gu} fails 
 allscripts	auto	up	0	ci-health	living scripts the auto branch fails to resolve	nothing - the auto branch must resolve every living script; red at any number
 allscripts	dual	up	0	ci-health	living scripts that are not non-Latin in dual	nothing - a living script that is not non-Latin in dual is red at any number
 allscripts	ownerset	up	0	ci-health	living scripts that do not name their own language	nothing - a script that names its own language must say so whatever is enabled; red at any number
+# notices, measured on this tree 2026-12-31 (its own cases: seven, after the in-place case went with its subject). cases is
+# coverage - a fall means fewer of the notice's behaviours were exercised than it claims - and wrong is the quality figure,
+# red at any number. THE IN-PLACE CASE WAS DELETED, NOT RE-AIMED: d8ec678 "voice setup: one downloader - the phone's" removed
+# the in-place fetch, so the app's Progress has no `system` field and syncNotices starts the ticker for every download that is
+# not preparing. The case asserted a distinction that no longer exists, and the harness's own Progress stand-in carried the
+# deleted field, which would have let it keep constructing a state the app cannot be in. EV_NEG=stuck (wrong=3), always (1)
+# and nopreparing (1) each still fail by name on this tree.
+notices	cases	down	7	ci-health	cases run over the download notice: waiting, preparing, a percentage, an ending cancels, the ticker	a fall means fewer of the notice's behaviours were exercised than it claims
+notices	wrong	up	0	ci-health	cases where the notice disagreed with what the app must show	nothing - a notice that shows the wrong thing is red at any number, and 0 is the baseline that keeps it so
 # persist, measured on this tree 2026-12-25 (its own default: 2000 steps, 8000 cases). cases and voicesetup are coverage - a
 # fall in either is this harness walking less than it claims - and the four differ figures are quality, red at any number.
 # EV_NEG=speaker moves differ alone (4000) and leaves the rest where they are.
 persist	cases	down	8000	ci-health	steps walked through the store, four cases each	a fall means it walked fewer steps than it claims
 persist	differ	up	0	ci-health	cases where the new store wrote something the pinned ref did not	nothing - a difference is red at any number
-persist	voicesetup	down	1747	ci-health	cases in which persistVoiceSetup wrote any rows at all	coverage of the voice-setup path; the rule that persistAll must not write those rows again is a separate check, and this figure is not it
+persist	voicesetup	down	1747	ci-health	cases in which the voice-setup save (persistAll with withVoiceRows) wrote any rows at all	coverage of the voice-setup path; the rule that persistAll must not write those rows again is a separate check, and this figure is not it
 persist	replaced	up	0	ci-health	content-equal lists replaced on a repeat persist	nothing - red at any number
 persist	underlock	up	0	ci-health	new commits made while holding the language-list monitor	nothing - a commit under the lock is red at any number
 persist	allreads	up	0	ci-health	persistAll's reads of the stored copy on the new side	nothing - red at any number
