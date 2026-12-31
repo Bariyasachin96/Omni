@@ -539,6 +539,10 @@ run "#55 the stored names keep the old phone language" "#55" \
     "sed -i 's/^            val again = shownIn != storedNamesIn$/            val again = false/' $K/LangStore.kt"
 run "#90 the message is not kept at all" "#90" \
     "sed -i '/AnnouncementInbox.record(ctx, title, body, messageId)/d' $K/Announcements.kt"
+run "#90 a dialog message also posts a notification" "#90" \
+    "sed -i 's/if (mode == MODE_DIALOG) {/if (false) {/' $K/Announcements.kt"
+run "#90 a message with no mode stops being a notification" "#90" \
+    "sed -i 's/?: MODE_NOTIFICATION/?: MODE_DIALOG/' $K/Announcements.kt"
 run "#90 the answer is not per message" "#90" \
     "sed -i 's/onDismissForever = { AnnouncementInbox.dismissForever(context, entry.id) }/onDismissForever = { AnnouncementInbox.dismissForever(context, \"\") }/' $K/AnnouncementDialog.kt"
 run "#89 the notice stops being drawn from the download map" "#89" \

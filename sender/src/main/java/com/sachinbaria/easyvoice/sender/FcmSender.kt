@@ -66,6 +66,10 @@ object FcmSender {
     const val SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
     // The topic Easy Voice joins (app/.../Announcements.TOPIC).
     const val TOPIC = "announcements"
+
+    // THE TWO WAYS AN ANNOUNCEMENT CAN REACH A PERSON, and the key Easy Voice reads them from.
+    const val MODE_NOTIFICATION = "notification"
+    const val MODE_DIALOG = "dialog"
     private const val GRANT_TYPE = "urn:ietf:params:oauth:grant-type:jwt-bearer"
     private val base64Url = Base64.getUrlEncoder().withoutPadding()
 
@@ -105,11 +109,16 @@ object FcmSender {
         title: String,
         body: String,
         link: String,
+        mode: String = MODE_NOTIFICATION,
         nowSeconds: Long = System.currentTimeMillis() / 1000,
         endpoint: String = FCM_ENDPOINT,
     ): String {
         val token = accessToken(account, nowSeconds)
-        val data = JSONObject().put("title", title).put("body", body)
+        // THE WAY IT REACHES PEOPLE IS THE OWNER'S CHOICE PER MESSAGE (2026-12-31): a notification in the shade, or the
+        // dialog the next time Easy Voice is open. The key is sent every time rather than only for a dialog, so the
+        // message says what it is; Easy Voice treats a missing mode as a notification, so an old build of the app and an
+        // old message still behave exactly as they did.
+        val data = JSONObject().put("title", title).put("body", body).put("mode", mode)
         if (link.isNotEmpty()) data.put("link", link)
         val message = JSONObject()
             .put("topic", TOPIC)

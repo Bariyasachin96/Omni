@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -27,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -39,6 +42,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -173,6 +178,8 @@ fun SenderScreen() {
     var title by rememberSaveable { mutableStateOf("") }
     var body by rememberSaveable { mutableStateOf("") }
     var link by rememberSaveable { mutableStateOf("") }
+    // NOTIFICATION IS THE DEFAULT, so the message he sends without touching this is the one his users have always got.
+    var mode by rememberSaveable { mutableStateOf(FcmSender.MODE_NOTIFICATION) }
     var status by rememberSaveable { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf(false) }
@@ -235,6 +242,15 @@ fun SenderScreen() {
             isError = !linkOk,
             singleLine = true
         )
+        // HOW IT REACHES PEOPLE (owner, 2026-12-31): a notification in the shade, or the dialog the next time Easy Voice
+        // is open. The role, the state and the click come from `selectable`, and the label is the row's own text.
+        Text(stringResource(R.string.mode_label))
+        ModeRow(stringResource(R.string.mode_notification), mode == FcmSender.MODE_NOTIFICATION) {
+            mode = FcmSender.MODE_NOTIFICATION
+        }
+        ModeRow(stringResource(R.string.mode_dialog), mode == FcmSender.MODE_DIALOG) {
+            mode = FcmSender.MODE_DIALOG
+        }
         Button(onClick = { confirming = true }, enabled = ready) { Text(stringResource(R.string.send)) }
         if (status.isNotEmpty()) {
             Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -254,7 +270,7 @@ fun SenderScreen() {
                     status = resources.getString(R.string.sending)
                     scope.launch {
                         status = try {
-                            val id = withContext(Dispatchers.IO) { FcmSender.send(key, title.trim(), body.trim(), link.trim()) }
+                            val id = withContext(Dispatchers.IO) { FcmSender.send(key, title.trim(), body.trim(), link.trim(), mode) }
                             title = ""
                             body = ""
                             link = ""
@@ -270,5 +286,20 @@ fun SenderScreen() {
                 TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.confirm_cancel)) }
             }
         )
+    }
+}
+
+// One choice of how an announcement reaches people: the radio's role, its checked state and the click are
+// `selectable`'s own, so a reader hears one node with a state rather than a picture beside a word.
+@Composable
+private fun ModeRow(label: String, selected: Boolean, onPick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onPick)
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(label, modifier = Modifier.padding(start = 8.dp))
     }
 }

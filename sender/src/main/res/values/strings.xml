@@ -21,6 +21,10 @@
     <string name="field_link">Link (optional)</string>
     <string name="link_hint">A link must start with https://. A tap on the notification opens it.</string>
     <string name="link_invalid">The link must start with https://</string>
+    <!-- How the announcement reaches people: a notification in the shade, or a dialog inside Easy Voice. -->
+    <string name="mode_label">How it reaches people</string>
+    <string name="mode_notification">Notification</string>
+    <string name="mode_dialog">Dialog in the app</string>
     <string name="send">Send to all users</string>
     <string name="confirm_title">Send this announcement?</string>
     <string name="confirm_text">Every phone with Easy Voice will get it as a notification.</string>

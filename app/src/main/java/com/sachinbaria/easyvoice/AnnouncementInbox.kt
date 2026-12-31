@@ -81,8 +81,10 @@ object AnnouncementInbox {
 
     // An announcement arrived. The id is Firebase's message id when it has one, and the message's own text when it does
     // not, so the same message delivered twice is one entry and a new message is always a new entry.
+    // Answers the id it recorded under, so the caller can say what happened to it: a notification that was posted is
+    // an announcement that has arrived, and one that could not be posted is not.
     @JvmStatic
-    fun record(ctx: Context, title: String, body: String, messageId: String?) {
+    fun record(ctx: Context, title: String, body: String, messageId: String?, acknowledged: Boolean = false): String {
         ensure(ctx)
         val id = messageId?.takeIf { it.isNotBlank() } ?: (title + "\n" + body).hashCode().toString()
         synchronized(lock) {
@@ -93,12 +95,15 @@ object AnnouncementInbox {
                 title = title,
                 body = body,
                 at = existing?.at ?: now,
-                acknowledged = existing?.acknowledged ?: false,
+                // A MESSAGE SOMEONE ALREADY ANSWERED KEEPS ITS ANSWER: a re-delivery must not resurrect a message that
+                // was dismissed, and must not un-read one that was read.
+                acknowledged = existing?.acknowledged ?: acknowledged,
                 dismissed = existing?.dismissed ?: false,
             )
             val next = (listOf(entry) + loaded.value.filterNot { it.id == id }).take(KEEP)
             save(ctx, next)
         }
+        return id
     }
 
     // The one the dialog shows: the oldest nobody has answered yet, so messages arrive in the order they were sent
@@ -112,6 +117,11 @@ object AnnouncementInbox {
     // OK: read, and not shown again.
     @JvmStatic
     fun acknowledge(ctx: Context, id: String) = update(ctx, id) { it.copy(acknowledged = true) }
+
+    // THE NOTIFICATION COULD NOT BE POSTED AFTER ALL (no permission, a blocked channel): the message has not reached
+    // anyone, so it goes back to unanswered and the dialog is where it is seen.
+    @JvmStatic
+    fun unacknowledge(ctx: Context, id: String) = update(ctx, id) { it.copy(acknowledged = false) }
 
     // "Don't show again": this message only, never announcements in general.
     @JvmStatic

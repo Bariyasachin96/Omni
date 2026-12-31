@@ -2468,7 +2468,7 @@ f90=""
 AN90=app/src/main/java/com/sachinbaria/easyvoice/Announcements.kt
 IB90=app/src/main/java/com/sachinbaria/easyvoice/AnnouncementInbox.kt
 DL90=app/src/main/java/com/sachinbaria/easyvoice/AnnouncementDialog.kt
-rec90=$(grep -n 'AnnouncementInbox.record(ctx, title, body, messageId)' $AN90 | cut -d: -f1 | head -1)
+rec90=$(grep -n 'AnnouncementInbox.record(ctx, title, body, messageId' $AN90 | cut -d: -f1 | head -1)
 perm90=$(grep -n 'POST_NOTIFICATIONS' $AN90 | cut -d: -f1 | head -1)
 [ -n "$rec90" ] || f90="$f90 the-message-is-not-kept;"
 { [ -n "$rec90" ] && [ -n "$perm90" ] && [ "$rec90" -lt "$perm90" ]; } || f90="$f90 the-record-is-written-after-the-notification-is-attempted;"
@@ -2478,8 +2478,22 @@ grep -q 'fun dismissAll\|announcementsSilenced' $IB90 && f90="$f90 a-global-sile
 grep -q 'delay(OPEN_DELAY_MS)' $DL90 || f90="$f90 the-dialog-does-not-wait-for-the-reader-to-hear-where-they-are;"
 grep -q 'OPEN_DELAY_MS = 2500L' $DL90 || f90="$f90 the-wait-is-not-the-two-to-three-seconds-the-owner-asked-for;"
 grep -qE 'fontSize|textSize' $DL90 && f90="$f90 the-dialog-sets-its-own-text-size;"
+# THE WAY IT REACHES PEOPLE IS HIS CHOICE PER MESSAGE, AND THE DEFAULT IS WHAT HIS SENDER ALREADY SENDS (2026-12-31):
+# a message with no mode key is a notification, a dialog message posts no notification at all, and both are recorded -
+# the dialog one unanswered, the notification one read, so the dialog does not repeat what the shade already said.
+mode90=$(grep -n 'if (mode == MODE_DIALOG) {' $AN90 | cut -d: -f1 | head -1)
+{ [ -n "$rec90" ] && [ -n "$mode90" ] && [ "$rec90" -lt "$mode90" ]; } || f90="$f90 a-dialog-message-is-not-kept-before-the-choice-is-made;"
+grep -qF 'val mode = data[MODE]?.trim()?.lowercase() ?: MODE_NOTIFICATION' $AN90 || f90="$f90 the-default-mode-is-not-the-notification;"
+grep -qF 'if (mode == MODE_DIALOG) {' $AN90 || f90="$f90 a-dialog-message-can-still-post-a-notification;"
+grep -qF 'acknowledged = mode != MODE_DIALOG' $AN90 || f90="$f90 the-dialog-would-repeat-what-the-notification-already-said;"
+grep -qF 'AnnouncementInbox.unacknowledge(ctx, recorded)' $AN90 || f90="$f90 a-notification-that-could-not-be-posted-is-treated-as-arrived;"
+FM90=sender/src/main/java/com/sachinbaria/easyvoice/sender/FcmSender.kt
+SA90=sender/src/main/java/com/sachinbaria/easyvoice/sender/SenderActivity.kt
+grep -qF 'mode: String = MODE_NOTIFICATION' $FM90 || f90="$f90 the-sender-defaults-to-something-other-than-a-notification;"
+grep -qF 'put("mode", mode)' $FM90 || f90="$f90 the-way-it-reaches-people-is-not-sent;"
+grep -qF 'mutableStateOf(FcmSender.MODE_NOTIFICATION)' $SA90 || f90="$f90 the-senders-screen-defaults-to-something-other-than-a-notification;"
 [ -z "$f90" ] \
-  && ok "#90 an announcement is kept before it is announced, and the answer is per message" \
+  && ok "#90 an announcement is kept before it is announced, the answer is per message, and the sender chooses the way" \
   || bad "#90 the record, the per-message answer or the wait is gone:$f90"
 
 echo

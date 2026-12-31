@@ -31,6 +31,12 @@ import java.util.concurrent.Executors
 // Without google-services.json at build time nothing of this exists. CODE_NOTES, ANNOUNCEMENTS SLICE QA.
 object Announcements {
     const val TOPIC = "announcements"
+    // HOW A MESSAGE REACHES A PERSON, CHOSEN BY THE SENDER PER MESSAGE (owner, 2026-12-31): a notification in the
+    // shade, or the dialog the next time the app is open. THE DEFAULT IS THE NOTIFICATION, so a message with no mode
+    // - every message his sender has sent so far - behaves exactly as it always has.
+    const val MODE = "mode"
+    const val MODE_NOTIFICATION = "notification"
+    const val MODE_DIALOG = "dialog"
     const val CHANNEL = "announcements"
     // Our notifications carry this tag, so an announcement's id can never replace
     // the persistent notification (notifications are keyed by tag and id).
@@ -144,16 +150,28 @@ object Announcements {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Announcement not shown: it has no title and no text")
             return
         }
+        // HOW IT WAS SENT, and a message with no mode is a notification: that is what his sender sent until now.
+        val mode = data[MODE]?.trim()?.lowercase() ?: MODE_NOTIFICATION
         // THE MESSAGE IS KEPT BEFORE THE NOTIFICATION IS TRIED (2026-12-31): the dialog is the other way it reaches a
         // person, and it needs no permission at all. So an announcement that cannot be posted as a notification - because
         // the permission was refused, or the channel is blocked - is still there to be read, instead of being lost.
-        AnnouncementInbox.record(ctx, title, body, messageId)
+        // A NOTIFICATION ARRIVING IS AN ANNOUNCEMENT THAT HAS ARRIVED, so it is recorded read: the dialog must not repeat
+        // what the shade already said. A DIALOG ONE is recorded unread, because the dialog is where it is seen.
+        val recorded = AnnouncementInbox.record(ctx, title, body, messageId,
+            acknowledged = mode != MODE_DIALOG)
+        // A DIALOG ANNOUNCEMENT POSTS NO NOTIFICATION AT ALL: he picks the way it reaches people, per message.
+        if (mode == MODE_DIALOG) {
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Announcement kept for the dialog: " + title }
+            return
+        }
         // From Android 13 a notification needs POST_NOTIFICATIONS (asked once when
         // the main screen first opens, and by the switch); below 13 there is no
         // permission, and a user who blocked notifications gets none either way.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Announcement not shown: notifications are not allowed for Easy Voice")
+            // NOT POSTED, SO NOT ARRIVED: it goes back to unanswered and the dialog is where it will be seen.
+            AnnouncementInbox.unacknowledge(ctx, recorded)
             return
         }
         val manager = NotificationManagerCompat.from(ctx)

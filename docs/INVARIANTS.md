@@ -101,7 +101,7 @@ The table is the translation. Read a citation against the left column, then find
 | #87 | #87 | A notification's level and sound are the channel's |
 | #88 | #88 | A thread-safe collection is the platform's concurrent one |
 | #89 | #89 | The download notice is drawn from the download map |
-| #90 | #90 | An announcement is kept before it is announced, and the answer is per message |
+| #90 | #90 | An announcement is kept before it is announced, the answer is per message, and the sender chooses the way |
 
 Three checker labels have no entry in this document at all - the advanced-detection default, the baseline rows, and a
 language turned back on clearing both carriers. They are rules the gate enforces and this list does not describe, which
@@ -3687,7 +3687,7 @@ class this document exists for - a green that measured everything except the lin
 where the wire feeds it), and `tools/check/selftest.sh` (the collect deleted must be caught). The harness still owns
 what a notice says; this rule owns whether anything is ever asked to say it.
 
-## 90. An announcement is kept before it is announced, and the answer is per message
+## 90. An announcement is kept before it is announced, the answer is per message, and the sender chooses the way
 
 **Rule.** The record is written where the message arrives, before the notification is attempted, and "don't show again"
 is keyed by that message's own id. There is no switch that silences announcements in general.
@@ -3698,6 +3698,12 @@ is still one that can be read, so the record comes first. The second half is the
 "don't show again" is per message, because a global silence would swallow his NEXT announcement and that is the one
 thing this must not do. Someone who ticks it will not see that particular message again - he accepted that knowingly,
 and there is deliberately no other surface to soften it.
+
+**The way it reaches people is chosen per message (owner, 2026-12-31).** A data key `mode` carries it: `dialog`
+posts no notification at all, and a message with no key is a notification, because that is what his sender sent until
+now and an old message must not start behaving differently. Both modes record: the dialog one unanswered, the
+notification one read - so the dialog does not repeat what the shade already said - and a notification that could not
+be posted is un-acknowledged again, so the message is still seen.
 
 **Gated by:** `tools/check/invariants.sh` #90 - the record's position relative to the permission check, the signature
 that takes an id, the dialog answering with that id, the absence of a global silence, the wait before the dialog is
