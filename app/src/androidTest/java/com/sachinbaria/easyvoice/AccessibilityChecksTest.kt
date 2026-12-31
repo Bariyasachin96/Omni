@@ -7,7 +7,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -1152,85 +1151,8 @@ class AccessibilityChecksTest {
         check { VoiceScreen(1, 2, { }, appPkg = "com.example.chat", appName = "com.example.chat") { null } }
     }
 
-    // THE DOWNLOAD PIPER VOICES SCREEN (owner, 2026-11-25), in each of its
-    // states: the list loading, the list failed (its Try again button), the
-    // chooser with a voice on the phone (Delete and the "Downloaded" line), and
-    // a download running (Cancel and the progress line). A catalog of two
-    // voices in rhasspy's own voices.json shape stands in for the network.
-    private val piperCatalog: List<PiperVoices.Voice> by lazy {
-        fun entry(key: String, name: String, quality: String, code: String, family: String, english: String, country: String) = """
-            "$key": {"key": "$key", "name": "$name", "quality": "$quality", "num_speakers": 1,
-              "language": {"code": "$code", "family": "$family", "region": "${code.substringAfter('_')}",
-                "name_native": "$english", "name_english": "$english", "country_english": "$country"},
-              "files": {"$family/$code/$name/$quality/$key.onnx": {"size_bytes": 63000000, "md5_digest": ""},
-                        "$family/$code/$name/$quality/$key.onnx.json": {"size_bytes": 5000, "md5_digest": ""}}}"""
-        PiperVoices.parseCatalog("{" +
-            entry("en_US-kathleen-low", "kathleen", "low", "en_US", "en", "English", "United States") + "," +
-            entry("hi_IN-rohan-medium", "rohan", "medium", "hi_IN", "hi", "Hindi", "India") + "}")
-    }
-    private fun piperScreen(catalog: List<PiperVoices.Voice>?, failed: Boolean = false, installed: Set<String> = emptySet(),
-                            downloads: Map<String, PiperVoices.Progress> = emptyMap(), failures: Map<String, Int> = emptyMap()) {
-        check {
-            PiperVoicesScreen(catalog, failed, installed, downloads, failures, null,
-                onRetry = { }, onPreview = { _, _ -> }, onDownload = { }, onCancel = { }, onDelete = { })
-        }
-    }
-
-    @Test
-    fun piperVoicesLoading() {
-        piperScreen(null)
-    }
-
-    @Test
-    fun piperVoicesListFailed() {
-        piperScreen(null, failed = true)
-        rule.onNodeWithContentDescription("Try again").assertExists()
-    }
-
-    @Test
-    fun piperVoicesDownloaded() {
-        piperScreen(piperCatalog, installed = setOf("en_US-kathleen-low"))
-        rule.onNodeWithContentDescription("Preview").assertExists()
-        rule.onNodeWithContentDescription("Delete").assertExists()
-    }
-
-    @Test
-    fun piperVoicesDownloading() {
-        piperScreen(piperCatalog, downloads = mapOf("en_US-kathleen-low" to PiperVoices.Progress(50, 100)))
-        rule.onNodeWithContentDescription("Cancel download").assertExists()
-        rule.onNodeWithText("Downloading: " + java.text.NumberFormat.getPercentInstance().format(0.5)).assertExists()
-    }
-
-    // Every byte is on the phone and the voice is being made ready to speak (its
-    // open check, and eSpeak NG's dictionaries compiled on a phone that never had
-    // them, 2026-12-16): the line says so, not "100%", and Cancel stays.
-    @Test
-    fun piperVoicesPreparing() {
-        piperScreen(piperCatalog, downloads = mapOf("en_US-kathleen-low" to PiperVoices.Progress(100, 100, preparing = true)))
-        rule.onNodeWithContentDescription("Cancel download").assertExists()
-        rule.onNodeWithText("Preparing the voice").assertExists()
-    }
-
-    @Test
-    fun piperVoicesSetupFailed() {
-        piperScreen(piperCatalog, failures = mapOf("en_US-kathleen-low" to R.string.piper_failed_setup))
-        rule.onNodeWithContentDescription("Download").assertExists()
-        rule.onNodeWithText("Easy Voice could not set up the speech data this voice needs, so it was not installed. " +
-            "Check that the phone has free storage and try again.").assertExists()
-    }
-
-    // THE DOWNLOAD VOICES SCREEN AND ITS DOWNLOADED-VOICES LIST ARE GONE (owner through main, 2026-12-31), so their
-    // four cases go with them: the screen is no longer reachable, and a test of an unreachable screen is a green about
-    // nothing. What replaced them is on the language's setup screen - the voice list, the quality list, the speaker
-    // list and one Download/Delete control - and none of that is covered here yet, which is said plainly rather than
-    // left for someone to assume.
-
-    // THE SCREEN OPENS ON A DOWNLOADED VOICE (owner, 2026-12-02): Hindi's voice
-    // is on the phone and Hindi comes after English in the list -- the dropdowns
-    // move to it, so its Delete button is in front without one being touched.
-    @Test
-    fun piperVoicesOpensOnDownloaded() {
-        piperScreen(piperCatalog, installed = setOf("hi_IN-rohan-medium"))
-        rule.onNodeWithContentDescription("Delete").assertExists()
-    }
+    // THE DOWNLOAD PIPER VOICES SCREEN'S CASES WENT WITH THE SCREEN (2026-12-31). It listed, downloaded, deleted and
+    // previewed Piper voices; that screen is gone, its job is the setup screen's, and its Preview is the Test button
+    // there. A case whose subject no longer exists proves nothing, and this suite compiles against the app - it said so
+    // by refusing to build, which is the one good thing about a test that outlives its screen.
 }
