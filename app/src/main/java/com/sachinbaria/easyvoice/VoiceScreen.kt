@@ -451,8 +451,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                         val tiers = voice?.qualities ?: emptyList()
                         val code = piperCode
                         val onPhone = { tier: String ->
-                            code != null && voice != null &&
-                                PiperVoices.isInstalled(context, VoiceChoices.keyOf(code, voice.name, tier, -1))
+                            voice != null && PiperVoices.isInstalled(context, VoiceChoices.keyOf(code, voice.name, tier, -1))
                         }
                         // LAND ON A TIER THE PHONE HAS (2026-12-31, owner through main, by ear: "selected a downloaded
                         // voice and nothing changed"). This used to reset the tier to index 0, the LOWEST one, so
