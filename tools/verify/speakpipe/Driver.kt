@@ -956,7 +956,15 @@ fun emptyPoolCases(): Int {
     val sinkInstalled = System.getenv("EV_NOSINK") != "1"
     fun checkLine(ok: Boolean, what: String) { if (!sinkInstalled) println("EMPTYPOOL n/a (no sink, the line is the instrument's): " + what) else check(ok, what) }
     for (attachAfter in listOf(-1L, 200L)) {
-        val label = if (attachAfter < 0) "EMPTYPOOL_BOUND_30S" else "EMPTYPOOL_ATTACH_INSIDE"
+        // THE LABELS NAME WHAT THESE CASES ASSERT, NOT A BOUND THE APP NO LONGER HAS (2026-12-31). They were
+        // EMPTYPOOL_BOUND_30S and EMPTYPOOL_ATTACH_INSIDE, from when the app held the first utterance for 30000 ms:
+        // "inside the bound" meant "the engine attached while the hold was still running". The hold was deleted on
+        // 2026-12-30 (the owner's "30 second wait ... absolutely immediate"), so nothing is inside anything now - case
+        // A has no engine at all, and case B's engine attaches after the utterance has already been answered. A label
+        // that names a quantity the code does not have is a lie inside the instrument, and the kind nothing fails on.
+        // Checked at 81174690: these two strings appear in this file only - no baseline row, no plant, no doc and no
+        // workflow keys off them, so the rename breaks nothing that reads them.
+        val label = if (attachAfter < 0) "EMPTYPOOL_NOTHING_ATTACHES" else "EMPTYPOOL_LATE_ATTACH_GETS_NOTHING"
         val sc = Scenario(11)
         val run = Run(sc, label)
         LangStore.run = run
