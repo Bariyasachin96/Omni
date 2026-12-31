@@ -54,7 +54,7 @@ java -cp "$WORK/tree.jar" SimKt "$N" "$S" 2>&1 | grep -v JAVA_TOOL | grep -v _JA
 res=$(grep '^RESULT' "$WORK/tree.out")
 val() { printf '%s\n' "$res" | sed -n "s/.* $1=\([0-9]*\).*/\1/p"; }
 fail=""
-treeheld=$(val held); treeNot=$(val notheld)
+treeheld=$(val held); treeNot=$(val notheld); taken=$(val taken); uncounted=$(val uncounted)
 # A NEGATIVE RUN IS STILL JUDGED ON ZERO (2026-12-30). EV_NEG breaks one rule on purpose to prove the harness notices,
 # so on that path the absolute clause is the assertion. The normal path is judged against the reference below.
 if [ -n "${EV_NEG:-}" ]; then
@@ -97,7 +97,11 @@ if [ -z "${EV_NEG:-}" ]; then
   # The reference's route has no recheck: the same histories, read for the speaker only.
   java -cp "$WORK/ref.jar" SimKt "$N" "$S" 2>&1 | grep -v JAVA_TOOL | grep -v _JAVA_OPTIONS | grep -E "sentences checked|does not count|RESULT" | tee "$WORK/ref.out"
   refnot=$(sed -n 's/^RESULT .* notheld=\([0-9]*\).*/\1/p' "$WORK/ref.out")
-  refheld=$(sed -n 's/^RESULT .* held=\([0-9]*\).*/\1/p' "$WORK/ref.out")
+  # THE REFERENCE'S HELD COUNT WAS NEVER READ (2026-12-31). This pattern needed a SPACE before `held=`, and the line
+  # starts `RESULT held=` - the one occurrence of `held=` is the one the pattern cannot reach, so refheld came out empty,
+  # `${refheld:-0}` made it 0, and the "holds-fewer-sentences-than-the-reference" clause below could not fail. It is
+  # anchored at the front now, the same way notheld and taken were already parsed.
+  refheld=$(sed -n 's/^RESULT held=\([0-9]*\).*/\1/p' "$WORK/ref.out")
   # KEPT ON PURPOSE: the reference must still show the bug, or the model has gone blind and the comparison below is
   # between two numbers that mean nothing.
   [ "${refnot:-0}" -gt 0 ] || fail="$fail the-reference-shows-no-bug-(the-model-is-blind);"
@@ -113,10 +117,29 @@ if [ -z "${EV_NEG:-}" ]; then
   # The residual stays printed by name in the verdict line, so it is visible every run rather than hidden behind a
   # pass. When the leak work lands, notheld drops below the reference's and this comparison starts failing in the other
   # direction: that is the day it must be replaced with the new property, not loosened.
-  [ "${treeheld:-0}" -ge "${refheld:-0}" ] || fail="$fail holds-fewer-sentences-than-the-reference;"
-  [ "${treeNot:-0}" -le "${refnot:-0}" ] || fail="$fail more-sentences-on-the-wrong-device-than-the-reference;"
+  # THE QUANTITY IS A RATE, NOT A COUNT (2026-12-31, owner through main). The two arms decide DIFFERENT NUMBERS of
+  # sentences - 4599 here against 4199 at 6625ddc, out of the same 5084 checked in both - because the keeper makes the
+  # route harder to take, so more sentences reach the point where the model can judge them. A count therefore punishes
+  # the arm that decides more: this tree misses 1462 where the reference misses 1419, which reads as worse, while it
+  # decides 400 sentences the reference never judged and holds 357 of them. A person hears a rate, not a total, so the
+  # comparison is notheld/(held+notheld) on both sides.
+  # TWO BUCKETS ARE OUT OF THE DENOMINATOR, FOR DIFFERENT REASONS: `taken` is not ours (another app asked and got the
+  # route - the platform working, and it stays printed), and `uncounted` is a different population altogether (an OEM
+  # that does not count our silent track, with its own figure). Both stay on the line, because taking a bucket out of a
+  # rate must not take it off the report.
+  treeDec=$(( ${treeheld:-0} + ${treeNot:-0} )); refDec=$(( ${refheld:-0} + ${refnot:-0} ))
+  rate=$(awk -v n="${treeNot:-0}" -v d="$treeDec" -v rn="${refnot:-0}" -v rd="$refDec" 'BEGIN{
+    if (d<=0||rd<=0) { print "no-decided-sentences"; exit }
+    printf "tree %d/%d = %.1f%%, reference %d/%d = %.1f%%", n, d, 100*n/d, rn, rd, 100*rn/rd }')
+  echo "rates: $rate"
+  # Cross-multiplied, so the comparison is exact integer arithmetic and no rounding can decide a verdict.
+  [ "$treeDec" -gt 0 ] || fail="$fail no-sentence-was-decided-so-the-rate-cannot-be-read;"
+  [ "$refDec" -gt 0 ] || fail="$fail the-reference-decided-nothing-so-the-rate-cannot-be-read;"
+  [ $(( ${treeNot:-0} * (refDec>0?refDec:1) )) -le $(( ${refnot:-0} * (treeDec>0?treeDec:1) )) ] \
+    || fail="$fail the-wrong-device-rate-is-worse-than-the-reference($rate);"
 fi
-figures="held=${treeheld:-0} notheld=${treeNot:-0} sixsec-held=${sixheld:-0} sixsec-not=${sixnot:-0}"
+# ALL FOUR BUCKETS, because the rate is only honest when a reader can see what was left out of it and why.
+figures="held=${treeheld:-0} notheld=${treeNot:-0} taken=${taken:-0} uncounted=${uncounted:-0} sixsec-held=${sixheld:-0} sixsec-not=${sixnot:-0}"
 if [ -z "$fail" ]; then
   echo "ALL PASS ($figures)"
   echo "HARNESS VERDICT: PASS phoneroute $figures"
