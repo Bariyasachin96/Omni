@@ -15,11 +15,22 @@
 # IT RUNS UPSTREAM'S OWN android/build.sh AND NOTHING ELSE. Not one flag is added here: the two
 # variants differ only by the environment variable upstream documents for the portable build. If
 # their script ever needs a change to work, that is a finding to report, not a line to patch here.
+#
+# LTO IS ON, AND IT IS ON HERE RATHER THAN IN THEIR FILE (2026-12-31, main's decision). Their release
+# profile sets no LTO and leaves cargo's 16 codegen units. Cargo reads the profile from
+# CARGO_PROFILE_RELEASE_* environment variables, so the same two targets build ~21% smaller - arm64
+# portable 9,966,520 -> 7,807,024 bytes on this commit - with their Cargo.toml untouched. It is set
+# in this script, not in a shell someone remembers, because a job that silently lost these two lines
+# would ship a library 2.1 MB larger and nothing in the tree would say why. The record below names
+# the profile it was built with, and the job's `What was built` step fails if the size says LTO
+# stopped applying.
 set -euo pipefail
 SRC=${1:?usage: phonon-lib.sh <xn-ptts checkout> <default|portable> <record file>}
 VARIANT=${2:?usage: phonon-lib.sh <xn-ptts checkout> <default|portable> <record file>}
 OUT=${3:?usage: phonon-lib.sh <xn-ptts checkout> <default|portable> <record file>}
 : "${ANDROID_NDK_HOME:?ANDROID_NDK_HOME must point at the NDK (upstream needs it to find the toolchain)}"
+export CARGO_PROFILE_RELEASE_LTO=true
+export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
 case "$VARIANT" in
   default)  unset ARM64_FEATURES || true ;;   # upstream's own default: +dotprod,+fp16
   portable) export ARM64_FEATURES= ;;         # upstream's documented "runs everywhere, slower" build
@@ -34,11 +45,16 @@ bash "$SRC/android/build.sh"
   echo "variant=$VARIANT"
   echo "commit=$COMMIT"
   echo "arm64_features=${ARM64_FEATURES-<upstream default: +dotprod,+fp16>}"
+  echo "cargo_profile_release_lto=$CARGO_PROFILE_RELEASE_LTO"
+  echo "cargo_profile_release_codegen_units=$CARGO_PROFILE_RELEASE_CODEGEN_UNITS"
+  echo "upstream_cargo_toml=not edited"
   echo "ndk=${ANDROID_NDK_HOME##*/}"
   echo "rustc=$(rustc --version 2>/dev/null || echo unknown)"
   for so in "$SRC"/android/jniLibs/*/libptts_ffi.so; do
     [ -f "$so" ] || { echo "phonon-lib: upstream produced no jniLibs .so for $VARIANT"; exit 1; }
     abi=$(basename "$(dirname "$so")")
-    echo "so=$abi size=$(stat -c%s "$so") sha256=$(sha256sum "$so" | cut -d' ' -f1)"
+    # The export count is part of the record: a library that got smaller by exporting fewer of the
+    # ten calls the Kotlin side binds to is not a saving, it is a broken engine.
+    echo "so=$abi size=$(stat -c%s "$so") sha256=$(sha256sum "$so" | cut -d' ' -f1) ptts_exports=$(readelf --dyn-syms "$so" | grep -c ' ptts_' || true)"
   done
 } | tee "$OUT"

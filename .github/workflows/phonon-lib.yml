@@ -104,6 +104,8 @@ jobs:
             echo "# the 32-bit attempt, for the record"
             echo "target=armv7-linux-androideabi (cargo ndk -t armeabi-v7a)"
             echo "upstream_build_sh=not edited"
+            echo "cargo_profile_release_lto=true"
+            echo "cargo_profile_release_codegen_units=1"
           } > phonon-lib-armv7.txt
           # THE FIRST ATTEMPT COMPILED BUT NOT WITH UPSTREAM'S FLAGS, and the artifact said so: `.symtab` was
           # still there (not stripped) and the LOAD segments were aligned to 4096 rather than 16384. Both come
@@ -113,6 +115,10 @@ jobs:
           # script uses for its own - their file is still not edited.
           export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_RUSTFLAGS="-C strip=symbols -C link-arg=-Wl,-z,max-page-size=16384 -C target-cpu=generic"
           unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS
+          # LTO IS PART OF THE BUILD NOW, NOT A COMPARISON, and this third target gets it from the same two
+          # variables the two arm64 builds get inside tools/ci/phonon-lib.sh. Their Cargo.toml is still unedited.
+          export CARGO_PROFILE_RELEASE_LTO=true
+          export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
           # THE ONE LINE THAT SAYS WHY THE 32-BIT LIBRARY IS SMALL WAS BEING WRITTEN OUTSIDE THE REPO (2026-12-31).
           # This echo ran before `cd xn-ptts`, so `../phonon-lib-armv7.txt` was the runner's work directory, not
           # the record: the run that fixed the 32-bit build uploaded a record whose flags line was missing, and
@@ -134,52 +140,6 @@ jobs:
           cd ..
           echo "== the 32-bit record =="
           tail -60 phonon-lib-armv7.txt
-      # LTO, FROM THE ENVIRONMENT AND NOT FROM THEIR FILE (2026-12-31, main's question). Their release
-      # profile sets no LTO and leaves cargo's 16 codegen units, so there is headroom in the size if it can
-      # be reached without editing their Cargo.toml. Cargo reads the profile from CARGO_PROFILE_RELEASE_*
-      # environment variables, so the same targets are built again with LTO on and one codegen unit - their
-      # file is untouched, and if the variables did nothing the sizes will say so by not moving. The count of
-      # exported ptts_ symbols is recorded with each library, because a smaller library that stopped exporting
-      # the ten calls is not a saving.
-      - name: The same targets with LTO, set from the environment
-        run: |
-          set -uo pipefail
-          export CARGO_PROFILE_RELEASE_LTO=true
-          export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
-          {
-            echo "# the same targets with LTO on and one codegen unit, set through the environment"
-            echo "cargo_profile_release_lto=true"
-            echo "cargo_profile_release_codegen_units=1"
-            echo "upstream_cargo_toml=not edited"
-          } > phonon-lib-lto.txt
-          cd xn-ptts
-          for spec in "arm64-v8a:+dotprod,+fp16" "arm64-v8a:" "armeabi-v7a:"; do
-            abi=${spec%%:*}; feats=${spec#*:}
-            case "$abi" in
-              arm64-v8a)
-                export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C strip=symbols -C link-arg=-Wl,-z,max-page-size=16384 -C target-cpu=generic${feats:+ -C target-feature=$feats}" ;;
-              armeabi-v7a)
-                export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_RUSTFLAGS="-C strip=symbols -C link-arg=-Wl,-z,max-page-size=16384 -C target-cpu=generic" ;;
-            esac
-            unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS
-            if [ -n "$feats" ]; then variant=default; else variant=portable; fi
-            start=$SECONDS
-            if cargo ndk -t "$abi" -o "/tmp/lto-$abi-$variant" build --release -p ptts-ffi >> ../phonon-lib-lto.txt 2>&1; then
-              so="/tmp/lto-$abi-$variant/$abi/libptts_ffi.so"
-              if [ -f "$so" ]; then
-                exports=$(readelf --dyn-syms "$so" | grep -c ' ptts_' || true)
-                echo "so=$abi variant=$variant size=$(stat -c%s "$so") sha256=$(sha256sum "$so" | cut -d' ' -f1) ptts_exports=$exports build_seconds=$((SECONDS - start))" >> ../phonon-lib-lto.txt
-                cp "$so" "../libptts_ffi-$abi-$variant-lto.so"
-              else
-                echo "so=$abi variant=$variant result=no library produced" >> ../phonon-lib-lto.txt
-              fi
-            else
-              echo "so=$abi variant=$variant result=the build failed (see the log above)" >> ../phonon-lib-lto.txt
-            fi
-          done
-          cd ..
-          echo "== the LTO record =="
-          tail -20 phonon-lib-lto.txt
       - name: What was built
         run: |
           cat phonon-lib-default.txt phonon-lib-portable.txt
@@ -189,6 +149,16 @@ jobs:
           # AND THE 32-BIT RECORD CARRIES THE FLAGS THAT MADE IT, in the file that gets uploaded rather than
           # in a shell variable the run forgets: the run before this one uploaded a record without them.
           grep -q '^rustflags=' phonon-lib-armv7.txt
+          # LTO MUST STAY ON, AND A SETTING NOBODY CAN SEE IS A SETTING THAT GETS LOST (main, 2026-12-31:
+          # "job में LTO अब हमेशा चालू रहे, वरना अगली बार जो .so बनेगी वह बड़ी होगी और कोई समझ नहीं पाएगा क्यों").
+          # Cargo reads the profile from the environment, so nothing in the tree would notice if these two
+          # variables stopped being set: the job would go green and quietly ship a library 2.1 MB larger.
+          # The bound is the measured size of this same commit built WITHOUT LTO - arm64 portable 9,966,520
+          # bytes - against 7,807,024 with it. Over the bound means LTO did not apply, and the job says so.
+          portable=$(grep -o 'size=[0-9]*' phonon-lib-portable.txt | head -1 | cut -d= -f2)
+          echo "portable arm64: ${portable:-<no size>} bytes (9,966,520 without LTO, 7,807,024 with it)"
+          [ -n "$portable" ] && [ "$portable" -lt 8500000 ] || {
+            echo "LTO did not apply: the portable arm64 library is ${portable:-missing} bytes, not under the 8,500,000 bound"; exit 1; }
       - uses: actions/upload-artifact@v7
         with:
           name: phonon-lib-arm64
@@ -196,10 +166,6 @@ jobs:
             phonon-lib-default.txt
             phonon-lib-portable.txt
             phonon-lib-armv7.txt
-            phonon-lib-lto.txt
-            libptts_ffi-arm64-v8a-default-lto.so
-            libptts_ffi-arm64-v8a-portable-lto.so
-            libptts_ffi-armeabi-v7a-portable-lto.so
             libptts_ffi-arm64-v8a-default.so
             libptts_ffi-arm64-v8a-portable.so
             libptts_ffi-x86_64.so
