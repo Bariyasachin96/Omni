@@ -202,6 +202,13 @@ object Broker {
         var playbackActive = false
         var recordingActive = false
         var forced = false
+        // WHEN THIS CLIENT'S OWN SIX-SECOND CHECK IS DUE (2026-12-31). AOSP schedules
+        // MSG_CHECK_COMMUNICATION_ROUTE_CLIENT_STATE when a client is ADDED to the route (AudioDeviceBroker), so every
+        // request - including the app's own re-ask after a drop - buys six seconds and then is looked at again. The
+        // first version of this model ran the check on the scenario's cadence instead, so a re-ask's forced activity
+        // was never itself checked and a repair-by-re-ask counted as held. This is the platform's behaviour generating
+        // the failure rather than a rule asserted about it.
+        var checkAt = -1L
         fun active(v: Int) = if (v < 35) true else (privileged || playbackActive || recordingActive || forced)
     }
     val clients = ArrayList<Client>()
@@ -213,6 +220,23 @@ object Broker {
     // the 6 s checks waiting (AudioDeviceBroker's MSG_CHECK_COMMUNICATION_ROUTE_CLIENT_STATE)
     val pendingChecks = LinkedHashSet<Client>()
     var lastDispatched: Int? = null
+    // THE BROKER'S OWN CLOCK (2026-12-31): the model's time, advanced by the events the scenario runs.
+    var clock = 0L
+    const val CHECK_MS = 6000L
+    // THE SWITCH, AS THIS FILE CAN SEE IT (2026-12-31): FakeMedia is compiled without EasyVoiceTtsService, so the
+    // scenario tells the broker what the switch is on every event rather than this file reaching for the app's field.
+    var switchOn = false
+    // DROPS: a route that was on the speaker and left it while the switch was on. This is the figure the fix on the
+    // uncounted-OEM path has to move - a person hears it as flicker, and a boolean cannot be compared to an ear.
+    var drops = 0
+    var dropsUncounted = 0
+    // DROPS CAUSED BY THE SIX-SECOND EXPIRY ITSELF, which is the failure this model exists for: the route was on the
+    // speaker, the platform's check found our client inactive and took it, and the route left. Counted separately from
+    // the route-level total because most route changes are legitimate (the switch, Bluetooth, another app) and a figure
+    // that mixes them cannot answer whether an OEM that does not count us behaves differently.
+    var expiryDrops = 0
+    var expiryDropsUncounted = 0
+    var onSeconds = 0L
     var tracksMade = 0
     var tracksReleased = 0
     // WHAT THE OWNER ASKED TO BE PROVEN (2026-12-30, through main): the buffer is all zeros, the track is played once,
@@ -245,6 +269,7 @@ object Broker {
         mode = AudioManager.MODE_NORMAL; modeOwnerUid = 0
         outputs.clear(); outputs.add(AudioDeviceInfo(AudioDeviceInfo.TYPE_BUILTIN_EARPIECE)); outputs.add(AudioDeviceInfo(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER))
         lastDispatched = null; tracksMade = 0; tracksReleased = 0; ourRequests = 0
+        clock = 0L; drops = 0; dropsUncounted = 0; expiryDrops = 0; expiryDropsUncounted = 0; onSeconds = 0L; switchOn = false
         keeperBytes = 0; keeperNonZeroBytes = 0; keeperPlays = 0; keeperLoopWhilePlaying = 0
         deviceCallbacks.clear(); commListeners.clear(); modeListeners.clear(); playbackCallbacks.clear(); recordingCallbacks.clear()
     }
@@ -266,6 +291,12 @@ object Broker {
     fun routeChanged() {
         val now = commDevice()
         if (now == lastDispatched) return
+        // A ROUTE THAT WAS ON THE SPEAKER AND LEFT IT WHILE THE SWITCH IS ON IS A DROP (2026-12-31), counted here at
+        // the moment it happens rather than inferred at the end. On a phone that does not count our silent track this
+        // is the audible event: the six-second check takes the client, the route goes, the app re-asks, it comes back,
+        // and six seconds later it goes again.
+        if (lastDispatched == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER && now != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER &&
+            switchOn) { drops++; if (!keeperCounted) dropsUncounted++ }
         lastDispatched = now
         for (l in commListeners.toList()) Q.post { l.onCommunicationDeviceChanged(AudioDeviceInfo(now)) }
     }
@@ -276,7 +307,7 @@ object Broker {
         c.playbackActive = players.any { it.uid == uid && it.active() }
         c.recordingActive = recordings.any { it.uid == uid }
         clients.add(0, c)
-        if (version >= 35 && !c.active(version)) { c.forced = true; pendingChecks.add(c) }
+        if (version >= 35 && !c.active(version)) { c.forced = true; schedule(c) }
         routeChanged()
     }
     fun remove(cb: Any) {
@@ -291,8 +322,8 @@ object Broker {
             val was = c.active(version)
             val now = players.any { it.uid == c.uid && it.active() }
             c.playbackActive = now
-            if (now) { c.forced = false; pendingChecks.remove(c) }
-            else if (was && !c.active(version)) { c.forced = true; pendingChecks.add(c) }
+            if (now) { c.forced = false; c.checkAt = -1L; pendingChecks.remove(c) }
+            else if (was && !c.active(version)) { c.forced = true; schedule(c) }
         }
         routeChanged()
         val configs = players.filter { it.active() }.map { AudioPlaybackConfiguration(AudioAttributes.Builder().setUsage(it.usage).build()) }.toMutableList()
@@ -308,17 +339,33 @@ object Broker {
         val configs = recordings.map { AudioRecordingConfiguration(it.source) }.toMutableList()
         for (cb in recordingCallbacks.toList()) Q.post { cb.onRecordingConfigChanged(configs) }
     }
-    // Six seconds pass: the forced activity of each waiting request is looked at again.
-    fun sixSeconds() {
-        for (c in pendingChecks.toList()) {
-            c.forced = false
-            // AudioDeviceBroker's MSG_CHECK_COMMUNICATION_ROUTE_CLIENT_STATE removes a client that is not active
-            // (2652-2663) and recomputes the route, which is how a silent app's ask stops mattering after six seconds.
-            if (!c.active(version)) clients.remove(c)
+    fun schedule(c: Client) { c.checkAt = clock + CHECK_MS; pendingChecks.add(c) }
+    // TIME PASSES, AND EVERY CLIENT WHOSE OWN CHECK IS DUE IS LOOKED AT (2026-12-31). AudioDeviceBroker's
+    // MSG_CHECK_COMMUNICATION_ROUTE_CLIENT_STATE removes a client that is not active (2652-2663) and recomputes the
+    // route, which is how a silent app's ask stops mattering after six seconds - and why a re-ask buys six more and
+    // then expires in turn.
+    fun advance(ms: Long) {
+        clock += ms
+        if (switchOn) onSeconds += ms / 1000
+        var removed = false
+        for (c in clients.toList()) {
+            if (c.checkAt >= 0 && c.checkAt <= clock) {
+                c.checkAt = -1L
+                c.forced = false
+                if (!c.active(version)) {
+                    // THE EXPIRY IS ABOUT TO TAKE THE ROUTE, so this is the drop the failure is made of.
+                    if (switchOn && lastDispatched == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER && clients.firstOrNull() === c) {
+                        expiryDrops++
+                        if (!keeperCounted) expiryDropsUncounted++
+                    }
+                    clients.remove(c); pendingChecks.remove(c); removed = true
+                }
+            }
         }
-        pendingChecks.clear()
-        routeChanged()
+        if (removed) routeChanged()
     }
+    // Six seconds pass: kept as the name the six-second scenario uses, and it is one advance of one check window.
+    fun sixSeconds() = advance(CHECK_MS)
     fun setMode(uid: Int, m: Int) {
         if (m == mode && (m == AudioManager.MODE_NORMAL || uid == modeOwnerUid)) return
         mode = m

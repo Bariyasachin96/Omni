@@ -50,13 +50,22 @@ fun resetRoute() {
 var held = 0; var notHeld = 0; var taken = 0; var uncounted = 0; var fights = 0; var unsettled = 0; var doubleAsks = 0; var idleAsks = 0
 var keeperLeaks = 0; var checks = 0; var reasks = 0; var heldExcused = 0; var overrides = 0; var askThenTalk = 0
 val notHeldExamples = ArrayList<String>()
+// THE FIGURE THE FIX ON THE UNCOUNTED PATH HAS TO MOVE (2026-12-31): drops per minute of the switch being on, kept
+// apart for the two kinds of phone, because the whole question is whether an OEM that does not count our silent track
+// behaves differently from one that does. A boolean cannot be compared to an ear; a rate can.
+var dropsCounted = 0
+var dropsUncounted = 0
+var expiryCounted = 0
+var expiryUncounted = 0
+var onSecondsCounted = 0L
+var onSecondsUncounted = 0L
 
 fun otherVoice(uid: Int) = Broker.players.any { it.uid == uid && it.started && it.usage == AudioAttributes.USAGE_VOICE_COMMUNICATION } ||
     Broker.recordings.any { it.uid == uid && it.source == MediaRecorder.AudioSource.VOICE_COMMUNICATION }
 fun anyOtherVoice() = (OTHERS.toList() + TELECOM).any { otherVoice(it) }
 
 // The dedicated six-second scenario's own event helper: run the block and let the route's queue settle.
-fun event6(name: String, block: () -> Unit) { block(); Q.drain() }
+fun event6(name: String, block: () -> Unit) { Broker.switchOn = EasyVoiceTtsService.phoneSpeakerFlag; block(); Q.drain() }
 
 fun reasksIn(lines: List<String>) = lines.count { it.contains("phone speaker: asked again") }
 
@@ -83,6 +92,11 @@ fun main(args: Array<String>) {
         val trail = ArrayList<String>()
         fun event(name: String, idle: Boolean = false, block: () -> Unit) {
             trail.add(name)
+            Broker.switchOn = EasyVoiceTtsService.phoneSpeakerFlag
+            // ONE EVENT IS ONE SECOND OF THE BROKER'S CLOCK (2026-12-31). The platform's six-second check is armed per
+            // request and this is the time that makes it expire; without a clock the check only ran when the scenario
+            // remembered to call it, and a re-ask's forced activity was never looked at again.
+            Broker.advance(1000)
             val before = EasyVoiceLogger.lines.size
             // a fight: made again while someone else talks -- checked at the request
             val fightBefore = fights
@@ -114,6 +128,7 @@ fun main(args: Array<String>) {
                 for (cb in Broker.deviceCallbacks.toList()) Q.post { cb.onAudioDevicesAdded(now) }
             }
             val o = others[rnd.nextInt(others.size)]
+            var startDevice = AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
             when (rnd.nextInt(17)) {
                 0 -> event("bt on") { Broker.bluetooth(true) }
                 1 -> if (rnd.nextInt(3) == 0) event("bt off") { Broker.bluetooth(false) }
@@ -171,7 +186,7 @@ fun main(args: Array<String>) {
                     if (r) Broker.recordingChanged()
                     if (Broker.modeOwnerUid == o.uid) Broker.setMode(o.uid, AudioManager.MODE_NORMAL)
                 }
-                14 -> event("6 s", idle = !readerPlayer.started) { Broker.sixSeconds() }
+                14 -> event("6 s", idle = !readerPlayer.started) { Broker.advance(5000) }
                 15 -> if (rnd.nextInt(10) == 0) event(if (EasyVoiceTtsService.phoneSpeakerFlag) "switch off" else "switch on") {
                     EasyVoiceTtsService.phoneSpeakerFlag = !EasyVoiceTtsService.phoneSpeakerFlag; PhoneSpeakerRoute.sync(ctx)
                 }
@@ -184,6 +199,12 @@ fun main(args: Array<String>) {
                     // would measure a route the app never has.
                     event("reader speaks") {
                         readerPlayer.started = true; Broker.players.add(readerPlayer); Broker.playbackChanged()
+                        // READ THE ROUTE AT THE INSTANT THE SENTENCE STARTS, BEFORE THE APP'S QUEUE DRAINS (2026-12-31).
+                        // This is the rule the SIXSEC scenario already applied and the sweep did not: draining first
+                        // lets the app's own re-ask repair the route inside the same step, so a repair counted as held
+                        // and the model could not see the failure it exists for. On the phone the first buffer is
+                        // already out by the time the re-ask lands.
+                        startDevice = Broker.commDevice()
                     }
                     val bt = Broker.outputs.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
                     // NO EMPTY PLAYER IS PART OF THIS ANY MORE (2026-12-23, CI health): the app stopped
@@ -195,9 +216,13 @@ fun main(args: Array<String>) {
                         !anyOtherVoice()
                     if (expected) {
                         checks++
-                        if (Broker.commDevice() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) held++
-                        else if (!Broker.keeperCounted) uncounted
-                        else if (Broker.otherOnTop()) taken
+                        if (startDevice == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) held++
+                        else if (!Broker.keeperCounted) uncounted++
+                        // THE SAME DEAD COUNTER AS `uncounted` (2026-12-31): this read `else if (Broker.otherOnTop()) taken`
+                        // with no ++, so "taken by a newer ask from another app 0" in every run this harness printed was a
+                        // constant too. Two counters in one file assigned by naming themselves; both were quoted as
+                        // evidence. A counter is proved by a run in which it is not zero, or it is not a counter.
+                        else if (Broker.otherOnTop()) taken++
                         else {
                             notHeld++
                             if (notHeldExamples.size < 5) notHeldExamples.add("NOT HELD v$version: " + trail.takeLast(8).joinToString(" > "))
@@ -215,6 +240,8 @@ fun main(args: Array<String>) {
         // Clean up through the real code.
         EasyVoiceTtsService.phoneSpeakerFlag = false
         event("switch off") { PhoneSpeakerRoute.sync(ctx) }
+        if (counted) { dropsCounted += Broker.drops; onSecondsCounted += Broker.onSeconds; expiryCounted += Broker.expiryDrops }
+        else { dropsUncounted += Broker.drops; onSecondsUncounted += Broker.onSeconds; expiryUncounted += Broker.expiryDrops }
     }
     // THE SIX-SECOND DROP, ON ITS OWN (owner, 2026-12-31, through main: "the switch is a state, not a lease"). Every other
     // scenario in this file mixes causes, so a keeper that does nothing can still look green. This one is the drop and
@@ -254,6 +281,12 @@ fun main(args: Array<String>) {
         event6("switch off") { PhoneSpeakerRoute.sync(ctx) }
     }
     println("SIXSEC held=$dropHeld not=$dropNot" + (if (dropNot > 0) " first=" + dropWrongName else ""))
+    fun perMin(d: Int, sec: Long): String = if (sec <= 0) "n/a" else String.format("%.2f", d * 60.0 / sec)
+    println("DROPS per minute of the switch being on: counted-OEM " + perMin(dropsCounted, onSecondsCounted) +
+        " (" + dropsCounted + " drops in " + onSecondsCounted + " s), uncounted-OEM " + perMin(dropsUncounted, onSecondsUncounted) +
+        " (" + dropsUncounted + " drops in " + onSecondsUncounted + " s). A drop is a route that was on the speaker and left it while the switch was on.")
+    println("DROPS BY THE SIX-SECOND EXPIRY ITSELF, per minute: counted-OEM " + perMin(expiryCounted, onSecondsCounted) +
+        " (" + expiryCounted + "), uncounted-OEM " + perMin(expiryUncounted, onSecondsUncounted) + " (" + expiryUncounted + ").")
     println("histories $histories x $steps events, Android 13-16; the tree keeps no player of its own, so on 14+ its route lives six seconds past each request")
     println("sentences checked $checks: on the phone speaker $held, taken by a newer ask from another app $taken, on an OEM that does not count the silent track $uncounted, NOT $notHeld (excused: a call or a voice session $heldExcused)")
     println("requests made again $reasks; while someone talked $fights; more than once for one event $doubleAsks; on an idle phone $idleAsks")
