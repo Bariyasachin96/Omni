@@ -56,13 +56,19 @@ if [ "$lcrc" -ne 0 ] || [ -n "$LC" ]; then echo "$LC"; echo "speakpipe: liftchec
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 
 out=$(java -jar "$WORK/check.jar" "$N" 2>&1 | grep -v JAVA_TOOL || true)
-printf '%s\n' "$out"
+# A NEGATIVE REPORTS THE NEGATIVE'S OWN QUESTION, IN THE GATE'S OWN VOCABULARY (2026-12-31). This used to exit 0 when
+# the break was caught, which is the opposite of every other negative in the tree: harness-run.sh reads a non-zero exit
+# plus a "HARNESS VERDICT: FAIL" line as "the break applied and the harness caught it", and a zero exit as "the negative
+# passed, so it proves nothing". It also has to be the ONLY verdict line in the output, because the driver's own verdict
+# is always FAIL - leaving it in would make a caught break and a dead instrument read the same to the gate.
 if [ -n "${EV_NEG:-}" ]; then
+  printf '%s\n' "$out" | grep -v '^HARNESS VERDICT:'
   h=$(printf '%s\n' "$out" | sed -n 's/.* heldNew=\([0-9][0-9]*\).*/\1/p' | head -1)
   if [ "${h:-0}" -gt 0 ]; then
-    echo "EV_NEG=$EV_NEG: heldNew=$h, above the 0 its row asserts -- the narrowed predicate still fails, which is what this run proves"
-    exit 0
+    echo "HARNESS VERDICT: FAIL speakpipe-heldwait heldNew=$h: the old counting was put back and the figure moved, so the narrowed predicate still fails, which is what this run proves"
+    exit 1
   fi
-  echo "EV_NEG=$EV_NEG: heldNew stayed 0 -- the narrowed predicate cannot fail, so it proves nothing"
+  echo "HARNESS VERDICT: PASS speakpipe-heldwait heldNew=0: the old counting was put back and the figure did not move, so the narrowed predicate cannot fail and this negative proves nothing"
   exit 1
 fi
+printf '%s\n' "$out"

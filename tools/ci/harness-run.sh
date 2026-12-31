@@ -600,7 +600,11 @@ done
 # drift the control green; for a run to pass, the harness would have to catch none of a race it caught 402 times,
 # which would mean the case had stopped running. SO IF A RUN EVER COMES BACK PASS, that is a finding to report, not a
 # flake to retry.
-NEGATIVES=${EV_HARNESS_NEGATIVES:-"langstore:portdrop langstore:noinvalidate langstore:noversion endsynth:releasefirst endsynth:tailmute"}
+# speakpipe:heldwait IS HERE BECAUSE THE CONTROL THAT PROVED THE heldNew NARROWING COULD FAIL WAS ITSELF NEVER RUN
+# (2026-12-31). 0208 narrowed heldNew to a delay a stop landed inside, and put EV_NEG=heldwait back to the old counting
+# so the narrowing could be shown able to fail - but nothing in this list ran it, so the proof lived in a person's
+# terminal. That is the fourth time this week the thing doing the judging sat outside the thing being judged.
+NEGATIVES=${EV_HARNESS_NEGATIVES:-"langstore:portdrop langstore:noinvalidate langstore:noversion endsynth:releasefirst endsynth:tailmute speakpipe:heldwait"}
 for spec in $NEGATIVES; do
   nh=${spec%%:*}
   nn=${spec#*:}
