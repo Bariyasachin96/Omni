@@ -96,7 +96,8 @@ changed: it ships English and holds the 40m family back.
 
 ## What was measured about the three tiers (2027-01-01)
 
-Run `53041301638`, x86_64 emulator (Android 34, no acceleration needed for the test), `gradium/phonon-31m-en`, one
+Run `53041301638`, x86_64 emulator (Android 34, and it needs KVM to boot at all - the job's first run failed with
+`-accel off` and "Timeout waiting for emulator to boot"), `gradium/phonon-31m-en`, one
 checkpoint folder per tier - `config.json`, `tokenizer.json` and exactly ONE weight file - loaded with the app's own
 `PhononTTS.load` and spoken through `PhononTTS.speak`:
 
