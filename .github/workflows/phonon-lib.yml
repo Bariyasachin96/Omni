@@ -113,7 +113,12 @@ jobs:
           # script uses for its own - their file is still not edited.
           export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_RUSTFLAGS="-C strip=symbols -C link-arg=-Wl,-z,max-page-size=16384 -C target-cpu=generic"
           unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS
-          echo "rustflags=$CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_RUSTFLAGS" >> ../phonon-lib-armv7.txt
+          # THE ONE LINE THAT SAYS WHY THE 32-BIT LIBRARY IS SMALL WAS BEING WRITTEN OUTSIDE THE REPO (2026-12-31).
+          # This echo ran before `cd xn-ptts`, so `../phonon-lib-armv7.txt` was the runner's work directory, not
+          # the record: the run that fixed the 32-bit build uploaded a record whose flags line was missing, and
+          # the only place those two flags existed was this workflow. The record says it now, and the check in
+          # `What was built` fails if it ever stops saying it.
+          echo "rustflags=$CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_RUSTFLAGS" >> phonon-lib-armv7.txt
           cd xn-ptts
           if cargo ndk -t armeabi-v7a -o /tmp/v7a build --release -p ptts-ffi >> ../phonon-lib-armv7.txt 2>&1; then
             so=/tmp/v7a/armeabi-v7a/libptts_ffi.so
@@ -181,6 +186,9 @@ jobs:
           # A record with no size in it is a job that did not build, whatever its exit code said.
           grep -q 'size=[0-9]' phonon-lib-default.txt
           grep -q 'size=[0-9]' phonon-lib-portable.txt
+          # AND THE 32-BIT RECORD CARRIES THE FLAGS THAT MADE IT, in the file that gets uploaded rather than
+          # in a shell variable the run forgets: the run before this one uploaded a record without them.
+          grep -q '^rustflags=' phonon-lib-armv7.txt
       - uses: actions/upload-artifact@v7
         with:
           name: phonon-lib-arm64
