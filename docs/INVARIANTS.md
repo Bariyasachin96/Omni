@@ -101,6 +101,7 @@ The table is the translation. Read a citation against the left column, then find
 | #87 | #87 | A notification's level and sound are the channel's |
 | #88 | #88 | A thread-safe collection is the platform's concurrent one |
 | #89 | #89 | The download notice is drawn from the download map |
+| #90 | #90 | An announcement is kept before it is announced, and the answer is per message |
 
 Three checker labels have no entry in this document at all - the advanced-detection default, the baseline rows, and a
 language turned back on clearing both carriers. They are rules the gate enforces and this list does not describe, which
@@ -3685,3 +3686,20 @@ class this document exists for - a green that measured everything except the lin
 **Gated by:** `tools/check/invariants.sh` #89 (the collect line exactly as the app writes it, and `syncNotices` still
 where the wire feeds it), and `tools/check/selftest.sh` (the collect deleted must be caught). The harness still owns
 what a notice says; this rule owns whether anything is ever asked to say it.
+
+## 90. An announcement is kept before it is announced, and the answer is per message
+
+**Rule.** The record is written where the message arrives, before the notification is attempted, and "don't show again"
+is keyed by that message's own id. There is no switch that silences announcements in general.
+
+**Why.** Two ways reach a person and only one of them needs the notification permission: the notification, and the
+dialog mounted in the main screen. An announcement that cannot be posted - the permission refused, the channel blocked -
+is still one that can be read, so the record comes first. The second half is the owner's own instruction (2026-12-31):
+"don't show again" is per message, because a global silence would swallow his NEXT announcement and that is the one
+thing this must not do. Someone who ticks it will not see that particular message again - he accepted that knowingly,
+and there is deliberately no other surface to soften it.
+
+**Gated by:** `tools/check/invariants.sh` #90 - the record's position relative to the permission check, the signature
+that takes an id, the dialog answering with that id, the absence of a global silence, the wait before the dialog is
+drawn, and that no text size is set (the system's decides). The selftest deletes the record and points the answer at
+nothing, and each must fail by name.

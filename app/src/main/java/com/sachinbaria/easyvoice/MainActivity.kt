@@ -157,6 +157,11 @@ class MainActivity : EvActivity() {
                         }
                     }
                 )
+                // THE ANNOUNCEMENT DIALOG IS MOUNTED OVER THE SCREEN, AND ONLY WHILE THE APP IS OPEN (2026-12-31): a
+                // message that arrives now is shown at once, and one that arrived while the app was closed waits for the
+                // delay inside the host. A dialog cannot be opened over a closed app, and that is what the app tells
+                // people, so this is where it has to live.
+                AnnouncementDialogHost()
             }
         }
     }

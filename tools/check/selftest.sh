@@ -537,6 +537,10 @@ run "#55 a cut-short body said as damage" "#55" \
     "sed -i -E 's/^(\s*)if \([^)]*received < [^)]*\) \{/\1if (false) {/' $K/PiperVoices.kt"
 run "#55 the stored names keep the old phone language" "#55" \
     "sed -i 's/^            val again = shownIn != storedNamesIn$/            val again = false/' $K/LangStore.kt"
+run "#90 the message is not kept at all" "#90" \
+    "sed -i '/AnnouncementInbox.record(ctx, title, body, messageId)/d' $K/Announcements.kt"
+run "#90 the answer is not per message" "#90" \
+    "sed -i 's/onDismissForever = { AnnouncementInbox.dismissForever(context, entry.id) }/onDismissForever = { AnnouncementInbox.dismissForever(context, \"\") }/' $K/AnnouncementDialog.kt"
 run "#89 the notice stops being drawn from the download map" "#89" \
     "sed -i 's/downloadsFlow.collect { map -> bestEffort { syncNotices(app, map) } }/downloadsFlow.collect { map -> bestEffort { } }/' $K/PiperVoices.kt"
 run "#54 Cancel leaves the read blocked" "#54" \

@@ -2459,6 +2459,29 @@ grep -q 'private fun syncNotices(ctx: Context, map: Map<String, Progress>)' $P89
   && ok "#89 the download notice is drawn from the download map, through the one collect on it" \
   || bad "#89 the wire from downloadsFlow to syncNotices is gone, or the function moved:$f89"
 
+# 90. AN ANNOUNCEMENT IS KEPT BEFORE IT IS ANNOUNCED, AND THE ANSWER IS PER MESSAGE (2026-12-31).
+# The dialog is the second way a message reaches a person and it needs no notification permission, so the record is
+# written where the message arrives, before the notification is attempted: an announcement that cannot be posted is
+# still one that can be read. And "don't show again" is keyed by the message's own id - a global silence would swallow
+# his NEXT announcement, which is the one thing this must not do.
+f90=""
+AN90=app/src/main/java/com/sachinbaria/easyvoice/Announcements.kt
+IB90=app/src/main/java/com/sachinbaria/easyvoice/AnnouncementInbox.kt
+DL90=app/src/main/java/com/sachinbaria/easyvoice/AnnouncementDialog.kt
+rec90=$(grep -n 'AnnouncementInbox.record(ctx, title, body, messageId)' $AN90 | cut -d: -f1 | head -1)
+perm90=$(grep -n 'POST_NOTIFICATIONS' $AN90 | cut -d: -f1 | head -1)
+[ -n "$rec90" ] || f90="$f90 the-message-is-not-kept;"
+{ [ -n "$rec90" ] && [ -n "$perm90" ] && [ "$rec90" -lt "$perm90" ]; } || f90="$f90 the-record-is-written-after-the-notification-is-attempted;"
+grep -q 'fun dismissForever(ctx: Context, id: String)' $IB90 || f90="$f90 the-answer-is-not-per-message;"
+grep -qF 'onDismissForever = { AnnouncementInbox.dismissForever(context, entry.id) }' $DL90 || f90="$f90 the-dialog-answers-for-something-other-than-this-message;"
+grep -q 'fun dismissAll\|announcementsSilenced' $IB90 && f90="$f90 a-global-silence-exists;"
+grep -q 'delay(OPEN_DELAY_MS)' $DL90 || f90="$f90 the-dialog-does-not-wait-for-the-reader-to-hear-where-they-are;"
+grep -q 'OPEN_DELAY_MS = 2500L' $DL90 || f90="$f90 the-wait-is-not-the-two-to-three-seconds-the-owner-asked-for;"
+grep -qE 'fontSize|textSize' $DL90 && f90="$f90 the-dialog-sets-its-own-text-size;"
+[ -z "$f90" ] \
+  && ok "#90 an announcement is kept before it is announced, and the answer is per message" \
+  || bad "#90 the record, the per-message answer or the wait is gone:$f90"
+
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13, #85"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"

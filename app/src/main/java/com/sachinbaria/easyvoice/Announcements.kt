@@ -144,6 +144,10 @@ object Announcements {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Announcement not shown: it has no title and no text")
             return
         }
+        // THE MESSAGE IS KEPT BEFORE THE NOTIFICATION IS TRIED (2026-12-31): the dialog is the other way it reaches a
+        // person, and it needs no permission at all. So an announcement that cannot be posted as a notification - because
+        // the permission was refused, or the channel is blocked - is still there to be read, instead of being lost.
+        AnnouncementInbox.record(ctx, title, body, messageId)
         // From Android 13 a notification needs POST_NOTIFICATIONS (asked once when
         // the main screen first opens, and by the switch); below 13 there is no
         // permission, and a user who blocked notifications gets none either way.

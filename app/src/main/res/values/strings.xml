@@ -100,6 +100,10 @@
     <string name="announcements_description">Get a notification when the developer of Easy Voice shares news, such as a new version.</string>
     <!-- The notification channel's name and description, shown in the phone's notification settings. -->
     <string name="announcements_channel">Announcements</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <!-- The checkbox under an announcement: it silences THIS message, not announcements in general. -->
+    <string name="announcement_dont_show_again">Don\'t show again</string>
     <string name="announcements_channel_description">News from the developer of Easy Voice</string>
     <!-- The download channel's name and description, shown in the phone's notification
          settings. Its own channel, apart from the announcements': a user can silence a
