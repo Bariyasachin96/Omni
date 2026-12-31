@@ -243,7 +243,7 @@ object PhononVoices {
         }
     }
 
-    fun delete(ctx: Context, key: String, onDone: (Boolean) -> Unit = {}) {
+    fun delete(context: Context, key: String, onDone: (Boolean) -> Unit = {}) {
         val ctx = context.applicationContext
         cancel(key)
         try { voiceDir(ctx, key).deleteRecursively() }
