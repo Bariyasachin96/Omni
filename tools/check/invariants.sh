@@ -1110,7 +1110,12 @@ printf '%s\n' "$main" | grep -v '^ *//' | hasp 'ScrollableTabRow' \
 # Mein bich mein jo swiping Hoti Hai vah swiping nahin rakhni hai" -- a swipe
 # moves between the four main tabs only; Configuration's own two tabs are
 # chosen on their own row.
-printf '%s\n' "$main" | sed -n '/onDragStopped = {/,/dragTotal = 0f/p' | grep -v '^ *//' | hasp 'configTab' \
+# THE GESTURE MOVED TO ONE HELPER (2026-12-31), so this reads the call site, not the drag body that no longer exists
+# here. An empty slice used to pass this check silently - the trap the selftest case caught - so the slice is asserted
+# before it is searched.
+sw40=$(printf '%s\n' "$main" | sed -n '/\.swipeBetweenPages(/,/^ *)$/p')
+[ -n "$sw40" ] || f40="$f40 the-swipe-is-not-where-this-looks-for-it;"
+printf '%s\n' "$sw40" | grep -v '^ *//' | hasp 'configTab' \
   && f40="$f40 a-swipe-walks-into-Configuration's-own-tabs;"
 tab=$(printf '%s\n' "$main" | sed -n '/private fun MainTab/,/^}/p')
 printf '%s\n' "$tab" | hasp 'role = Role.Tab' || f40="$f40 MainTab-is-not-a-Tab;"
@@ -1274,9 +1279,12 @@ du=$(printf '%s\n' "$pv" | sed -n '/fun deleteUnfinished(/,/^    }/p')
 printf '%s\n' "$du" | hasp 'synchronized(filesLock) {' || f44="$f44 the-clean-up-decides-outside-the-lock;"
 printf '%s\n' "$du" | hasp 'downloadsFlow.value.containsKey(key) || finished(ctx, key)' || f44="$f44 the-clean-up-may-take-a-download-or-a-voice;"
 # ONE TRANSPORT SINCE 2026-12-31: the in-place fetch used to register its folder under filesLock; it is gone, and what the
-# clean-up needs is unchanged - a download is in the map before any byte is written, so the clean-up can see it. The line
-# pinned is the one that puts it there.
-printf '%s\n' "$pv" | hasp 'downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) }' || f44="$f44 a-download-is-not-visible-to-the-clean-up;"
+# clean-up needs is unchanged - a download is in the map before any byte is written, so the clean-up can see it.
+# SLICED TO enqueue, AND THAT MATTERS (2026-12-31): the same line exists in finishSystemDownload, so a check over the
+# whole file would pass with enqueue's deleted - an assertion that cannot fail. The slice is what makes it one.
+enq44=$(printf '%s\n' "$pv" | sed -n '/private fun enqueue(/,/^    }/p')
+[ -n "$enq44" ] || f44="$f44 the-enqueue-is-not-where-this-looks-for-it;"
+printf '%s\n' "$enq44" | hasp 'downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) }' || f44="$f44 a-download-is-not-visible-to-the-clean-up;"
 printf '%s\n' "$pv" | sed -n '/private fun readInstalled(/,/^    }/p' | hasp 'if (!finished(ctx, key)) continue' || f44="$f44 the-list-and-the-clean-up-ask-different-questions;"
 # THE RANGE MUST BE FOUND BEFORE IT IS READ (2026-12-24). This opened on the literal parameter list, and the junk
 # audit's patch 0004 added `onDone: (Boolean) -> Unit = {}` to it, so the range matched NOTHING and the check went
