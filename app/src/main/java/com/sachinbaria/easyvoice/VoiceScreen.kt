@@ -1,5 +1,6 @@
 package com.sachinbaria.easyvoice
 import android.speech.tts.TextToSpeech
+import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
@@ -20,12 +22,14 @@ import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,7 +51,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 // No LazyColumn in here: a DropdownMenu asks its content for an INTRINSIC width and a lazy list cannot answer it.
@@ -253,6 +261,20 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     fun appVoice(): LangStore.AppLangVoice? = if (appPkg == null) null else LangStore.appVoice(appPkg, selectedIso)
     val startApp = remember { appVoice() }
     fun variantNow(): String = if (appPkg != null) (appVoice()?.variant ?: "*Default") else entry?.variant ?: "*Default"
+    // ---- PIPER, IN THE SAME LIST (owner through main, 2026-12-31) ----
+    // The catalogue ships as an asset, so a country whose voices are all still undownloaded gets a row anyway
+    // ("Piper USA"), and the voice, its quality and its speaker are three selections here. Together they COMPOSE the
+    // variant string the app already stores ("en_US-amy-medium", plus "#<speaker id>"), so no stored setting changes
+    // meaning (VoiceChoices).
+    val catalog by PiperVoices.catalog.collectAsStateWithLifecycle()
+    val installedList by PiperVoices.installedVoices.collectAsStateWithLifecycle()
+    val downloads by PiperVoices.downloads.collectAsStateWithLifecycle()
+    val downloadFailures by PiperVoices.failures.collectAsStateWithLifecycle()
+    val metered by PiperVoices.meteredWaiting.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { PiperVoices.installed(context) } }
+    val catalogue = catalog ?: emptyList()
+    val installedNow = installedList ?: emptyList()
+    val scope = rememberCoroutineScope()
     var voiceRows by remember {
         mutableStateOf(if (appPkg != null) VoiceRows.loadForApp(context, readingMode, selectedIso, startApp)
                        else VoiceRows.load(context, readingMode, selectedIso))
@@ -269,6 +291,41 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     // scan without the rows changing.
     val unavailableVersion = EngineFinder.unavailableVersion()
     val voiceLabels = remember(voiceRows, unavailableVersion) { voiceRows.map { VoiceRows.label(context, it) } }
+    // The Piper countries the scan did not report: a country whose voices are all still undownloaded still gets a row.
+    val scanCodes = remember(voiceRows) {
+        voiceRows.filterNotNull().filter { it.pkg == PiperVoices.ENGINE }.map { it.locale.toString() }.toSet()
+    }
+    val piperCountries = remember(selectedIso, catalogue, scanCodes) {
+        VoiceChoices.countriesFor(selectedIso, catalogue, scanCodes)
+    }
+    val allVoiceLabels = voiceLabels + piperCountries.map { it.label }
+    // The screen's own convention: the chosen row is rows[0], so a Piper row in front means a Piper country is chosen.
+    val piperCode = voiceRows.firstOrNull()?.takeIf { it.pkg == PiperVoices.ENGINE }?.locale?.toString()
+    val piperVoices = remember(piperCode, catalogue, installedNow) {
+        piperCode?.let { VoiceChoices.voicesFor(it, catalogue, installedNow) } ?: emptyList()
+    }
+    val savedParts = remember(piperCode, piperCode?.let { variantNow() }) { VoiceChoices.partsOf(variantNow()) }
+    var piperNameIndex by remember(piperCode, piperVoices) {
+        mutableIntStateOf(piperVoices.indexOfFirst { it.name == savedParts?.second }.coerceAtLeast(0))
+    }
+    var piperQualityIndex by remember(piperCode, piperVoices, piperNameIndex) {
+        mutableIntStateOf(piperVoices.getOrNull(piperNameIndex)?.qualities?.indexOf(savedParts?.third)?.coerceAtLeast(0) ?: 0)
+    }
+    var piperSpeakerId by remember(piperCode, piperVoices, piperNameIndex) {
+        mutableIntStateOf(PiperVoices.speakerOf(variantNow()).toInt().coerceAtLeast(-1))
+    }
+    val piperVoice = piperVoices.getOrNull(piperNameIndex)
+    val piperQuality = piperVoice?.qualities?.getOrNull(piperQualityIndex.coerceIn(0, (piperVoice.qualities.size - 1).coerceAtLeast(0)))
+    val piperComposed = if (piperCode != null && piperVoice != null && piperQuality != null)
+        VoiceChoices.keyOf(piperCode, piperVoice.name, piperQuality, piperSpeakerId.toLong()) else null
+    // Written when the three selections compose a different string than the one stored, which includes turning a Piper
+    // row's "*Default" into the concrete voice it resolves to: the reader can then see which voice is in use.
+    LaunchedEffect(piperComposed) {
+        if (piperComposed != null && piperComposed != variantNow()) {
+            if (entry != null) { entry.variant = piperComposed; LangStore.persistLanguages(context, later = true) }
+            else if (appPkg != null) { appVoice()?.variant = piperComposed; LangStore.persistAppLangVoice(context, appPkg, selectedIso) }
+        }
+    }
     val languageLabel = if (entry != null) entry.displayName + " (" + entry.iso3 + ")" else appLanguageLabel(selectedIso)
     ResponsiveContent {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -279,8 +336,23 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
-            LabeledDropdown(stringResource(R.string.choose_voice), voiceLabels, voiceIndex) { picked ->
-                if (picked != 0 && picked < voiceRows.size) {
+            LabeledDropdown(stringResource(R.string.choose_voice), allVoiceLabels, voiceIndex) { picked ->
+                if (picked >= voiceRows.size) {
+                    // A Piper country nothing of which is on the phone: a row of its own goes in front, so the rest of
+                    // this screen - variants, persistence, Test - works exactly as it does for an installed engine.
+                    val country = piperCountries.getOrNull(picked - voiceRows.size)
+                    if (country != null) {
+                        val loc = PiperVoices.localeOfCode(country.code, country.code.substringBefore('_'))
+                        val row = EngineFinder.ScanVoice(PiperVoices.ENGINE, PiperVoices.ENGINE_NAME, loc, arrayListOf())
+                        voiceRows = listOf(row) + voiceRows.filterNotNull().filter {
+                            it.pkg != PiperVoices.ENGINE || it.locale.toString() != country.code
+                        }
+                        if (entry != null) { entry.enginePkg = PiperVoices.ENGINE; entry.localeTag = loc.toString() }
+                        else appVoice()?.let { voice -> voice.enginePkg = PiperVoices.ENGINE; voice.localeTag = loc.toString() }
+                        voiceIndex = 0
+                        variantIndex = 0
+                    }
+                } else if (picked != 0 && picked < voiceRows.size) {
                     if (entry != null) {
                         voiceRows = VoiceRows.moveToFront(voiceRows, picked, selectedIso, entry)
                         if (!VoiceRows.offersVariant(voiceRows, entry.variant)) entry.variant = "*Default"
@@ -303,7 +375,30 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
             // and variantsFor use.
             if (voiceRows.firstOrNull() != null) {
                 // variantsFor is empty when the engine offers none, and an empty dropdown is still a stop for a reader.
-                if (variantOptions.isNotEmpty()) {
+                if (piperCode != null && piperVoice != null) {
+                    // THE THREE SELECTIONS, each drawn only when it has something to say: a voice list of names with no
+                    // quality in them ("amy"), a quality list of the tiers this voice is actually published in, and a
+                    // speaker list only for a voice of several speakers.
+                    LabeledDropdown(stringResource(R.string.piper_voice), piperVoices.map { it.name }, piperNameIndex) { picked ->
+                        piperNameIndex = picked
+                        piperQualityIndex = 0
+                        piperSpeakerId = -1
+                    }
+                    if (piperVoice.qualities.size > 1) {
+                        LabeledDropdown(
+                            stringResource(R.string.piper_quality),
+                            piperVoice.qualities.map { PiperVoices.qualityLabel(context, it) },
+                            piperQualityIndex
+                        ) { picked -> piperQualityIndex = picked }
+                    }
+                    if (piperVoice.speakers.size > 1) {
+                        val speakerLabels = piperVoice.speakers.map { stringResource(R.string.piper_speaker_named, it.first) }
+                        val speakerIndex = piperVoice.speakers.indexOfFirst { it.second.toInt() == piperSpeakerId }.coerceAtLeast(0)
+                        LabeledDropdown(stringResource(R.string.piper_speaker), speakerLabels, speakerIndex) { picked ->
+                            piperSpeakerId = piperVoice.speakers.getOrNull(picked)?.second?.toInt() ?: -1
+                        }
+                    }
+                } else if (variantOptions.isNotEmpty()) {
                     val variantDefault = stringResource(R.string.variant_default)
                     LabeledDropdown(stringResource(R.string.choose_variant), variantOptions.map { if (it == "*Default") variantDefault else InAppVoices.variantLabel(context, voiceRows.firstOrNull()?.pkg, it) }, variantIndex) { picked ->
                         variantIndex = picked
@@ -336,6 +431,65 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                         }
                     }
                 )
+                // THE ONE NEW CONTROL (owner through main, 2026-12-31): Download when the chosen voice is not on the
+                // phone, Delete when it is, in the same place as Test. A voice that is not downloaded is still in the
+                // lists above, carrying that state here rather than being hidden.
+                if (piperCode != null && piperComposed != null && piperVoice != null) {
+                    val piperKey = VoiceChoices.keyWithoutSpeaker(piperComposed)
+                    val progress = downloads[piperKey]
+                    val failure = downloadFailures[piperKey]
+                    val onPhone = PiperVoices.isInstalled(context, piperKey)
+                    val percent = if (progress != null && progress.total > 0) (progress.done * 100 / progress.total).toInt() else 0
+                    when {
+                        progress != null && progress.system -> Text(
+                            text = stringResource(R.string.piper_downloading_system),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                        progress != null -> {
+                            Text(
+                                text = if (progress.preparing) stringResource(R.string.piper_preparing)
+                                       else stringResource(R.string.piper_downloading, percent.toString() + "%"),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
+                            EvButton(
+                                stringResource(R.string.piper_cancel),
+                                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                R.drawable.ic_play_arrow,
+                                outlined = true
+                            ) {
+                                PiperVoices.cancel(piperKey)
+                                PiperVoices.cancelSystemDownload(context, piperKey)
+                            }
+                        }
+                        onPhone -> EvButton(
+                            stringResource(R.string.piper_delete),
+                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            R.drawable.ic_restore,
+                            outlined = true
+                        ) {
+                            val label = InAppVoices.fullLabel(context, piperVoice)
+                            InAppVoices.delete(context, piperKey) { gone ->
+                                scope.launch {
+                                    InAppMessage.show(resources.getString(if (gone) R.string.voice_deleted else R.string.voice_delete_failed, label))
+                                }
+                            }
+                        }
+                        else -> EvButton(
+                            stringResource(R.string.piper_download),
+                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            R.drawable.ic_download
+                        ) {
+                            catalogue.firstOrNull { it.key == piperKey }?.let { voice -> PiperVoices.download(context, voice) }
+                        }
+                    }
+                    if (failure != null) Text(
+                        text = stringResource(failure),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
                 // Written to the object the service reads, so Test hears it at once; saved when the screen is left.
                 ValueSlider(stringResource(R.string.speed), stringResource(R.string.slider_decrease_speed),
                     stringResource(R.string.slider_increase_speed), speed, 500) { picked -> speed = picked; if (entry != null) entry.speed = picked else appVoice()?.speed = picked }
@@ -414,5 +568,31 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 }
             }
         }
+    }
+    // MOBILE DATA IS ASKED FOR, NOT REFUSED (moved here from the download screen, 2026-12-31). The copy of the question
+    // is the owner's: res/values/strings.xml, piper_metered_question. Without this a download over mobile data waits for
+    // an answer no screen offers.
+    metered?.let { voice ->
+        AlertDialog(
+            onDismissRequest = { PiperVoices.dismissMetered() },
+            confirmButton = {
+                TextButton(onClick = { PiperVoices.downloadAnyway(context) }) {
+                    Text(stringResource(R.string.piper_metered_continue))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { PiperVoices.dismissMetered() }) {
+                    Text(stringResource(R.string.piper_cancel))
+                }
+            },
+            title = { Text(stringResource(R.string.piper_metered_title)) },
+            text = {
+                Text(stringResource(
+                    R.string.piper_metered_question,
+                    InAppVoices.fullLabel(context, voice),
+                    Formatter.formatShortFileSize(context, voice.downloadSize)
+                ))
+            }
+        )
     }
 }

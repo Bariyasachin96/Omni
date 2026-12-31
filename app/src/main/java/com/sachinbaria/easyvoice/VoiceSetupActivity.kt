@@ -59,6 +59,10 @@ class VoiceSetupActivity : EvActivity() {
         super.onCreate(savedInstanceState)
         // This screen persists in onPause, so it never runs with unloaded statics. CODE_NOTES, VOICESETUP SLICE RR.
         LangStore.ensureLoaded(this)
+        // THE CATALOGUE IS AN ASSET, SO IT IS READ HERE AND NOT WHEN THE READER ASKS: the setup screen lists a Piper
+        // country even when none of its voices is on the phone, and an undownloaded voice has to be a choice before it
+        // can be downloaded (2026-12-31).
+        PiperVoices.loadCatalog(this)
         // Only rows this screen loaded are written; memory left by an earlier visit is dropped before the first frame (owner, 2026-11-20). CODE_NOTES, VOICESETUP SLICE RJ.
         LangStore.currentVoiceRows = emptyList()
         testTts = android.speech.tts.TextToSpeech(this, { testClientReady.value = true }, BuildConfig.APPLICATION_ID)
