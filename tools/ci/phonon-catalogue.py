@@ -35,6 +35,16 @@ REPO = "sachinbaria/easyvoice"
 TREE = "https://huggingface.co/api/models/%s/tree/main" % REPO
 FILE_URL = "https://huggingface.co/%s/resolve/main/%s"
 BASE = "https://huggingface.co/%s/resolve/main/" % REPO
+# THE BYTES COME FROM OUR REPOSITORY, ALWAYS, AND THIS IS AN ASSERTION RATHER THAN A CONVENTION (owner, through main,
+# 2027-01-01). The facts below - size, sha256, licence, names, locale - are taken from the original repository, and the
+# download is served from ours. It cannot be the other way round: gradium's 40m family is gated on the Hub (401 without
+# a token) and the app never holds a token, so a catalogue pointing there is a voice that fails on his phone halfway
+# through an install. A future upstream addition that is gated lands in our mirror first, and a voice whose bytes are
+# not in the mirror yet does not appear as downloadable at all.
+MIRROR_REPO = "sachinbaria/easyvoice"
+if REPO != MIRROR_REPO:
+    raise SystemExit("phonon-catalogue: url_base must be %s, not %s -- the app has no token and the original 40m "
+                     "family is gated (see the comment above BASE)" % (MIRROR_REPO, REPO))
 OUT = "app/src/main/assets/phonon/voices.json"
 
 # THE SIX FILES A CHECKPOINT IS: the config and the tokenizer it needs, the three weights the repository
