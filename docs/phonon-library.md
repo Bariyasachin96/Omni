@@ -8,15 +8,24 @@
 
 | ABI | bytes | sha256 |
 |---|---|---|
-| arm64-v8a (portable) | 7,807,024 | `06b6d08b06735a26fcf79016c757d8c52e36fb8038cc6f63a176b860d8314953` |
-| armeabi-v7a | 4,941,492 | `d2816d411f21162fdb144a004b254a5e0f4509c43321e9859a30ac5fe78ee5b8` |
+| arm64-v8a (portable) | 7,806,704 | `1536ddb66b74aa2b64bdd2e6830e4dfc7b69fc3d62530f91d8f0177bae5b9df2` |
+| armeabi-v7a | 4,941,700 | `a6e9191da7a49c29708edc4d3c573ad8633675e153079ab47bee882f05a03792` |
+
+**THESE ARE THE PATCHED BYTES (2027-01-01).** The library that was here before this had no `model.q4k.gguf` entry in
+`ptts-ffi/src/cpu.rs`, because upstream's weight list does not carry one - so the app's "low" quality would have been
+refused by the C API while the catalogue offered it. The two files above are from run `53034702792` on `8621ec0`,
+the first run that applied `tools/ci/phonon-q4k.patch` (`upstream_patch_q4k=2` in the job's own record), and the
+bytes moved by exactly that change: arm64 portable 7,807,024 -> 7,806,704, armeabi-v7a 4,941,492 -> 4,941,700. A
+second run on `cd0a0b0` produced the same two sha256s, so the build is reproducible and the difference is the patch,
+not the toolchain.
 
 Both, read with `readelf` after they were copied in: no `.symtab` (stripped), every LOAD
 segment aligned to `0x4000` (16384, what Android 15+ needs), and 23 exported `ptts_`
 symbols.
 
-The same commit with LTO also builds x86_64 at **9,593,296** bytes,
-sha `4ade792495b166e5b36594ee2940668afe6227c6ed8dd41f2bfe76703fc9d3cd` (11,932,400 without it). It is not in the
+The same commit with LTO also builds x86_64 at **9,593,328** bytes,
+sha `b2d6c8497da5701b110c3ac5a99f2a2c253916477733f8c7d7b9d72dece02018` (11,932,400 without it, and the unpatched
+library was 9,593,296 at `4ade7924`). It is not in the
 tree, and the emulator jobs are the reason to add it if they ever need to hear Phonon.
 
 There is no x86_64 library in the tree. The emulator jobs that build with
@@ -39,8 +48,8 @@ the app is not broken.
 - rustflags for the 32-bit target, which upstream does not build at all:
   `-C strip=symbols -C link-arg=-Wl,-z,max-page-size=16384 -C target-cpu=generic`
 
-The run that produced these bytes is `53023234271` (the LTO pass), and the job was then
-changed so that LTO is the default rather than a comparison (`929186f`). A new run must
+The run that produced these bytes is `53034702792` (the LTO pass with the q4k patch; the LTO pass itself was
+`53023234271`), and the job was then changed so that LTO is the default rather than a comparison (`929186f`). A new run must
 produce the same sha256s; if it does not, the pin or the toolchain moved and this table is
 stale.
 
