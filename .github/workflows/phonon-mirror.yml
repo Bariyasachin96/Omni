@@ -13,7 +13,6 @@ name: Phonon mirror
 # THE TOKEN IS THE OWNER'S: gradium's 40m models are GATED on the Hub ("Access to model ... is restricted"), so a
 # mirror of them needs a token whose account has been granted access, not merely a write token for our repo. HF_TOKEN
 # is that token, and it must also be allowed to write sachinbaria/easyvoice.
-name: phonon mirror
 on:
   workflow_dispatch:
     inputs:
