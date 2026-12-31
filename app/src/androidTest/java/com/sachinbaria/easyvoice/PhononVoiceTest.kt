@@ -23,11 +23,14 @@ import org.junit.runner.RunWith
 // library itself knows which model a voice file was made for, and this test asks it, on 31m-en, for one English
 // voice and one French one.
 //
-// WHAT IT ASSERTS, AND WHAT IT ONLY RECORDS. English is asserted: if an en-us catalogue voice cannot be added to
-// 31m-en and speak, then the 42 English voices the owner wants are not shippable on the Apache model and that is a
-// finding, not a flake. The French voice is recorded, not asserted, because the answer is what we are asking for -
-// it prints VOICE-PROBE with the library's own message either way, and the next change turns it into an assertion
-// once the answer is known.
+// WHAT IT ASSERTS. Both voices: the English one must be added AND speak, and the French one must be accepted. That
+// was a probe first - run 53044623807 printed "fr-fr ACCEPTED on 31m-en", which is the answer the licence question
+// needed - and it is an assertion now so that a library or checkpoint change that re-locks voices to one model size
+// is caught here rather than discovered when 65 voices stop installing.
+//
+// WHAT ACCEPTANCE DOES NOT MEAN: that a French voice speaks good French on an English model. The library takes any
+// voice that fits the shape, whatever the language of the checkpoint; whether the result sounds right in that
+// language is a listening judgement and not something this test can make.
 @RunWith(AndroidJUnit4::class)
 class PhononVoiceTest {
 
@@ -73,12 +76,14 @@ class PhononVoiceTest {
             assertTrue("$ENGLISH_NAME produced no samples", result.samples.toLong() > 0)
             assertTrue("$ENGLISH_NAME produced only zeroes", peak > 0f)
 
-            // THE QUESTION: does a French voice belong to 31m-en or only to 40m-fr? The library says which.
+            // THE LICENCE QUESTION, ANSWERED BY THE LIBRARY: a voice file is not locked to one model size, so the 65
+            // French, German, Spanish and Portuguese voices can run on the Apache-2.0 checkpoint instead of the
+            // CC BY-NC 4.0 40m family. If this ever refuses, that answer changes and so does what may ship.
             try {
                 model.addVoice(FRENCH_NAME, french.absolutePath)
-                note("VOICE-PROBE fr-fr ACCEPTED on 31m-en: the 65 fr/de/es/pt voices can ship on the Apache model")
+                note("fr-fr ACCEPTED on 31m-en: voices are not locked to one model size")
             } catch (e: IllegalStateException) {
-                note("VOICE-PROBE fr-fr REFUSED on 31m-en: ${e.message}")
+                throw AssertionError("a French catalogue voice was refused by 31m-en: ${e.message}", e)
             }
         } finally {
             model.close()
