@@ -18,6 +18,9 @@
 #
 #   bash tools/ci/liftfields.sh                 every harness that has a run.sh
 #   bash tools/ci/liftfields.sh speakpipe ...   only these
+#   bash tools/ci/liftfields.sh --allow-skip    tolerate a box where nothing could be checked, and SAY so; without it
+#                                               a run that checked nothing is a red, because a green that measured
+#                                               nothing is the failure this file exists to catch
 #   EV_APP_SRC=<dir> bash tools/ci/liftfields.sh <harness>
 #                                               read the app from <dir> instead of app/src/main/java/.../easyvoice
 #
@@ -30,19 +33,36 @@
 #   FLAGGED        it reads an app field it declares nowhere. kotlinc would stop on it.
 #   NOT GENERATED  the harness could not produce its Kotlin file here (a pinned ref this checkout does not have, a
 #                  missing input). Named with the reason. Never counted as clean.
-#   CHECK FAILED   the check itself broke. Never a finding about the app, and never a pass.
+#   CHECK FAILED   the check itself broke - a missing input, an unreadable file, a crash. Never a finding about the
+#                  app, and never a pass.
+#
+# THE FOURTH VERDICT DID NOT DO WHAT IT SAID UNTIL 2026-12-31. A status of 3 was folded into "not checked" whenever
+# nothing had been lifted, so four harnesses (audioemit, audiofocus, chunkiso3, datespeak) printed "the check itself
+# failed" on every CI run - each because this script passed --gen at a gen.py that does not exist - and the step
+# passed anyway. A check that passes because it measured nothing is the shape the rest of this file refuses; the
+# status-3 branch, the missing --gen and the "nothing was checked" case are all reds now, each naming its reason.
 set -uo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 APP=${EV_APP_SRC:-$ROOT/app/src/main/java/com/sachinbaria/easyvoice}
 BASE=${EV_LIFT_WORK:-${TMPDIR:-/tmp}}/ev-liftfields
 mkdir -p "$BASE"
-harnesses=${*:-$(cd "$ROOT/tools/verify" && ls -d */ | tr -d / | while read -r d; do [ -f "$d/run.sh" ] && echo "$d"; done)}
+ALLOW_SKIP=0
+ARGS=()
+for a in "$@"; do
+  case "$a" in
+    --allow-skip) ALLOW_SKIP=1 ;;
+    *) ARGS+=("$a") ;;
+  esac
+done
+harnesses=${ARGS[*]:-$(cd "$ROOT/tools/verify" && ls -d */ | tr -d / | while read -r d; do [ -f "$d/run.sh" ] && echo "$d"; done)}
 GATED="speakpipe endsynth"
 checked=0
 failed=0
 flagged=""
 ungenerated=""
+n_ungenerated=0
 broken=""
+n_broken=0
 for name in $harnesses; do
   work="$BASE/$name"
   rm -rf "$work"; mkdir -p "$work"
@@ -69,6 +89,7 @@ for name in $harnesses; do
   if [ -z "$kts" ]; then
     why=$(grep -m1 -E 'fatal|error|Error|not found|no such|No such' "$BASE/$name.log" | cut -c1-120)
     ungenerated="$ungenerated $name(${why:-no .kt written})"
+    n_ungenerated=$((n_ungenerated + 1))
     continue
   fi
   # THE APP FILES THIS HARNESS LIFTS FROM, named by its gen.py, its run.sh or its other python.
@@ -85,55 +106,106 @@ for name in $harnesses; do
   done
   if [ -z "$appfiles" ]; then
     ungenerated="$ungenerated $name(no app file of this tree is named by it)"
+    n_ungenerated=$((n_ungenerated + 1))
     continue
   fi
   declares=""
   for f in "$ROOT/tools/verify/$name"/*.kt; do
     [ -f "$f" ] && declares="$declares --declares $f"
   done
-  checked=$((checked + 1))
+  # THE THREE WAYS A HARNESS CAN END, KEPT APART (2026-12-31). Status 3 - THE CHECK ITSELF FAILED - used to be folded
+  # into "not checked" whenever nothing had been lifted, which is how four harnesses printed "the check itself failed"
+  # on every run and the step still passed. A broken check is a red now, always, whatever else that harness did.
   status=0
   lifted=0
-  for kt in $kts; do
-    python3 "$ROOT/tools/ci/liftfields.py" --harness "$name" --generated "$kt" $appfiles \
-      --gen "$ROOT/tools/verify/$name/gen.py" $declares
-    st=$?
-    [ "$st" = 0 ] && lifted=$((lifted + 1))
-    [ "$st" = 1 ] && status=1
-    [ "$st" = 3 ] && status=3
-  done
-  # NOT ONE GENERATED FILE CONTAINED THE LIFT: the Kotlin was written but nothing in it is the app's class, which
-  # means generation stopped early or the file read is not the one that compiles.
-  if [ "$lifted" = 0 ] && [ "$status" != 1 ]; then
-    checked=$((checked - 1))
-    ungenerated="$ungenerated $name(no generated file of its contains the app's class)"
+  broke=0
+  # A HARNESS WITH NO gen.py IS A HARNESS WITH NO STAND-IN QUESTION TO ASK, and that is not a fault: passing --gen at
+  # a path that does not exist is what made four harnesses print "the check itself failed" on every run and still pass.
+  # A gen.py that EXISTS and cannot be read as a file is the other thing: an input the check could not read, so a red.
+  genarg=""
+  genpath="$ROOT/tools/verify/$name/gen.py"
+  if [ -L "$genpath" ] && [ ! -e "$genpath" ]; then
+    broken="$broken $name(its gen.py is a symlink that resolves to nothing)"
+    n_broken=$((n_broken + 1))
     continue
   fi
-  case $status in
-    0) ;;
-    3) broken="$broken $name" ;;
-    *) if echo " $GATED " | grep -q " $name "; then
-         failed=$((failed + 1))
-       else
-         flagged="$flagged $name"
-       fi ;;
-  esac
+  if [ -e "$genpath" ]; then
+    if [ -f "$genpath" ]; then
+      genarg="--gen $genpath"
+    else
+      broken="$broken $name(its gen.py exists and cannot be read as a file)"
+      n_broken=$((n_broken + 1))
+      continue
+    fi
+  fi
+  for kt in $kts; do
+    python3 "$ROOT/tools/ci/liftfields.py" --harness "$name" --generated "$kt" $appfiles $genarg $declares
+    st=$?
+    case $st in
+      0) lifted=$((lifted + 1)) ;;
+      1) status=1 ;;
+      2) : ;;                       # this file is not the lift; another one in the same harness may be
+      *) broke=1 ;;                 # 3, or anything this script does not know: the check broke, so nothing is known
+    esac
+  done
+  if [ "$broke" = 1 ]; then
+    broken="$broken $name"
+    n_broken=$((n_broken + 1))
+    continue
+  fi
+  if [ "$status" = 1 ]; then
+    checked=$((checked + 1))
+    if echo " $GATED " | grep -q " $name "; then
+      failed=$((failed + 1))
+    else
+      flagged="$flagged $name"
+    fi
+    continue
+  fi
+  # NOT ONE GENERATED FILE CONTAINED THE LIFT: the Kotlin was written but nothing in it is the app's class, which
+  # means generation stopped early, or this harness is not one that lifts the app's class at all.
+  if [ "$lifted" = 0 ]; then
+    ungenerated="$ungenerated $name(no generated file of its contains the app's class)"
+    n_ungenerated=$((n_ungenerated + 1))
+    continue
+  fi
+  checked=$((checked + 1))
 done
 echo
-[ -n "$ungenerated" ] && echo "liftfields: NOT GENERATED, so not checked:$ungenerated"
+[ -n "$ungenerated" ] && echo "liftfields: NOT CHECKED, so not clean:$ungenerated"
 [ -n "$ungenerated" ] && echo "  A harness that cannot produce its Kotlin file here is unchecked, not clean. In CI the"
 [ -n "$ungenerated" ] && echo "  pinned refs are present, so a name in this list that appears only for want of one is a"
 [ -n "$ungenerated" ] && echo "  fact about this box rather than about the harness - and it is still not a pass."
 [ -n "$flagged" ] && echo "liftfields: flagged, not gated (each is a step of its own):$flagged"
 if [ -n "$broken" ]; then
-  echo "liftfields: THE CHECK ITSELF FAILED on:$broken -- not a finding about the app, and not a pass."
-  failed=$((failed + 1))
+  echo "liftfields: THE CHECK ITSELF FAILED on:$broken -- it could not read an input or it crashed, so those harnesses"
+  echo "  are unchecked. Not a finding about the app, and not a pass: read the reason above this line."
 fi
 echo "liftfields: gated: $GATED"
+echo "liftfields: $checked checked, $n_ungenerated not checked, $n_broken where the check broke, $(echo $flagged | wc -w | tr -d ' ') flagged outside the gate."
+# THE CHECK BREAKING IS ITS OWN RED, WITH ITS OWN SENTENCE (2026-12-31). It used to share the gated-flag exit, so a
+# harness whose input could not be read was reported as "a field the lift reads is declared nowhere" - the wrong
+# finding, about the wrong thing, over a check that had not run.
+if [ "$n_broken" -gt 0 ]; then
+  echo "liftfields: $n_broken harness(es) could not be checked because the check broke. Fix the reason above; until"
+  echo "  then those harnesses are unchecked, which is not the same as clean."
+  exit 1
+fi
 if [ "$failed" -gt 0 ]; then
   echo "liftfields: $failed gated harness(es) flagged: a field the lift reads is declared nowhere in it, and kotlinc"
   echo "  would stop on it. Carry the field as the app declares it in that harness's gen.py, or write the"
   echo "  LIFTFIELDS-EXEMPT line beside it saying why the lift cannot carry it."
+  exit 1
+fi
+# A RUN THAT CHECKED NOTHING IS NOT A PASS (2026-12-31). The green this replaces was "0 gated harnesses flagged"
+# over a list of fifty harnesses that were never checked, which reads as a clean tree and means the opposite.
+if [ "$checked" -eq 0 ]; then
+  if [ "$ALLOW_SKIP" = 1 ]; then
+    echo "liftfields: NOTHING WAS CHECKED, NOT A PASS (tolerated by --allow-skip) -- no harness produced a verdict."
+    exit 0
+  fi
+  echo "liftfields: NOTHING WAS CHECKED -- no harness produced a verdict, so this run says nothing about any of them."
+  echo "  Locally that is usually a pinned ref or an input this box does not have; --allow-skip records it as a skip."
   exit 1
 fi
 echo "liftfields: $checked harness(es) checked from their own generated files, 0 gated harness(es) flagged."
