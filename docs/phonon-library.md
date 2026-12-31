@@ -71,3 +71,25 @@ Nothing in the app may treat the presence of these files as proof the engine wor
 loader is expected to fail to a "Phonon is not available on this device" state, not to a
 crash — that is the engine step's own requirement, and it is what makes shipping the
 unproven 32-bit build safe.
+
+## What was measured about voices (2027-01-01)
+
+Run `53044623807`, on the x86_64 emulator the tier job boots, against `gradium/phonon-31m-en` and two voices taken
+from `gradium/phonon-voices` by the ids in its own `voices.jsonl`:
+
+- `voices/[]` before anything was added: 31m-en ships no voices of its own.
+- **Zoey** (en-us, `NbpkqMVS3CJeq2j8`) was added by `ptts_add_voice` and **spoke**: 72,960 samples (3.04 s at
+  24 kHz), peak 0.457.
+- **Noémie** (fr-fr, `FXxJ9mANRq6BCTX5`) was **accepted** by the same checkpoint.
+
+**A VOICE FILE IS NOT LOCKED TO ONE MODEL SIZE.** `ptts.h` says a voice made for another model is refused, and the
+library did not refuse a French voice on an English checkpoint. What that settles is the licence question: the 65
+French, German, Spanish and Portuguese voices in `gradium/phonon-voices` (an Apache-2.0 repository) can run on the
+Apache-2.0 31M checkpoint instead of the CC BY-NC 4.0 40m family. What it does NOT settle is quality: whether a
+French voice speaks good French on an English model is a listening judgement, and the library will take any voice
+that fits the shape.
+
+The 58 voices the voices README assigns to "the Phonon 40m model of their language" (it 6, ar 6, hi 6, sv 6, ko 6,
+pl 6, nl 6, fi 5, no 5, ja 6) are in the same position - they load, and their intended model is the non-commercial
+one, which is a decision that is still open. The licence filter in `tools/ci/phonon-catalogue.py` has not been
+changed: it ships English and holds the 40m family back.
