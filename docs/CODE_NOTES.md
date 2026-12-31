@@ -13316,3 +13316,71 @@ resource names in the APK's `resources.arsc`, compared against an older build to
 R8 renames app classes, so a composable's name is not in the dex at all, while resource names survive and are the
 stronger evidence. The mapping file that would name both is published encrypted, so the resource comparison is what is
 actually available, and it is enough when the two builds it compares straddle the change.
+
+## THE APP RUNS ON THE PLATFORM'S RULES, AND WHAT THE PLATFORM GIVES US IS NOT WRITTEN BY HAND (2026-12-31)
+
+The owner's own instruction, through main: the application runs on the platform's rules and nothing else. What the
+platform provides is not written by hand; hand-written code is for the places where the platform has no answer at all;
+and where something is hand-written, the reason the platform's answer did not fit is written down with it. He asked for
+it in those words after the sender grew its two radio buttons, and asked what was ours and what was the platform's.
+
+What that was checked against, and what it found (2026-12-31, read from the code rather than recalled):
+
+- **The dialog is the platform's.** `androidx.compose.material3.AlertDialog` (AnnouncementDialog.kt:53), with the words in
+  its own `title` and `text` slots (:55-86). Compose has no `setTitle`/`setMessage` - that is the View world's API - so
+  the slot is the platform's way to put text in its dialog, not a dialog built by hand. OK is `EvButton`, which is
+  Material3's `Button` with the theme's colours and Material's own padding tokens (ComposeTheme.kt:219); Cancel is
+  Material3's `TextButton`; back and an outside tap arrive as `onDismissRequest` (:54); the checkbox is Material3's with
+  Compose's `toggleable` so a reader hears one node rather than two.
+- **The sender's two radios are the platform's.** `androidx.compose.material3.RadioButton` (SenderActivity.kt:302) inside a
+  row carrying Compose's `selectable(role = Role.RadioButton)` (:300). `android.widget.RadioGroup` appears nowhere in
+  either app: the View world's answer is not used at all. `ModeRow` (:295) is ten lines that put a label beside the
+  platform's control, with the control's own click disabled so the reader hears one node with a name, a role and a state.
+- **The notifications are the platform's.** `NotificationCompat.Builder` (Announcements.kt:189), `NotificationChannelCompat`
+  and `NotificationManagerCompat` (:126-136), the channel's level and sound from the platform's own importance and
+  ringtone, the tap a `PendingIntent` (:187). Nothing is built from views and no `Notification.Builder` is spelled by
+  hand; the foreground service and the download notice use the same builders (EasyVoiceTtsService.kt:501,
+  VoiceDownloadNotice.kt:30).
+- **What is hand-written is where the platform has nothing**, and each carries its reason where it lives: `SilentText`
+  (ComposeTheme.kt:178) draws text so a button has no second semantics node, because Compose offers no "draw this
+  without a node"; the 2.5 s wait before the dialog (AnnouncementDialog.kt:41) exists because no API says when a screen
+  reader has finished announcing the app name; the announcement record (AnnouncementInbox.kt) exists because the
+  platform has no inbox for messages from a developer; `EvButton` exists so a button's name, role, disabled state and
+  icon placement are decided in one place; and the haptic tick goes through `LocalHapticFeedback` rather than a
+  vibrator, so the feel is the phone's.
+
+Basis for saying the three areas are the platform's, rather than a reading of the imports: a grep of both source roots
+for `android.app.AlertDialog`, `AlertDialog.Builder`, `android.widget.`, `setContentView` and any dialog XML finds none
+of them, and all three `AlertDialog` call sites (AboutActivity.kt, AnnouncementDialog.kt, VoiceScreen.kt) import the
+androidx composable. That is the shape a check could take if this ever needs one; it is written here because the rule is
+the owner's and the evidence for it belongs beside the rule.
+## THREE COUNTERS THAT MEASURED NOTHING, AND WHY TWO CAME BACK (2026-12-31)
+
+`tools/ci/counters.sh` arrived on 2026-12-31 and its first finding was three counters in `tools/verify/audiofocus`:
+`stale`, `notresumed` and `notresaid` were declared, printed in `RESULT` and summed into `bad`, and none of the three was
+ever assigned - not in that file at any commit back to 1ba57ac. Each therefore read 0 on every run, and 0 read as
+evidence that three properties held. That is the whole reason the check exists: a printed figure must be provably
+assigned, because a figure that is never assigned is not a measurement, it is a claim in the shape of one.
+
+They were deleted rather than implemented, because the properties they name are already asserted in the scripted half of
+the harness ("sample: resumed after the call", "sentence: said again", "a permanent loss ... is not said again"). What
+they were reaching for is the same properties over RANDOM histories, which is a case to write deliberately, with its own
+notion of when the focus really came back - not something to invent inside a dead counter.
+
+Two of them came back the same day, written that way. `notresumed` and `notresaid` now rest on two things that are facts
+rather than on a state the driver keeps a copy of. The first is which path of `Sentence` called `stop()`: the lift
+records `cutSeen` when `stop()` runs and `resaid` when a text arrives after a cut. A re-say is a say that FOLLOWS A STOP,
+not a repeat of a text - a sentence cut before it was ever spoken is said for the first time when the focus returns, and
+counting that as a swallowed sentence is what made 679 histories of a clean tree read as failures. The second is the
+platform's own rule for when the focus really came back: a leave tells us GAIN only when our request is on top, a
+transient loss is outstanding between the other app's ask and its leaving, and a permanent loss or the output leaving
+ends the sound for good - after which a sound that stays stopped is the app's correct answer, not a failed resume.
+Without those facts the counter read 1,219 on a clean tree.
+
+A cut with no text yet to say is not a swallowed sentence either: `Sentence.onPause` copies `last` into `cut`, and `last`
+is null until the client has spoken, so there is nothing to re-say and the app is right not to. `ended()` clears `last`,
+which is the only other thing that can.
+
+`stale` stays out. This model cannot deliver a callback into an abandoned sound, so it cannot be shown non-zero, and a
+zero that cannot be shown non-zero is exactly the thing `counters.sh` exists to stop. The lift is red if it finds neither
+path instead of quietly counting nothing.
