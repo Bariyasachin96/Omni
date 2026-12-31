@@ -489,6 +489,7 @@ object PhononVoices {
 
     private fun root(ctx: Context): File = File(ctx.filesDir, "phonon")
     private fun voicesDir(ctx: Context): File = File(root(ctx), "voices")
-    private fun voiceDir(ctx: Context, key: String): File = File(voicesDir(ctx), key)
+    // Internal: PhononEngine loads the model from this folder (it is the voice).
+    internal fun voiceDir(ctx: Context, key: String): File = File(voicesDir(ctx), key)
     private fun markerFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), MARKER)
 }

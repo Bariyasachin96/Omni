@@ -75,7 +75,7 @@ PARTS = [
     (r"^[ \t]*val failures:", "failures"),
     (r"^[ \t]*private fun root\(", "root"),
     (r"^[ \t]*private fun voicesDir\(", "voicesDir"),
-    (r"^[ \t]*private fun voiceDir\(", "voiceDir"),
+    (r"^[ \t]*(?:private |internal )?fun voiceDir\(", "voiceDir"),
     (r"^[ \t]*private fun markerFile\(", "markerFile"),
     (r"^[ \t]*private suspend fun install\(", "install"),
     (r"^[ \t]*private suspend fun fetch\(", "fetch"),

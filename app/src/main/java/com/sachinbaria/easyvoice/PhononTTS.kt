@@ -42,6 +42,10 @@ class PhononTTS private constructor(private var handle: Pointer?) : AutoCloseabl
 
     private var onAudio: (FloatArray) -> Boolean = { true }
 
+    // Set by cancelSpeech(), read by the frame callback: returning false from it is how the library is told to stop
+    // making sound, and it is the only way to end an utterance that is already being generated.
+    @Volatile private var stopRequested = false
+
     // What onAudio threw. JNA would log it and hand native code `false`, which reads as "stop", so speak() would return
     // as if nothing went wrong: keep it, stop, and rethrow it from speak().
     private var thrown: Throwable? = null
@@ -49,6 +53,7 @@ class PhononTTS private constructor(private var handle: Pointer?) : AutoCloseabl
     // A field rather than a local, so the callback outlives every call that hands it to native code.
     private val onFrame = Lib.FrameFn { pcm, n, _ ->
         try {
+            if (stopRequested) return@FrameFn false
             onAudio(pcm.getFloatArray(0, n.toInt()))
         } catch (t: Throwable) {
             thrown = t
@@ -79,6 +84,7 @@ class PhononTTS private constructor(private var handle: Pointer?) : AutoCloseabl
     fun speak(text: String, onAudio: (FloatArray) -> Boolean): Result {
         this.onAudio = onAudio
         thrown = null
+        stopRequested = false
         val out = Result()
         val ok = lib().ptts_speak(open(), text, onFrame, null, out)
         thrown?.let {
@@ -88,6 +94,9 @@ class PhononTTS private constructor(private var handle: Pointer?) : AutoCloseabl
         check(ok)
         return out
     }
+
+    /** Stop the utterance being made, from any thread: the next frame the library hands over ends it. */
+    fun cancelSpeech() { stopRequested = true }
 
     override fun close() {
         handle?.let { lib().ptts_free(it) }
