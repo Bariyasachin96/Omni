@@ -47,15 +47,18 @@ fi
 adb logcat -c || true
 # THREE MODELS, ~222 MB OF DOWNLOADS AND THREE SYNTHESES: the instrument's own default timeout is generous, but this
 # is a network test on a runner, so the wall clock here is explicit rather than implied.
-timeout 1500s adb shell am instrument -w -r \
-  -e class com.sachinbaria.easyvoice.PhononTierTest "$runner" > "$log" 2>&1
+# TWO CLASSES, ONE INSTRUMENT: the tiers, and the voice probe that asks the library which model a catalogue voice
+# belongs to (PhononVoiceTest). Both need the same APK and the same emulator, so a second boot would be a second
+# download of the same 222 MB for no second answer.
+timeout 1800s adb shell am instrument -w -r \
+  -e class com.sachinbaria.easyvoice.PhononTierTest,com.sachinbaria.easyvoice.PhononVoiceTest "$runner" > "$log" 2>&1
 status=$?
 echo "$status" > "$status_file"
 echo "instrument exit status: $status"
 
 # The test's own lines carry every figure the verdict needs: per tier, the samples the library reported, the frames
 # the callback got and the peak. Printed here so the run's log holds them even when the job is green.
-grep -a "PHONON-TIER" "$log" || true
+grep -aE "PHONON-TIER|VOICE-PROBE" "$log" || true
 tail -30 "$log" || true
 
 adb logcat -d -v time > logcat-phonon.txt || true
@@ -63,7 +66,7 @@ adb logcat -d -v time > logcat-phonon.txt || true
 {
   echo "### Phonon tiers (31m-en: q4k / q8 / safetensors)"
   echo '```'
-  grep -a "PHONON-TIER" "$log" || echo "no PHONON-TIER lines -- the test did not reach a tier"
+  grep -aE "PHONON-TIER|VOICE-PROBE" "$log" || echo "no PHONON-TIER lines -- the test did not reach a tier"
   echo '```'
   echo "instrument exit status: $status"
 } >> "$summary"

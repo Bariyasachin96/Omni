@@ -22,13 +22,18 @@ import kotlin.AutoCloseable
 //  Java without writing JNI (java.lang.foreign is Android 15+ only, and the app's floor is 26).
 //
 //  WHAT WAS LEFT OUT OF THEIR FILE, AND WHY (their file is 147 lines; this is the part this app uses):
-//    addVoice      - the voices a checkpoint needs arrive in its own folder with the download.
 //    setLanguage   - one language is catalogued today (English), and it is the one the model was loaded with.
 //    setTemperature, setSeed - nothing in this app's speech settings reaches the sampler.
 //    languages     - the catalogue knows each voice's language; asking the model again would be a second answer.
 //    all STT       - ptts_stt_* is another engine (transcription) and another feature.
 //  KEPT, because they are the engine as far as this app is concerned: ptts_new, ptts_speak with its frame callback,
-//  ptts_voices, ptts_set_voice, ptts_last_error and ptts_free.
+//  ptts_voices, ptts_set_voice, ptts_add_voice, ptts_last_error and ptts_free.
+//
+//  addVoice CAME BACK ON 2027-01-01, and the reason it was dropped is the reason it is needed: the voices a checkpoint
+//  ships in its own folder arrive with the download, and the 165 voices in gradium/phonon-voices do not - they are one
+//  .safetensors each, added by name, which is what ptts_add_voice is for. It was also the only way to answer a licence
+//  question with evidence rather than a reading of a README: the C API refuses a voice made for another model, so
+//  whether a French voice loads on 31m-en is a fact this call reports.
 // ==========================================================================
 
 /** One loaded Phonon model. Loading is the slow part, so keep one and reuse it; [close] it when done.
@@ -61,9 +66,13 @@ class PhononTTS private constructor(private var handle: Pointer?) : AutoCloseabl
         }
     }
 
+    // Read once and kept, because ptts_voices hands out a borrowed block that addVoice invalidates: after a voice is
+    // added the block the old list came from is not there to read again.
+    private var namesCache: List<String>? = null
+
     /** The voices this checkpoint ships, sorted, as the model lists them. */
     val voices: List<String>
-        get() = names(lib().ptts_voices(open()))
+        get() = namesCache ?: names(lib().ptts_voices(open())).also { namesCache = it }
 
     private fun names(block: Pointer): List<String> {
         val out = ArrayList<String>()
@@ -78,6 +87,17 @@ class PhononTTS private constructor(private var handle: Pointer?) : AutoCloseabl
 
     /** Speak in [name], one of [voices], from now on. */
     fun setVoice(name: String) = check(lib().ptts_set_voice(open(), name))
+
+    /** Add the voice file at [path] as [name], replacing a voice of that name. The file can be anywhere.
+     *
+     *  ptts.h: "A file made for another model is refused." A refusal is a [IllegalStateException] carrying the
+     *  library's own message, because that message is the answer to the question - which model this file was made
+     *  for - and swallowing it would turn a fact into a false. On success [voices] is re-read, since the block
+     *  ptts_voices returned before is invalid after it. */
+    fun addVoice(name: String, path: String) {
+        check(lib().ptts_add_voice(open(), name, path))
+        namesCache = null
+    }
 
     /** Speak [text], handing [onAudio] each piece of audio as soon as it is made: 24 kHz mono floats in [-1, 1].
      *  Return false from [onAudio] to stop early. [onAudio] must not call back into this object. */
@@ -124,13 +144,14 @@ class PhononTTS private constructor(private var handle: Pointer?) : AutoCloseabl
         @JvmField var totalMs: Double = 0.0
     }
 
-    /** ptts.h, the six calls this app makes. */
+    /** ptts.h, the seven calls this app makes. */
     @Suppress("FunctionName")
     private interface Lib : Library {
         fun ptts_new(dir: String, unit: Int, lang: String): Pointer?
         fun ptts_speak(h: Pointer, text: String, cb: FrameFn, user: Pointer?, out: Result): Byte
         fun ptts_voices(h: Pointer): Pointer
         fun ptts_set_voice(h: Pointer, name: String): Byte
+        fun ptts_add_voice(h: Pointer, name: String, path: String): Byte
         fun ptts_last_error(h: Pointer?): String?
         fun ptts_free(h: Pointer)
 

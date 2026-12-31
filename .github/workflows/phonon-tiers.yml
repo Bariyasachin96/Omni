@@ -28,6 +28,8 @@ on:
       - 'tools/ci/phonon-tiers.sh'
       - 'tools/check/phonon-abis.sh'
       - 'app/src/androidTest/java/com/sachinbaria/easyvoice/PhononTierTest.kt'
+      - 'app/src/androidTest/java/com/sachinbaria/easyvoice/PhononVoiceTest.kt'
+      - 'app/src/main/java/com/sachinbaria/easyvoice/PhononTTS.kt'
       - 'app/src/emulatorX86/**'
       - 'app/build.gradle.kts'
       - 'tools/ci/install-sdk.sh'
