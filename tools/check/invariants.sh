@@ -2491,7 +2491,7 @@ grep -qF 'acknowledged = mode != MODE_DIALOG' $AN90 || f90="$f90 the-dialog-woul
 # when they answer, and it is opened from OK and from nowhere else - Cancel does not take them out of the app.
 grep -qF 'val link: String = ""' $IB90 || f90="$f90 the-record-does-not-keep-the-message-link;"
 grep -qF 'link = link.orEmpty())' $AN90 || f90="$f90 the-link-is-not-recorded-with-the-message;"
-grep -qF 'openLink(LocalContext.current, entry.link)' $DL90 || f90="$f90 the-ok-button-does-not-open-the-message-link;"
+grep -qF 'openLink(context, entry.link)' $DL90 || f90="$f90 the-ok-button-does-not-open-the-message-link;"
 [ "$(grep -c 'openLink(' $DL90)" = 2 ] || f90="$f90 the-link-is-opened-from-somewhere-other-than-ok;"
 grep -qF 'if (!link.startsWith("https://")) return' $DL90 || f90="$f90 a-link-that-is-not-https-is-opened;"
 grep -qF 'AnnouncementInbox.unacknowledge(ctx, recorded)' $AN90 || f90="$f90 a-notification-that-could-not-be-posted-is-treated-as-arrived;"

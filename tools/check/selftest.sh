@@ -667,7 +667,7 @@ run "#77 a framework drawable as the small icon" "#77" \
 run "#90 the message's link is not kept with it" "#90" \
     "perl -0pi -e 's/            acknowledged = mode != MODE_DIALOG,\n            link = link\.orEmpty\(\)\)/            acknowledged = mode != MODE_DIALOG)/' $K/Announcements.kt"
 run "#90 OK answers without opening the link" "#90" \
-    "sed -i 's/^                openLink(LocalContext.current, entry.link)$/                Unit/' $K/AnnouncementDialog.kt"
+    "sed -i 's/^                openLink(context, entry.link)$/                Unit/' $K/AnnouncementDialog.kt"
 
 echo
 if [ "$fail" = 0 ]; then

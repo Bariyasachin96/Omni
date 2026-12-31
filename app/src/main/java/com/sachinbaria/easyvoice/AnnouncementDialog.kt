@@ -54,6 +54,9 @@ fun AnnouncementDialog(
     onDismissForever: () -> Unit,
 ) {
     var dontShow by remember(entry.id) { mutableStateOf(false) }
+    // Read HERE, not inside the button: `LocalContext.current` is a composable call and a button's onClick is not a
+    // composable scope, so reading it in there does not compile (it did not, on 222710f).
+    val context = LocalContext.current
     AlertDialog(
         onDismissRequest = onCancel,
         title = {
@@ -92,7 +95,7 @@ fun AnnouncementDialog(
             EvButton(label = stringResource(R.string.ok)) {
                 // OK MEANS READ IT, AND OPEN WHAT IT CARRIES (owner, 2026-12-31, through main): "if a link is there, the
                 // OK button should bring the link". With no link nothing changes, and Cancel never opens it.
-                openLink(LocalContext.current, entry.link)
+                openLink(context, entry.link)
                 if (dontShow) onDismissForever() else onAcknowledge()
             }
         },

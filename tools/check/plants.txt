@@ -267,4 +267,4 @@ tools/check/selftest.sh	655	selftest	app/src/main/java/com/sachinbaria/easyvoice
 tools/check/selftest.sh	657	selftest	app/src/androidTest/java/com/sachinbaria/easyvoice/TtsLatencyTest.kt	.put("firstChunkMs", ms(stage.firstChunkNs))
 tools/check/selftest.sh	661	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	setSmallIcon(R.drawable.ic_launcher_monochrome)
 tools/check/selftest.sh	667	selftest	app/src/main/java/com/sachinbaria/easyvoice/Announcements.kt	acknowledged = mode != MODE_DIALOG,
-tools/check/selftest.sh	669	selftest	app/src/main/java/com/sachinbaria/easyvoice/AnnouncementDialog.kt	openLink(LocalContext.current, entry.link)
+tools/check/selftest.sh	669	selftest	app/src/main/java/com/sachinbaria/easyvoice/AnnouncementDialog.kt	openLink(context, entry.link)
