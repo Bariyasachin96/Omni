@@ -427,6 +427,10 @@ object PiperVoices {
     // (a key has no "#"), and the speaker is what the model's sid input is given.
     private const val SPEAKER_MARK = '#'
     @JvmStatic fun keyOf(variant: String): String = variant.substringBefore(SPEAKER_MARK)
+    // The other half of the same format, beside the parse: a voice key plus the speaker the variant names, or the key
+    // itself for a voice of one speaker. Nothing else in the tree writes this separator (2026-12-31).
+    @JvmStatic fun keyWithSpeaker(key: String, speakerId: Long): String =
+        if (speakerId < 0) key else key + SPEAKER_MARK + speakerId
     // The speaker a variant names, or -1 for the voice's own default.
     @JvmStatic fun speakerOf(variant: String): Long =
         if (SPEAKER_MARK in variant) variant.substringAfter(SPEAKER_MARK).toLongOrNull() ?: -1L else -1L

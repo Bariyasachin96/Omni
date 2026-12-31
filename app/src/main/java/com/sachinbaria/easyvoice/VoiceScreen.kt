@@ -343,23 +343,22 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     val piperQuality = piperVoice?.qualities?.getOrNull(piperQualityIndex.coerceIn(0, (piperVoice.qualities.size - 1).coerceAtLeast(0)))
     val piperComposed = if (piperCode != null && piperVoice != null && piperQuality != null)
         VoiceChoices.keyOf(piperCode, piperVoice.name, piperQuality, piperSpeakerId.toLong()) else null
-    // WHAT IS STORED, AND WHEN: only a voice that is ON THE PHONE may become the language's voice. The composed key is
-    // asked of the phone before anything is written, so a previewed country, a tier that is not downloaded, and a
-    // speaker of a voice that is not downloaded all leave the stored setting exactly as it was - which is what keeps the
-    // previous engine speaking. Cancel and failure write nothing because nothing was ever written: there is no undo here
-    // because there is nothing to undo.
+    // WHAT IS STORED, AND WHEN - HIS RULE (2026-12-31): "do not set it directly; after it downloads he will go into the
+    // dropdown and set it himself". So NOTHING SETS ITSELF. A finished download writes nothing; the one writer is a
+    // selection he makes, and that is this function. It writes only when the voice it composes is ON THE PHONE, which is
+    // what keeps the previous engine speaking when the pick is not downloaded - a previewed country, a tier that is not
+    // downloaded and a speaker of a voice that is not downloaded are all refused by the same check. Cancel and failure
+    // write nothing because nothing was written to undo.
     //
-    // The check runs again when the installed list changes, and that is how a finished download commits the selection the
-    // reader made before it: download completes -> installedVoices emits -> piperOnPhone turns true -> this effect runs
-    // and writes the engine, the language tag and the variant. No reopen, no second visit to the screen.
-    val piperOnPhone = piperComposed != null && piperVoice != null && piperQuality != null &&
-        PiperVoices.isInstalled(context, VoiceChoices.keyWithoutSpeaker(piperComposed))
-    LaunchedEffect(piperComposed, piperOnPhone, installedNow) {
-        val composed = piperComposed ?: return@LaunchedEffect
-        val code = piperCode ?: return@LaunchedEffect
-        if (!piperOnPhone) return@LaunchedEffect
+    // It used to be a LaunchedEffect keyed on the installed list, so a download that finished committed the selection by
+    // itself. That is the machinery he told us to remove: the write belongs to the event that caused it, not to a change
+    // in the world.
+    fun commitPiper(code: String?, name: String?, quality: String?, speakerId: Int) {
+        if (code == null || name == null || quality == null) return
+        val key = VoiceChoices.keyOf(code, name, quality, speakerId.toLong())
+        if (!PiperVoices.isInstalled(context, PiperVoices.keyOf(key))) return
         // A previewed country goes in front, so the rest of this screen - Test, the sliders, the next visit - speaks the
-        // voice that was just downloaded, exactly as it does for an engine the scan reported.
+        // voice he just chose, exactly as it does for an engine the scan reported.
         val promoted = previewCode != null
         if (promoted) {
             val loc = PiperVoices.localeOfCode(code, code.substringBefore('_'))
@@ -373,11 +372,9 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
             if (entry != null) { entry.enginePkg = PiperVoices.ENGINE; entry.localeTag = loc.toString() }
             else appVoice()?.let { voice -> voice.enginePkg = PiperVoices.ENGINE; voice.localeTag = loc.toString() }
         }
-        // Turning a Piper row's "*Default" into the concrete voice it resolves to is the same rule: the reader can see
-        // which voice is in use once that voice is on the phone, and not before.
-        if (promoted || variantNow() != composed) {
-            if (entry != null) { entry.variant = composed; LangStore.persistLanguages(context, later = true) }
-            else if (appPkg != null) { appVoice()?.variant = composed; LangStore.persistAppLangVoice(context, appPkg, selectedIso) }
+        if (promoted || variantNow() != key) {
+            if (entry != null) { entry.variant = key; LangStore.persistLanguages(context, later = true) }
+            else if (appPkg != null) { appVoice()?.variant = key; LangStore.persistAppLangVoice(context, appPkg, selectedIso) }
         }
     }
     val languageLabel = if (entry != null) entry.displayName + " (" + entry.iso3 + ")" else appLanguageLabel(selectedIso)
@@ -444,9 +441,30 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     }
                     LabeledDropdown(stringResource(R.string.piper_voice), piperVoices.map { it.name }, piperNameIndex,
                         optionStates = voiceStates) { picked ->
+                        val voice = piperVoices.getOrNull(picked)
+                        val tiers = voice?.qualities ?: emptyList()
+                        val code = piperCode
+                        val onPhone = { tier: String ->
+                            code != null && voice != null &&
+                                PiperVoices.isInstalled(context, VoiceChoices.keyOf(code, voice.name, tier, -1))
+                        }
+                        // LAND ON A TIER THE PHONE HAS (2026-12-31, owner through main, by ear: "selected a downloaded
+                        // voice and nothing changed"). This used to reset the tier to index 0, the LOWEST one, so
+                        // picking "amy" with only her medium on the phone composed amy-low - not on the phone, so the
+                        // commit was refused and nothing happened, while the row he picked said "Downloaded". The
+                        // stored tier wins when it is installed, then any installed tier, then the lowest as before.
+                        val storedTier = savedParts?.takeIf { it.second == voice?.name }?.third
+                        val landing = tiers.firstOrNull { it == storedTier && onPhone(it) }
+                            ?: tiers.firstOrNull { onPhone(it) }
+                            ?: storedTier?.takeIf { tiers.contains(it) }
+                            ?: tiers.firstOrNull()
                         piperNameIndex = picked
-                        piperQualityIndex = 0
-                        piperSpeakerId = -1
+                        piperQualityIndex = tiers.indexOf(landing).coerceAtLeast(0)
+                        // The speaker is kept when the stored one belongs to this voice: choosing a voice must not
+                        // silently move a voice of several speakers back to its default speaker.
+                        val kept = PiperVoices.speakerOf(variantNow()).toInt()
+                        piperSpeakerId = if (voice != null && voice.speakers.any { it.second.toInt() == kept }) kept else -1
+                        commitPiper(code, voice?.name, landing, piperSpeakerId)
                     }
                     if (piperVoice.qualities.size > 1) {
                         // The tier is the thing that is downloaded, so each tier states itself: a voice can have its
@@ -459,13 +477,17 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                                 if (PiperVoices.isInstalled(context, VoiceChoices.keyOf(piperCode, piperVoice.name, tier, -1)))
                                     downloadedWord else notDownloadedWord
                             }
-                        ) { picked -> piperQualityIndex = picked }
+                        ) { picked ->
+                            piperQualityIndex = picked
+                            commitPiper(piperCode, piperVoice.name, piperVoice.qualities.getOrNull(picked), piperSpeakerId)
+                        }
                     }
                     if (piperVoice.speakers.size > 1) {
                         val speakerLabels = piperVoice.speakers.map { stringResource(R.string.piper_speaker_named, it.first) }
                         val speakerIndex = piperVoice.speakers.indexOfFirst { it.second.toInt() == piperSpeakerId }.coerceAtLeast(0)
                         LabeledDropdown(stringResource(R.string.piper_speaker), speakerLabels, speakerIndex) { picked ->
                             piperSpeakerId = piperVoice.speakers.getOrNull(picked)?.second?.toInt() ?: -1
+                            commitPiper(piperCode, piperVoice.name, piperQuality, piperSpeakerId)
                         }
                     }
                 } else if (variantOptions.isNotEmpty()) {
@@ -505,7 +527,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 // phone, Delete when it is, in the same place as Test. A voice that is not downloaded is still in the
                 // lists above, carrying that state here rather than being hidden.
                 if (piperCode != null && piperComposed != null && piperVoice != null) {
-                    val piperKey = VoiceChoices.keyWithoutSpeaker(piperComposed)
+                    val piperKey = PiperVoices.keyOf(piperComposed)
                     // The catalogue's own entry for what is composed: it is what Download fetches, and it is what
                     // InAppVoices.fullLabel needs - a VoiceChoices.Voice is this screen's row, not the catalogue's.
                     val catalogueVoice = catalogue.firstOrNull { it.key == piperKey }

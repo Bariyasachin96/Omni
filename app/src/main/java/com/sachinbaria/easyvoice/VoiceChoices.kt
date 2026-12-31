@@ -83,23 +83,18 @@ object VoiceChoices {
     // unknown one cannot take the default slot.
     fun tierRank(quality: String): Int = TIER_ORDER.indexOf(quality).let { if (it < 0) TIER_ORDER.size else it }
 
-    // THE STORED VALUE, composed. Same string the catalogue keys and PiperVoices.rows use.
-    fun keyOf(code: String, name: String, quality: String, speakerId: Long): String {
-        val key = code + "-" + name + "-" + quality
-        return if (speakerId < 0) key else key + SPEAKER_MARK + speakerId
-    }
-
-    // The key without its speaker part, for the two questions that are about the voice and not the speaker.
-    fun keyWithoutSpeaker(variant: String): String = variant.substringBefore(SPEAKER_MARK)
+    // THE STORED VALUE, composed. Same string the catalogue keys and PiperVoices.rows use, and the speaker part is put
+    // on by PiperVoices - THE ONE OWNER OF THAT FORMAT. This used to carry its own copy of the separator and its own
+    // strip function, which is two places that would have to change together (owner through main, 2026-12-31: one place
+    // for a job, not two or three).
+    fun keyOf(code: String, name: String, quality: String, speakerId: Long): String =
+        PiperVoices.keyWithSpeaker(code + "-" + name + "-" + quality, speakerId)
 
     // Which voice and tier a stored variant names, or null when it is not a catalogue-shaped key (another engine's
     // variant, or the "*Default" row). Three parts, because every catalogue key has exactly three.
     fun partsOf(variant: String): Triple<String, String, String>? {
-        val parts = keyWithoutSpeaker(variant).split('-')
+        val parts = PiperVoices.keyOf(variant).split('-')
         if (parts.size != 3 || parts.any { it.isEmpty() }) return null
         return Triple(parts[0], parts[1], parts[2])
     }
-
-    // A key has no "#" in it, so the mark is the whole separator and the id is whatever follows it.
-    private const val SPEAKER_MARK = '#'
 }
