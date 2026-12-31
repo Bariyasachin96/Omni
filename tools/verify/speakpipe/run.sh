@@ -28,6 +28,15 @@ ROOT=$(cd "$HERE/../../.." && pwd)
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-speakpipe${EV_NEG:+-$EV_NEG}
 rm -rf "$WORK"; mkdir -p "$WORK"
+# EV_NEG=heldwait (2026-12-31): the heldNew row says "held-utterance cases where the new arm holds something the old
+# did not", and the counter used to read every late start. The predicate is narrowed to a delay a stop landed inside, and
+# this negative puts the old counting back so the narrowed version can be shown to fail: a narrowed predicate that cannot
+# go red is the same trap as a figure nobody can read.
+case "${EV_NEG:-}" in
+  "") ;;
+  heldwait) ;;   # read by Driver.kt from the environment
+  *) echo "unknown EV_NEG=$EV_NEG"; exit 2 ;;
+esac
 SVC=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
 git -C "$ROOT" show "$REF:$SVC" > "$WORK/Old.kt"
 python3 "$HERE/gen.py" "$WORK/Old.kt" "$ROOT/$SVC" "$HERE/Driver.kt" "$WORK/Check.kt"
@@ -46,4 +55,14 @@ if [ "$lcrc" -ne 0 ] || [ -n "$LC" ]; then echo "$LC"; echo "speakpipe: liftchec
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 
-java -jar "$WORK/check.jar" "$N" 2>&1 | grep -v JAVA_TOOL
+out=$(java -jar "$WORK/check.jar" "$N" 2>&1 | grep -v JAVA_TOOL || true)
+printf '%s\n' "$out"
+if [ -n "${EV_NEG:-}" ]; then
+  h=$(printf '%s\n' "$out" | sed -n 's/.* heldNew=\([0-9][0-9]*\).*/\1/p' | head -1)
+  if [ "${h:-0}" -gt 0 ]; then
+    echo "EV_NEG=$EV_NEG: heldNew=$h, above the 0 its row asserts -- the narrowed predicate still fails, which is what this run proves"
+    exit 0
+  fi
+  echo "EV_NEG=$EV_NEG: heldNew stayed 0 -- the narrowed predicate cannot fail, so it proves nothing"
+  exit 1
+fi

@@ -1466,10 +1466,13 @@ fun main(args: Array<String>) {
         run {
             fun heldMap(r: Run): Map<Int, Double> {
                 val m = HashMap<Int, Double>()
+                val everyLateStart = System.getenv("EV_NEG") == "heldwait"
                 for (u in 1 until sc.utts.size) {
                     val st = r.startedAt[u] ?: continue
                     val sc2 = r.scheduledAt[u] ?: continue
-                    if (st - sc2 > 1e-6) m[u] = st - sc2
+                    if (st - sc2 <= 1e-6) continue
+                    if (!everyLateStart && !r.interruptAt.any { (v, at) -> v != u && at >= sc2 - 1e-6 && at <= st + 1e-6 }) continue
+                    m[u] = st - sc2
                 }
                 return m
             }
@@ -1589,8 +1592,23 @@ fun main(args: Array<String>) {
         var firstFixed = -1
         // An utterance held in AOSP's queue behind one the reader had stopped:
         // its start after the moment it was asked for. The new code must hold none.
+        // BEHIND A STOPPED ONE MEANS A STOP LANDED IN THE WAIT (2026-12-31). This counted every late start, so the
+        // figure named a quantity its row does not describe: the row says "held-utterance cases where the new arm holds
+        // something the old did not", the comment here says "behind one the reader had stopped", and the code tested
+        // neither. It now asks the question the row asks - some other utterance was stopped between the moment this one
+        // was due and the moment it started - and EV_NEG=heldwait puts the old counting back, so the narrowed predicate
+        // can be shown to fail rather than assumed to.
+        val everyLateStart = System.getenv("EV_NEG") == "heldwait"
         for (u in 1 until sc.utts.size) {
-            fun held(run: Run): Double = (run.startedAt[u] ?: return 0.0) - (run.scheduledAt[u] ?: return 0.0)
+            fun held(run: Run): Double {
+                val st = run.startedAt[u] ?: return 0.0
+                val due = run.scheduledAt[u] ?: return 0.0
+                val d = st - due
+                if (d <= 1e-6) return 0.0
+                if (everyLateStart) return d
+                val behindAStop = run.interruptAt.any { (v, at) -> v != u && at >= due - 1e-6 && at <= st + 1e-6 }
+                return if (behindAStop) d else 0.0
+            }
             val ho = held(o); val hn = held(w)
             if (ho > 1e-6) { heldOld++; heldOldMs += ho }
             if (hn > 1e-6) { heldNew++; heldNewMs += hn; if (why == null) why = "new: utterance $u held %.0f ms behind a stopped one".format(hn) }
