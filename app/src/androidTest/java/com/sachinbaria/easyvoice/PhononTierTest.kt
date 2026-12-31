@@ -77,7 +77,7 @@ class PhononTierTest {
                 note("${tier.name}: ptts_speak returned frames=${result.frames} samples=${result.samples} " +
                     "ttfa=${result.ttfaMs}ms total=${result.totalMs}ms; callback got $frames frame(s), " +
                     "$samples sample(s), peak=$peak")
-                assertTrue("${tier.name}: ptts_speak produced no samples", result.samples.longValue() > 0)
+                assertTrue("${tier.name}: ptts_speak produced no samples", result.samples.toLong() > 0)
                 assertTrue("${tier.name}: the callback received no audio", samples > 0)
                 // NOT a silence test: a peak of exactly 0 would mean the model produced nothing audible, which is a
                 // different failure from "no audio at all" and worth separating. Anything above 0 is not that.
