@@ -11,20 +11,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -206,22 +198,16 @@ class VoiceSetupActivity : EvActivity() {
                         applyTitle()
                     }
                 }
-                // A swipe moves one language, acted on once at SWIPE_THRESHOLD; leftwards is Next (owner, 2026-10-29). CODE_NOTES, VOICESETUP SLICE RE.
-                val swipeThresholdPx = with(LocalDensity.current) { SWIPE_THRESHOLD.toPx() }
-                var dragTotal by remember { mutableFloatStateOf(0f) }
+                // A swipe moves one language, acted on once at the threshold; leftwards is Next (owner, 2026-10-29). The
+                // gesture is SwipeBetween's, shared with the tab row (2026-12-31).
+                val swipe = swipeBetweenPages(
+                    onNext = { goTo(langIndex + 1) },
+                    onPrevious = { goTo(langIndex - 1) }
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .draggable(
-                            orientation = Orientation.Horizontal,
-                            state = rememberDraggableState { delta -> dragTotal += delta },
-                            onDragStarted = { dragTotal = 0f },
-                            onDragStopped = {
-                                if (dragTotal <= -swipeThresholdPx) goTo(langIndex + 1)
-                                else if (dragTotal >= swipeThresholdPx) goTo(langIndex - 1)
-                                dragTotal = 0f
-                            }
-                        )
+                        .then(swipe)
                 ) {
                     // key() rebuilds the subtree on a language change, or the previous language's remembered rows would show. CODE_NOTES, VOICESETUP SLICE RM.
                     key(langIndex) {

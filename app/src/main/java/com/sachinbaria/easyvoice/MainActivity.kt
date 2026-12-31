@@ -3,17 +3,12 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,11 +33,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -50,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -75,9 +66,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import kotlin.math.floor
-// 48dp, not px: a draggable reports raw pixels, so a pixel constant is a different distance on every phone.
-// Restored 2026-09-17 at the owner's request; Voice setup's swipe uses the same. CODE_NOTES, "the swipe distance".
-val SWIPE_THRESHOLD = 48.dp
 class MainActivity : EvActivity() {
     private var modeRefresh by mutableIntStateOf(0)
     private fun askForAnnouncementsOnce() {
@@ -227,8 +215,6 @@ fun MainScreen(
     if (currentPage > pageTitles.lastIndex) currentPage = pageTitles.lastIndex
     // 0 = System voice, 1 = App voice.
     var configTab by rememberSaveable { mutableIntStateOf(0) }
-    var dragTotal by remember { mutableFloatStateOf(0f) }
-    val swipeThresholdPx = with(LocalDensity.current) { SWIPE_THRESHOLD.toPx() }
     Scaffold(
         floatingActionButton = {
             // A mode that is not a row gets no button (owner, 2026-09-09). CODE_NOTES, "the mode button".
@@ -395,23 +381,16 @@ fun MainScreen(
                     .semantics { paneTitle = pageTitles[currentPage] + ", " + settingsPane }
             ) {
                 // A Box, not a pager: a scroll container auto-scrolls under TalkBack. CODE_NOTES, "a Box, not a pager".
+                // The gesture itself is SwipeBetween's, shared with Voice setup's languages (2026-12-31).
+                val swipe = swipeBetweenPages(
+                    // The three main tabs only (owner, 2026-12-10); Configuration's own are chosen on its row.
+                    onNext = { if (currentPage < pageTitles.lastIndex) currentPage++ },
+                    onPrevious = { if (currentPage > 0) currentPage-- }
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .draggable(
-                            orientation = Orientation.Horizontal,
-                            state = rememberDraggableState { delta -> dragTotal += delta },
-                            onDragStarted = { dragTotal = 0f },
-                            // The four main tabs only (owner, 2026-12-10); Configuration's own are chosen on its row.
-                            onDragStopped = {
-                                if (dragTotal <= -swipeThresholdPx) {
-                                    if (currentPage < pageTitles.lastIndex) currentPage++
-                                } else if (dragTotal >= swipeThresholdPx) {
-                                    if (currentPage > 0) currentPage--
-                                }
-                                dragTotal = 0f
-                            }
-                        )
+                        .then(swipe)
                 ) {
                     when (currentPage) {
                         0 -> ModesScreen(
