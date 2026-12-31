@@ -179,6 +179,7 @@ tools/check/selftest.sh	301	selftest	app/src/main/java/com/sachinbaria/easyvoice
 tools/check/selftest.sh	307	selftest	app/src/main/java/com/sachinbaria/easyvoice/EngineFinder.kt	IsoCodes.foldChinese(loc.cachedIso3Language())
 tools/check/selftest.sh	321	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	tellCoreReading(latinFallback, nonLatinFallback, "mix",
 tools/check/selftest.sh	338	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	private fun inAppAttributes(): AudioAttributes = if
+tools/check/selftest.sh	346	selftest	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt	withVoiceRows: Boolean = false
 tools/check/selftest.sh	348	selftest	app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt	LangStore.persistAll(this)
 tools/check/selftest.sh	350	selftest	app/src/main/java/com/sachinbaria/easyvoice/VoiceRows.kt	LangStore.countryName(row.locale.country)
 tools/check/selftest.sh	352	selftest	app/src/main/java/com/sachinbaria/easyvoice/LanguagesActivity.kt	val nameMatch = rememberNameMatch(labels, query)
@@ -241,7 +242,7 @@ tools/check/selftest.sh	562	selftest	app/src/main/java/com/sachinbaria/easyvoice
 tools/check/selftest.sh	564	selftest	app/src/main/AndroidManifest.xml	android:name="ai.onnxruntime.TelemetryInitializer"
 tools/check/selftest.sh	566	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (!initDone || initializingIndex < walkList.size) return
 tools/check/selftest.sh	574	selftest	app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt	SecondaryTabRow(selectedTabIndex = configTab) {
-tools/check/selftest.sh	576	selftest	app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt	if (currentPage < pageTitles.lastIndex) currentPage
+tools/check/selftest.sh	576	selftest	app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt	onNext = { if (currentPage < pageTitles.lastIndex) currentPage
 tools/check/selftest.sh	580	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	try { PiperEngine.startHeld(piper) }
 tools/check/selftest.sh	582	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (ok) speakingPkg = queued.wrapper.pkg
 tools/check/selftest.sh	584	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	try { PiperEngine.cancel(piper) }

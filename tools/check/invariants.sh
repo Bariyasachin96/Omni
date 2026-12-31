@@ -1110,7 +1110,14 @@ printf '%s\n' "$main" | grep -v '^ *//' | hasp 'ScrollableTabRow' \
 # Mein bich mein jo swiping Hoti Hai vah swiping nahin rakhni hai" -- a swipe
 # moves between the four main tabs only; Configuration's own two tabs are
 # chosen on their own row.
-printf '%s\n' "$main" | sed -n '/onDragStopped = {/,/dragTotal = 0f/p' | grep -v '^ *//' | hasp 'configTab' \
+# THE SLICE MUST BE FOUND BEFORE IT IS SEARCHED (2026-12-31). This read the drag body, which the swipe stopped having
+# when it moved into .swipeBetweenPages - so the slice matched NOTHING, `hasp 'configTab'` on an empty string found
+# nothing, and the check passed by measuring nothing at all. The invariant selftest's own case is what noticed: its
+# break stopped applying to the same line for the same reason. Both are re-aimed at the call site now, and an empty
+# slice is a named failure rather than a green.
+sw40=$(printf '%s\n' "$main" | sed -n '/\.swipeBetweenPages(/,/^ *)$/p')
+[ -n "$sw40" ] || f40="$f40 the-swipe-is-not-where-this-looks-for-it;"
+printf '%s\n' "$sw40" | grep -v '^ *//' | hasp 'configTab' \
   && f40="$f40 a-swipe-walks-into-Configuration's-own-tabs;"
 tab=$(printf '%s\n' "$main" | sed -n '/private fun MainTab/,/^}/p')
 printf '%s\n' "$tab" | hasp 'role = Role.Tab' || f40="$f40 MainTab-is-not-a-Tab;"

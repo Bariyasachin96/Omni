@@ -344,9 +344,9 @@ run "#33 hand the core its settings from somewhere else" "#33" \
 run "#17 Voice setup saves without loading" "#17" \
     "sed -i '/LangStore.ensureLoaded(this)/d' $K/VoiceSetupActivity.kt"
 run "#34 persistAll writes Voice setup's rows again" "#34" \
-    "sed -i 's/fun persistAll(ctx: Context) { persistEverything(ctx, withVoiceRows = false) }/fun persistAll(ctx: Context) { persistEverything(ctx, withVoiceRows = true) }/' $K/LangStore.kt"
+    "sed -i 's/withVoiceRows: Boolean = false/withVoiceRows: Boolean = true/' $K/LangStore.kt"
 run "#34 another screen saves Voice setup's rows" "#34" \
-    "sed -i 's/LangStore.persistAll(this)/LangStore.persistVoiceSetup(this)/' $K/MainActivity.kt"
+    "sed -i 's/LangStore.persistAll(this)/LangStore.persistAll(this, withVoiceRows = true)/' $K/MainActivity.kt"
 run "#35 a voice row names its country through Locale" "#35" \
     "sed -i 's/LangStore.countryName(row.locale.country)/row.locale.getDisplayCountry()/' $K/VoiceRows.kt"
 run "#35 the Languages search lowers and contains again" "#35" \
@@ -574,7 +574,7 @@ run "#46 init replaces a file already set" "#46" \
 run "#40 Configuration has no fixed row of its own two tabs" "#40" \
     "sed -i 's/SecondaryTabRow(selectedTabIndex = configTab) {/PrimaryScrollableTabRow(selectedTabIndex = configTab) {/' $K/MainActivity.kt"
 run "#40 a swipe walks into Configuration's own tabs again" "#40" \
-    "sed -i 's/                                    if (currentPage < pageTitles.lastIndex) currentPage++$/                                    if (currentPage == 1 \&\& configTab == 0) configTab = 1 else if (currentPage < pageTitles.lastIndex) currentPage++/' $K/MainActivity.kt"
+    "sed -i 's/                            onNext = { if (currentPage < pageTitles.lastIndex) currentPage++ },/                            onNext = { if (currentPage == 1 \&\& configTab == 0) configTab = 1 else if (currentPage < pageTitles.lastIndex) currentPage++ },/' $K/MainActivity.kt"
 run "#41 the Piper chunk queued ahead is not held" "#41" \
     "sed -i 's/^                held = true)$/                held = false)/' $K/EasyVoiceTtsService.kt"
 run "#41 promote never lets the held chunk play" "#41" \
