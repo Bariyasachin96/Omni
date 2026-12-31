@@ -93,3 +93,28 @@ The 58 voices the voices README assigns to "the Phonon 40m model of their langua
 pl 6, nl 6, fi 5, no 5, ja 6) are in the same position - they load, and their intended model is the non-commercial
 one, which is a decision that is still open. The licence filter in `tools/ci/phonon-catalogue.py` has not been
 changed: it ships English and holds the 40m family back.
+
+## What was measured about the three tiers (2027-01-01)
+
+Run `53041301638`, x86_64 emulator (Android 34, no acceleration needed for the test), `gradium/phonon-31m-en`, one
+checkpoint folder per tier - `config.json`, `tokenizer.json` and exactly ONE weight file - loaded with the app's own
+`PhononTTS.load` and spoken through `PhononTTS.speak`:
+
+| tier | file | bytes | samples | ttfa | total | peak |
+|---|---|---|---|---|---|---|
+| low | `model.q4k.gguf` | 55,075,168 | 161,280 | 1,430 ms | 11,740 ms | 0.344 |
+| medium | `model.q8.gguf` | 64,512,352 | 161,280 | 409 ms | 5,964 ms | 0.446 |
+| high | `model.safetensors` | 102,823,920 | 161,280 | 141 ms | 3,057 ms | 0.464 |
+
+161,280 samples is 6.72 s at 24 kHz, the same in all three (one sentence), and every tier's peak is well clear of
+zero - the audio is not silence. **q4k is about four times slower than f32 on the same sentence**, which is the
+dequantisation cost and is the honest number to quote when the screen offers "low".
+
+What this proves: the q4k entry in `ptts-ffi`'s weight list works. Without it the low folder is refused outright
+("no weights in ...; expected one of model.q8.gguf, model.safetensors"), and with it the folder loads and speaks.
+What it does NOT prove: anything about the 40m family (gated on the Hub, and this ran on 31m-en), and nothing about
+any phone - an emulator is not his device, and his arm64 build is the run that counts.
+
+The job that produces this is `.github/workflows/phonon-tiers.yml` and `tools/ci/phonon-tiers.sh`; it boots the
+emulator with KVM, runs `PhononTierTest` and `PhononVoiceTest` in one instrument, and needs
+`-PevEmulatorAbis=x86_64` because the shipping APK has no x86_64 library by design.
