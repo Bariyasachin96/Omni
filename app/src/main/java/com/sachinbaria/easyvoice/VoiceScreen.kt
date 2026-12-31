@@ -70,13 +70,19 @@ fun LabeledDropdown(
     options: List<String>,
     selectedIndex: Int,
     enabled: Boolean = true,
+    // A state per option, said as a STATE and not folded into the name (2026-12-31). The app already states a row's
+    // condition this way - the anchor below states expanded/collapsed, the voice rows state not-found and
+    // unavailable-engine - and a reader walking the list hears it after the name: "amy, Not downloaded".
+    optionStates: List<String>? = null,
     onSelect: (Int) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val selectedText = if (selectedIndex >= 0 && selectedIndex < options.size) options[selectedIndex] else ""
     val labelName = label.trimEnd(' ', ':')
-    val spokenName = stringResource(R.string.name_and_detail, labelName, selectedText)
+    val selectedState = optionStates?.getOrNull(selectedIndex)?.takeIf { it.isNotEmpty() }
+    val spokenName = stringResource(R.string.name_and_detail, labelName, selectedText) +
+        if (selectedState == null) "" else ", " + selectedState
     val expandedWord = stringResource(R.string.state_expanded)
     val collapsedWord = stringResource(R.string.state_collapsed)
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -159,6 +165,8 @@ fun LabeledDropdown(
                             .semantics {
                                 contentDescription = options[index]
                                 collectionItemInfo = CollectionItemInfo(index, 1, 0, 1)
+                                val state = optionStates?.getOrNull(index)
+                                if (!state.isNullOrEmpty()) stateDescription = state
                                 if (index == selectedIndex) selected = true
                             }
                     )
@@ -302,6 +310,8 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
         VoiceChoices.countriesFor(selectedIso, catalogue, scanCodes)
     }
     val allVoiceLabels = voiceLabels + piperCountries.map { it.label }
+    val downloadedWord = stringResource(R.string.piper_state_downloaded)
+    val notDownloadedWord = stringResource(R.string.piper_state_not_downloaded)
     // The screen's own convention: the chosen row is rows[0], so a Piper row in front means a Piper country is chosen.
     val piperCode = voiceRows.firstOrNull()?.takeIf { it.pkg == PiperVoices.ENGINE }?.locale?.toString()
     val piperVoices = remember(piperCode, catalogue, installedNow) {
@@ -339,7 +349,14 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
-            LabeledDropdown(stringResource(R.string.choose_voice), allVoiceLabels, voiceIndex) { picked ->
+            // A Piper row states whether anything of that country is on the phone, so the voice list says it while it is
+            // being walked rather than only at the control below. The engine rows say nothing: their state is the scan's.
+            val voiceRowStates = voiceLabels.map { "" } + piperCountries.map { country ->
+                val here = installedNow.any { it.code == country.code }
+                if (here) downloadedWord else notDownloadedWord
+            }
+            LabeledDropdown(stringResource(R.string.choose_voice), allVoiceLabels, voiceIndex,
+                optionStates = voiceRowStates) { picked ->
                 if (picked >= voiceRows.size) {
                     // A Piper country nothing of which is on the phone: a row of its own goes in front, so the rest of
                     // this screen - variants, persistence, Test - works exactly as it does for an installed engine.
@@ -382,16 +399,27 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     // THE THREE SELECTIONS, each drawn only when it has something to say: a voice list of names with no
                     // quality in them ("amy"), a quality list of the tiers this voice is actually published in, and a
                     // speaker list only for a voice of several speakers.
-                    LabeledDropdown(stringResource(R.string.piper_voice), piperVoices.map { it.name }, piperNameIndex) { picked ->
+                    val voiceStates = piperVoices.map { voice ->
+                        if (voice.qualities.any { tier -> PiperVoices.isInstalled(context, VoiceChoices.keyOf(piperCode, voice.name, tier, -1)) })
+                            downloadedWord else notDownloadedWord
+                    }
+                    LabeledDropdown(stringResource(R.string.piper_voice), piperVoices.map { it.name }, piperNameIndex,
+                        optionStates = voiceStates) { picked ->
                         piperNameIndex = picked
                         piperQualityIndex = 0
                         piperSpeakerId = -1
                     }
                     if (piperVoice.qualities.size > 1) {
+                        // The tier is the thing that is downloaded, so each tier states itself: a voice can have its
+                        // medium on the phone and its high not.
                         LabeledDropdown(
                             stringResource(R.string.piper_quality),
                             piperVoice.qualities.map { PiperVoices.qualityLabel(context, it) },
-                            piperQualityIndex
+                            piperQualityIndex,
+                            optionStates = piperVoice.qualities.map { tier ->
+                                if (PiperVoices.isInstalled(context, VoiceChoices.keyOf(piperCode, piperVoice.name, tier, -1)))
+                                    downloadedWord else notDownloadedWord
+                            }
                         ) { picked -> piperQualityIndex = picked }
                     }
                     if (piperVoice.speakers.size > 1) {
@@ -508,6 +536,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                         text = stringResource(failure),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            .semantics { liveRegion = LiveRegionMode.Polite }
                     )
                 }
                 // Written to the object the service reads, so Test hears it at once; saved when the screen is left.

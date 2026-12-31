@@ -331,6 +331,10 @@
     <string name="piper_speaker_named">speaker <xliff:g id="name" example="mrt_01523">%1$s</xliff:g></string>
     <!-- Added after a voice or quality that is already on the phone. -->
     <string name="piper_downloaded_short">downloaded</string>
+    <!-- THE TWO STATES OF A VOICE ON THE SETUP SCREEN'S LISTS (owner through main, 2026-12-31): said as a state on the
+         row, so a reader walking the list hears which voices are already on the phone. Hindi wording to be confirmed. -->
+    <string name="piper_state_downloaded">Downloaded</string>
+    <string name="piper_state_not_downloaded">Not downloaded</string>
     <string name="piper_preview">Preview</string>
     <string name="piper_stop_preview">Stop preview</string>
     <string name="piper_preview_failed">The preview could not be played.</string>
