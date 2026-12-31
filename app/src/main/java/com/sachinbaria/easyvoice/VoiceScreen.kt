@@ -596,12 +596,6 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     val onPhone = PiperVoices.isInstalled(context, piperKey)
                     val percent = if (progress != null && progress.total > 0) (progress.done * 100 / progress.total).toInt() else 0
                     when {
-                        progress != null && progress.system -> Text(
-                            text = stringResource(R.string.piper_downloading_system),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                .semantics { liveRegion = LiveRegionMode.Polite }
-                        )
                         progress != null -> {
                             // THE SAME TWO NODES THE DOWNLOAD SCREEN HAD, because the first version of this one lost them:
                             // a polite live region that steps in tens (the phone's own percentage format, not a "%" glued
@@ -616,7 +610,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                                     .semantics { liveRegion = LiveRegionMode.Polite }
                             )
-                            if (!progress.system && progress.total > 0) {
+                            if (progress.total > 0) {
                                 LinearProgressIndicator(
                                     progress = { (progress.done.toFloat() / progress.total).coerceIn(0f, 1f) },
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
@@ -628,8 +622,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                                 R.drawable.ic_play_arrow,
                                 outlined = true
                             ) {
-                                PiperVoices.cancel(piperKey)
-                                PiperVoices.cancelSystemDownload(context, piperKey)
+                                PiperVoices.cancel(context, piperKey)
                             }
                         }
                         onPhone -> EvButton(

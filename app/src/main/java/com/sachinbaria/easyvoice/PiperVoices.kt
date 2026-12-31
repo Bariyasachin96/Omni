@@ -4,8 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.storage.StorageManager
 import androidx.core.content.ContextCompat
@@ -387,7 +385,7 @@ object PiperVoices {
             if (!dir.isDirectory) continue
             val key = dir.name
             synchronized(filesLock) {
-                if (downloadsFlow.value.containsKey(key) || jobs.containsKey(key) || finished(ctx, key)) return@synchronized
+                if (downloadsFlow.value.containsKey(key) || finished(ctx, key)) return@synchronized
                 val bytes = dir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
                 dir.deleteRecursively()
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper: an unfinished voice folder " + key + " deleted (" + bytes + " bytes)")
@@ -480,9 +478,10 @@ object PiperVoices {
     // ----- downloading and deleting -----------------------------------------
 
     // A download in progress: bytes received of the total, and whether every byte is here and the voice is being made
-    // ready to speak (its open check and, on a phone that never had it, eSpeak NG's data). `system`: the system
-    // downloader has it, so this map carries no percentage of its own - the notification reads the downloader's row.
-    class Progress(val done: Long, val total: Long, val preparing: Boolean = false, val system: Boolean = false)
+    // ready to speak (its open check and, on a phone that never had it, eSpeak NG's data). There is one transport now, so
+    // there is one shape: the downloader's own count is read once a second and written here, and the screen, the bar, the
+    // live region and the notification all read this map and nothing else.
+    class Progress(val done: Long, val total: Long, val preparing: Boolean = false)
     private val downloadsFlow = MutableStateFlow<Map<String, Progress>>(emptyMap())
     val downloads: StateFlow<Map<String, Progress>> = downloadsFlow.asStateFlow()
     // Why the last download of a voice failed (a string resource), until it is tried again.
@@ -505,7 +504,6 @@ object PiperVoices {
     // never took the voice, or the download was never begun - and these say which, written where the transport is chosen.
     const val DOWNLOAD_STARTING = "STARTING"
     const val DOWNLOAD_CLAIMED = "CLAIMED"
-    const val DOWNLOAD_INPLACE = "INPLACE"
     const val DOWNLOAD_WATCHING = "WATCHING"
     const val DOWNLOAD_NO_CALLBACK = "NO_CALLBACK"
     const val DOWNLOAD_TERMINAL_STATUS = "TERMINAL_STATUS"
@@ -513,7 +511,6 @@ object PiperVoices {
     // WAITING FOR THE ANSWER TO THE MOBILE-DATA QUESTION, FOR EVERY OBSERVER AND NOT ONLY THE VOICE SCREEN
     // (2026-12-30). CODE_NOTES, "the metered ask".
     const val DOWNLOAD_METERED_ASKED = "METERED_ASKED"
-    private val jobs = ConcurrentHashMap<String, Job>()
     // The connection a download is reading now, by voice, so Cancel can close it: a read blocked on a stalled network
     // ends only with its socket.
     private val connections = ConcurrentHashMap<String, HttpURLConnection>()
@@ -571,74 +568,18 @@ object PiperVoices {
         }
         // Mobile data is allowed when the connection is not metered, or when the question was answered yes.
         if (enqueue(ctx, voice, !meteredNow(ctx) || meteredAsked(ctx))) return
-        // The fallback needs the space once; a phone that cannot give twice the voice's size is told so rather than
-        // filling its disk.
-        if (!roomFor(ctx, voice.downloadSize)) {
-            failuresFlow.update { it + (voice.key to R.string.piper_failed_storage_double) }
-            // NOTHING WAS ENQUEUED AND NOTHING WAS STARTED: the claim goes back, or the voice could never be tried again.
-            claimed.remove(voice.key)
-            return
-        }
-        downloadInPlace(ctx, voice)
+        // ONE TRANSPORT (2026-12-31, owner through main: "drop ours, keep the phone's downloader"). The in-place fetch and
+        // its fallback are gone: it could not outlive the process, and a voice takes minutes on a phone. What went with
+        // it is said here rather than found later - there is no pre-flight network check any more (the downloader
+        // reports the failure, and the sentence still comes from the same map), and there is no second route when the
+        // downloader refuses, so the line names which of the two reasons it was.
+        failuresFlow.update { it + (voice.key to
+            if (!roomFor(ctx, voice.downloadSize * 2)) R.string.piper_failed_storage_double else R.string.piper_failed_network) }
+        // NOTHING WAS ENQUEUED AND NOTHING WAS STARTED: the claim goes back, or the voice could never be tried again.
+        claimed.remove(voice.key)
+        downloadsFlow.update { it - voice.key }
     }
 
-    private fun downloadInPlace(ctx: Context, voice: Voice) {
-        val job = scope.launch(start = CoroutineStart.LAZY) {
-            val dir = voiceDir(ctx, voice.key)
-            // A VOICE THAT DOES NOT ARRIVE MUST LEAVE A LINE (owner, 2026-12-24): the catalogue offers more voices than
-            // the phone can speak, and the difference was invisible - the download simply did not finish.
-            try {
-                val config = voice.config ?: throw IOException("no config")
-                val model = voice.model ?: throw IOException("no model")
-                // NO NETWORK, SAID AT ONCE (2026-12-24): otherwise the first thing the app learns about being offline is
-                // the connect timeout, and it then says "Check the internet connection" after making a blind user wait.
-                // Asked BEFORE the folder exists, so a download that never started leaves nothing behind.
-                if (!online(ctx)) {
-                    failuresFlow.update { it + (voice.key to R.string.piper_failed_offline) }
-                    return@launch
-                }
-                dir.mkdirs()
-                if (!roomFor(ctx, voice.downloadSize)) {
-                    failuresFlow.update { it + (voice.key to R.string.piper_failed_storage) }
-                    dir.deleteRecursively()
-                    return@launch
-                }
-                markerFile(ctx, voice.key).delete()
-                // The config first: it is small, and it says whether the voice can be spoken here before 60 MB are fetched.
-                fetch(voice, config, configFile(ctx, voice.key), 0L)
-                val type = phonemeType(piperConfig(configFile(ctx, voice.key).readText()))
-                if (type !in SPOKEN_PHONEME_TYPES) {
-                    failuresFlow.update { it + (voice.key to R.string.piper_failed_unsupported) }
-                    dir.deleteRecursively()
-                    return@launch
-                }
-                fetch(voice, model, modelFile(ctx, voice.key), config.size.coerceAtLeast(0L))
-                // Every byte is here; the rest is the same for both transports.
-                if (!finishInstall(ctx, voice)) return@launch
-            } catch (ex: CancellationException) {
-                dir.deleteRecursively()
-                throw ex
-            } catch (ex: Exception) {
-                dir.deleteRecursively()
-                // Cancel closed the connection under a read (cancel): the read's IOException is the Cancel, not a failure.
-                if (!isActive) return@launch
-                failuresFlow.update { it + (voice.key to failureKey(ex)) }
-            } finally {
-                downloadsFlow.update { it - voice.key }
-                claimed.remove(voice.key)
-                jobs.remove(voice.key, coroutineContext[Job])
-            }
-        }
-        if (jobs.putIfAbsent(voice.key, job) != null) { job.cancel(); return }
-        failuresFlow.update { it - voice.key }
-        setupFailuresFlow.update { it - voice.key }
-        // THIS ROUTE IS THE IN-PLACE FETCH (2026-12-24): the downloader did not take the voice, so the coroutine below
-        // fetches it - and if that stalls, this is the value the record holds instead of nothing.
-        downloadStatesFlow.update { it + (voice.key to DOWNLOAD_INPLACE) }
-        // From here until the download ends the clean-up leaves the voice's folder alone.
-        synchronized(filesLock) { downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) } }
-        job.start()
-    }
 
     // The job first, then the connection: a fetch that registers after this read finds the job cancelled when it
     // checks, one registered before is closed (HttpURLConnection is OkHttp's; disconnect() closes the raw socket), and
@@ -678,16 +619,10 @@ object PiperVoices {
         else -> R.string.piper_failed_network
     }
 
-    // WHETHER THE PHONE CAN REACH THE INTERNET, asked of the platform (2026-12-24). ConnectivityManager answers with
-    // the network Android would use, and NET_CAPABILITY_VALIDATED is its own answer to "does traffic actually leave
-    // this phone" - a Wi-Fi with no route, or a captive portal's sign-in page, is not online. No answer is no verdict.
-    @JvmStatic fun online(ctx: Context): Boolean {
-        val manager = ctx.getSystemService<ConnectivityManager>() ?: return true
-        val network = manager.activeNetwork ?: return false
-        val caps = manager.getNetworkCapabilities(network) ?: return false
-        return hasInternet(caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
-    }
+    // WHAT THE PHONE'S ANSWER TO "is there internet" MEANS (2026-12-24): two facts from the platform, and the harness
+    // (tools/verify/downloadgate) holds this to its table. The ConnectivityManager read that fed it went with the
+    // in-place fetch on 2026-12-31 - the downloader reports a network failure itself now - so what remains is the
+    // answer's rule, which the harness still pins.
     @JvmStatic fun hasInternet(internet: Boolean, validated: Boolean): Boolean = internet && validated
 
     // A write that failed for want of space: ENOSPC, wherever it is in the causes (FileOutputStream's IOException).
@@ -700,10 +635,23 @@ object PiperVoices {
         return false
     }
 
-    @JvmStatic fun cancel(key: String) {
-        jobs[key]?.cancel()
-        val conn = connections[key] ?: return
-        scope.launch { conn.disconnect() }
+    // ONE CANCEL (2026-12-31): the request is removed from the downloader and the voice leaves the map, which is also
+    // what takes its notification away. The screen used to call two of these - one for our own fetch, one for the
+    // downloader - which was two names for one job.
+    @JvmStatic fun cancel(context: Context, key: String) {
+        val ctx = context.applicationContext
+        scope.launch {
+            val voice = catalogFlow.value?.firstOrNull { it.key == key } ?: catalogue(ctx)?.firstOrNull { it.key == key }
+            val urls = voice?.let { urlsOf(it) }
+            val dm = ContextCompat.getSystemService(ctx, android.app.DownloadManager::class.java)
+            if (urls != null && dm != null) {
+                val rows = downloaderRows(ctx)
+                for (url in urls) for (row in rows[url].orEmpty()) {
+                    if (running(listOf(row))) try { dm.remove(row.id) } catch (_: Exception) {}
+                }
+            }
+            dropSystemDownload(ctx, key)
+        }
     }
 
     // The voice is unloaded first, and its folder is deleted after any split of it in flight (PiperEngine.forget).
@@ -899,7 +847,6 @@ object PiperVoices {
     private val noticeStarted = AtomicBoolean(false)
     private val noticeKeys = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
     private val noticeLabels = ConcurrentHashMap<String, String>()
-    private val noticeBytes = ConcurrentHashMap<String, Long>()
     private var noticeTicker: Job? = null
 
     // The voice in words, the same words the list and the screen use, recorded wherever a Voice is in hand: a pass that
@@ -925,17 +872,15 @@ object PiperVoices {
     private fun syncNotices(ctx: Context, map: Map<String, Progress>) {
         for ((key, progress) in map) {
             noticeKeys.add(key)
-            // The system transport's bytes come from the downloader's own row (the ticker); the in-place one counts them.
-            showNotice(ctx, key, progress, if (progress.system) noticeBytes[key] ?: -1L else progress.done)
+            showNotice(ctx, key, progress, progress.done)
         }
         // EVERY WAY A DOWNLOAD ENDS: the voice is not in the map any more.
         for (key in noticeKeys.toList()) {
             if (map.containsKey(key)) continue
             noticeKeys.remove(key)
-            noticeBytes.remove(key)
             bestEffort { VoiceDownloadNotice.cancel(ctx, key) }
         }
-        val downloading = map.values.any { it.system && !it.preparing }
+        val downloading = map.values.any { !it.preparing }
         if (downloading) startNoticeTicker() else stopNoticeTicker()
     }
 
@@ -963,7 +908,10 @@ object PiperVoices {
     }
 
     // A REAL NUMBER, NOT A SPINNER: DownloadManager keeps the count on its own row and broadcasts nothing while bytes
-    // arrive, so it is asked - once a second, only while a system download is in the map. Two requests are two rows.
+    // arrive, so it is asked - once a second, only while something is downloading. Two requests are two rows. What it
+    // reads goes into downloadsFlow, so the screen, the bar, the live region and the notification all read ONE number
+    // (2026-12-31: before this the downloader's count only reached the notification, and the screen said "see the
+    // notifications").
     private fun startNoticeTicker() {
         if (noticeTicker?.isActive == true) return
         noticeTicker = scope.launch {
@@ -971,13 +919,12 @@ object PiperVoices {
                 delay(1000L)
                 val ctx = appContext ?: break
                 val map = downloadsFlow.value
-                if (map.values.none { it.system && !it.preparing }) break
+                if (map.values.none { !it.preparing }) break
                 val ids = synchronized(waitingLock) { waiting.mapValues { it.value.toSet() } }
                 for ((key, progress) in map) {
-                    if (!progress.system || progress.preparing) continue
+                    if (progress.preparing) continue
                     val got = bytesOf(ctx, ids[key].orEmpty()) ?: continue
-                    noticeBytes[key] = got
-                    showNotice(ctx, key, progress, got)
+                    downloadsFlow.update { it + (key to Progress(got, progress.total)) }
                 }
             }
         }
@@ -1086,7 +1033,7 @@ object PiperVoices {
                 // this process started is in the downloader but our map knew nothing about it, so the screen offered
                 // Download - and a tap enqueued a second pair. The entry is what the screen reads for "downloading",
                 // and the claim is taken with it, so the guard covers the same window.
-                downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize, system = true)) }
+                downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) }
                 claimed.putIfAbsent(voice.key, true)
                 watchCompletion(ctx, voice.key, runningIds(rows, urls))
                 return
@@ -1104,7 +1051,7 @@ object PiperVoices {
             forgetCompletion(ctx, voice.key)
             return
         }
-        downloadsFlow.update { it + (voice.key to Progress(voice.downloadSize, voice.downloadSize, preparing = true, system = true)) }
+        downloadsFlow.update { it + (voice.key to Progress(voice.downloadSize, voice.downloadSize, preparing = true)) }
         val configBad = VoiceStaging.promote({ open(ctx, found[0]!!.local) }, configFile(ctx, voice.key),
             config.size, expectedHash(config), digestFor(config))
         if (configBad != null) return systemFailed(ctx, voice, configBad, meteredNow(ctx))
@@ -1159,24 +1106,6 @@ object PiperVoices {
         forgetCompletion(ctx, key)
     }
 
-    // Cancel is a tap on the main thread: the rows are read, and the catalogue may have to come off disk, so it all
-    // happens on the class's own scope.
-    @JvmStatic fun cancelSystemDownload(context: Context, key: String) {
-        val ctx = context.applicationContext
-        scope.launch {
-            val voice = catalogFlow.value?.firstOrNull { it.key == key } ?: catalogue(ctx)?.firstOrNull { it.key == key }
-            val urls = voice?.let { urlsOf(it) }
-            val dm = ContextCompat.getSystemService(ctx, android.app.DownloadManager::class.java)
-            if (urls != null && dm != null) {
-                val rows = downloaderRows(ctx)
-                for (url in urls) for (row in rows[url].orEmpty()) {
-                    if (running(listOf(row))) try { dm.remove(row.id) } catch (_: Exception) {}
-                }
-            }
-            dropSystemDownload(ctx, key)
-        }
-    }
-
     // The request itself: the title and the description are what a row of the downloader's own bookkeeping says, and
     // what the notification WOULD say - the voice in words ("Hindi, India, rohan, Medium") and its size.
     // BOTH OF A VOICE'S REQUESTS ARE HIDDEN, AND THAT IS THE OWNER'S RULING: visibility is the downloader's notification
@@ -1194,8 +1123,7 @@ object PiperVoices {
 
     // Hands the voice to the downloader, or says it cannot: no external files directory, or not TWICE the voice's size
     // free (the download is promoted by a copy across volumes, so the staged file and the promoted one exist together).
-    // false means the caller falls back to the in-place fetch, which needs the space once - that fallback is not dead
-    // code and must not be deleted later.
+    // false means nothing was enqueued: no request to follow, no bytes, and the caller says so.
     private fun enqueue(ctx: Context, voice: Voice, metered: Boolean): Boolean {
         val config = voice.config ?: return false
         val model = voice.model ?: return false
@@ -1211,10 +1139,10 @@ object PiperVoices {
             watchCompletion(ctx, voice.key, listOf(configId, modelId))
             File(root(ctx), "re-enqueued-" + voice.key).delete()
             markerFile(ctx, voice.key).delete()
-            downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize, system = true)) }
+            downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) }
             true
         } catch (ex: Exception) {
-            // The system refused it: nothing is left staged, and the caller falls back.
+            // The system refused it: nothing is left staged, and the caller says which reason it was.
             stagingDir(ctx)?.let { File(it, voice.key).deleteRecursively() }
             downloadsFlow.update { it - voice.key }
             false

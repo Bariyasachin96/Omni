@@ -360,7 +360,6 @@
          app's own notification carries the number (VoiceDownloadNotice), read from the
          downloader's row, and a second number on this row would only chatter at a screen
          reader once a second and could disagree with it. -->
-    <string name="piper_downloading_system">Downloading. Progress is in your notifications.</string>
     <!-- The same notification, before the downloader has said how many bytes are here:
          no number yet, so it does not give one. -->
     <string name="voice_download_waiting">Downloading</string>

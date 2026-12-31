@@ -1272,8 +1272,11 @@ clean=$(printf '%s\n' "$del" | grep -n 'PiperVoices.deleteUnfinished(ctx)' | hea
 { [ -n "$adopt" ] && [ -n "$clean" ] && [ "$adopt" -lt "$clean" ]; } || f44="$f44 unfinished-folders-are-not-cleaned-after-the-take-back;"
 du=$(printf '%s\n' "$pv" | sed -n '/fun deleteUnfinished(/,/^    }/p')
 printf '%s\n' "$du" | hasp 'synchronized(filesLock) {' || f44="$f44 the-clean-up-decides-outside-the-lock;"
-printf '%s\n' "$du" | hasp 'downloadsFlow.value.containsKey(key) || jobs.containsKey(key) || finished(ctx, key)' || f44="$f44 the-clean-up-may-take-a-download-or-a-voice;"
-printf '%s\n' "$pv" | hasp 'synchronized(filesLock) { downloadsFlow.update' || f44="$f44 a-download-registers-outside-the-lock;"
+printf '%s\n' "$du" | hasp 'downloadsFlow.value.containsKey(key) || finished(ctx, key)' || f44="$f44 the-clean-up-may-take-a-download-or-a-voice;"
+# ONE TRANSPORT SINCE 2026-12-31: the in-place fetch used to register its folder under filesLock; it is gone, and what the
+# clean-up needs is unchanged - a download is in the map before any byte is written, so the clean-up can see it. The line
+# pinned is the one that puts it there.
+printf '%s\n' "$pv" | hasp 'downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) }' || f44="$f44 a-download-is-not-visible-to-the-clean-up;"
 printf '%s\n' "$pv" | sed -n '/private fun readInstalled(/,/^    }/p' | hasp 'if (!finished(ctx, key)) continue' || f44="$f44 the-list-and-the-clean-up-ask-different-questions;"
 # THE RANGE MUST BE FOUND BEFORE IT IS READ (2026-12-24). This opened on the literal parameter list, and the junk
 # audit's patch 0004 added `onDone: (Boolean) -> Unit = {}` to it, so the range matched NOTHING and the check went
@@ -1624,25 +1627,29 @@ awk '/fun applyMemory\(/{f=1;n=0} f{n++} f && n==2' $E53 | hasp '^        if (sc
   && ok "#53 a screen takes the saved scan before it draws; with none, the stored list, named; the service never waits for it" \
   || bad "#53$f53"
 
-# --- 54. a cancelled Piper download ends at once, and never meets another ---
+# --- 54. one Piper download per voice, and a cancel that ends it ------------
 # (2026-12-16) Cancel did not touch the connection, so a download blocked on a
 # stalled network lived on until its read timed out (30 s); Download pressed again
 # meanwhile started a second download of the voice into the same folder, which the
-# first then deleted when it woke -- a voice said "Downloaded" and gone. Now one
-# job per voice from before it runs until its own finally removes it (only
-# itself); Cancel closes the read connection off the caller's thread; the read's
-# IOException after a Cancel is no failure. docs/INVARIANTS.md #64.
+# first then deleted when it woke -- a voice said "Downloaded" and gone.
+# ONE TRANSPORT SINCE 2026-12-31 (owner through main: "drop ours, keep the phone's
+# downloader"): the job-per-voice machinery went with the in-place fetch. What this
+# pins now is the same property over the downloader - one claim per voice for as long
+# as the work, a Cancel that removes the request rather than asking nicely, and the
+# voice leaving the map (which is what cancels its notification). The read connection
+# is still pinned because Nakdimon's frontend is fetched by our own code.
+# docs/INVARIANTS.md #64.
 f54=""
 P54=app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt
-grep -q 'val job = scope.launch(start = CoroutineStart.LAZY) {' $P54 || f54="$f54 the-job-runs-before-it-is-registered;"
-grep -q '^        if (jobs.putIfAbsent(voice.key, job) != null) { job.cancel(); return }$' $P54 || f54="$f54 a-second-download-of-a-voice-can-start;"
-grep -q '^                jobs.remove(voice.key, coroutineContext\[Job\])$' $P54 || f54="$f54 a-download-removes-another-ones-job;"
-grep -q '^                if (!isActive) return@launch$' $P54 || f54="$f54 a-cancel-is-taken-for-a-failure;"
-awk '/fun cancel\(key: String\)/{f=1} f && /^    }/{f=0} f' $P54 | hasp 'scope.launch { conn.disconnect() }' || f54="$f54 cancel-leaves-the-read-blocked;"
+grep -q 'if (claimed.putIfAbsent(voice.key, true) != null) {' $P54 || f54="$f54 a-second-download-of-a-voice-can-start;"
+c54=$(awk '/fun cancel\(context: Context, key: String\)/{f=1} f && /^    }/{f=0} f' $P54)
+[ -n "$c54" ] || f54="$f54 cancel-is-not-where-this-looks-for-it;"
+printf '%s\n' "$c54" | hasp 'dm.remove(row.id)' || f54="$f54 cancel-leaves-the-request-running;"
+printf '%s\n' "$c54" | hasp 'dropSystemDownload(ctx, key)' || f54="$f54 cancel-leaves-the-voice-in-the-map;"
 grep -q '^        connections\[key\] = conn$' $P54 || f54="$f54 the-read-connection-is-not-registered;"
 grep -q 'finally { connections.remove(key, conn); conn.disconnect() }' $P54 || f54="$f54 the-read-connection-stays-registered;"
 [ -z "$f54" ] \
-  && ok "#54 one download per voice until it ends; Cancel closes its connection; a Cancel is no failure" \
+  && ok "#54 one download per voice; Cancel removes the request and the voice leaves the map" \
   || bad "#54$f54"
 
 # --- 55. what a failure or an empty screen says is what is true -----------
@@ -1658,15 +1665,12 @@ f55=""
 P55=app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt
 V55=app/src/main/java/com/sachinbaria/easyvoice/VoiceScreen.kt
 L55=app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
-# THE SLICE IS downloadInPlace, AND THAT MATTERS: start() has its own roomFor for the fallback's
-# twice-the-space, so a slice that contained both would let the room check pass on start()'s line even
-# with downloadInPlace's deleted - an assertion that cannot fail. That was 0101's finding.
-d55=$(awk '/private fun downloadInPlace\(ctx: Context, voice: Voice\)/{f=1} f && /^    }/{f=0} f' $P55)
-[ -n "$d55" ] || f55="$f55 the-download-path-is-not-where-this-looks-for-it;"
-r=$(printf '%s\n' "$d55" | grep -n 'if (!roomFor(ctx, voice.downloadSize)) {' | head -1 | cut -d: -f1)
-c=$(printf '%s\n' "$d55" | grep -n 'fetch(voice, config' | head -1 | cut -d: -f1)
-{ [ -n "$r" ] && [ -n "$c" ] && [ "$r" -lt "$c" ]; } || f55="$f55 no-room-check-before-the-first-file;"
+# THE ROOM CHECK IS ASKED BEFORE THE REQUEST SINCE 2026-12-31: the in-place path this used to slice is gone (one
+# transport), so what is pinned is that a phone without twice the voice's space is refused as STORAGE, not as the
+# network, before anything is enqueued. The check itself is still the platform's.
 grep -q 'if (storage.getAllocatableBytes(uuid) < bytes) return false' $P55 || f55="$f55 the-room-check-is-not-the-platforms;"
+grep -q 'if (!roomFor(ctx, voice.downloadSize \* 2)) R.string.piper_failed_storage_double else R.string.piper_failed_network' $P55 \
+  || f55="$f55 a-full-phone-is-not-said-as-storage-before-the-request;"
 # THE MAPPING LIVES IN ONE PLACE SINCE 2026-12-24 (failureKey), so it is checked there --
 # and checked as a whole, because the point of #55 is that each cause says its own thing:
 # a full disk is storage, a body cut short is the connection, a status code from the host
@@ -1677,11 +1681,8 @@ fk=$(awk '/fun failureKey\(ex: Throwable\): Int = when \{/{f=1} f{print} f && /^
 printf '%s\n' "$fk" | hasp 'noSpace(ex) -> R.string.piper_failed_storage' || f55="$f55 a-full-disk-said-as-the-network;"
 printf '%s\n' "$fk" | hasp 'ex is ShortBodyException -> R.string.piper_failed_partway' || f55="$f55 a-cut-short-body-said-as-damage;"
 printf '%s\n' "$fk" | hasp 'ex is HttpStatusException -> R.string.piper_failed_status' || f55="$f55 a-status-code-said-as-the-users-connection;"
-# No network is answered before the folder is made and before the first byte, so the
-# answer arrives at once instead of at the end of a connect timeout.
-n55=$(printf '%s\n' "$d55" | grep -n 'if (!online(ctx)) {' | head -1 | cut -d: -f1)
-m55=$(printf '%s\n' "$d55" | grep -n 'dir.mkdirs()' | head -1 | cut -d: -f1)
-{ [ -n "$n55" ] && [ -n "$m55" ] && [ "$n55" -lt "$m55" ]; } || f55="$f55 no-network-answered-after-the-folder-is-made;"
+# NO PRE-FLIGHT NETWORK CHECK ANY MORE (2026-12-31), and this says so instead of pretending: the downloader reports the
+# failure, and it arrives through the same failure map. What #55 still requires is that each cause says its own thing.
 # THE COMPARISON AND THE THROW, NOT ONE SPELLED-OUT LINE (2026-12-28). This read `if (info.size >= 0 && received <
 # info.size) {` and went red on a tree whose app says `if (size >= 0 && received < size) {` and throws ShortBodyException
 # from it - the behaviour the check exists for, under a renamed variable. What #55 cares about is that a body that
