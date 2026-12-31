@@ -15,6 +15,10 @@ workflow? Anything that would not is printed and the check fails.
 It reads EXECUTED paths, not every path a comment mentions: a check named in prose is not an input, and a list that
 carries every name in every comment is a list nobody maintains.
 
+THE LAST LINE OF A RED NAMES THE FILES (2027-01-01). CI publishes only the last line of this check, through
+tools/check/annotate.sh, and the lines above it sit in a log that needs admin. So the last line carries every
+offending path and its workflow, not just what to do about them.
+
   tools/check/workflow-paths.py .github/workflows/harness-compile.yml
   tools/check/workflow-paths.py --selftest
 """
@@ -136,7 +140,7 @@ def tracked(root):
     return {x for x in res.stdout.decode("utf-8", "replace").split("\0") if x}
 
 
-def check(root, workflow, out):
+def check(root, workflow, out, missing=None):
     text = open(workflow, encoding="utf-8", errors="replace").read()
     patterns = paths_lists(text)
     if not patterns:
@@ -157,33 +161,53 @@ def check(root, workflow, out):
                     and (have is None or r in have)
                     and not r.startswith(".github/")
                     and r != os.path.relpath(workflow, root))
-    missing = [i for i in inputs if not covered(i, patterns)]
-    for m in missing:
+    hits = [i for i in inputs if not covered(i, patterns)]
+    for m in hits:
         out.append("  %s is read by %s but a commit touching it would not start it" % (m, os.path.basename(workflow)))
-    return len(missing), "%d input(s) checked against %d path(s) in %s" % (len(inputs), len(patterns),
-                                                                          os.path.basename(workflow))
+    # THE SAME FINDINGS, IN A SHAPE THE VERDICT LINE CAN NAME (2027-01-01). The detail lines above are for a person
+    # reading the whole run; the pairs below are what goes into the ONE line annotate.sh publishes.
+    if missing is not None:
+        missing.extend((m, os.path.basename(workflow)) for m in hits)
+    return len(hits), "%d input(s) checked against %d path(s) in %s" % (len(inputs), len(patterns),
+                                                                      os.path.basename(workflow))
+
+
+def verdict(missing):
+    """THE ONE LINE A RED PUBLISHES, AND IT NAMES THE FILES (2027-01-01).
+
+    CI wraps this check in tools/check/annotate.sh, which publishes the check's LAST line and nothing above it, and
+    the job log above that line needs admin to read. The last line used to be advice only - "Add the path to that
+    workflow's on.<event>.paths list, or stop reading the file" - which named no file. Two App compiles runs on
+    cd0a0b0 and 896e7ad were read as "some workflow is wrong somewhere" for exactly that reason, and finding
+    tools/ci/phonon-q4k.patch took a manual reproduction of the job's step. A red that names itself costs one line
+    here; a red that names only the fix costs someone an afternoon.
+    """
+    names = ", ".join("%s (read by %s)" % (path, wf) for path, wf in missing)
+    return ("  workflow-paths: %d file(s) read but not started: %s -- add each to that workflow's "
+            "on.<event>.paths list, or stop reading it" % (len(missing), names))
 
 
 def run(root):
-    out, bad, seen = [], 0, []
+    out, missing, seen = [], [], []
     wfdir = os.path.join(root, ".github", "workflows")
     for name in sorted(os.listdir(wfdir)):
         if not name.endswith((".yml", ".yaml")):
             continue
-        n, note = check(root, os.path.join(wfdir, name), out)
+        n, note = check(root, os.path.join(wfdir, name), out, missing)
         seen.append(note)
-        bad += n
-    if bad:
+    if missing:
         print("workflow-paths: FAILED -- a workflow does not start on a file it reads")
         for line in out:
             print(line)
-        print("  Add the path to that workflow's on.<event>.paths list, or stop reading the file.")
+        print(verdict(missing))
         return 1
     print("workflow-paths: every workflow starts on the files it runs (%d workflow file(s))" % len(seen))
     return 0
 
 
 def selftest():
+    import contextlib
+    import io
     import tempfile
     rc = 0
     with tempfile.TemporaryDirectory() as tmp:
@@ -236,9 +260,30 @@ def selftest():
         if check(tmp, wf, out)[0] != 0:
             print("  FAIL  a workflow with no paths list was rejected")
             rc = 1
+        # 6. THE RED'S LAST LINE NAMES THE FILE IT IS ABOUT (2027-01-01). annotate.sh publishes that one line and
+        #    the log above it needs admin, so a red that says only what to do cannot be acted on without
+        #    reproducing the whole job. This runs the real entry point, not check(), and reads what it printed.
+        write("      - 'app/**'\n")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            red = run(tmp)
+        last = [l for l in buf.getvalue().splitlines() if l.strip()][-1]
+        if red != 1 or "tools/check/thing.sh" not in last or "w.yml" not in last:
+            print("  FAIL  the red's last line does not name the file and its workflow: %r" % last)
+            rc = 1
+        # 7. AND THE GREEN'S LAST LINE STILL SAYS GREEN, so the two can never be confused for one another.
+        write("      - 'app/**'\n      - 'tools/check/thing.sh'\n")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            green = run(tmp)
+        last = [l for l in buf.getvalue().splitlines() if l.strip()][-1]
+        if green != 0 or "every workflow starts on the files it runs" not in last:
+            print("  FAIL  the green's last line is not the green line: %r" % last)
+            rc = 1
     if rc == 0:
         print("  ok    the selftest: a script outside the paths list is caught, a named path and a covering glob both "
-              "clear it, an untracked build cache is not an input, and a workflow with no paths list is left alone")
+              "clear it, an untracked build cache is not an input, a workflow with no paths list is left alone, and "
+              "the red's last line names the file while the green's last line still says green")
     return rc
 
 
