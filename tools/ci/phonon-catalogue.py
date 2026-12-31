@@ -29,6 +29,7 @@ import argparse
 import hashlib
 import json
 import sys
+import urllib.error
 import urllib.request
 
 REPO = "sachinbaria/easyvoice"
@@ -46,6 +47,15 @@ if REPO != MIRROR_REPO:
     raise SystemExit("phonon-catalogue: url_base must be %s, not %s -- the app has no token and the original 40m "
                      "family is gated (see the comment above BASE)" % (MIRROR_REPO, REPO))
 OUT = "app/src/main/assets/phonon/voices.json"
+
+# THE VOICE LAYER, AND WHERE ITS TWO HALVES COME FROM (2027-01-01). The facts - name, locale, gender, age, the
+# description a person reads - are gradium's, from the voices.jsonl in gradium/phonon-voices. The BYTES have to be in
+# our mirror, under phonon/voices/, because the app downloads from there and because a catalogue entry whose file is
+# not in the mirror is a 404 in the middle of an install (main: "a voice whose bytes are not in the mirror yet must
+# not appear as downloadable"). So this reads the mirror's own tree and emits a voice only when its file is there.
+VOICES_FACTS = "https://huggingface.co/gradium/phonon-voices/raw/main/voices.jsonl"
+VOICE_DIR = "phonon/voices"
+MIRROR_TREE = "https://huggingface.co/api/models/%s/tree/main/%s"
 
 # THE SIX FILES A CHECKPOINT IS: the config and the tokenizer it needs, the three weights the repository
 # publishes, and the optional default voice.
@@ -87,6 +97,53 @@ def get(url, raw=False):
 
 def tree(path=""):
     return get(TREE + ("/" + path if path else ""))
+
+
+def tree_of(repo, path):
+    """One directory of any repository, or [] when it is not there at all."""
+    try:
+        return get(MIRROR_TREE % (repo, path))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return []
+        raise
+
+
+def catalog_voices():
+    """The 165 voices as the app would download them, and the number held back because their bytes are not in the
+    mirror yet. Facts from gradium/phonon-voices; file, size and sha256 from our own tree."""
+    facts = [json.loads(line) for line in get(VOICES_FACTS, raw=True).decode("utf-8").splitlines() if line.strip()]
+    here = {e["path"].split("/")[-1]: e for e in tree_of(REPO, VOICE_DIR) if e.get("type") == "file"}
+    out, waiting = [], 0
+    for v in sorted(facts, key=lambda r: (r.get("locale") or "", r.get("name") or "")):
+        vid = v.get("voice_id")
+        name = v.get("name")
+        fname = "%s.safetensors" % vid
+        if not vid or not name:
+            continue
+        e = here.get(fname)
+        if e is None:
+            waiting += 1
+            continue
+        digest = (e.get("lfs") or {}).get("oid")
+        if not digest:
+            # Not LFS means the API has no sha256 for it, and a voice the downloader cannot verify is not one to
+            # offer: the file is 256 KB, so this is a fault in how it was uploaded rather than a size problem.
+            waiting += 1
+            continue
+        out.append({
+            "id": vid,
+            "name": name,
+            "locale": v.get("locale") or "",
+            "language": v.get("language") or "",
+            "gender": v.get("gender") or "",
+            "age": v.get("age") or "",
+            "description": v.get("description") or "",
+            "file": "%s/%s" % (VOICE_DIR, fname),
+            "size_bytes": int(e["size"]),
+            "sha256_digest": digest,
+        })
+    return out, waiting
 
 
 def main():
@@ -162,13 +219,21 @@ def main():
         "abi": "",
         "voices": voices,
     }
+    # THE VOICE LAYER IS ITS OWN LIST, and it is empty today for a stated reason rather than a silent one: the
+    # mirror does not carry phonon/voices yet (tools/ci/phonon-mirror.py --apply puts it there). The count says how
+    # many are waiting, so a reader cannot mistake an un-run mirror for a catalogue with no voices.
+    catalogue["catalog_voices"], waiting = catalog_voices()
+    catalogue["catalog_voices_note"] = (
+        "%d voice(s) listed; %d of gradium/phonon-voices' %d are waiting for their bytes to land in %s/%s"
+        % (len(catalogue["catalog_voices"]), waiting, len(catalogue["catalog_voices"]) + waiting, REPO, VOICE_DIR))
     text = json.dumps(catalogue, indent=2, sort_keys=True) + "\n"
     if args.print_only:
         sys.stdout.write(text)
         return 0
     with open(args.out, "w", encoding="utf-8") as f:
         f.write(text)
-    print("phonon-catalogue: wrote %d voice(s) to %s" % (len(voices), args.out))
+    print("phonon-catalogue: wrote %d model(s) and %d voice(s) to %s"
+          % (len(voices), len(catalogue["catalog_voices"]), args.out))
     return 0
 
 

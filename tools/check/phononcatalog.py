@@ -72,6 +72,53 @@ def faults(cat):
                 out.append("%s-downloads-a-file-it-does-not-describe:%s" % (key, name))
         if not any(n.endswith(".gguf") or n.endswith(".safetensors") for n in download):
             out.append("%s-downloads-no-weights" % key)
+    out.extend(voice_faults(cat))
+    return out
+
+
+def voice_faults(cat):
+    """THE VOICE LAYER (2027-01-01). 165 voices are one .safetensors each, added by name, and every one of them is a
+    claim about bytes the app will download from our mirror. The rules here are the ones a wrong entry breaks: a file
+    outside phonon/voices/ is a URL the mirror does not serve, a size or a sha256 that is missing is a download
+    nothing verifies, and a duplicate is the same voice appearing twice in the list the screen shows - the owner's
+    rule is one row per voice, however it reaches the list."""
+    out = []
+    voices = cat.get("catalog_voices")
+    if voices is None:
+        out.append("no-catalog-voices-field")
+        return out
+    if not isinstance(voices, list):
+        out.append("catalog-voices-is-not-a-list")
+        return out
+    if not str(cat.get("catalog_voices_note", "")).strip():
+        out.append("no-catalog-voices-note")
+    ids, names = set(), set()
+    for v in voices:
+        vid = str(v.get("id", "")).strip()
+        name = str(v.get("name", "")).strip()
+        locale = str(v.get("locale", "")).strip()
+        if not vid:
+            out.append("a-voice-with-no-id")
+            continue
+        if vid in ids:
+            out.append("%s-appears-twice" % vid)
+        ids.add(vid)
+        if not name:
+            out.append("%s-has-no-name" % vid)
+        if not locale:
+            out.append("%s-has-no-locale" % vid)
+        pair = (locale, name.lower())
+        if pair in names:
+            out.append("%s-%s-appears-twice-in-%s" % (vid, name, locale))
+        names.add(pair)
+        f = str(v.get("file", ""))
+        if not f.startswith("phonon/voices/") or not f.endswith(".safetensors"):
+            out.append("%s-file-is-not-in-phonon-voices:%s" % (vid, f))
+        if not isinstance(v.get("size_bytes"), int) or v.get("size_bytes", 0) <= 0:
+            out.append("%s-no-size" % vid)
+        d = str(v.get("sha256_digest", ""))
+        if len(d) != 64 or set(d.lower()) - HEX:
+            out.append("%s-no-sha256" % vid)
     return out
 
 
@@ -101,6 +148,15 @@ def selftest():
     case("no language name", lambda v, c: v["language"].update(name_english=""), "%s-no-language-name" % key)
     case("the key disagrees with its name", lambda v, c: v.update(key="xx"), "%s-key-disagrees-with-its-name" % key)
     # THE ONE THAT WOULD REACH HIS PHONE AS A 401: a catalogue pointing at the gated original instead of our mirror.
+    # THE VOICE LAYER'S OWN DEFECTS: a duplicate is the same voice twice on the screen, and a file outside
+    # phonon/voices/ is a URL the mirror does not serve.
+    dup = {"id": "d1", "name": "Dup", "locale": "en-us", "file": "phonon/voices/d1.safetensors",
+           "size_bytes": 256136, "sha256_digest": "b" * 64}
+    case("the same voice twice", lambda v, c: c.update(catalog_voices=[dict(dup), dict(dup)]), "d1-appears-twice")
+    case("a voice file outside phonon/voices",
+         lambda v, c: c.update(catalog_voices=[{"id": "x1", "name": "X", "locale": "en-us", "file": "voices/x1.safetensors",
+                                                "size_bytes": 256136, "sha256_digest": "a" * 64}]),
+         "x1-file-is-not-in-phonon-voices:voices/x1.safetensors")
     case("a url_base that is not our mirror",
          lambda v, c: c.update(url_base="https://huggingface.co/gradium/phonon-40m-en/resolve/main/"),
          "url-base-is-not-our-mirror:")

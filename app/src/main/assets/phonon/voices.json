@@ -1,5 +1,7 @@
 {
   "abi": "",
+  "catalog_voices": [],
+  "catalog_voices_note": "0 voice(s) listed; 165 of gradium/phonon-voices' 165 are waiting for their bytes to land in sachinbaria/easyvoice/phonon/voices",
   "engine": "phonon",
   "held_back": "licence not settled (CC BY-NC 4.0, non-commercial): ar, de, es, fi, fr, hi, it, ja, ko, multilingual, nl, no, pl, pt, sv",
   "license": "",
