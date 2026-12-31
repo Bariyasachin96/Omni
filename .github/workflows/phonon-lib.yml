@@ -105,6 +105,15 @@ jobs:
             echo "target=armv7-linux-androideabi (cargo ndk -t armeabi-v7a)"
             echo "upstream_build_sh=not edited"
           } > phonon-lib-armv7.txt
+          # THE FIRST ATTEMPT COMPILED BUT NOT WITH UPSTREAM'S FLAGS, and the artifact said so: `.symtab` was
+          # still there (not stripped) and the LOAD segments were aligned to 4096 rather than 16384. Both come
+          # from flags upstream's build.sh sets for its two targets and this third one never got - the repo's
+          # own .cargo/config.toml forces `target-cpu=native`, which is why the log was full of x86 features
+          # being ignored. The same two flags are set here, for our target only, in the environment their
+          # script uses for its own - their file is still not edited.
+          export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_RUSTFLAGS="-C strip=symbols -C link-arg=-Wl,-z,max-page-size=16384 -C target-cpu=generic"
+          unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS
+          echo "rustflags=$CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_RUSTFLAGS" >> ../phonon-lib-armv7.txt
           cd xn-ptts
           if cargo ndk -t armeabi-v7a -o /tmp/v7a build --release -p ptts-ffi >> ../phonon-lib-armv7.txt 2>&1; then
             so=/tmp/v7a/armeabi-v7a/libptts_ffi.so
