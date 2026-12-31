@@ -3667,3 +3667,20 @@ iterated outside the lock. Nothing changes in behaviour: both hold non-null stri
 platform's concurrent set still in use). This is the weakest gate of the three items cut with it and the patch says so:
 a static check plus the compile, with no harness behind it, because a three-line change to a collection type has no
 behaviour a harness could see that the type does not already guarantee.
+
+## 89. The download notice is drawn from the download map
+
+**Rule.** The map of downloads is the only thing that draws the download notice: `PiperVoices.downloadsFlow` is
+collected once, and that collect calls `syncNotices(app, map)`. Delete the wire and the notice stops appearing; nothing
+else may take its place as the source.
+
+**Why.** The notice is the only thing that tells a person a voice is arriving. `syncNotices` iterates the map, shows a
+notice per entry and cancels the ones that left it, so the map is both the source and the ending signal - and it is fed
+by exactly one line (`PiperVoices.kt:759`). The notices harness calls `syncNotices` directly with maps of its own, which
+is what makes it a good harness for the drawing and a blind one for the wiring: delete the collect and every one of its
+cases still passes, the app simply never draws a notice again, and there is nothing on screen to say so. That is the
+class this document exists for - a green that measured everything except the line that makes it happen.
+
+**Gated by:** `tools/check/invariants.sh` #89 (the collect line exactly as the app writes it, and `syncNotices` still
+where the wire feeds it), and `tools/check/selftest.sh` (the collect deleted must be caught). The harness still owns
+what a notice says; this rule owns whether anything is ever asked to say it.

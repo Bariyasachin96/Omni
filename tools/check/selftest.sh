@@ -537,6 +537,8 @@ run "#55 a cut-short body said as damage" "#55" \
     "sed -i -E 's/^(\s*)if \([^)]*received < [^)]*\) \{/\1if (false) {/' $K/PiperVoices.kt"
 run "#55 the stored names keep the old phone language" "#55" \
     "sed -i 's/^            val again = shownIn != storedNamesIn$/            val again = false/' $K/LangStore.kt"
+run "#89 the notice stops being drawn from the download map" "#89" \
+    "sed -i 's/downloadsFlow.collect { map -> bestEffort { syncNotices(app, map) } }/downloadsFlow.collect { map -> bestEffort { } }/' $K/PiperVoices.kt"
 run "#54 Cancel leaves the read blocked" "#54" \
     "sed -i 's/        scope.launch { conn.disconnect() }/        conn.hashCode()/' $K/PiperVoices.kt"
 run "#54 the read's IOException after a Cancel said as a failure" "#54" \

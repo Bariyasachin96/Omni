@@ -1273,7 +1273,13 @@ clean=$(printf '%s\n' "$del" | grep -n 'PiperVoices.deleteUnfinished(ctx)' | hea
 du=$(printf '%s\n' "$pv" | sed -n '/fun deleteUnfinished(/,/^    }/p')
 printf '%s\n' "$du" | hasp 'synchronized(filesLock) {' || f44="$f44 the-clean-up-decides-outside-the-lock;"
 printf '%s\n' "$du" | hasp 'downloadsFlow.value.containsKey(key) || jobs.containsKey(key) || finished(ctx, key)' || f44="$f44 the-clean-up-may-take-a-download-or-a-voice;"
-printf '%s\n' "$pv" | hasp 'synchronized(filesLock) { downloadsFlow.update' || f44="$f44 a-download-registers-outside-the-lock;"
+# THE SLICE, NOT THE WHOLE FILE (2026-12-31). The whole-file form passed only because the pattern is long: the day a
+# second site writes that exact line, deleting the real one at downloadInPlace would leave this green - the trap the
+# 2026-12-31 transport change named in its own comment. Sliced to the function that registers the download, and the
+# slice is asserted before it is searched, so "the function moved" and "the call is missing" cannot look the same.
+dip44=$(printf '%s\n' "$pv" | sed -n '/private fun downloadInPlace(/,/^    }/p')
+[ -n "$dip44" ] || f44="$f44 the-in-place-fetch-is-not-where-this-looks-for-it;"
+printf '%s\n' "$dip44" | hasp 'synchronized(filesLock) { downloadsFlow.update' || f44="$f44 a-download-registers-outside-the-lock;"
 printf '%s\n' "$pv" | sed -n '/private fun readInstalled(/,/^    }/p' | hasp 'if (!finished(ctx, key)) continue' || f44="$f44 the-list-and-the-clean-up-ask-different-questions;"
 # THE RANGE MUST BE FOUND BEFORE IT IS READ (2026-12-24). This opened on the literal parameter list, and the junk
 # audit's patch 0004 added `onDone: (Boolean) -> Unit = {}` to it, so the range matched NOTHING and the check went
@@ -2425,6 +2431,21 @@ grep -rq --include='*.kt' 'ConcurrentHashMap.newKeySet' $KT || f88="$f88 the-pla
 [ -z "$f88" ] \
   && ok "#88 a thread-safe collection is the platform's concurrent one, not a synchronized wrapper" \
   || bad "#88 a synchronized wrapper is built, or the platform's concurrent set is gone:$f88"
+
+# 89. THE DOWNLOAD NOTICE IS DRAWN FROM THE DOWNLOAD MAP (2026-12-31).
+# syncNotices takes the map of downloads and draws a notice per entry, and the ONLY thing that feeds it is the collect
+# on downloadsFlow. The notices harness calls syncNotices directly with its own maps, so it stays green if that collect
+# is deleted - the notice would simply never fire again, with every harness passing and nothing on screen to say so.
+# Both ends are asserted here: the wire, and the function it feeds.
+f89=""
+P89=app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt
+grep -qF 'downloadsFlow.collect { map -> bestEffort { syncNotices(app, map) } }' $P89 \
+  || f89="$f89 the-download-map-is-no-longer-wired-to-the-notice;"
+grep -q 'private fun syncNotices(ctx: Context, map: Map<String, Progress>)' $P89 \
+  || f89="$f89 syncNotices-is-not-where-the-wire-feeds-it;"
+[ -z "$f89" ] \
+  && ok "#89 the download notice is drawn from the download map, through the one collect on it" \
+  || bad "#89 the wire from downloadsFlow to syncNotices is gone, or the function moved:$f89"
 
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13, #85"

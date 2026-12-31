@@ -182,6 +182,10 @@ fi
 # the rule below matching the bare string "AccessibilityCheck", which is a substring of the TEST FILE'S OWN NAME, so
 # every failure in that file - a compile error, a timeout, a missing layout - read as an app defect. A compiler line
 # is therefore classified FIRST, and it names the file, line and symbol instead of a category.
+# AND IT NO LONGER TELLS THE READER TO DISCARD IT (2026-12-31). The annotation this branch publishes used to end "so
+# this is neither a test result nor an app defect", which on run 52968836082 was published for VoiceScreen.kt passing a
+# Context to a function that no longer took one - an app defect, told to the reader as something to skip. The class
+# the sentence was guarding against is "not a TEST failure", and that is what it says now.
 if grep -qE '^e: file:///|^e: .+\.kts?:[0-9]+:[0-9]+|^e: .*Unresolved reference|Compilation error|Execution failed for task .:compile[A-Za-z:]*Kotlin' "$LOG"; then
   # THE FIRST ERROR LINE GOES IN THE ANNOTATION ITSELF (2026-12-27, App compiles #514). The branch below already
   # said the KIND - "a compile error, nothing ran" - and that was a real improvement on "an ACCESSIBILITY CHECK
@@ -194,8 +198,9 @@ if grep -qE '^e: file:///|^e: .+\.kts?:[0-9]+:[0-9]+|^e: .*Unresolved reference|
     first_err="no e: line matched, so this is Gradle's own failure; the log below names it"
   fi
   say "REAL: A COMPILE ERROR - $first_err
-  Nothing ran: the compiler refused the source, so this is neither a test result nor an app defect. Every error line
-  follows."
+  Nothing ran: the compiler refused the source, so there is no test result to read. THIS IS A DEFECT IN THE SOURCE,
+  NOT IN THE PIPELINE - the tree does not compile, which is the app's own failure however the source came to be that
+  way, and it is the one thing here that must not be discounted. Every error line follows."
   grep -m 8 -E '^e: file:///|^e: .+\.kts?:[0-9]+:[0-9]+|^e: .*Unresolved reference|Compilation error' "$LOG" || true
   exit 0
 fi
