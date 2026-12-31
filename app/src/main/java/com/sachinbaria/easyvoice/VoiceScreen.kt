@@ -312,12 +312,24 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     val allVoiceLabels = voiceLabels + piperCountries.map { it.label }
     val downloadedWord = stringResource(R.string.piper_state_downloaded)
     val notDownloadedWord = stringResource(R.string.piper_state_not_downloaded)
-    // The screen's own convention: the chosen row is rows[0], so a Piper row in front means a Piper country is chosen.
-    val piperCode = voiceRows.firstOrNull()?.takeIf { it.pkg == PiperVoices.ENGINE }?.locale?.toString()
+    // The screen's own convention: the chosen row is rows[0], so a Piper row in front means Piper is the active engine.
+    val activePiperCode = voiceRows.firstOrNull()?.takeIf { it.pkg == PiperVoices.ENGINE }?.locale?.toString()
+    // A COUNTRY ROW IS A PREVIEW UNTIL ITS VOICE IS ON THE PHONE (2026-12-31, owner through main, by ear on 1427): "it
+    // should stay set only if it is downloaded; if it is not downloaded the previous engine should remain". Selecting a
+    // country only decides WHICH lists this screen draws. Nothing stored - engine, language tag, variant - moves until
+    // the composed voice is actually on the phone, so an undownloaded pick can never leave his screen reader on an
+    // engine with no voice behind it. Keyed on the language: the whole subtree is rebuilt per language, but the row list
+    // is not, so a preview must not survive a move to the next language.
+    var previewCode by remember(selectedIso) { mutableStateOf<String?>(null) }
+    val piperCode = previewCode ?: activePiperCode
     val piperVoices = remember(piperCode, catalogue, installedNow) {
         piperCode?.let { VoiceChoices.voicesFor(it, catalogue, installedNow) } ?: emptyList()
     }
-    val savedParts = remember(piperCode, piperCode?.let { variantNow() }) { VoiceChoices.partsOf(variantNow()) }
+    // Only a stored variant of the country on screen says anything about these lists; another country's key, or another
+    // engine's variant, names no voice here and partsOf returns null for it anyway.
+    val savedParts = remember(piperCode, variantNow()) {
+        VoiceChoices.partsOf(variantNow())?.takeIf { it.first == piperCode }
+    }
     var piperNameIndex by remember(piperCode, piperVoices) {
         mutableIntStateOf(piperVoices.indexOfFirst { it.name == savedParts?.second }.coerceAtLeast(0))
     }
@@ -331,12 +343,41 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     val piperQuality = piperVoice?.qualities?.getOrNull(piperQualityIndex.coerceIn(0, (piperVoice.qualities.size - 1).coerceAtLeast(0)))
     val piperComposed = if (piperCode != null && piperVoice != null && piperQuality != null)
         VoiceChoices.keyOf(piperCode, piperVoice.name, piperQuality, piperSpeakerId.toLong()) else null
-    // Written when the three selections compose a different string than the one stored, which includes turning a Piper
-    // row's "*Default" into the concrete voice it resolves to: the reader can then see which voice is in use.
-    LaunchedEffect(piperComposed) {
-        if (piperComposed != null && piperComposed != variantNow()) {
-            if (entry != null) { entry.variant = piperComposed; LangStore.persistLanguages(context, later = true) }
-            else if (appPkg != null) { appVoice()?.variant = piperComposed; LangStore.persistAppLangVoice(context, appPkg, selectedIso) }
+    // WHAT IS STORED, AND WHEN: only a voice that is ON THE PHONE may become the language's voice. The composed key is
+    // asked of the phone before anything is written, so a previewed country, a tier that is not downloaded, and a
+    // speaker of a voice that is not downloaded all leave the stored setting exactly as it was - which is what keeps the
+    // previous engine speaking. Cancel and failure write nothing because nothing was ever written: there is no undo here
+    // because there is nothing to undo.
+    //
+    // The check runs again when the installed list changes, and that is how a finished download commits the selection the
+    // reader made before it: download completes -> installedVoices emits -> piperOnPhone turns true -> this effect runs
+    // and writes the engine, the language tag and the variant. No reopen, no second visit to the screen.
+    val piperOnPhone = piperComposed != null && piperVoice != null && piperQuality != null &&
+        PiperVoices.isInstalled(context, VoiceChoices.keyWithoutSpeaker(piperComposed))
+    LaunchedEffect(piperComposed, piperOnPhone, installedNow) {
+        val composed = piperComposed ?: return@LaunchedEffect
+        val code = piperCode ?: return@LaunchedEffect
+        if (!piperOnPhone) return@LaunchedEffect
+        // A previewed country goes in front, so the rest of this screen - Test, the sliders, the next visit - speaks the
+        // voice that was just downloaded, exactly as it does for an engine the scan reported.
+        val promoted = previewCode != null
+        if (promoted) {
+            val loc = PiperVoices.localeOfCode(code, code.substringBefore('_'))
+            val row = EngineFinder.ScanVoice(PiperVoices.ENGINE, PiperVoices.ENGINE_NAME, loc, arrayListOf())
+            voiceRows = listOf(row) + voiceRows.filterNotNull().filter {
+                it.pkg != PiperVoices.ENGINE || it.locale.toString() != code
+            }
+            previewCode = null
+            voiceIndex = 0
+            variantIndex = 0
+            if (entry != null) { entry.enginePkg = PiperVoices.ENGINE; entry.localeTag = loc.toString() }
+            else appVoice()?.let { voice -> voice.enginePkg = PiperVoices.ENGINE; voice.localeTag = loc.toString() }
+        }
+        // Turning a Piper row's "*Default" into the concrete voice it resolves to is the same rule: the reader can see
+        // which voice is in use once that voice is on the phone, and not before.
+        if (promoted || variantNow() != composed) {
+            if (entry != null) { entry.variant = composed; LangStore.persistLanguages(context, later = true) }
+            else if (appPkg != null) { appVoice()?.variant = composed; LangStore.persistAppLangVoice(context, appPkg, selectedIso) }
         }
     }
     val languageLabel = if (entry != null) entry.displayName + " (" + entry.iso3 + ")" else appLanguageLabel(selectedIso)
@@ -358,21 +399,19 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
             LabeledDropdown(stringResource(R.string.choose_voice), allVoiceLabels, voiceIndex,
                 optionStates = voiceRowStates) { picked ->
                 if (picked >= voiceRows.size) {
-                    // A Piper country nothing of which is on the phone: a row of its own goes in front, so the rest of
-                    // this screen - variants, persistence, Test - works exactly as it does for an installed engine.
+                    // A Piper country nothing of which is on the phone: this only chooses which lists the screen draws
+                    // below - its Voice, its Quality, its Download. The stored engine stays where it is, so picking a
+                    // country with nothing downloaded cannot take his speech away (2026-12-31, owner through main).
                     val country = piperCountries.getOrNull(picked - voiceRows.size)
                     if (country != null) {
-                        val loc = PiperVoices.localeOfCode(country.code, country.code.substringBefore('_'))
-                        val row = EngineFinder.ScanVoice(PiperVoices.ENGINE, PiperVoices.ENGINE_NAME, loc, arrayListOf())
-                        voiceRows = listOf(row) + voiceRows.filterNotNull().filter {
-                            it.pkg != PiperVoices.ENGINE || it.locale.toString() != country.code
-                        }
-                        if (entry != null) { entry.enginePkg = PiperVoices.ENGINE; entry.localeTag = loc.toString() }
-                        else appVoice()?.let { voice -> voice.enginePkg = PiperVoices.ENGINE; voice.localeTag = loc.toString() }
+                        previewCode = country.code
                         voiceIndex = 0
                         variantIndex = 0
                     }
                 } else if (picked != 0 && picked < voiceRows.size) {
+                    // A row the scan reported: that engine exists on the phone, so choosing it is a real choice and
+                    // moveToFront stores it. Any preview of a country is dropped with it.
+                    previewCode = null
                     if (entry != null) {
                         voiceRows = VoiceRows.moveToFront(voiceRows, picked, selectedIso, entry)
                         if (!VoiceRows.offersVariant(voiceRows, entry.variant)) entry.variant = "*Default"
