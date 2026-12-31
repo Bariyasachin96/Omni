@@ -16,6 +16,7 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedIconButton
@@ -47,8 +48,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -448,14 +451,28 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                             text = stringResource(R.string.piper_downloading_system),
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                .semantics { liveRegion = LiveRegionMode.Polite }
                         )
                         progress != null -> {
+                            // THE SAME TWO NODES THE DOWNLOAD SCREEN HAD, because the first version of this one lost them:
+                            // a polite live region that steps in tens (the phone's own percentage format, not a "%" glued
+                            // on) and a determinate LinearProgressIndicator, which carries ProgressBarRangeInfo so a reader
+                            // can ask for the figure at any moment. No liveRegion on the bar: the same number would be
+                            // announced twice.
                             Text(
                                 text = if (progress.preparing) stringResource(R.string.piper_preparing)
-                                       else stringResource(R.string.piper_downloading, percent.toString() + "%"),
+                                       else stringResource(R.string.piper_downloading,
+                                           java.text.NumberFormat.getPercentInstance().format((percent / 10) * 10 / 100.0)),
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .semantics { liveRegion = LiveRegionMode.Polite }
                             )
+                            if (!progress.system && progress.total > 0) {
+                                LinearProgressIndicator(
+                                    progress = { (progress.done.toFloat() / progress.total).coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                                )
+                            }
                             EvButton(
                                 stringResource(R.string.piper_cancel),
                                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
