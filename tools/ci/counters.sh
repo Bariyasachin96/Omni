@@ -24,6 +24,13 @@
 #   - Python and shell counters under tools/verify (check.py, run.sh) - this reads Kotlin only.
 # So "no counter is unassigned" means "no counter of this shape", not "no dead figure anywhere".
 #
+# A RETIRED COUNTER SHOULD LEAVE ITS SENTENCE BEHIND (2026-12-31, main's rule). This check only found audiofocus's
+# three because the names were still in the file: `stale`, `notresumed`, `notresaid` were the harness's own header
+# words, so the promise they stood for could still be read. A counter deleted at birth takes its invariant with it and
+# leaves nothing to notice - the promise is gone and the tree looks the same. So retiring one is done by deleting the
+# increment and keeping the sentence that says what it was for, with the date and the reason, exactly as 0165 kept the
+# coverage sentences when it moved a name.
+#
 # AND THE SWEEP CAUGHT ITSELF FIRST, which is the reason the selftest exists. The first version of this scan reported a
 # clean tree, phoneroute included, because its "is it ever assigned" test matched `var uncounted = 0` - the declaration
 # - as the assignment. A detector that counts a declaration as a use reports a clean tree and means nothing, and it was
