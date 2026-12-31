@@ -4170,6 +4170,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val direct = callback != null && callback.hasStarted() == false &&
                     kotlin.math.abs(ownPitch - 1f) < 0.001f &&
                     synchronized(chunkQueue) { first && !handingAhead && ahead.get() == null && chunkQueue.isEmpty() }
+                // WHICH PATH A CHUNK TAKES, AND WHY (2026-12-31): the split between the framework's own track and the one we
+                // create is what the speaker route turns on - only a track we create can be pinned with setPreferredDevice,
+                // and the framework's cannot be reached at all. One line per chunk, beside "speak 1"/"speak 2", so a real
+                // session answers the ratio and names the condition that moved the chunk: first, a chunk prepared ahead of
+                // it, or a pitch that is not 1.0. Nothing reads it; it changes nothing that is heard.
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
+                    "chunk path: " + (if (direct) "direct" else "own track") + " pitch=" + ownPitch +
+                        " ahead=" + (ahead.get() != null) + " queued=" + synchronized(chunkQueue) { chunkQueue.size }
+                }
                 var sink: ((ShortArray, Int) -> Boolean)? = null
                 // At 100% the sink still carries the sound; writeToCallback skips the per-sample multiply when the gain is 1.
                 if (direct) sink = { pcm, rate -> writeToCallback(callback, pcm, rate, voiceGain) }
