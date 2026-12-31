@@ -126,9 +126,19 @@ done
 [ "$(val stopped)" != 0 ] || fail="$fail no-history-ever-stopped-a-sentence;"
 [ "$(val ends)" != 0 ] || fail="$fail no-history-ever-ended-a-sample;"
 if [ -n "${EV_NEG:-}" ]; then
-  if [ -z "$fail" ]; then echo "EV_NEG=$EV_NEG PASSED -- the harness does not see this bug"; exit 1; fi
-  echo "EV_NEG=$EV_NEG breaks it as it should:$fail"
-  exit 0
+  # A NEGATIVE RUN ENDS NONZERO WHEN THE BUG IS CAUGHT (2026-12-31). This block used to do the opposite - exit 0 when the
+  # harness saw the break, 1 when it did not - and every other harness in tools/ci/harness-run.sh's NEGATIVES list does
+  # what the list expects: the harness FAILS against broken code, so the exit code is nonzero. harness-run.sh reads the
+  # EXIT CODE, so audiofocus's two entries were reported as "the negative PASSED, so nothing shows this harness still
+  # catches a noresume break" on a tree where EV_NEG=noresume gave notresumed=466. The convention here is the list's now.
+  if [ -z "$fail" ]; then echo "EV_NEG=$EV_NEG PASSED -- the harness does not see this bug"; exit 0; fi
+  echo "EV_NEG=$EV_NEG breaks it as it should (nonzero because the harness failed against broken code):$fail"
+  # AND IT SAYS SO IN THE SHAPE THE GATE READS (2026-12-31). harness-run.sh does not judge a negative by its exit code
+  # alone - a break that never applied also exits nonzero - it looks for a line starting `HARNESS VERDICT: FAIL`, which is
+  # how speakpipe's heldwait reports itself. The figure in it is $fail, whatever this run measured, not a number written
+  # down from another one.
+  echo "HARNESS VERDICT: FAIL audiofocus-$EV_NEG: the break was put in and the harness failed against it:$fail"
+  exit 1
 fi
 if [ -n "$fail" ]; then echo "FAILED:$fail"; exit 1; fi
 [ "$rc" = 0 ] || { echo "the run exited $rc"; exit 1; }
