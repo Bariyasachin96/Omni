@@ -1171,13 +1171,12 @@ object LangStore {
             index++
         }
     }
-    // Voice setup's rows are written by Voice setup alone (owner, 2026-11-20). CODE_NOTES, LANGSTORE SLICE OQ.
+    // ONE NAME FOR THE WHOLE SAVE (2026-12-31, owner through main: "whether they are used or not, there should not be
+    // double things"). This was two functions, persistAll and persistVoiceSetup, differing only by a flag - one job with
+    // a parameter wearing two names, and a caller had to choose between them. The flag is the parameter it always was,
+    // and its default still leaves Voice setup's rows out, because those are that screen's to write (invariants #34).
     @JvmStatic
-    fun persistAll(ctx: Context) { persistEverything(ctx, withVoiceRows = false) }
-    // Voice setup's own save -- its onPause and every Previous/Next: persistAll's
-    // write plus that screen's rows. Called from Voice setup only (invariants #34).
-    @JvmStatic
-    fun persistVoiceSetup(ctx: Context) { persistEverything(ctx, withVoiceRows = true) }
+    fun persistAll(ctx: Context, withVoiceRows: Boolean = false) { persistEverything(ctx, withVoiceRows) }
     // One commit instead of seven: disjoint keys, one editor, one read of a key written after it. CODE_NOTES, LANGSTORE SLICE OR.
     private fun persistEverything(ctx: Context, withVoiceRows: Boolean) {
         val editor = mutablePreferencesOf()

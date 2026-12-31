@@ -288,7 +288,7 @@ class VoiceSetupActivity : EvActivity() {
     // Saved here: the main setup, or the app's voice for the language on screen. CODE_NOTES, VOICESETUP SLICE RW.
     private fun persistCurrent() {
         val forApp = appPkg
-        if (forApp == null) { LangStore.persistVoiceSetup(this); return }
+        if (forApp == null) { LangStore.persistAll(this, withVoiceRows = true); return }
         val iso3 = EasyVoiceTtsService.perAppSetups[forApp]?.langs?.getOrNull(langIndex)?.iso3 ?: return
         LangStore.persistAppLangVoice(this, forApp, iso3)
     }

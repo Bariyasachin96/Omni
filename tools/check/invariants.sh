@@ -813,23 +813,29 @@ EOF
 # gone; while persistAll wrote it, every later save -- leaving the main screen,
 # Languages, Mode settings, the scan's publish -- wrote that language's voice
 # again over a Delete configuration, an Invert TTS move or the scan's move made
-# since, and read the stored copy each time only for those rows. So: persistAll
-# passes withVoiceRows = false, putVoiceRows has its one call behind that flag,
-# and persistVoiceSetup is called from VoiceSetupActivity alone. Comments are
+# since, and read the stored copy each time only for those rows. So: the whole
+# save defaults to withVoiceRows = false, putVoiceRows has its one call behind
+# that flag, and the flag is asked for by VoiceSetupActivity alone. Comments are
 # stripped, as everywhere here.
+#
+# ONE NAME SINCE 2026-12-31 (owner through main: "whether they are used or not,
+# there should not be double things"): persistAll and persistVoiceSetup differed
+# only by that flag, so they are one function with the flag as its parameter. The
+# property is unchanged and is what this pins: the default leaves Voice setup's
+# rows out, and only Voice setup asks for them.
 f34=""
 ls34=$(sed 's://.*::' $KT/LangStore.kt)
-[ "$(printf '%s\n' "$ls34" | grep -c 'fun persistAll(ctx: Context) { persistEverything(ctx, withVoiceRows = false) }')" = 1 ] \
-  || f34="$f34 persistAll no longer leaves Voice setup's rows out;"
+[ "$(printf '%s\n' "$ls34" | grep -c 'fun persistAll(ctx: Context, withVoiceRows: Boolean = false) { persistEverything(ctx, withVoiceRows) }')" = 1 ] \
+  || f34="$f34 persistAll is not the one whole save, or no longer leaves Voice setup's rows out by default;"
 [ "$(printf '%s\n' "$ls34" | grep -c 'putVoiceRows(ctx, editor)')" = 1 ] \
   && [ "$(printf '%s\n' "$ls34" | grep -c 'if (withVoiceRows) putVoiceRows(ctx, editor)')" = 1 ] \
   || f34="$f34 putVoiceRows is called outside Voice setup's save;"
 callers34=""
 for f in $KT/*.kt; do
   case "$f" in */LangStore.kt) continue ;; esac
-  [ "$(sed 's://.*::' "$f" | grep -c 'persistVoiceSetup(')" = 0 ] || callers34="$callers34 $(basename "$f")"
+  [ "$(sed 's://.*::' "$f" | grep -c 'withVoiceRows = true')" = 0 ] || callers34="$callers34 $(basename "$f")"
 done
-[ "$callers34" = " VoiceSetupActivity.kt" ] || f34="$f34 persistVoiceSetup is called from:${callers34:- nowhere};"
+[ "$callers34" = " VoiceSetupActivity.kt" ] || f34="$f34 Voice setup's rows are asked for by:${callers34:- nowhere};"
 [ -z "$f34" ] \
   && ok "#34 Voice setup's rows are written by Voice setup alone; persistAll reads nothing" \
   || bad "#34$f34"
