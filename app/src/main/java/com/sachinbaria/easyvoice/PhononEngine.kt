@@ -41,7 +41,8 @@ object PhononEngine {
     private val speaksWaiting = AtomicInteger(0)
 
     private val synthHandler: Handler by lazy {
-        Handler(HandlerCompat.createAsync(HandlerThread("EasyVoicePhonon", Process.THREAD_PRIORITY_AUDIO).also { it.start() }.looper))
+        // createAsync already answers a Handler, which is what PiperEngine's own line does.
+        HandlerCompat.createAsync(HandlerThread("EasyVoicePhonon", Process.THREAD_PRIORITY_AUDIO).also { it.start() }.looper)
     }
     // The sound is played, and its stop order kept, by the same in-app player the Piper engine uses, on its own thread.
     private val player = InAppPlayer("EasyVoicePhononPlay")
