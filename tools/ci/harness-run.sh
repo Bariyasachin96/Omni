@@ -604,7 +604,11 @@ done
 # (2026-12-31). 0208 narrowed heldNew to a delay a stop landed inside, and put EV_NEG=heldwait back to the old counting
 # so the narrowing could be shown able to fail - but nothing in this list ran it, so the proof lived in a person's
 # terminal. That is the fourth time this week the thing doing the judging sat outside the thing being judged.
-NEGATIVES=${EV_HARNESS_NEGATIVES:-"langstore:portdrop langstore:noinvalidate langstore:noversion endsynth:releasefirst endsynth:tailmute speakpipe:heldwait"}
+# audiofocus's two joined on 2026-12-31 (main's call), because their proof lived in a message rather than in the gate:
+# `notresumed` and `notresaid` are counted over random histories on a fact the lift records, and EV_NEG=nospeech
+# (notresaid=539) and EV_NEG=noresume (notresumed=466) are what show each can go red. A counter proved once by hand and
+# never again is the thing this list exists to stop. Measured here: 9 s each, 18 s for the pair.
+NEGATIVES=${EV_HARNESS_NEGATIVES:-"langstore:portdrop langstore:noinvalidate langstore:noversion endsynth:releasefirst endsynth:tailmute speakpipe:heldwait audiofocus:nospeech audiofocus:noresume"}
 for spec in $NEGATIVES; do
   nh=${spec%%:*}
   nn=${spec#*:}
