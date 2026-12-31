@@ -143,7 +143,12 @@ if [ "$SELFTEST" = 1 ]; then
   done
   out=$(sel PiperVoices)
   printf '%s\n' "$out" | grep -qw modelfmt && { echo "SELFTEST FAIL: modelfmt was selected for PiperVoices.kt, which it names in a comment and does not lift"; st=1; }
-  printf '%s\n' "$out" | grep -qw downloadgate || { echo "SELFTEST FAIL: downloadgate was not selected for PiperVoices.kt, which it lifts"; st=1; }
+  # downloadgate's line went with downloadgate (2027-01-01): the harness was deleted with the mobile-data gate it
+  # drove, and this selftest kept asking for it - a check for a thing that no longer exists reads as a broken gate.
+  # The two below are what the tree says lifts PiperVoices.kt now (tools/ci/liftlist.py --basenames PiperVoices).
+  for h in inappvoices piperfiles; do
+    printf '%s\n' "$out" | grep -qw "$h" || { echo "SELFTEST FAIL: $h was not selected for PiperVoices.kt, which it lifts"; st=1; }
+  done
   out=$(sel Segmenter)
   printf '%s\n' "$out" | grep -qw speechtext || { echo "SELFTEST FAIL: speechtext was not selected for Segmenter.kt, which its for-loop copies"; st=1; }
   # MORE THAN ONE CHANGED FILE IS ITS OWN CASE (2026-12-31): the first version of this selection passed one name and
