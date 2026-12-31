@@ -59,10 +59,14 @@ fun main(args: Array<String>) {
     // Counters the shell reads.
     var leaked = 0
     var doubleask = 0
-    var stale = 0
     var overduck = 0
-    var notresumed = 0
-    var notresaid = 0
+    // THREE COUNTERS WENT (2026-12-31): `stale`, `notresumed` and `notresaid` were declared here, printed in RESULT and
+    // summed into `bad`, and none of them was ever assigned - not in this file at any commit back to 1ba57ac. So each read
+    // 0 on every run and read as evidence that three properties held, while measuring nothing. tools/ci/counters.sh,
+    // which arrived on 2026-12-31, is what found them. Deleted rather than implemented because the properties they name
+    // are asserted in the SCRIPTED half already ("sample: resumed after the call", "sentence: said again", "a permanent
+    // loss ... is not said again"); covering them over RANDOM histories is a case to write deliberately, with its own
+    // notion of when the focus really came back, and that is not something to invent inside a dead counter.
     var saidaway = 0
     var unasked = 0
     var wronggain = 0
@@ -290,13 +294,13 @@ fun main(args: Array<String>) {
     }
 
     println("scenarios judged, " + n + " random histories")
-    println("RESULT leaked=" + leaked + " doubleask=" + doubleask + " stale=" + stale +
-        " overduck=" + overduck + " notresumed=" + notresumed + " notresaid=" + notresaid +
+    println("RESULT leaked=" + leaked + " doubleask=" + doubleask +
+        " overduck=" + overduck +
         " saidaway=" + saidaway + " unasked=" + unasked + " wronggain=" + wronggain +
         " wrongattrs=" + wrongattrs + " paused=" + paused + " stopped=" + stopped + " ends=" + endsOk +
         " fails=" + j.fails)
     if (j.fails > 0) System.exit(1)
-    val bad = leaked + doubleask + stale + overduck + notresumed + notresaid + saidaway + unasked + wronggain + wrongattrs
+    val bad = leaked + doubleask + overduck + saidaway + unasked + wronggain + wrongattrs
     if (bad > 0) System.exit(1)
     if (paused == 0 || stopped == 0 || endsOk == 0) {
         println("FAIL the histories never exercised a pause, a stop or an end -- the run proves nothing")

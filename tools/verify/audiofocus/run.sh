@@ -101,7 +101,10 @@ res=$(grep '^RESULT' "$WORK/out.txt" || true)
 [ -n "$res" ] || { echo "the run printed no RESULT"; exit 1; }
 val() { printf '%s\n' "$res" | sed -n "s/.* $1=\([0-9-]*\).*/\1/p"; }
 fail=""
-for k in leaked doubleask stale overduck notresumed notresaid saidaway unasked wronggain wrongattrs fails; do
+# `stale`, `notresumed` and `notresaid` are gone (2026-12-31): declared, printed and summed into `bad` in Driver.kt and
+# never assigned at any commit of that file, so each read 0 without measuring anything. The properties they name are
+# asserted in the scripted half; covering them over random histories is a case to write, not a counter to leave standing.
+for k in leaked doubleask overduck saidaway unasked wronggain wrongattrs fails; do
   [ "$(val $k)" = 0 ] || fail="$fail $k=$(val $k);"
 done
 [ "$(val paused)" != 0 ] || fail="$fail no-history-ever-paused-a-sound;"
