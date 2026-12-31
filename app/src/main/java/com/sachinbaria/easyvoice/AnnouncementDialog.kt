@@ -1,5 +1,8 @@
 package com.sachinbaria.easyvoice
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 
@@ -86,6 +90,9 @@ fun AnnouncementDialog(
         },
         confirmButton = {
             EvButton(label = stringResource(R.string.ok)) {
+                // OK MEANS READ IT, AND OPEN WHAT IT CARRIES (owner, 2026-12-31, through main): "if a link is there, the
+                // OK button should bring the link". With no link nothing changes, and Cancel never opens it.
+                openLink(LocalContext.current, entry.link)
                 if (dontShow) onDismissForever() else onAcknowledge()
             }
         },
@@ -126,5 +133,17 @@ fun AnnouncementDialogHost() {
             onCancel = { closedThisSession.add(entry.id) },
             onDismissForever = { AnnouncementInbox.dismissForever(context, entry.id) },
         )
+    }
+}
+
+// A LINK IS OPENED ONLY IF IT IS https, and that is checked here as well as where the message is recorded: an entry
+// written by another build, or a scheme that is not the web, opens nothing. No app to take the link is a message and not
+// a crash - the same handling About's links get, and the same string.
+private fun openLink(context: Context, link: String) {
+    if (!link.startsWith("https://")) return
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, link.toUri()))
+    } catch (_: ActivityNotFoundException) {
+        InAppMessage.show(context.getString(R.string.toast_no_link_app))
     }
 }

@@ -157,8 +157,12 @@ object Announcements {
         // the permission was refused, or the channel is blocked - is still there to be read, instead of being lost.
         // A NOTIFICATION ARRIVING IS AN ANNOUNCEMENT THAT HAS ARRIVED, so it is recorded read: the dialog must not repeat
         // what the shade already said. A DIALOG ONE is recorded unread, because the dialog is where it is seen.
+        // THE LINK IS PART OF THE MESSAGE, AND ONLY https IS A LINK THIS APP OPENS (owner, 2026-12-31, through main): it
+        // is kept with the record so the dialog's OK can open it, and the notification's tap opens the same value.
+        val link = data["link"]?.trim()?.takeIf { it.startsWith("https://") }
         val recorded = AnnouncementInbox.record(ctx, title, body, messageId,
-            acknowledged = mode != MODE_DIALOG)
+            acknowledged = mode != MODE_DIALOG,
+            link = link.orEmpty())
         // A DIALOG ANNOUNCEMENT POSTS NO NOTIFICATION AT ALL: he picks the way it reaches people, per message.
         if (mode == MODE_DIALOG) {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Announcement kept for the dialog: " + title }
@@ -177,7 +181,6 @@ object Announcements {
         val manager = NotificationManagerCompat.from(ctx)
         // show() re-uses the channel definition rather than making a second one. CODE_NOTES, ANNOUNCEMENTS SLICE QD.
         ensureChannel(ctx)
-        val link = data["link"]?.trim()?.takeIf { it.startsWith("https://") }
         // A tap keeps the task: CLEAR_TOP with SINGLE_TOP, and why CLEAR_TOP alone lost the screen. CODE_NOTES, ANNOUNCEMENTS SLICE QE.
         val open = if (link != null) Intent(Intent.ACTION_VIEW, link.toUri())
             else Intent(ctx, MainActivity::class.java)

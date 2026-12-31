@@ -22,6 +22,9 @@ import java.io.File
 //   neither  - it has not been shown, or it was closed with Cancel: the dialog shows it again at the next open
 //   acknowledged - OK: it has been read and does not come back
 //   dismissed - "Don't show again": whatever button was pressed, it never comes back
+// THE MESSAGE'S LINK IS KEPT WITH IT (owner, 2026-12-31, through main): "if a link is there, the OK button should bring
+// the link". The dialog is where the person is when they answer, so the link has to survive in the record for as long as
+// the message does; the notification's tap opens the same value, read from the message rather than from here.
 // A re-delivery of the same id keeps whatever was recorded: a message Firebase sends twice must not resurrect one
 // somebody dismissed.
 object AnnouncementInbox {
@@ -36,6 +39,7 @@ object AnnouncementInbox {
         val title: String,
         val body: String,
         val at: Long,
+        val link: String = "",
         val acknowledged: Boolean = false,
         val dismissed: Boolean = false,
     )
@@ -84,7 +88,14 @@ object AnnouncementInbox {
     // Answers the id it recorded under, so the caller can say what happened to it: a notification that was posted is
     // an announcement that has arrived, and one that could not be posted is not.
     @JvmStatic
-    fun record(ctx: Context, title: String, body: String, messageId: String?, acknowledged: Boolean = false): String {
+    fun record(
+        ctx: Context,
+        title: String,
+        body: String,
+        messageId: String?,
+        acknowledged: Boolean = false,
+        link: String = "",
+    ): String {
         ensure(ctx)
         val id = messageId?.takeIf { it.isNotBlank() } ?: (title + "\n" + body).hashCode().toString()
         synchronized(lock) {
@@ -95,6 +106,7 @@ object AnnouncementInbox {
                 title = title,
                 body = body,
                 at = existing?.at ?: now,
+                link = link,
                 // A MESSAGE SOMEONE ALREADY ANSWERED KEEPS ITS ANSWER: a re-delivery must not resurrect a message that
                 // was dismissed, and must not un-read one that was read.
                 acknowledged = existing?.acknowledged ?: acknowledged,

@@ -2486,6 +2486,14 @@ mode90=$(grep -n 'if (mode == MODE_DIALOG) {' $AN90 | cut -d: -f1 | head -1)
 grep -qF 'val mode = data[MODE]?.trim()?.lowercase() ?: MODE_NOTIFICATION' $AN90 || f90="$f90 the-default-mode-is-not-the-notification;"
 grep -qF 'if (mode == MODE_DIALOG) {' $AN90 || f90="$f90 a-dialog-message-can-still-post-a-notification;"
 grep -qF 'acknowledged = mode != MODE_DIALOG' $AN90 || f90="$f90 the-dialog-would-repeat-what-the-notification-already-said;"
+# THE LINK IS PART OF THE MESSAGE (owner, 2026-12-31, through main): "if a link is there, the OK button should bring the
+# link", and with no link nothing about OK changes. It is kept with the record because the dialog is where the person is
+# when they answer, and it is opened from OK and from nowhere else - Cancel does not take them out of the app.
+grep -qF 'val link: String = ""' $IB90 || f90="$f90 the-record-does-not-keep-the-message-link;"
+grep -qF 'link = link.orEmpty())' $AN90 || f90="$f90 the-link-is-not-recorded-with-the-message;"
+grep -qF 'openLink(LocalContext.current, entry.link)' $DL90 || f90="$f90 the-ok-button-does-not-open-the-message-link;"
+[ "$(grep -c 'openLink(' $DL90)" = 2 ] || f90="$f90 the-link-is-opened-from-somewhere-other-than-ok;"
+grep -qF 'if (!link.startsWith("https://")) return' $DL90 || f90="$f90 a-link-that-is-not-https-is-opened;"
 grep -qF 'AnnouncementInbox.unacknowledge(ctx, recorded)' $AN90 || f90="$f90 a-notification-that-could-not-be-posted-is-treated-as-arrived;"
 FM90=sender/src/main/java/com/sachinbaria/easyvoice/sender/FcmSender.kt
 SA90=sender/src/main/java/com/sachinbaria/easyvoice/sender/SenderActivity.kt

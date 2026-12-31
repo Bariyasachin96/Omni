@@ -3705,7 +3705,14 @@ now and an old message must not start behaving differently. Both modes record: t
 notification one read - so the dialog does not repeat what the shade already said - and a notification that could not
 be posted is un-acknowledged again, so the message is still seen.
 
+**The message's link is kept with it, and OK opens it (owner, 2026-12-31, through main).** His words: "if a link is
+there, the OK button should bring the link" - and with no link, nothing about OK changes. So the link is recorded beside
+the message, because the dialog is where the person is when they answer, and it is opened from OK and from nowhere else:
+Cancel answers nothing and takes nobody out of the app. Only `https://` is a link this app opens, checked where the
+message is recorded and again where it is opened, and an app that cannot take it gets a message rather than a crash.
+
 **Gated by:** `tools/check/invariants.sh` #90 - the record's position relative to the permission check, the signature
 that takes an id, the dialog answering with that id, the absence of a global silence, the wait before the dialog is
-drawn, and that no text size is set (the system's decides). The selftest deletes the record and points the answer at
-nothing, and each must fail by name.
+drawn, that no text size is set (the system's decides), that the link is kept with the message, that OK is the only
+place it is opened from, and that a scheme that is not https opens nothing. The selftest deletes the record, points the
+answer at nothing, drops the link from the record and answers without opening it, and each must fail by name.

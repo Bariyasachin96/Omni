@@ -661,6 +661,14 @@ run "#76 the report stops carrying a stage" "#76" \
 run "#77 a framework drawable as the small icon" "#77" \
     "perl -0pi -e 's/setSmallIcon\(R\.drawable\.ic_launcher_monochrome\)/setSmallIcon(android.R.drawable.ic_media_play)/' $K/EasyVoiceTtsService.kt"
 
+# #90's link half (2026-12-31). Two cases because there are two ways to lose it: the link is not kept with the message at
+# all, or it is kept and OK answers without opening it. The second is the one a later rewrite is likeliest to do - move
+# the answer out of the button and forget what the button also did.
+run "#90 the message's link is not kept with it" "#90" \
+    "perl -0pi -e 's/            acknowledged = mode != MODE_DIALOG,\n            link = link\.orEmpty\(\)\)/            acknowledged = mode != MODE_DIALOG)/' $K/Announcements.kt"
+run "#90 OK answers without opening the link" "#90" \
+    "sed -i 's/^                openLink(LocalContext.current, entry.link)$/                Unit/' $K/AnnouncementDialog.kt"
+
 echo
 if [ "$fail" = 0 ]; then
   echo "EVERY CHECK FIRES"
