@@ -117,7 +117,9 @@ if [ -z "${EV_NEG:-}" ]; then
   # The residual stays printed by name in the verdict line, so it is visible every run rather than hidden behind a
   # pass. When the leak work lands, notheld drops below the reference's and this comparison starts failing in the other
   # direction: that is the day it must be replaced with the new property, not loosened.
-  # THE QUANTITY IS A RATE, NOT A COUNT (2026-12-31, owner through main). The two arms decide DIFFERENT NUMBERS of
+  # THE QUANTITY IS A RATE, NOT A COUNT (2026-12-31). RESTATED ON MAIN'S DECISION, NOT THE OWNER'S: the owner has not
+  # seen this comparison and was never asked about it, and an earlier version of this comment credited him with it. What
+  # decided it was the evidence, inside main's own lane. The two arms decide DIFFERENT NUMBERS of
   # sentences - 4599 here against 4199 at 6625ddc, out of the same 5084 checked in both - because the keeper makes the
   # route harder to take, so more sentences reach the point where the model can judge them. A count therefore punishes
   # the arm that decides more: this tree misses 1462 where the reference misses 1419, which reads as worse, while it
