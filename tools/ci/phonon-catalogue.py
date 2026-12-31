@@ -37,12 +37,19 @@ FILE_URL = "https://huggingface.co/%s/resolve/main/%s"
 BASE = "https://huggingface.co/%s/resolve/main/" % REPO
 OUT = "app/src/main/assets/phonon/voices.json"
 
-# THE SIX FILES A CHECKPOINT IS, as the library reads them: the config and the tokenizer it needs, the
-# weights in either of the two formats it accepts, and the optional default voice.
+# THE SIX FILES A CHECKPOINT IS: the config and the tokenizer it needs, the three weights the repository
+# publishes, and the optional default voice.
 FILES = ("config.json", "tokenizer.json", "model.q4k.gguf", "model.q8.gguf", "model.safetensors",
          "default-voice.safetensors")
-# WHAT THE APP WOULD ACTUALLY DOWNLOAD: the q8 weights and what they need, which is the set the C guide names.
-NEEDED = ("config.json", "tokenizer.json", "model.q8.gguf", "default-voice.safetensors")
+# THE THREE WEIGHTS ARE THREE QUALITIES, AND THE OWNER NAMED THEM (2027-01-01, through main): "low, medium,
+# high". Each is one file, and the app installs exactly one of them per voice - the C API picks a weights file
+# by name from the voice's folder, and its own order is q8 first, so a folder holding two of them would always
+# speak q8 whatever the screen said. WHAT EACH ONE IS, from upstream rather than from a size: q4k is Q4K (4-bit),
+# q8 is Q8_0 and the model card calls it "8-bit quantized", and model.safetensors is f32 with no quantization at
+# all (ptts/examples/quantize.rs and ptts/src/checkpoint.rs's weight_candidates).
+TIERS = (("low", "model.q4k.gguf"), ("medium", "model.q8.gguf"), ("high", "model.safetensors"))
+# WHAT EVERY TIER NEEDS BESIDE ITS WEIGHTS.
+SHARED = ("config.json", "tokenizer.json", "default-voice.safetensors")
 
 # WHAT EACH MODEL'S LICENCE IS, read from its own model card on Hugging Face (2026-12-31): phonon-31m-en is
 # apache-2.0; gradium/phonon-40m-<lang> and phonon-40m-multilingual are cc-by-nc-4.0. Only the Apache one ships today.
@@ -118,7 +125,15 @@ def main():
             "language": {"code": folder, "name_english": NAMES[folder]},
             "num_speakers": cfg.get("num_speakers"),
             "files": files,
-            "download": list(NEEDED),
+            # The tier names, each with the weights file it is. A tier whose file the repository does not have is
+            # left out here rather than written with a name that would 404 at download time.
+            "tiers": {name: path for name, path in TIERS if path in files},
+            "shared": [name for name in SHARED if name in files],
+            # THE OLD FIELD, STILL WRITTEN UNTIL THE APP READS `tiers` (2027-01-01): the downloader fetches
+            # `download`, and a catalogue that stopped carrying it would make every voice fail with "no files to
+            # download" in the build that ships it. It is the medium tier's set, which is what the app fetched
+            # before the owner named the three qualities. It goes in the change that teaches the app `tiers`.
+            "download": [name for name in SHARED if name in files] + ["model.q8.gguf"],
             "license": LICENSE.get(folder, ""),
             "abi": "",
         }
