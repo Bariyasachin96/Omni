@@ -70,6 +70,11 @@ step "every workflow starts on the files it runs" python3 tools/check/workflow-p
 step "no mobile-data gate" python3 tools/check/metered-absent.py
 step "no mobile-data gate selftest" python3 tools/check/metered-absent.py --selftest
 step "workflow paths selftest" python3 tools/check/workflow-paths.py --selftest
+# THE EMULATOR'S PHONON LIBRARY IS IN NO PUBLISHED FILE (2027-01-01). The check itself reads finished APKs and the
+# bundle, so it runs in build.yml where those exist; its selftest runs here, on every local pass, because the
+# failure it guards against is a source-set line in app/build.gradle.kts that nobody would notice until the file
+# he downloads grew by 9.6 MB.
+step "phonon ABIs selftest"    bash    tools/check/phonon-abis.sh --selftest
 step "harness work directories" bash   tools/check/harness-workdirs.sh
 # THE HARNESSES WHOSE NAMED LISTS THE CHANGE TOUCHED COMPILE HERE, BEFORE THE PUSH (2026-12-27). A harness lifts a
 # NAMED list of app files, so a file the subject starts calling has to be added by hand -- and until now the only

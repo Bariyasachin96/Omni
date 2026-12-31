@@ -28,10 +28,17 @@ sha `b2d6c8497da5701b110c3ac5a99f2a2c253916477733f8c7d7b9d72dece02018` (11,932,4
 library was 9,593,296 at `4ade7924`). It is not in the
 tree, and the emulator jobs are the reason to add it if they ever need to hear Phonon.
 
-There is no x86_64 library in the tree. The emulator jobs that build with
-`-PevEmulatorAbis=x86_64` therefore get an APK with no Phonon in it, which is the same
-state a 32-bit-less device would be in and must be handled the same way: Phonon is absent,
-the app is not broken.
+**NO x86_64 LIBRARY IN THE SHIPPING BUILD** (2027-01-01). The emulator jobs that build with
+`-PevEmulatorAbis=x86_64` get an APK with no Phonon in it unless one is provided, which is the same state a
+device with an unsupported ABI is in and must be handled the same way: Phonon is absent, the app is not broken.
+
+That made every quality tier unprovable in CI, so the x86_64 library is now in the tree -- **out of the shipping
+APK**. It lives at `app/src/emulatorX86/jniLibs/x86_64/libptts_ffi.so` (9,593,328 bytes,
+`b2d6c8497da5701b110c3ac5a99f2a2c253916477733f8c7d7b9d72dece02018`, the same run as the two above), and
+`app/build.gradle.kts` adds that directory to the main source set **only** when `-PevEmulatorAbis` is passed. No
+release step passes it. `tools/check/phonon-abis.sh` reads the published APKs and the bundle on every build and
+fails if an x86_64 entry reached any of them, or if a shipped ABI is missing the library; its `--emulator` mode
+asserts the opposite for an emulator build, and its `--selftest` covers both directions plus an unreadable file.
 
 ## Where it came from
 
