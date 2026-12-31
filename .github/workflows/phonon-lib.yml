@@ -1,0 +1,83 @@
+name: Phonon library
+
+# THE BYTES AND THE SHA OF A LIBRARY WE DO NOT BUILD (2026-12-31). The app is going to carry
+# libptts_ffi.so from gradium-ai/xn-ptts, and two decisions wait on a number nobody has measured:
+# how many bytes it adds to an APK, and whether to ship upstream's fast arm64 build (dotprod + fp16,
+# ARMv8.2) or their portable one. The first answer offered was 19 MB, and it turned out to be a
+# Linux wheel's .so rather than Android's - which is exactly why this runs the build instead of
+# quoting one.
+#
+# IT IS NOT ON A PUSH, and that is the same reasoning as nightly-piper: it compiles a Rust
+# workspace of 566 crates twice, which is minutes of runner time for a number that only changes
+# when the pinned commit changes. workflow_dispatch only; run it when the pin moves.
+#
+# THE PIN IS THE COMMIT, NOT A BRANCH. A branch would let the library change under a green run, and
+# the record this job writes is the only provenance the .so will have in the tree.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PHONON_REPO: gradium-ai/xn-ptts
+  PHONON_SHA: 260b0dc4735c63478c48cca9e19acdf7127b4ef7
+  NDK_VERSION: r28c
+
+jobs:
+  build:
+    name: Build libptts_ffi.so, both arm64 variants
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: The pinned upstream commit
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.PHONON_REPO }}
+          ref: ${{ env.PHONON_SHA }}
+          path: xn-ptts
+      # RUSTUP'S OWN TARGETS, ADDED FOR THE TWO ABIS UPSTREAM BUILDS: arm64-v8a for phones and
+      # x86_64 for emulators. There is no 32-bit library upstream, so there is none to add.
+      - name: Rust and the Android targets
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add aarch64-linux-android x86_64-linux-android
+          rustc --version
+      # CARGO-NDK AS ITS PUBLISHED BINARY, not `cargo install`: the crate compiles in minutes and
+      # this job is about the library, not about cargo-ndk.
+      - name: cargo-ndk
+        run: |
+          set -euo pipefail
+          curl -sSL -o cargo-ndk.tgz \
+            https://github.com/bbqsrc/cargo-ndk/releases/download/v4.1.2/cargo-ndk-x86_64-unknown-linux-gnu-v4.1.2.tgz
+          tar xzf cargo-ndk.tgz
+          install -m 0755 cargo-ndk "$HOME/.cargo/bin/cargo-ndk"
+          cargo ndk --version
+      - name: NDK ${{ env.NDK_VERSION }}
+        run: |
+          set -euo pipefail
+          curl -sSL -o ndk.zip "https://dl.google.com/android/repository/android-ndk-${NDK_VERSION}-linux.zip"
+          unzip -q ndk.zip
+          echo "ANDROID_NDK_HOME=$PWD/android-ndk-${NDK_VERSION}" >> "$GITHUB_ENV"
+      # THE TWO VARIANTS, EACH WITH ITS OWN RECORD: upstream's default (dotprod + fp16) and their
+      # documented portable build. Same commit, same script, one environment variable between them.
+      - name: Build, upstream's default arm64
+        run: bash tools/ci/phonon-lib.sh xn-ptts default phonon-lib-default.txt
+      - name: Build, the portable arm64
+        run: bash tools/ci/phonon-lib.sh xn-ptts portable phonon-lib-portable.txt
+      - name: What was built
+        run: |
+          cat phonon-lib-default.txt phonon-lib-portable.txt
+          # A record with no size in it is a job that did not build, whatever its exit code said.
+          grep -q 'size=[0-9]' phonon-lib-default.txt
+          grep -q 'size=[0-9]' phonon-lib-portable.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: phonon-lib-arm64
+          path: |
+            phonon-lib-default.txt
+            phonon-lib-portable.txt
+            xn-ptts/android/jniLibs/arm64-v8a/libptts_ffi.so
+            xn-ptts/android/jniLibs/x86_64/libptts_ffi.so
+          if-no-files-found: error
