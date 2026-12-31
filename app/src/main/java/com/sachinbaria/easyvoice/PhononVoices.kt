@@ -1,0 +1,538 @@
+package com.sachinbaria.easyvoice
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.storage.StorageManager
+import androidx.core.content.getSystemService
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.DigestInputStream
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import okio.ByteString.Companion.toByteString
+import okio.Path.Companion.toOkioPath
+
+// ==========================================================================
+//  PHONON'S VOICES: which exist, and which are on the phone. The catalogue is one asset,
+//  phonon/voices.json, built by tools/ci/phonon-catalogue.py from the repository that hosts the models, so the list is
+//  never read from the network and every size and sha256 in it is the repository's own. A voice is a FOLDER of four
+//  files under files/phonon/voices/<key>/, with voice.json written LAST so an unfinished download is never used.
+//
+//  THIS FILE IS THE TRANSPORT, AND IT IS PIPER'S TRANSPORT WRITTEN OUT AGAIN RATHER THAN SHARED (main, 2026-12-31:
+//  "Piper का transport दोबारा लिखोगे, PiperVoices से निकालकर साझा नहीं करोगे"). The two engines keep their files in
+//  different folders, mark them differently and will drift - Piper's model is one file plus a config and it can be
+//  split, Phonon's is four files and a tokenizer - so the shared part would be a function with two of everything in
+//  it, and moving code out of PiperVoices.kt is the one thing that must not happen to it: eight harnesses lift it and
+//  267 plants anchor its lines. WHAT IS THE SAME, AND HAS TO STAY THE SAME: the whole folder is deleted on any
+//  failure, every file arrives as "<name>.part" and is renamed into place only after its size and sha256 check, the
+//  free space is asked for before the first byte, and a download over mobile data is asked about first.
+// ==========================================================================
+
+/** One voice's entry. The same shape is written into its folder as voice.json, so an installed voice is read without
+ *  the asset. `language` and `files` have no defaults: an entry without them is not a voice. */
+@Serializable
+internal data class PhononEntry(
+    val key: String = "",
+    val language: PhononLanguage,
+    val files: Map<String, PhononFile> = emptyMap(),
+    // The files a download fetches, in this order. The catalogue names it rather than the app: the weights are one of
+    // three formats and which one ships is the catalogue's decision, not a rule to guess here.
+    val download: List<String> = emptyList(),
+    val license: String = "",
+    @SerialName("num_speakers") val numSpeakers: Int = 1,
+) {
+    @Serializable data class PhononLanguage(
+        val code: String,
+        @SerialName("name_english") val nameEnglish: String = "",
+    )
+
+    // -1 and "" are what a catalogue without the field means: no size known, no hash to check.
+    @Serializable data class PhononFile(
+        @SerialName("size_bytes") val sizeBytes: Long = -1L,
+        @SerialName("sha256_digest") val sha256Digest: String = "",
+    )
+}
+
+/** What an installed voice's folder carries: its own entry, and the base its files came from (which the entry itself
+ *  does not hold - it is the catalogue's, and a voice read back from its folder must still know its own URL). */
+@Serializable
+internal data class PhononMarker(val base: String = "", val entry: JsonElement)
+
+internal val phononJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+}
+
+object PhononVoices {
+    const val ENGINE_NAME = "Phonon"
+
+    private const val ASSET = "phonon/voices.json"
+    // The file written LAST, the one that makes a folder a voice.
+    private const val MARKER = "voice.json"
+
+    // A file of a voice: where it goes in the voice's folder, its published size and its published sha256.
+    class FileInfo(val path: String, val size: Long, val sha256: String)
+
+    class Voice(
+        val key: String,
+        val languageCode: String,
+        val nameEnglish: String,
+        val license: String,
+        val files: List<FileInfo>,
+        val download: List<String>,
+        val base: String,
+        val numSpeakers: Int,
+        // The catalogue's own JSON for this entry, written into the folder as it stands. Keeping the element rather
+        // than re-encoding the fields means the marker is exactly what the catalogue said.
+        val entry: JsonElement,
+    ) {
+        // THE FILES THIS VOICE ACTUALLY FETCHES, in the catalogue's order. A name in `download` that the entry has no
+        // size or hash for is dropped rather than fetched unchecked: a file the app cannot verify is not a file the
+        // app should install.
+        val wanted: List<FileInfo> = download.mapNotNull { name -> files.firstOrNull { it.path == name } }
+
+        // What the whole download is, for the bar and for the space check. A file whose published size is unknown
+        // counts as nothing here, so the space check is an UNDERESTIMATE rather than a refusal.
+        val downloadSize: Long = wanted.sumOf { it.size.coerceAtLeast(0L) }
+
+        fun url(path: String): String = base.trimEnd('/') + "/" + key + "/" + path
+    }
+
+    // ----- the catalogue ---------------------------------------------------
+
+    private val catalogFlow = MutableStateFlow<List<Voice>?>(null)
+    val catalog: StateFlow<List<Voice>?> = catalogFlow.asStateFlow()
+    // THE LIST FAILED, SAID RATHER THAN SHOWN AS AN EMPTY ONE: an asset that cannot be read and a catalogue with no
+    // voices are different things, and only one of them is the user's situation.
+    private val catalogFailedFlow = MutableStateFlow(false)
+    val catalogFailed: StateFlow<Boolean> = catalogFailedFlow.asStateFlow()
+    private var catalogJob: Job? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    fun loadCatalog(context: Context) {
+        val ctx = context.applicationContext
+        if (catalogFlow.value != null || catalogJob?.isActive == true) return
+        catalogFailedFlow.value = false
+        catalogJob = scope.launch {
+            try {
+                val text = ctx.assets.open(ASSET).use { it.reader().readText() }
+                val voices = parseCatalogue(text)
+                if (voices.isEmpty()) throw IOException("the Phonon voice list is empty")
+                catalogFlow.value = voices
+            } catch (ex: Exception) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Phonon voice list: " + ex.toString())
+                catalogFailedFlow.value = true
+            }
+        }
+    }
+
+    // ONE BAD ENTRY DOES NOT TAKE THE REST: the catalogue is generated, but a single voice that lost its language or
+    // its files is that voice's problem, and the other voices still work.
+    private fun parseCatalogue(text: String): List<Voice> {
+        val root = phononJson.parseToJsonElement(text).jsonObject
+        // url_base + key + "/" + the file's name is the whole of a file's URL (tools/ci/phonon-catalogue.py).
+        val base = (root["url_base"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        val voices = root["voices"] as? JsonObject ?: return emptyList()
+        val out = ArrayList<Voice>(voices.size)
+        for ((key, element) in voices) {
+            val voice = try { entryVoice(element, base) } catch (_: Exception) { null } ?: continue
+            if (voice.key != key) continue
+            out.add(voice)
+        }
+        out.sortBy { it.key }
+        return out
+    }
+
+    private fun entryVoice(element: JsonElement, base: String): Voice? = try {
+        val entry = phononJson.decodeFromJsonElement(PhononEntry.serializer(), element)
+        if (entry.key.isEmpty() || entry.language.code.isEmpty()) null else Voice(
+            key = entry.key,
+            languageCode = entry.language.code,
+            nameEnglish = entry.language.nameEnglish,
+            license = entry.license,
+            files = entry.files.map { (path, f) -> FileInfo(path, f.sizeBytes, f.sha256Digest) }.sortedBy { it.path },
+            download = entry.download,
+            base = base,
+            numSpeakers = entry.numSpeakers,
+            entry = element,
+        )
+    } catch (_: Exception) { null }
+
+    // ----- the voices on the phone -----------------------------------------
+
+    private val installedFlow = MutableStateFlow<List<Voice>?>(null)
+    val installedVoices: StateFlow<List<Voice>?> = installedFlow.asStateFlow()
+
+    fun installed(ctx: Context): List<Voice> {
+        installedFlow.value?.let { return it }
+        return readInstalled(ctx).also { installedFlow.value = it }
+    }
+
+    private fun readInstalled(ctx: Context): List<Voice> {
+        val out = ArrayList<Voice>()
+        val dirs = voicesDir(ctx).listFiles() ?: return out
+        for (dir in dirs) {
+            if (!dir.isDirectory) continue
+            val key = dir.name
+            val voice = try { markerVoice(ctx, key) } catch (_: Exception) { null } ?: continue
+            if (voice.key != key) continue
+            out.add(voice)
+        }
+        out.sortBy { it.key }
+        return out
+    }
+
+    // A voice's folder holds a voice that can be read: its marker (written last), and every file the download names at
+    // its published size. The size is checked, the sha256 is not: hashing 75 MB at every start would cost the phone
+    // seconds of the user's time to re-prove what the download already proved. The hash is checked once, when the file
+    // arrives, and again whenever a file has to be fetched again.
+    private fun markerVoice(ctx: Context, key: String): Voice? {
+        val marker = markerFile(ctx, key)
+        if (!marker.isFile) return null
+        val m = phononJson.decodeFromJsonElement(PhononMarker.serializer(), phononJson.parseToJsonElement(marker.readText()))
+        val voice = entryVoice(m.entry, m.base) ?: return null
+        val ok = voice.wanted.all { info ->
+            val f = File(voiceDir(ctx, key), info.path)
+            f.isFile && (info.size < 0L || f.length() == info.size)
+        }
+        return if (ok) voice else null
+    }
+
+    fun isInstalled(ctx: Context, key: String): Boolean = installed(ctx).any { it.key == key }
+    fun installedVoice(ctx: Context, key: String): Voice? = installed(ctx).firstOrNull { it.key == key }
+
+    // FOLDERS NO VOICE WILL EVER BE READ FROM, deleted as the service starts: a download the process died in, or a
+    // folder whose files did not all arrive. A voice downloading right now is never touched - the decision and the
+    // deletion are one step under filesLock, which a download takes to register itself before its first byte.
+    fun deleteUnfinished(ctx: Context) {
+        val dirs = voicesDir(ctx).listFiles() ?: return
+        for (dir in dirs) {
+            if (!dir.isDirectory) continue
+            val key = dir.name
+            synchronized(filesLock) {
+                if (downloadsFlow.value.containsKey(key) || jobs.containsKey(key)) return@synchronized
+                if (markerVoice(ctx, key) != null) return@synchronized
+                val bytes = dir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+                dir.deleteRecursively()
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Phonon: an unfinished voice folder " + key + " deleted (" + bytes + " bytes)")
+            }
+        }
+    }
+
+    fun delete(ctx: Context, key: String, onDone: (Boolean) -> Unit = {}) {
+        val ctx = context.applicationContext
+        cancel(key)
+        try { voiceDir(ctx, key).deleteRecursively() }
+        catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Phonon voice " + key + " delete: " + ex.toString()) }
+        changed(ctx)
+        onDone(!voiceDir(ctx, key).exists())
+    }
+
+    private fun changed(ctx: Context) {
+        installedFlow.value = readInstalled(ctx)
+    }
+
+    // ----- downloading ------------------------------------------------------
+
+    class Progress(val done: Long, val total: Long)
+    private val downloadsFlow = MutableStateFlow<Map<String, Progress>>(emptyMap())
+    val downloads: StateFlow<Map<String, Progress>> = downloadsFlow.asStateFlow()
+    // Why the last download of a voice failed (a string resource), until it is tried again.
+    private val failuresFlow = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val failures: StateFlow<Map<String, Int>> = failuresFlow.asStateFlow()
+
+    private val jobs = ConcurrentHashMap<String, Job>()
+    // The connection a download is reading now, by voice, so Cancel can close it: a read blocked on a stalled network
+    // ends only with its socket.
+    private val connections = ConcurrentHashMap<String, HttpURLConnection>()
+
+    // Held while a download registers itself, and while the clean-up decides on and deletes a folder.
+    private val filesLock = Any()
+
+    // A DOWNLOAD OVER THIS MUCH IS ASKED ABOUT ON A METERED CONNECTION BEFORE IT IS MADE (owner, 2026-12-30): a yes is
+    // remembered, a no sets nothing, and the question is shown once rather than on every tap. Every Phonon download is
+    // over it - the q8 set is 75 MB - but the line is the same one Piper asks over, because it is about the user's data
+    // rather than about this engine.
+    private const val METERED_ASK_BYTES = 5L * 1024 * 1024
+
+    private val meteredFlow = MutableStateFlow<Voice?>(null)
+    val meteredWaiting: StateFlow<Voice?> = meteredFlow.asStateFlow()
+
+    // ASKED ONCE PER ENGINE, AND THE FLAG IS SET ONLY AFTER THE ASK (the file "metered-asked" in root()): Phonon keeps
+    // its own, so a yes to a Piper download does not silently authorise this one. Two engines that share a folder would
+    // share the answer; they do not share one, and being asked twice is the smaller surprise of the two.
+    private fun meteredAsked(ctx: Context): Boolean = File(root(ctx), "metered-asked").isFile
+
+    fun download(context: Context, voice: Voice) {
+        val ctx = context.applicationContext
+        if (voice.downloadSize > METERED_ASK_BYTES && meteredNow(ctx) && !meteredAsked(ctx)) {
+            meteredFlow.value = voice
+            return
+        }
+        start(ctx, voice)
+    }
+
+    // The user said yes to the mobile-data question.
+    fun downloadAnyway(context: Context) {
+        val voice = meteredFlow.value ?: return
+        meteredFlow.value = null
+        markMeteredAsked(context.applicationContext)
+        start(context.applicationContext, voice)
+    }
+
+    fun dismissMetered() {
+        meteredFlow.value = null
+    }
+
+    private fun markMeteredAsked(ctx: Context) {
+        try {
+            val dir = root(ctx)
+            dir.mkdirs()
+            File(dir, "metered-asked").writeText("")
+        } catch (_: Exception) {
+            // Best effort: a marker that cannot be written costs a second question, not a failed download.
+        }
+    }
+
+    private fun start(ctx: Context, voice: Voice) {
+        downloadInPlace(ctx, voice)
+    }
+
+    private fun downloadInPlace(ctx: Context, voice: Voice) {
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                install(ctx, voice)
+                changed(ctx)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                // Cancel closed the connection under a read (cancel): the read's IOException is the Cancel, not a failure.
+                if (!isActive) return@launch
+                failuresFlow.update { it + (voice.key to failureKey(ex)) }
+            } finally {
+                downloadsFlow.update { it - voice.key }
+                jobs.remove(voice.key, coroutineContext[Job])
+            }
+        }
+        if (jobs.putIfAbsent(voice.key, job) != null) { job.cancel(); return }
+        failuresFlow.update { it - voice.key }
+        synchronized(filesLock) { downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) } }
+        job.start()
+    }
+
+    // THE WHOLE FOLDER GOES ON ANY FAILURE, and the cleanup is HERE rather than in the job that called it, so it holds
+    // for every way in: offline, no room, a refused status, a body cut short, a file that does not check. A half-folder
+    // on the phone is a voice the screen would have to explain, and nothing here may leave one.
+    private suspend fun install(ctx: Context, voice: Voice) {
+        val dir = voiceDir(ctx, voice.key)
+        try {
+            if (voice.wanted.isEmpty()) throw IOException("no files to download for " + voice.key)
+            // NO NETWORK, SAID AT ONCE: otherwise the first thing the app learns about being offline is the connect
+            // timeout, and it then says "Check the internet connection" after making a blind user wait. Asked BEFORE
+            // the folder exists, so a download that never started leaves nothing behind.
+            if (!online(ctx)) throw OfflineException()
+            dir.mkdirs()
+            // ROOM FOR THE VOICE, ASKED BEFORE IT IS FETCHED: 75 MB is long enough that downloading it and then saying
+            // "not enough storage" wastes the user's time and data both.
+            if (!roomFor(ctx, voice.downloadSize)) throw NoRoomException()
+            markerFile(ctx, voice.key).delete()
+            var before = 0L
+            for (info in voice.wanted) {
+                fetch(voice, info, File(dir, info.path), before, voice.downloadSize)
+                before += info.size.coerceAtLeast(0L)
+            }
+            writeMarker(ctx, voice)
+        } catch (ex: Throwable) {
+            dir.deleteRecursively()
+            throw ex
+        }
+    }
+
+    // The marker LAST: a folder without it is a folder no voice is ever read from, whatever it holds.
+    private fun writeMarker(ctx: Context, voice: Voice) {
+        val dest = markerFile(ctx, voice.key)
+        val part = File(dest.parentFile, dest.name + ".part")
+        part.writeText(phononJson.encodeToString(PhononMarker.serializer(), PhononMarker(voice.base, voice.entry)))
+        try { okio.FileSystem.SYSTEM.atomicMove(part.toOkioPath(), dest.toOkioPath()) }
+        catch (ex: IOException) { part.delete(); throw IOException("could not save " + dest.name, ex) }
+    }
+
+    // ----- the transport ----------------------------------------------------
+
+    // Configured, not yet connected: the first call that needs the answer (responseCode) connects. The two timeouts are
+    // the numbers Piper's transport already uses - 20 s is a handshake, 30 s survives a long silence on a mobile link
+    // carrying tens of megabytes, and every read checks cancellation per 64 KiB, so only a connection that has stopped
+    // is cut.
+    private const val CONNECT_TIMEOUT_MS = 20_000
+    private const val READ_TIMEOUT_MS = 30_000
+    private fun open(url: String): HttpURLConnection {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = CONNECT_TIMEOUT_MS
+        conn.readTimeout = READ_TIMEOUT_MS
+        conn.instanceFollowRedirects = true
+        conn.setRequestProperty("Accept-Encoding", "identity")
+        return conn
+    }
+    private fun answered(conn: HttpURLConnection, url: String): HttpURLConnection {
+        val code = conn.responseCode
+        if (code !in 200..299) { conn.disconnect(); throw HttpStatusException(code, url) }
+        return conn
+    }
+
+    private fun sha256(): MessageDigest = MessageDigest.getInstance("SHA-256")
+
+    private suspend fun fetch(voice: Voice, info: FileInfo, dest: File, before: Long, total: Long) {
+        fetchFile(voice.key, voice.url(info.path), dest, info.size, info.sha256, sha256(), before, total, info.path)
+    }
+
+    // ONE FILE: opened, streamed into "<name>.part" while the digest and the bar advance, stopped when the job is
+    // cancelled, then renamed into place ONLY if its size and its sha256 are the published ones.
+    private suspend fun fetchFile(key: String, url: String, dest: File, size: Long, expected: String,
+                                  digest: MessageDigest, before: Long, total: Long, label: String): Long {
+        val part = File(dest.parentFile, dest.name + ".part")
+        var received = 0L
+        val conn = open(url)
+        connections[key] = conn
+        try {
+            kotlin.coroutines.coroutineContext.ensureActive()
+            answered(conn, url)
+            // The platform's DigestInputStream feeds the digest as the bytes pass; the loop itself honours Cancel and
+            // reports the progress.
+            DigestInputStream(conn.inputStream, digest).use { input ->
+                part.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var lastShown = 0L
+                    while (true) {
+                        kotlin.coroutines.coroutineContext.ensureActive()
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        received += read
+                        if (received - lastShown >= 256 * 1024) {
+                            lastShown = received
+                            downloadsFlow.update { it + (key to Progress(before + received, total)) }
+                        }
+                    }
+                }
+            }
+        } finally { connections.remove(key, conn); conn.disconnect() }
+        val hash = digest.digest().toByteString().hex()
+        // FEWER BYTES THAN PUBLISHED IS THE CONNECTION: the body ended early, and "the downloaded file was damaged"
+        // would send the user looking at the file instead of at the network. More bytes than published, or the right
+        // size with the wrong hash, is a damaged file.
+        if (size >= 0 && received < size) {
+            part.delete()
+            throw ShortBodyException(label + ": the connection ended after " + received + " of " + size + " bytes")
+        }
+        if ((size >= 0 && received != size) || (expected.isNotEmpty() && !hash.equals(expected, ignoreCase = true))) {
+            part.delete()
+            throw BadFileException(label + ": " + received + " bytes, SHA-256 " + hash)
+        }
+        try { okio.FileSystem.SYSTEM.atomicMove(part.toOkioPath(), dest.toOkioPath()) }
+        catch (ex: IOException) { part.delete(); throw IOException("could not save " + dest.name, ex) }
+        downloadsFlow.update { it + (key to Progress(before + received, total)) }
+        return received
+    }
+
+    // ----- what went wrong, and the room and the link -----------------------
+
+    // The three kinds of failure the transport can tell apart, plus the two it refuses before it starts.
+    private class OfflineException : IOException("no network")
+    private class NoRoomException : IOException("not enough free storage")
+    private class HttpStatusException(code: Int, url: String) : IOException("HTTP " + code + " for " + url)
+    private class ShortBodyException(message: String) : IOException(message)
+    private class BadFileException(message: String) : IOException(message)
+
+    // What a failed download says, from the exception that ended it. The six sentences are Phonon's own resources, so
+    // the two engines' wording can move apart without either one changing the other's message.
+    fun failureKey(ex: Throwable): Int = when {
+        ex is OfflineException -> R.string.phonon_failed_offline
+        ex is NoRoomException -> R.string.phonon_failed_storage
+        ex is BadFileException -> R.string.phonon_failed_damaged
+        ex is HttpStatusException -> R.string.phonon_failed_status
+        ex is ShortBodyException -> R.string.phonon_failed_partway
+        noSpace(ex) -> R.string.phonon_failed_storage
+        else -> R.string.phonon_failed_network
+    }
+
+    // WHETHER THE PHONE CAN REACH THE INTERNET, asked of the platform: NET_CAPABILITY_VALIDATED is its own answer to
+    // "does traffic actually leave this phone", so a Wi-Fi with no route or a captive portal's sign-in page is not
+    // online. No answer is no verdict.
+    private fun online(ctx: Context): Boolean {
+        val manager = ctx.getSystemService<ConnectivityManager>() ?: return true
+        val network = manager.activeNetwork ?: return false
+        val caps = manager.getNetworkCapabilities(network) ?: return false
+        return hasInternet(caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+    }
+    fun hasInternet(internet: Boolean, validated: Boolean): Boolean = internet && validated
+
+    // THE GUESS IS GONE (minSdk 26): the allocation call is always there, so the only remaining uncertainty is the call
+    // itself throwing, and that answers TRUE - the download is attempted and fails with its own message. Refusing on a
+    // guess is the worse outcome: it tells the reader there is no room when nobody measured the disk.
+    private fun roomFor(ctx: Context, bytes: Long): Boolean {
+        if (bytes <= 0L) return true
+        return try { allocate26(ctx, root(ctx), bytes) } catch (_: Exception) { true }
+    }
+    private fun allocate26(ctx: Context, dir: File, bytes: Long): Boolean {
+        val storage = ctx.getSystemService<StorageManager>() ?: throw IOException("no StorageManager")
+        val uuid = storage.getUuidForPath(dir)
+        if (storage.getAllocatableBytes(uuid) < bytes) return false
+        storage.allocateBytes(uuid, bytes)
+        return true
+    }
+
+    // The link as the platform answers it: metered means mobile data, which is the user's money.
+    private fun meteredNow(ctx: Context): Boolean {
+        val cm = ctx.getSystemService<ConnectivityManager>() ?: return false
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }
+
+    // A write that failed for want of space: ENOSPC, wherever it is in the causes.
+    private fun noSpace(ex: Throwable): Boolean {
+        var at: Throwable? = ex
+        while (at != null) {
+            if (at is android.system.ErrnoException && at.errno == android.system.OsConstants.ENOSPC) return true
+            at = at.cause
+        }
+        return false
+    }
+
+    fun cancel(key: String) {
+        jobs[key]?.cancel()
+        val conn = connections[key] ?: return
+        scope.launch { conn.disconnect() }
+    }
+
+    // ----- the folders ------------------------------------------------------
+
+    private fun root(ctx: Context): File = File(ctx.filesDir, "phonon")
+    private fun voicesDir(ctx: Context): File = File(root(ctx), "voices")
+    private fun voiceDir(ctx: Context, key: String): File = File(voicesDir(ctx), key)
+    private fun markerFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), MARKER)
+}

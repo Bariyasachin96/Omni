@@ -1,0 +1,145 @@
+# Lifts Phonon's download transport out of PhononVoices.kt, so a harness can ask it the question a download
+# button asks: did every byte arrive as the file it claims to be, and is the phone left with a folder that can
+# be used or with nothing at all?
+#
+# WHAT IS LIFTED, AND WHAT IS AN INPUT. The transport is the app's own code: the folder layout, the per-file
+# fetch (.part, digest, size, sha256, atomicMove), the sequence a voice is installed in (offline -> folder ->
+# room -> each file -> the marker last), the cleanup on any failure, and the message each failure becomes.
+# What the harness supplies is the phone: whether the network is there, whether there is room, and the bytes a
+# request answers with. Those are inputs the way the enabled-engine set is an input in tools/verify/route -
+# nothing here invents a value the app would have to decide.
+#
+# A FILE THE APP STOPS DECLARING IS A RED HERE, NOT A SILENT SKIP: every pattern below fails loudly when
+# PhononVoices.kt no longer carries the declaration, because a harness that lifts nothing passes everything.
+import os, re, sys
+src, driver, out = sys.argv[1:4]
+text = open(src, encoding="utf-8").read()
+
+
+def skip_string(j):
+    j += 1
+    while text[j] != '"':
+        if text[j] == "\\":
+            j += 1
+        j += 1
+    return j
+
+
+def block_from(i):
+    j = text.index("{", i)
+    depth = 0
+    while True:
+        c = text[j]
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                return text[i:j + 1]
+        elif c == '"':
+            j = skip_string(j)
+        j += 1
+
+
+def lift(pattern, name):
+    m = re.search(pattern, text, re.M)
+    if not m:
+        sys.exit("phononfiles: PhononVoices.kt no longer declares " + name + "; the app moved under this "
+                 "harness, so tools/verify/phononfiles/gen.py must follow it")
+    i = m.start()
+    line = text[i:text.index("\n", i)]
+    # A DECLARATION IS ONE LINE ONLY WHEN ITS FIRST LINE CLOSES IT - a class with no body, a val, an exception.
+    # Anything else (a body that opens, a parameter list that continues on the next line) is brace-matched. The
+    # first version of this tested only for "{" and endswith("("), and a signature whose parameters ran over two
+    # lines was lifted as a line with no body: the harness compiled against nothing and said so eight errors deep.
+    # A val or a const is one line even when it ends in a string ("voice.json" ended the MARKER lift's first
+    # attempt in the wrong place, and it swallowed two classes on the way to the next brace).
+    if "{" in line:
+        return block_from(i)
+    if "=" in line and not line.rstrip().endswith("("):
+        return line
+    if line.rstrip().endswith(")"):
+        return line
+    return block_from(i)
+
+
+PARTS = [
+    (r"^[ \t]*class FileInfo\(", "FileInfo"),
+    (r"^[ \t]*class Voice\(", "Voice"),
+    (r"^[ \t]*class Progress\(", "Progress"),
+    (r"^[ \t]*private const val MARKER", "MARKER"),
+    (r"^[ \t]*private val downloadsFlow", "downloadsFlow"),
+    (r"^[ \t]*val downloads:", "downloads"),
+    (r"^[ \t]*private val failuresFlow", "failuresFlow"),
+    (r"^[ \t]*private val connections", "connections"),
+    (r"^[ \t]*val failures:", "failures"),
+    (r"^[ \t]*private fun root\(", "root"),
+    (r"^[ \t]*private fun voicesDir\(", "voicesDir"),
+    (r"^[ \t]*private fun voiceDir\(", "voiceDir"),
+    (r"^[ \t]*private fun markerFile\(", "markerFile"),
+    (r"^[ \t]*private suspend fun install\(", "install"),
+    (r"^[ \t]*private suspend fun fetch\(", "fetch"),
+    (r"^[ \t]*private suspend fun fetchFile\(", "fetchFile"),
+    (r"^[ \t]*private fun answered\(", "answered"),
+    (r"^[ \t]*fun failureKey\(", "failureKey"),
+    (r"^[ \t]*private class OfflineException", "OfflineException"),
+    (r"^[ \t]*private class NoRoomException", "NoRoomException"),
+    (r"^[ \t]*private class HttpStatusException", "HttpStatusException"),
+    (r"^[ \t]*private class ShortBodyException", "ShortBodyException"),
+    (r"^[ \t]*private class BadFileException", "BadFileException"),
+]
+
+body = "\n\n".join(lift(p, n).strip() for p, n in PARTS)
+# The lifted code is a copy inside the harness's own object, so what was private to the app object is called
+# from the driver's main() here. Only the visibility keyword goes; not one line of the code does.
+for a, b in (("private suspend fun", "suspend fun"), ("private fun", "fun"), ("private val", "val"),
+             ("private class", "class"), ("private const val", "const val")):
+    body = body.replace(a, b)
+
+# THE BREAKS ARE MUTATIONS OF THE TRANSPORT, NEVER OF AN ASSERTION (2026-12-31). Each one is a defect this
+# harness exists to catch, written as the smallest edit that puts the defect back:
+#   noclean   a failed download keeps its half folder: a voice the screen has to explain, and 40 MB of it
+#   nopart    bytes go straight to the file that is read later: a reader sees a half-written model
+#   nohash    the sha256 is not compared: a damaged file installs and the engine fails later, somewhere else
+#   nosize    a body cut short is accepted: the file is the right name and the wrong length
+#   roomlate  the space is asked for after the first byte: the phone downloads 75 MB to then refuse it
+#   offlinelate the link is checked after the folder exists and the first request is made
+BREAKS = {
+    "noclean": ("            dir.deleteRecursively()\n            throw ex", "            throw ex"),
+    "nopart": ('val part = File(dest.parentFile, dest.name + ".part")', "val part = dest"),
+    "nohash": (" || (expected.isNotEmpty() && !hash.equals(expected, ignoreCase = true))", ""),
+    "nosize": ("if (size >= 0 && received < size) {", "if (false) {"),
+    "roomlate": ("            if (!roomFor(ctx, voice.downloadSize)) throw NoRoomException()\n", ""),
+    "offlinelate": ("            if (!online(ctx)) throw OfflineException()\n", ""),
+}
+neg = os.environ.get("EV_NEG", "")
+if neg:
+    if neg not in BREAKS:
+        sys.exit("phononfiles: unknown EV_NEG " + neg + " (one of " + ", ".join(sorted(BREAKS)) + ")")
+    old, new = BREAKS[neg]
+    if old not in body:
+        sys.exit("phononfiles: negative " + neg + ": the line it breaks is not in the lift: " + old)
+    body = body.replace(old, new, 1)
+
+IMPORTS = """@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "unused", "UNREACHABLE_CODE")
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.DigestInputStream
+import java.util.concurrent.ConcurrentHashMap
+import java.security.MessageDigest
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonElement
+import okio.ByteString.Companion.toByteString
+import okio.Path.Companion.toOkioPath
+
+"""
+
+with open(out, "w", encoding="utf-8") as f:
+    f.write(IMPORTS)
+    d = open(driver, encoding="utf-8").read()
+    f.write(d.replace("//PHN//", body))

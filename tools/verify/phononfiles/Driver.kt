@@ -1,0 +1,273 @@
+// PHONON'S DOWNLOAD TRANSPORT, ASKED THE QUESTION A DOWNLOAD BUTTON ASKS (2026-12-31).
+//
+// PhononVoices.install() is the whole of a voice's download: refuse without a network, make the folder, ask for the
+// room, then fetch each of the four files - config, tokenizer, q8 weights, the default voice - into "<name>.part" and
+// rename each one into place only after its size and sha256 check, and write voice.json last. A failure anywhere
+// deletes the folder. None of that is executable outside a phone, and the two things it must never do - leave a half
+// folder, or leave a half file where the engine will read it - are exactly the two a review cannot see.
+//
+// WHAT IS LIFTED (gen.py, from PhononVoices.kt): FileInfo, Voice (so wanted/downloadSize/url are the app's own),
+// Progress, the two state flows, the four folder functions, install, fetch, fetchFile, answered, failureKey and the
+// five exception types. WHAT IS AN INPUT, AND WHY IT IS NOT AN INVENTED VALUE: online() and roomFor() are the phone's
+// answers (ConnectivityManager, StorageManager) and are inputs here the way the enabled-engine set is an input in
+// tools/verify/route; open() is the network, answering with bytes this file serves; sha256() is the platform's digest;
+// writeMarker() writes the one file whose CONTENT is not the transport's subject - that it is written last is, and the
+// cases below assert exactly that. The files and folders are REAL: install() creates them under a temporary directory
+// and the checks read them off the disk, so "the folder is gone" is proved by the disk and not by a flag.
+//
+// A NOTE ON WHAT THIS DOES NOT PROVE: a cancel in the middle of a read, and a process killed between two files. Both
+// are covered by the same cleanup the cases below exercise, but neither is driven here - a kill is not something a
+// JVM harness can do to itself.
+
+// ---- the observation channel progress and failures travel on ----
+// The app's own type, narrowed to what this file uses: value, update and asStateFlow. update is the atomic write the
+// app makes; one thread here, so the CAS loop it exists for is not modelled.
+class MutableStateFlow<T>(var value: T) {
+    fun update(f: (T) -> T) { value = f(value) }
+}
+class StateFlow<T>(private val src: MutableStateFlow<T>) { val value: T get() = src.value }
+fun <T> MutableStateFlow<T>.asStateFlow(): StateFlow<T> = StateFlow(this)
+
+class Context(val filesDir: File) { val applicationContext: Context get() = this }
+
+// The six sentences a failed Phonon download can end at. Their NUMBERS are this file's own; what is asserted is which
+// one the app chooses for which failure, which is the decision, not the number.
+object R {
+    object string {
+        const val phonon_failed_network = 1
+        const val phonon_failed_offline = 2
+        const val phonon_failed_status = 3
+        const val phonon_failed_partway = 4
+        const val phonon_failed_storage = 5
+        const val phonon_failed_damaged = 6
+    }
+}
+
+// THE NETWORK, ANSWERING WITH BYTES THIS FILE CHOOSES. getResponseCode is the status the app's answered() reads; the
+// stream is what the fetch loop reads, cut in half for the "connection dropped" case. A read is watched, once, because
+// that is the only moment at which "nothing is written where the engine will read it" can be observed from outside:
+// the app opens the destination before it reads (or, with the .part step removed, opens the destination itself).
+class FakeConn(private val key: String) : HttpURLConnection(URL("http://harness.invalid/")) {
+    override fun connect() {}
+    override fun disconnect() {}
+    override fun usingProxy(): Boolean = false
+    override fun getResponseCode(): Int = Phonon.status
+    override fun getInputStream(): InputStream {
+        val bytes = Phonon.served[key] ?: ByteArray(0)
+        val cut = if (Phonon.truncated.contains(key)) bytes.size / 2 else bytes.size
+        return Watching(ByteArrayInputStream(bytes, 0, cut), Phonon.destFor[key])
+    }
+}
+
+private class Watching(private val inner: InputStream, private val dest: String?) : InputStream() {
+    override fun read(): Int = inner.read()
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        if (dest != null && !Phonon.watched) {
+            Phonon.watched = true
+            Phonon.destExistedDuringRead = File(dest).exists()
+            Phonon.partExistedDuringRead = File(dest + ".part").exists()
+        }
+        return inner.read(b, off, len)
+    }
+}
+
+object Phonon {
+    // the phone's answers
+    var onlineAnswer = true
+    var roomAnswer = true
+    // the network's
+    var status = 200
+    val served = HashMap<String, ByteArray>()
+    val truncated = HashSet<String>()
+    // what was asked, in order
+    var opens = 0
+    val roomCalls = ArrayList<Long>()
+    var opensWhenRoomAsked = -1
+    // what was on disk while a file was arriving
+    val destFor = HashMap<String, String>()
+    var watched = false
+    var destExistedDuringRead = false
+    var partExistedDuringRead = false
+
+    fun reset() {
+        onlineAnswer = true; roomAnswer = true; status = 200
+        served.clear(); truncated.clear()
+        opens = 0; roomCalls.clear(); opensWhenRoomAsked = -1
+        destFor.clear(); watched = false; destExistedDuringRead = false; partExistedDuringRead = false
+        downloadsFlow.value = emptyMap()
+        failuresFlow.value = emptyMap()
+    }
+
+    fun online(ctx: Context): Boolean = onlineAnswer
+    fun roomFor(ctx: Context, bytes: Long): Boolean {
+        roomCalls.add(bytes)
+        if (opensWhenRoomAsked < 0) opensWhenRoomAsked = opens
+        return roomAnswer
+    }
+    fun open(url: String): HttpURLConnection { opens++; return FakeConn(url) }
+    fun sha256(): MessageDigest = MessageDigest.getInstance("SHA-256")
+    fun noSpace(ex: Throwable): Boolean = false
+    // The marker's CONTENT is not the transport's subject (it is the catalogue entry plus its base, written by
+    // PhononVoices.writeMarker). That it is written last, and only on success, is - and the cases assert that.
+    fun writeMarker(ctx: Context, voice: Voice) {
+        val f = markerFile(ctx, voice.key)
+        f.parentFile.mkdirs()
+        f.writeText("{\"harness\":\"marker\"}")
+    }
+//PHN//
+}
+
+const val KB = 1024L
+var bad = 0
+var cases = 0
+
+fun check(what: String, ok: Boolean) { if (!ok) { println("FAIL " + what); bad++ } }
+
+fun sha256Hex(b: ByteArray): String =
+    MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+
+fun bytesOf(n: Int, seed: Int = 7): ByteArray = ByteArray(n) { ((it * seed + 13) % 251).toByte() }
+
+fun freshDir(name: String): File = java.nio.file.Files.createTempDirectory("phn-" + name).toFile()
+
+// The four files a Phonon voice is, with the sizes the catalogue would publish for them.
+val SHAPE = listOf("config.json" to 100, "tokenizer.json" to 200, "model.q8.gguf" to 300, "default-voice.safetensors" to 50)
+
+class Fixture(val ctx: Context, val voice: Phonon.Voice) {
+    val dir: File get() = Phonon.voiceDir(ctx, voice.key)
+    val files: List<File> get() = voice.wanted.map { File(dir, it.path) }
+}
+
+// A voice whose published sizes and hashes are the bytes this file will serve, so a clean run is a clean run.
+fun fixture(name: String, shape: List<Pair<String, Int>> = SHAPE): Fixture {
+    Phonon.reset()
+    val ctx = Context(freshDir(name))
+    val infos = shape.map { (path, n) ->
+        val b = bytesOf(n)
+        Phonon.served["https://h.test/en/" + path] = b
+        Phonon.FileInfo(path, n.toLong(), sha256Hex(b))
+    }
+    val voice = Phonon.Voice("en", "en", "English", "Apache-2.0", infos, infos.map { it.path }, "https://h.test",
+        1, kotlinx.serialization.json.JsonNull)
+    return Fixture(ctx, voice)
+}
+
+fun attempt(f: Fixture): Throwable? =
+    try { runBlocking { Phonon.install(f.ctx, f.voice) }; null } catch (ex: Throwable) { ex }
+
+fun main() {
+    // ---- 1. THE FOUR FILES ARRIVE, AND THE MARKER IS THE LAST THING WRITTEN ----
+    run {
+        val f = fixture("ok")
+        Phonon.destFor["https://h.test/en/model.q8.gguf"] = File(f.dir, "model.q8.gguf").path
+        val ex = attempt(f)
+        cases++
+        check("ok: nothing failed", ex == null)
+        check("ok: the folder is there", f.dir.isDirectory)
+        check("ok: every file is there at its published size",
+            f.voice.wanted.all { info -> File(f.dir, info.path).let { it.isFile && it.length() == info.size } })
+        check("ok: no .part is left behind", f.dir.listFiles()?.none { it.name.endsWith(".part") } == true)
+        check("ok: the marker was written", File(f.dir, "voice.json").isFile)
+        check("ok: one request per file, and no more", Phonon.opens == 4)
+        check("ok: the space was asked for before the first byte", Phonon.opensWhenRoomAsked == 0)
+        check("ok: the space asked for is the whole download", Phonon.roomCalls == listOf(f.voice.downloadSize))
+        check("ok: the download size is the sum of the four files", f.voice.downloadSize == 650L)
+        // NOTHING IS WRITTEN WHERE THE ENGINE WILL READ IT WHILE THE BYTES ARE STILL ARRIVING.
+        check("ok: the destination did not exist while its bytes were arriving", !Phonon.destExistedDuringRead)
+        check("ok: the .part file did exist while its bytes were arriving", Phonon.partExistedDuringRead)
+        check("ok: progress ended at the whole download",
+            Phonon.downloads.value[f.voice.key]?.let { it.done == f.voice.downloadSize && it.total == f.voice.downloadSize } == true)
+    }
+
+    // ---- 2. A FILE THAT DOES NOT CHECK: THE WHOLE FOLDER GOES, not just that file ----
+    // The bytes served are the right LENGTH and the wrong content, so only the sha256 can catch this one.
+    run {
+        val f = fixture("damaged")
+        Phonon.served["https://h.test/en/model.q8.gguf"] = bytesOf(300, seed = 99)
+        val ex = attempt(f)
+        cases++
+        check("damaged: the failure is a bad file", ex is Phonon.BadFileException)
+        check("damaged: the folder is gone", !f.dir.exists())
+        check("damaged: the files that had arrived are gone with it", f.files.none { it.exists() })
+        check("damaged: no marker was written", !File(f.dir, "voice.json").exists())
+        check("damaged: it did not fetch the fourth file after the third failed", Phonon.opens == 3)
+    }
+
+    // ---- 3. A CONNECTION CUT SHORT: the right name, the wrong length ----
+    run {
+        val f = fixture("short")
+        Phonon.truncated.add("https://h.test/en/tokenizer.json")
+        val ex = attempt(f)
+        cases++
+        check("short: the failure is a short body", ex is Phonon.ShortBodyException)
+        check("short: the folder is gone", !f.dir.exists())
+        check("short: it stopped at the cut file", Phonon.opens == 2)
+    }
+
+    // ---- 4. THE SERVER REFUSES THE FILE ----
+    run {
+        val f = fixture("status")
+        Phonon.status = 404
+        val ex = attempt(f)
+        cases++
+        check("status: the failure is a status", ex is Phonon.HttpStatusException)
+        check("status: the folder is gone", !f.dir.exists())
+    }
+
+    // ---- 5. NO NETWORK: SAID AT ONCE, AND NOTHING IS CREATED ----
+    run {
+        val f = fixture("offline")
+        Phonon.onlineAnswer = false
+        val ex = attempt(f)
+        cases++
+        check("offline: the failure is offline", ex is Phonon.OfflineException)
+        check("offline: no folder was made", !f.dir.exists())
+        check("offline: no request was made", Phonon.opens == 0)
+        check("offline: the space was never asked for", Phonon.roomCalls.isEmpty())
+    }
+
+    // ---- 6. NO ROOM: ASKED BEFORE THE FIRST BYTE, NOT AFTER 75 MB ----
+    run {
+        val f = fixture("noroom")
+        Phonon.roomAnswer = false
+        val ex = attempt(f)
+        cases++
+        check("noroom: the failure is storage", ex is Phonon.NoRoomException)
+        check("noroom: no request was made", Phonon.opens == 0)
+        check("noroom: no folder was left", !f.dir.exists())
+    }
+
+    // ---- 7. WHAT EACH FAILURE BECOMES ON SCREEN ----
+    run {
+        cases++
+        check("failureKey: offline", Phonon.failureKey(Phonon.OfflineException()) == R.string.phonon_failed_offline)
+        check("failureKey: storage", Phonon.failureKey(Phonon.NoRoomException()) == R.string.phonon_failed_storage)
+        check("failureKey: damaged", Phonon.failureKey(Phonon.BadFileException("x")) == R.string.phonon_failed_damaged)
+        check("failureKey: status", Phonon.failureKey(Phonon.HttpStatusException(404, "u")) == R.string.phonon_failed_status)
+        check("failureKey: partway", Phonon.failureKey(Phonon.ShortBodyException("x")) == R.string.phonon_failed_partway)
+        check("failureKey: anything else is the network",
+            Phonon.failureKey(IOException("socket")) == R.string.phonon_failed_network)
+    }
+
+    // ---- 8. WHAT THE VOICE SAYS ITS DOWNLOAD IS ----
+    run {
+        cases++
+        // A name the catalogue lists for download but has no size or hash for is DROPPED, not fetched unchecked.
+        val infos = listOf(Phonon.FileInfo("config.json", 10, "aa"), Phonon.FileInfo("tokenizer.json", 20, "bb"))
+        val v = Phonon.Voice("en", "en", "English", "Apache-2.0", infos,
+            listOf("config.json", "tokenizer.json", "model.q8.gguf"), "https://h.test", 1,
+            kotlinx.serialization.json.JsonNull)
+        check("wanted: a file with no published size or hash is not fetched", v.wanted.map { it.path } == listOf("config.json", "tokenizer.json"))
+        check("wanted: the size is the sum of what will be fetched", v.downloadSize == 30L)
+        check("url: the base and the key and the name", v.url("config.json") == "https://h.test/en/config.json")
+        check("url: a base with a trailing slash does not double it", Phonon.Voice("en", "en", "English", "",
+            emptyList(), emptyList(), "https://h.test/", 1, kotlinx.serialization.json.JsonNull).url("x") == "https://h.test/en/x")
+    }
+
+    // A SWEEP THAT NEVER RAN ITS CASES PROVES NOTHING.
+    if (cases != 8) { println("FAIL the sweep ran " + cases + " cases, not 8"); bad++ }
+    println("$cases cases")
+    println("HARNESS VERDICT: " + (if (bad == 0) "PASS" else "FAIL") +
+            " phononfiles cases=$cases wrong=$bad")
+    kotlin.system.exitProcess(if (bad == 0) 0 else 1)
+}

@@ -354,6 +354,17 @@
     <string name="piper_failed_damaged">The downloaded file was damaged. Try again.</string>
     <string name="piper_failed_unsupported">This voice cannot be used in Easy Voice.</string>
     <string name="piper_failed_unusable">This voice\'s file cannot be opened by Easy Voice\'s speech engine, so it was not installed.</string>
+    <!-- PHONON'S OWN SIX (2026-12-31). The same situations as Piper's six above and, for now, the same
+         words: a download is a download whichever engine wanted the file. They are separate resources because
+         the two engines will not drift together - Phonon fetches four files per voice and has no speech data to
+         set up, so "not enough storage" and "damaged" may yet need to say different things about a different
+         download - and because a message that names one engine's failure should not be edited for the other's. -->
+    <string name="phonon_failed_network">The download failed. Check the internet connection and try again.</string>
+    <string name="phonon_failed_offline">There is no internet connection right now. Nothing was downloaded.</string>
+    <string name="phonon_failed_status">The download server refused the file. The problem is at their end, not with your connection.</string>
+    <string name="phonon_failed_partway">The connection dropped part-way through, so the file did not arrive whole.</string>
+    <string name="phonon_failed_storage">There is not enough free storage on the phone for this voice. Free some space, then try again.</string>
+    <string name="phonon_failed_damaged">The downloaded file was damaged. Try again.</string>
     <!-- ASKED BEFORE A DOWNLOAD OVER MOBILE DATA (PiperVoices.METERED_ASK_BYTES).
          %1$s is the voice, %2$s its size already formatted ("461 MB"). Two sentences
          on purpose: the fact, then the consequence. piper_cancel is the no. -->
