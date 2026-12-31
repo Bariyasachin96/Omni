@@ -24,6 +24,9 @@ on:
     paths:
       - '.github/workflows/phonon-lib.yml'
       - 'tools/ci/phonon-lib.sh'
+      # THE PATCH IS ONE OF THE THINGS THIS JOB BUILDS WITH, so a commit that changes it has to rebuild the library:
+      # the workflow-paths check said so - "a workflow does not start on a file it reads" - and it was right.
+      - 'tools/ci/phonon-q4k.patch'
 
 permissions:
   contents: read
