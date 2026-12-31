@@ -15,6 +15,10 @@ Both, read with `readelf` after they were copied in: no `.symtab` (stripped), ev
 segment aligned to `0x4000` (16384, what Android 15+ needs), and 23 exported `ptts_`
 symbols.
 
+The same commit with LTO also builds x86_64 at **9,593,296** bytes,
+sha `4ade792495b166e5b36594ee2940668afe6227c6ed8dd41f2bfe76703fc9d3cd` (11,932,400 without it). It is not in the
+tree, and the emulator jobs are the reason to add it if they ever need to hear Phonon.
+
 There is no x86_64 library in the tree. The emulator jobs that build with
 `-PevEmulatorAbis=x86_64` therefore get an APK with no Phonon in it, which is the same
 state a 32-bit-less device would be in and must be handled the same way: Phonon is absent,
