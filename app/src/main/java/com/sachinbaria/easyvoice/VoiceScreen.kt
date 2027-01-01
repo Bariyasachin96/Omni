@@ -296,6 +296,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     val phononBase by PhononVoices.catalogBase.collectAsStateWithLifecycle()
     val phononModels by PhononVoices.phononModels.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { PhononVoices.loadCatalogVoices(context) }
+    // THE CHOSEN PHONON ROW, as the index in the one list it is shown in (voiceRows, then the countries, then these).
     var phononIndex by remember { mutableIntStateOf(-1) }
     var phononFailed by remember { mutableStateOf<Throwable?>(null) }
     val installedList by PiperVoices.installedVoices.collectAsStateWithLifecycle()
@@ -331,7 +332,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     val piperCountries = remember(selectedIso, catalogue, scanCodes) {
         VoiceChoices.countriesFor(selectedIso, catalogue, scanCodes)
     }
-    val allVoiceLabels = voiceLabels + piperCountries.map { it.label }
+    val allVoiceLabels = voiceLabels + piperCountries.map { it.label } + phononOffered.map { it.second }
     // WHICH PHONON VOICES THIS LANGUAGE MAY BE GIVEN: those whose checkpoint has spoken on a device, each with the
     // sentence it is announced by. The licence comes from the model the voice runs on, so a row can never show one
     // model's licence beside another model's voice.
@@ -445,10 +446,41 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
             val voiceRowStates = voiceLabels.map { "" } + piperCountries.map { country ->
                 val here = installedNow.any { it.code == country.code }
                 if (here) downloadedWord else notDownloadedWord
+            } + phononOffered.map { pair ->
+                if (PhononVoices.catalogFile(context, pair.first.catalogId).isFile) downloadedWord else notDownloadedWord
             }
-            LabeledDropdown(stringResource(R.string.choose_voice), allVoiceLabels, voiceIndex,
+            // ONE LIST: the engine rows, the countries and Phonon's voices, and whichever of them he chose last is the
+            // one it shows as selected.
+            LabeledDropdown(stringResource(R.string.choose_voice), allVoiceLabels,
+                if (phononIndex >= voiceRows.size + piperCountries.size) phononIndex else voiceIndex,
                 optionStates = voiceRowStates) { picked ->
-                if (picked >= voiceRows.size) {
+                if (picked >= voiceRows.size + piperCountries.size) {
+                    // A PHONON VOICE, IN THE SAME LIST AS EVERY OTHER VOICE (2027-01-01, the owner's own path: Mix mode,
+                    // Configuration, System, Add language, English, and the voice dropdown he already walks - "the same
+                    // dropdown that lists Google's, the installed ones and ours"). The row IS the sentence it is
+                    // announced by; picking it downloads the voice and only then moves the language onto it.
+                    val pair = phononOffered.getOrNull(picked - voiceRows.size - piperCountries.size)
+                    val voice = pair?.let { p -> phononVoices?.firstOrNull { it.id == p.first.catalogId } }
+                    if (voice != null) {
+                        phononIndex = picked
+                        phononFailed = null
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { PhononVoices.installCatalogVoice(context, voice, phononBase) }
+                                if (entry != null) {
+                                    entry.enginePkg = PhononVoices.ENGINE
+                                    entry.variant = voice.id
+                                    LangStore.persistLanguages(context, later = true)
+                                } else if (appPkg != null) {
+                                    appVoice()?.let { v -> v.enginePkg = PhononVoices.ENGINE; v.variant = voice.id }
+                                    LangStore.persistAppLangVoice(context, appPkg, selectedIso)
+                                }
+                            } catch (ex: Throwable) {
+                                phononFailed = ex
+                            }
+                        }
+                    }
+                } else if (picked >= voiceRows.size) {
                     // A Piper country nothing of which is on the phone: this only chooses which lists the screen draws
                     // below - its Voice, its Quality, its Download. The stored engine stays where it is, so picking a
                     // country with nothing downloaded cannot take his speech away (2026-12-31, owner through main).
@@ -480,58 +512,24 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     variantIndex = 0
                 }
             }
-            // ----- PHONON (2027-01-01) -----
-            // WHAT HE HEARS HERE IS THE ROW ITSELF: each option is the sentence the row is announced by, built and tested
-            // in PhononRow.announce. Only voices whose checkpoint has spoken on a device are offered, and the two cases
-            // that have nothing to offer say so in a sentence rather than showing an empty list.
+            // THE ENGINE THAT IS NOT HERE, AND A DOWNLOAD THAT FAILED, are said in a sentence beside the one list -
+            // never as a second list (2027-01-01, the owner: one place, one list).
             if (!PhononTTS.available()) {
                 Text(
                     text = stringResource(R.string.phonon_unavailable),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
-            } else if (phononOffered.isNotEmpty()) {
-                LabeledDropdown(
-                    stringResource(R.string.choose_phonon_voice),
-                    phononOffered.map { it.second },
-                    phononIndex,
-                    optionStates = phononOffered.map { pair ->
-                        if (PhononVoices.catalogFile(context, pair.first.catalogId).isFile) downloadedWord else notDownloadedWord
-                    }
-                ) { picked ->
-                    val row = phononOffered.getOrNull(picked)?.first ?: return@LabeledDropdown
-                    val voice = phononVoices?.firstOrNull { it.id == row.catalogId } ?: return@LabeledDropdown
-                    phononIndex = picked
-                    phononFailed = null
-                    scope.launch {
-                        try {
-                            withContext(Dispatchers.IO) { PhononVoices.installCatalogVoice(context, voice, phononBase) }
-                            // NOTHING MOVES UNTIL THE FILE IS ON THE PHONE (his rule, 2026-12-31): the pick writes the
-                            // engine and the voice only after the download has landed, so an interrupted download cannot
-                            // leave the language set up on a voice that is not there.
-                            if (entry != null) {
-                                entry.enginePkg = PhononVoices.ENGINE
-                                entry.variant = voice.id
-                                LangStore.persistLanguages(context, later = true)
-                            } else if (appPkg != null) {
-                                appVoice()?.let { v -> v.enginePkg = PhononVoices.ENGINE; v.variant = voice.id }
-                                LangStore.persistAppLangVoice(context, appPkg, selectedIso)
-                            }
-                        } catch (ex: Throwable) {
-                            phononFailed = ex
-                        }
-                    }
-                }
-                phononFailed?.let { failed ->
-                    Text(
-                        text = stringResource(PhononVoices.failureKey(failed)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                    )
-                }
-            } else {
+            } else if (phononOffered.isEmpty()) {
                 Text(
                     text = stringResource(R.string.phonon_no_voices),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+            phononFailed?.let { failed ->
+                Text(
+                    text = stringResource(PhononVoices.failureKey(failed)),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
