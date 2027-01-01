@@ -1,13 +1,8 @@
 package com.sachinbaria.easyvoice
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -85,16 +80,14 @@ class VoiceListShotTest {
         EasyVoiceTtsService.mixLatinLang = "eng"
         EasyVoiceTtsService.mixNonLatinLang = "eng"
 
-        // THE SCREEN GETS A SCROLLER WITH A HEIGHT, NOT A SCROLLER ON INFINITE CONSTRAINTS (2027-01-01). A bare
-        // Column(Modifier.verticalScroll()) inside the test rule is measured with an infinite maximum height, and
-        // Compose refuses that: "Vertically scrollable component was measured with an infinity maximum height
-        // constraints, which is disallowed" - which is how the run before this one died, before a single picture was
-        // taken. The height is what the app's own page gives it, so the dropdown can be scrolled to and clicked.
+        // THE SCREEN BRINGS ITS OWN SCROLLER, SO THE TEST MUST NOT ADD ONE (2027-01-01). Wrapping it in
+        // Column(Modifier.verticalScroll(...)) put a second vertical scroller inside the screen's own and Compose refused
+        // the inner one: "Vertically scrollable component was measured with an infinity maximum height constraints" -
+        // twice, with and without a height on the outer Column. Rendered as the app renders it, the screen scrolls
+        // itself, and the conditional performScrollToNode below finds that scroller.
         rule.setContent {
             MaterialTheme {
-                Column(Modifier.height(2000.dp).verticalScroll(rememberScrollState())) {
-                    VoiceScreen(index, LangStore.languages.size, {}, testTtsProvider = { null })
-                }
+                VoiceScreen(index, LangStore.languages.size, {}, testTtsProvider = { null })
             }
         }
         rule.waitForIdle()
