@@ -93,6 +93,7 @@ PARTS = [
     (r"^[ \t]*internal fun parseCatalogVoices\(", "parseCatalogVoices"),
     (r"^[ \t]*internal data class PhononRow\(", "PhononRow"),
     (r"^[ \t]*internal fun voiceRows\(", "voiceRows"),
+    (r"^[ \t]*internal fun voiceList\(", "voiceList"),
     (r"^[ \t]*internal fun localeLabel\(", "localeLabel"),
     (r"^[ \t]*internal fun modelSpoken\(", "modelSpoken"),
     (r"^[ \t]*internal fun sizeSpoken\(", "sizeSpoken"),

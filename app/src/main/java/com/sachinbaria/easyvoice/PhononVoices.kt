@@ -202,6 +202,23 @@ internal fun voiceRows(catalog: List<PhononCatalogVoice>, licenceOf: (String) ->
     return out
 }
 
+/** THE LIST THE SCREEN SHOWS FOR ONE LANGUAGE (2027-01-01): the rows whose locale belongs to [language] (a code like
+ *  "en", which both "en-us" and "en-gb" belong to), in the order [voiceRows] already put them, each paired with the
+ *  sentence it is announced by. The label is built here rather than in the composable so it can be tested: a row that
+ *  reads badly aloud is a fault, not a matter of taste.
+ *
+ *  An empty [language] means every voice - the screen shows the whole catalogue before a language is chosen, which is
+ *  how a reader finds out what exists. */
+internal fun voiceList(rows: List<PhononRow>, language: String, quality: String): List<Pair<PhononRow, String>> {
+    val want = language.substringBefore('-').lowercase()
+    val out = ArrayList<Pair<PhononRow, String>>(rows.size)
+    for (row in rows) {
+        if (want.isNotEmpty() && row.locale.substringBefore('-').lowercase() != want) continue
+        out.add(row to row.announce(quality))
+    }
+    return out
+}
+
 /** What the screen calls a locale, in Piper's shape: "Phonon USA", "Phonon UK", "Phonon English" for the character
  *  voices, and the language name for everything else. */
 internal fun localeLabel(locale: String): String = when (locale) {

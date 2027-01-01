@@ -336,6 +336,14 @@ fun main() {
         check("announce: a size a person would say",
             Phonon.sizeSpoken(256136) == "256.1 kilobytes" && Phonon.sizeSpoken(60397792) == "60.3 megabytes" &&
                 Phonon.sizeSpoken(0) == "size not stated")
+        // THE LIST FOR ONE LANGUAGE: "en" is both en-us and en-gb, an empty language is everything, and the label is
+        // the sentence the row is announced by - so what the screen shows and what he hears are the same value.
+        val english = Phonon.voiceList(rows, "en", "medium")
+        check("list: a language takes every locale that belongs to it", english.size == 2)
+        check("list: the label is the row's own sentence",
+            english.map { it.second } == rows.map { it.announce("medium") })
+        check("list: another language is empty, and no language is everything",
+            Phonon.voiceList(rows, "fr", "medium").isEmpty() && Phonon.voiceList(rows, "", "medium").size == 2)
         check("announce: a licence nobody stated says so",
             Phonon.licenceSpoken("not stated upstream") == "not stated upstream licence" &&
                 Phonon.licenceSpoken("") == "licence not stated upstream")
