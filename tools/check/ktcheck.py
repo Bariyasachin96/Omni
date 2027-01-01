@@ -48,6 +48,28 @@ def check(name, raw):
     # 4. an empty or near-empty file means a block was swallowed
     if len(raw.strip()) < 40:
         problems.append('file is suspiciously short (%d bytes)' % len(raw.strip()))
+
+    # 5. THE SAME ANNOTATION TWICE ON ONE DECLARATION (2027-01-01). A block of code inserted between an annotation and
+    # the declaration it belongs to leaves the annotation stacked on the new one, and the declaration it was written
+    # for loses it: kotlinc then says "This annotation is not repeatable" at the first and "@Composable invocations can
+    # only happen from the context of a @Composable function" on every line of the function that lost it, which is
+    # forty errors that all read as one unrelated thing. This cost three pushes on a red tree; the shape is one line
+    # of code to see. Comments between the two are skipped, because a KDoc block between an annotation and its
+    # declaration is the ordinary way this happens.
+    code_lines = code.split('\n')
+    at = 0
+    while at < len(code_lines):
+        line = code_lines[at].strip()
+        if not line.startswith('@') or ':' in line.split(' ')[0]:
+            at += 1
+            continue
+        # The next annotation, skipping blanks and comments.
+        nxt = at + 1
+        while nxt < len(code_lines) and (not code_lines[nxt].strip() or code_lines[nxt].strip().startswith('//')):
+            nxt += 1
+        if nxt < len(code_lines) and code_lines[nxt].strip() == line:
+            problems.append('line %d: %r is applied twice (lines %d and %d)' % (nxt + 1, line, at + 1, nxt + 1))
+        at = nxt if nxt > at else at + 1
     return problems
 
 
@@ -79,6 +101,11 @@ def selftest():
         (PKG + 'fun f() {\n}\n}\n', "stray '}'"),
         # a mismatched pair
         (PKG + 'fun f() {\n    g(]\n}\n', "']' closes '('"),
+        # THE ANNOTATION APPLIED TWICE (2027-01-01): a block inserted between an annotation and its declaration, with a
+        # KDoc block in between the two - the shape that shipped three red pushes.
+        (PKG + '@Composable\n/** doc */\n@Composable\nprivate fun Rows() { }\n', 'is applied twice'),
+        # AND ONE APPLIED ONCE IS NOT A FAULT, with a KDoc between it and its declaration.
+        (PKG + '@Composable\n/** doc */\nprivate fun Rows() { }\n', None),
     ]
     bad = 0
     for src, want in cases:

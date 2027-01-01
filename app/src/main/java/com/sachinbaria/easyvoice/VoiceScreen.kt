@@ -235,10 +235,6 @@ fun ValueSlider(label: String, decrease: String, increase: String, value: Int, m
     }
 }
 
-// THE SAME SCREEN FOR AN APP: with `appPkg`, langIndex walks the app's own languages and every control writes that
-// app's voice (LangStore.appVoice), looked up afresh each time. "*Disabled" in an app keeps the language's own
-// main voice.
-@Composable
 /** THE VOICE AND QUALITY DROPDOWNS, DRAWN ONCE FOR EVERY SOURCE (2027-01-01, the owner's shape: "Phonon should appear
  *  exactly the way Piper appears - same three dropdowns, same slots, same behaviour"). Piper's voices and Phonon's are
  *  drawn by this one composable, so the two can never drift apart in label, order or state; what differs is only the data
@@ -255,6 +251,10 @@ private fun VoiceAndQualityRows(
     }
 }
 
+// THE SAME SCREEN FOR AN APP: with `appPkg`, langIndex walks the app's own languages and every control writes that
+// app's voice (LangStore.appVoice), looked up afresh each time. "*Disabled" in an app keeps the language's own
+// main voice.
+@Composable
 fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 sampleProvider: ((String, Locale, () -> Unit) -> String?)? = null,
                 appPkg: String? = null, appName: String = "",
