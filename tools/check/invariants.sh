@@ -901,7 +901,14 @@ echo "$psr" | hasp 'isSpeakerphoneOn' && f36="$f36 a judgement still reads the s
 # that replaced it for one evening is out again, so it cannot come back beside this.
 ask=$(echo "$psr" | grep -c 'am.setCommunicationDevice(speaker)')
 [ "$ask" -ge 1 ] || f36="$f36 nothing asks for the speaker;"
-echo "$psr" | hasp 'setSpeakerphoneOn' && f36="$f36 the legacy ask is back in the route;"
+# THE ONE LEGACY ASK THE OWNER ORDERED (2026-12-31, through main: gate AND fallback ship). setSpeakerphoneOn is allowed
+# in exactly one place - askByType - and askByType is reached only inside `if (!accepted)`, i.e. only where
+# setCommunicationDevice has already been refused. Anywhere else, or a second copy, is the old design coming back.
+[ "$(echo "$psr" | grep -c 'setSpeakerphoneOn')" = 1 ] || f36="$f36 the legacy ask is not exactly the one fallback;"
+echo "$psr" | hasp 'private fun askByType(am: AudioManager) { am.setSpeakerphoneOn(true) }' || f36="$f36 the legacy ask is not the type-only fallback;"
+echo "$psr" | hasp 'if (!accepted) {' || f36="$f36 the fallback is not reached on a refusal;"
+fallback=$(echo "$psr" | sed -n '/if (!accepted) {/,/^        }$/p')
+echo "$fallback" | hasp 'askByType(am)' || f36="$f36 a refused port id does not fall back to the type ask;"
 # THE ROUTE MOVED, SO WE ASK AGAIN - ON THE EVENT (owner, 2026-12-10: only the newest request is honoured, so another
 # app's later one hid ours). Four clauses: the listener exists, it is removed when the switch goes off, a device change
 # only ARMS the wait instead of answering at once (answering at once took another app's voice route 3136 times in the
@@ -947,17 +954,35 @@ callers=$(grep -rln 'PhoneSpeakerRoute\.' "$KT" | xargs -n1 basename | grep -v '
 # onCreate, because Android drops the request with the process that made it, and one READ ONLY note per utterance that
 # says where the strategy actually was. The note is checked for a read and nothing else: an ask there is the per-sentence
 # ask the owner refused, coming back through the side door.
+# THE THIRD CALL ASKS, ONCE, AND ONLY WHEN THE APPLIED ROUTE IS WRONG (owner, 2026-12-31, through main: "the route is
+# right before the first buffer of a sentence leaves"). It is the sentence gate, and the difference from the note is
+# what the gate reads: strategyDevice, the applied route, so the common case is one read and no ask at all. The rule
+# above still stands for the note - a read that asks is still the side door - and the gate is the one place allowed to
+# ask, bounded by SENTENCE_GATE_MS.
+# THREE CALLS SINCE 2026-12-31 (owner, through main: the route is right before the first buffer of a sentence leaves).
+# The third is the sentence gate, and WHERE it runs is the whole point: immediately before cb.start(), which is what
+# enqueues the item whose run() creates the platform's AudioTrack. A gate that drifted after start() would be the repair
+# behind the sound again, which is what that change exists to end.
 svc36=$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt" | grep -c 'PhoneSpeakerRoute\.')
-[ "$svc36" = 2 ] || f36="$f36 the service calls it $svc36 time(s) (onCreate and the read-only note);"
+[ "$svc36" = 3 ] || f36="$f36 the service calls it $svc36 time(s) (onCreate, the read-only note and the sentence gate);"
+echo "$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt")" | hasp 'PhoneSpeakerRoute.recheckAtSentence(applicationContext)' || f36="$f36 the sentence gate is gone;"
+gate_at=$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt" | grep -n 'PhoneSpeakerRoute.recheckAtSentence(applicationContext)' | head -1 | cut -d: -f1)
+start_at=$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt" | grep -n 'cb.start(rate' | head -1 | cut -d: -f1)
+{ [ -n "$gate_at" ] && [ -n "$start_at" ] && [ "$gate_at" -lt "$start_at" ]; } || f36="$f36 the sentence gate does not run before the callback starts;"
 echo "$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt")" | hasp 'PhoneSpeakerRoute.noteUtteranceStart(applicationContext)' || f36="$f36 the per-utterance read is gone;"
 note=$(echo "$psr" | sed -n '/fun noteUtteranceStart(/,/^    }$/p')
 echo "$note" | hasp 'setCommunicationDevice' && f36="$f36 the per-utterance read asks for the route;"
 echo "$note" | hasp 'strategyDevice(am)' || f36="$f36 the per-utterance read does not read the strategy;"=
-for gone in speakNow waitForSpeaker WAIT_MS Thread.sleep 'fun reask'; do
+for gone in speakNow waitForSpeaker WAIT_MS 'fun reask'; do
   echo "$psr" | hasp "$gone" && f36="$f36 the removed fix is back: $gone;"
 done
+# ONE SLEEP, AND IT IS THE SENTENCE GATE'S BOUND (2026-12-31). The gate waits for the APPLIED route, so a wait is its
+# mechanism - but only inside that loop, in 5 ms steps, up to 120 ms. A sleep anywhere else is the old fix back.
+[ "$(echo "$psr" | grep -c 'Thread.sleep')" = 1 ] || f36="$f36 there are $(echo "$psr" | grep -c 'Thread.sleep') sleeps in the route, not the one bounded wait;"
+echo "$psr" | hasp 'while (android.os.SystemClock.elapsedRealtime() - start < SENTENCE_GATE_MS) {' || f36="$f36 the sentence gate is not bounded;"
+echo "$psr" | hasp 'Thread.sleep(SENTENCE_GATE_STEP_MS)' || f36="$f36 the sentence gate does not wait in steps;"
 [ -z "$f36" ] \
-  && ok "#36 the route asks with setCommunicationDevice, answers its own events, and never asks at a sentence" \
+  && ok "#36 the route asks with setCommunicationDevice, answers its own events, and asks at a sentence only through the bounded gate, with the legacy ask kept to the one fallback" \
   || bad "#36$f36"
 
 # --- 37. the screen reader is recalled only once Easy Voice holds its engines --

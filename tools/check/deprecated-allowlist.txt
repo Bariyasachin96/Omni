@@ -43,8 +43,8 @@ tools/verify/scanmemory/Driver.kt|1|the harness's copy of localeOf, the same gua
 tools/verify/scanmerge/Driver.kt|2|the same: the harness's copy of localeOf and the lifted main that builds locales through it.
 
 
-# PhoneSpeakerRoute.kt carries NO suppression again (restored 2026-12-30, owner: "take yesterday's build's
-# function"). The ask is setCommunicationDevice, which is not deprecated; the three suppressions this file used
-# to carry went with setSpeakerphoneOn, and this row goes with them rather than sitting here covering nothing.
+# PhoneSpeakerRoute.kt carried NO suppression from 2026-12-30 (owner: "take yesterday's build's function") until
+# 2026-12-31, when the sentence gate brought one back: see the row below.
+app/src/main/java/com/sachinbaria/easyvoice/PhoneSpeakerRoute.kt|1|setSpeakerphoneOn(true), and ONLY as the fallback when setCommunicationDevice has been refused. The modern call stays the only ask on every path that works; the fallback exists because the platform resolves a communication-device PORT ID against its own list, which is empty for a few seconds after process start (the owner's log of build 1407 has fourteen seconds of "invalid portID"), while setSpeakerphoneOn names a device TYPE and the broker builds AudioDeviceAttributes from it itself (AudioDeviceBroker 310-318), so there is no id to be stale. The owner's order, through main, 2026-12-31: the sentence gate ships gate AND fallback (5084 held / 0 notheld, against the gate alone at 3219/1419), and the fallback fires only where the modern ask was already refused.
 app/src/main/java/com/sachinbaria/easyvoice/PackageQueries.kt|4|the int-flags overloads of the four package-manager calls do not exist above 33, so each is the typed ResolveInfoFlags/ApplicationInfoFlags call from 33 and the old one below it (2026-12-30)
 app/src/androidTest/java/com/sachinbaria/easyvoice/VoiceListShotTest.kt|1|the compose test rule this module's other instrumented tests use: the v2 rule queues coroutines instead of running them, which is a different test than the one written, and this test photographs a real screen rather than proving a dispatcher

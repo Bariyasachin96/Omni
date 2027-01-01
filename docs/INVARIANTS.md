@@ -1863,6 +1863,32 @@ S27-S30 (`nosucceed`, `anysucceed`, `noiso3`), logger (`EV_NEG=onlycurrent|keepr
 
 Owner, 2026-11-21: *"yah ek alag feature hai ... aur kisi ke sath yah link Mat Karna"*.
 
+**CHANGED AGAIN 2026-12-31: THE ROUTE IS SETTLED BEFORE THE SENTENCE'S FIRST BUFFER, AND THE OLD CALL IS BACK AS A
+FALLBACK ONLY.** Owner, through main: *"the route is right before the first buffer of a sentence leaves"*. Every other
+path in this file answers an event, and the event that mattered arrived too late - our playback callback runs after the
+platform has already started the sentence's player - so the first buffer went out on whatever route was in place and the
+ask repaired the route behind the sound. Measured, not argued: with the check armed per request and the route read at
+the instant a sentence starts, this tree put 1462 sentences of 5084 on the wrong device (`tools/verify/phoneroute`).
+So `PhoneSpeakerRoute.recheckAtSentence` runs on the synthesis thread immediately before `SynthesisCallback.start()`,
+which is what enqueues the item whose `run()` creates the platform's `AudioTrack`: the last moment we own. It carries
+the recheck's guards (switch on, `MODE_NORMAL`, a Bluetooth media output to move away from, no other app in a voice
+session), reads the APPLIED route with `strategyDevice` (never `isSpeakerphoneOn` or `getCommunicationDevice`), returns
+at once when that route is already the phone speaker, and otherwise asks once and waits up to 120 ms in 5 ms steps.
+When `setCommunicationDevice` is refused it falls back to `setSpeakerphoneOn(true)`: the broker builds the
+`AudioDeviceAttributes` from the device type itself (`AudioDeviceBroker` 310-318), so there is no port id to resolve
+against a list that is still empty just after process start. Numbers, same harness (9c02602b's `Sim.kt`), 20000 x 60:
+base 29e000a 3137 held / 1462 notheld; gate only 3219 / 1419; gate plus fallback 5084 / 0; reference 6625ddc 2780 / 1419
+unchanged. With the full fix: fights, overrides, double, idle, unsettled and leaks all 0, SIXSEC 20000/0, the keeper
+track untouched. `EV_NEG=nomode` gives fights 114, so the guard is load-bearing. The fallback shipped because it only
+fires where the modern ask was already refused - a narrow path - though the owner reported builds using that API as
+broken on 30 December, when it was the main ask rather than a fallback and those builds also carried the broken keeper
+guard. Two things this cannot prove: the harness does not compile `EasyVoiceTtsService.kt`, so the four-line call site is
+compile-checked only by the app build; and if another app asks for the earpiece without having started talking at the
+instant our sentence starts, the gate takes the top of the stack and their voice would follow to our speaker - the old
+design avoided that with `immediate = false`, and the sentence was chosen deliberately. `invariants.sh` #36 now allows
+exactly one `setSpeakerphoneOn`, inside `askByType`, reached only on a refusal, and exactly one `Thread.sleep`, inside
+the bounded gate.
+
 **CHANGED 2026-12-30, ON THE OWNER'S WORD, AND THE REST OF THIS SECTION IS HISTORY UNTIL IT SAYS OTHERWISE.** Build
 1407 asked at `onSynthesizeText` with `setCommunicationDevice` and he still heard the first seconds on Bluetooth. His
 instruction, through main: *"if it is the old API then it will work ... do the old-API route"*, and *"whatever new

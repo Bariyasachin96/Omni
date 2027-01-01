@@ -399,6 +399,13 @@ run "#36 the re-ask fires while another app talks" "#36" \
 # The refusal fix (2026-12-30): a refused ask must not disable the retry. This puts the old precondition back.
 run "#36 a refusal disables the retry" "#36" \
     "sed -i 's/if (!watching || !EasyVoiceTtsService.phoneSpeakerFlag || !hasBluetoothMedia(am)) return/if (!requested || !watching || !EasyVoiceTtsService.phoneSpeakerFlag || !hasBluetoothMedia(am)) return/' $K/PhoneSpeakerRoute.kt"
+# THE SENTENCE GATE'S OWN TWO RULES (2026-12-31). #36 now allows exactly one legacy ask, inside the fallback, and
+# requires the gate to run before the callback starts. Each has a case, because a rule with no case is a rule nobody
+# has seen fire: a second copy of the legacy ask anywhere in the file, and the gate call deleted from the service.
+run "#36 a second copy of the legacy ask" "#36" \
+    "sed -i 's/^    private fun askByType(am: AudioManager) { am.setSpeakerphoneOn(true) }$/&\n    private fun askAgain(am: AudioManager) { am.setSpeakerphoneOn(true) }/' $K/PhoneSpeakerRoute.kt"
+run "#36 the sentence gate is not called" "#36" \
+    "sed -i '/PhoneSpeakerRoute.recheckAtSentence(applicationContext)/d' $K/EasyVoiceTtsService.kt"
 run "#38 the phone language's in-app voice becomes the first engine" "#38" \
     "sed -i 's/defaultEngine != \"Disable\" \&\& !InAppVoices.isInApp(defaultEngine))/defaultEngine != \"Disable\")/' $K/EasyVoiceTtsService.kt"
 run "#38 a restore may take an in-app voice into the pool" "#38" \
