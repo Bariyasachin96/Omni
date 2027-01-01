@@ -937,8 +937,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             return
         }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { choice.label + " for " + locale }
-        // HELD, so a language switch loads the new voice once and keeps it (CODE_NOTES: SERVICE SLICE P).
-        PiperEngine.hold(this, choice.key)
+        // HELD, so a language switch loads the new voice once and keeps it (CODE_NOTES: SERVICE SLICE P). Through the
+        // dispatch, because the held voice may be Phonon's: one path per engine, or the wrong engine holds the wrong voice.
+        InAppVoices.hold(this, engine, choice.key)
     }
 
     // A NEGATIVE setLanguage IS NOT ALWAYS A DEAD CLIENT (2026-09-23, AOSP's TextToSpeech.setLanguage): -2 is
@@ -3994,7 +3995,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             if (!committed) { cancelAhead(false); return }
             try {
-                PiperEngine.speak(this, request)
+                InAppVoices.speak(this, voice.engine, request)
             } catch (ex: Throwable) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, voice.label + " did not take the next chunk ahead -- it waits its turn: " + ex.toString())
                 cancelAhead(false)
@@ -4183,7 +4184,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // At 100% the sink still carries the sound; writeToCallback skips the per-sample multiply when the gain is 1.
                 if (direct) sink = { pcm, rate -> writeToCallback(callback, pcm, rate, voiceGain) }
                 try {
-                    PiperEngine.speak(this, PiperEngine.Request(piperVoice.key, chunkText,
+                    InAppVoices.speak(this, ownEngine, PiperEngine.Request(piperVoice.key, chunkText,
                         ownRate, ownPitch, ownVolume, ownAttributes, orderOf(myGeneration), ownId, ownListener, piperVoice.speaker, sink = sink))
                 } catch (ex: Throwable) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, ownName + " speak: " + ex.toString())
@@ -4373,11 +4374,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // had them (sherpa-onnx's Piper voices taken back first).
             InAppVoices.deleteRemovedFiles(this@EasyVoiceTtsService)
             val keys = LinkedHashSet<String>()
-            for ((engine, loc, variant) in wanted) InAppVoices.resolve(this@EasyVoiceTtsService, engine, loc, variant)?.let { keys.add(it.key) }
+            // A PHONON VOICE IS HELD BY ITS OWN ENGINE (2027-01-01): the two take a hold differently - Piper keeps a
+            // voice warm for streaming, Phonon loads the model's folder - so the keys are split by the engine that
+            // resolved them rather than handed to one engine and hoped for.
+            val phononKeys = LinkedHashSet<String>()
+            for ((engine, loc, variant) in wanted) InAppVoices.resolve(this@EasyVoiceTtsService, engine, loc, variant)?.let {
+                if (engine == PhononVoices.ENGINE) phononKeys.add(it.key) else keys.add(it.key)
+            }
             // THE VOICE THIS ENGINE WILL SPEAK WITH IS HELD, NOT MERELY PRELOADED (owner, 2026-12-23): the first voice
             // in the list is the one it speaks with, the rest stay preloaded so they are warm without being held. Why,
             // what it costs, and the floor of the fix: CODE_NOTES, the ELEVENTH SLICE entry on PiperEngine.kt.
             PiperEngine.holdAll(this@EasyVoiceTtsService, keys.toList())
+            for (key in phononKeys) PhononEngine.hold(this@EasyVoiceTtsService, key)
             // A voice downloaded before streaming (or whose split did not finish)
             // is split now, in the background (PiperEngine.prepare).
             for (key in InAppVoices.allKeys(this@EasyVoiceTtsService)) {

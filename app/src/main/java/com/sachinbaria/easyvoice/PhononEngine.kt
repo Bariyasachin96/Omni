@@ -72,6 +72,21 @@ object PhononEngine {
         if (!dir.isDirectory) throw IllegalStateException("no Phonon voice folder for " + key)
         val model = PhononTTS.load(dir.path, languageOf(key))
             ?: throw IllegalStateException("Phonon could not load " + dir.path)
+        // A KEY THAT NAMES A CATALOG VOICE SPEAKS WITH IT (2027-01-01): the checkpoint ships its own voices, and a voice
+        // chosen on the screen is a file of its own. It is added and made the current one here, before the model is
+        // kept, so a voice file that is missing or refused fails the load instead of speaking in the wrong voice.
+        val voiceId = phononVoiceIdOf(key)
+        if (voiceId.isNotEmpty()) {
+            val file = PhononVoices.catalogFile(ctx, voiceId)
+            if (!file.isFile) { try { model.close() } catch (_: Throwable) {}; throw IllegalStateException("no Phonon voice file for " + voiceId) }
+            try {
+                model.addVoice(voiceId, file.path)
+                model.setVoice(voiceId)
+            } catch (ex: Throwable) {
+                try { model.close() } catch (_: Throwable) {}
+                throw ex
+            }
+        }
         loaded?.second?.let { try { it.close() } catch (_: Throwable) {} }
         loaded = key to model
         return model

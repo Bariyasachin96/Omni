@@ -37,6 +37,28 @@ python3 "$HERE/gen.py" "$ROOT/$SRC" "$HERE/Driver.kt" "$WORK/Check.kt"
 "$KOTLINC" -nowarn $SERARGS -cp "$CO:$SER:$SERCORE:$OKIO" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 \
   | grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "phononfiles: did not compile"; exit 1; }
+# ONE WAY INTO EITHER ENGINE (2027-01-01). A dispatch test proves the rule; this proves nothing in the app walks past
+# it. Both engines' speak() are named here, over every app source file but the dispatcher's own, so a new direct call is
+# a red the day it is written - and the dispatch being called from outside its own file is asserted too, because a rule
+# nobody uses passes any test of the rule.
+PKG="$ROOT/app/src/main/java/com/sachinbaria/easyvoice"
+DIRECT=""
+CALLERS=0
+for f in "$PKG"/*.kt; do
+  case "$(basename "$f")" in
+    InAppVoices.kt) continue ;;
+  esac
+  if grep -nE 'PiperEngine\.speak\(|PhononEngine\.speak\(' "$f"; then DIRECT="$f"; fi
+  if grep -q 'InAppVoices\.speak(' "$f"; then CALLERS=$((CALLERS + 1)); fi
+done
+if [ -n "$DIRECT" ]; then
+  echo "phononfiles: $DIRECT calls an engine's speak directly - it must go through InAppVoices.speak, or one path" \
+       "speaks in the wrong engine and only a listener would notice"; exit 1
+fi
+if [ "$CALLERS" -eq 0 ]; then
+  echo "phononfiles: nothing outside the dispatcher calls InAppVoices.speak - the dispatch this harness proves is unused"
+  exit 1
+fi
 # A LIFT THAT NAMES SOMETHING NOTHING PROVIDES IS A RED HERE, NOT AT RUN TIME: liftcheck.py names a call that is a
 # function in the app's own source but neither declared nor lifted - the shape that broke restore, persist and
 # audiofocus on 2026-12-30. A report here is a failure; an empty answer is the pass.

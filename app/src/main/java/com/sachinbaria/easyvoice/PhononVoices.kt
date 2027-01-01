@@ -202,6 +202,19 @@ internal fun voiceRows(catalog: List<PhononCatalogVoice>, licenceOf: (String) ->
     return out
 }
 
+/** WHICH IN-APP ENGINE TAKES A REQUEST (2027-01-01). The service has two engines inside it and one dispatch, and the
+ *  rule is a value so it can be tested with the engines' own names: the names are parameters rather than constants
+ *  because this function must not be the second place that decides what they are called. An engine name that is
+ *  neither is a fault, not a silence - it throws, and the caller's own catch answers it the way it answers any engine
+ *  that will not take a chunk. */
+internal inline fun routeInApp(engine: String, piper: String, phonon: String, toPiper: () -> Unit, toPhonon: () -> Unit) {
+    when (engine) {
+        piper -> toPiper()
+        phonon -> toPhonon()
+        else -> throw IllegalStateException("no in-app engine " + engine)
+    }
+}
+
 /** A PHONON REQUEST'S KEY NAMES TWO THINGS (2027-01-01): the checkpoint folder the model is loaded from ("en", the
  *  one folder the catalogue has) and, after a colon, the catalog voice to speak with ("en:tXOcU3EZ6Iigoooy"). A key
  *  with no colon is the checkpoint alone - the voices it ships with - so every key written before this change still
@@ -679,6 +692,9 @@ object PhononVoices {
     // WHERE A CATALOG VOICE'S ONE FILE LIVES: files/phonon/catalog/<id>.safetensors. Its own folder, because it is not
     // a checkpoint and nothing about the folder layout above applies to it.
     internal fun catalogDir(ctx: Context): File = File(root(ctx), "catalog")
+    // ONE PLACE THE FILE'S PATH IS BUILT: the install writes here, and the engine reads the same path when a request
+    // names this voice. A second spelling of it would be a voice that installs and then cannot be found.
+    internal fun catalogFile(ctx: Context, id: String): File = File(catalogDir(ctx), id + ".safetensors")
 
     /** Download one catalog voice and hand back the file, ready for ptts_add_voice.
      *
@@ -688,7 +704,7 @@ object PhononVoices {
      */
     internal suspend fun installCatalogVoice(ctx: Context, voice: PhononCatalogVoice, base: String): File {
         val dir = catalogDir(ctx)
-        val dest = File(dir, voice.id + ".safetensors")
+        val dest = catalogFile(ctx, voice.id)
         if (dest.isFile && dest.length() == voice.sizeBytes) return dest
         if (!online(ctx)) throw OfflineException()
         dir.mkdirs()

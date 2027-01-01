@@ -336,6 +336,26 @@ fun main() {
         check("announce: a size a person would say",
             Phonon.sizeSpoken(256136) == "256.1 kilobytes" && Phonon.sizeSpoken(60397792) == "60.3 megabytes" &&
                 Phonon.sizeSpoken(0) == "size not stated")
+        // WHICH ENGINE A REQUEST REACHES (2027-01-01, main: "prove that choosing a Phonon voice actually reaches
+        // PhononEngine.speak and not PiperEngine - a routing test, not a reading of the diff"). The rule is called with
+        // the two names the service passes, and each name must reach its own target and no other.
+        run {
+            var piper = 0
+            var phonon = 0
+            Phonon.routeInApp("com.sachinbaria.easyvoice.piper", "com.sachinbaria.easyvoice.piper", "Phonon",
+                { piper++ }, { phonon++ })
+            check("route: Piper's name reaches Piper and not Phonon", piper == 1 && phonon == 0)
+            piper = 0; phonon = 0
+            Phonon.routeInApp("Phonon", "com.sachinbaria.easyvoice.piper", "Phonon", { piper++ }, { phonon++ })
+            check("route: Phonon's name reaches Phonon and not Piper", phonon == 1 && piper == 0)
+            var threw = false
+            piper = 0; phonon = 0
+            try {
+                Phonon.routeInApp("com.example.other", "com.sachinbaria.easyvoice.piper", "Phonon", { piper++ }, { phonon++ })
+            } catch (_: IllegalStateException) { threw = true }
+            check("route: a name that is neither engine is a fault, not a silence", threw && piper == 0 && phonon == 0)
+        }
+
         // THE KEY THE SCREEN, THE SERVICE AND THE ENGINE AGREE ON: a checkpoint plus a voice, and a checkpoint alone.
         check("key: a checkpoint and a voice round-trip",
             Phonon.phononKey("en", "tXOcU3EZ6Iigoooy") == "en:tXOcU3EZ6Iigoooy" &&
