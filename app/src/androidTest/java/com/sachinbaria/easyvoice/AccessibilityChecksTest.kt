@@ -538,15 +538,24 @@ class AccessibilityChecksTest {
         // help wala Jo aapane tab banaya tha vah fir se Mor option Mein Hi Dal
         // Do"), and it is no tab: its name is on the menu alone. Since
         // 2026-12-09 the menu holds nothing else but the TTS settings: the
-        // donation is part of About. The Download voices tab existed until
-        // 2026-12-31 and its name is gone from the whole screen now, which is
-        // what the assertion below says.
+        // donation is part of About. The Download voices tab was removed on
+        // 2026-12-31 and the owner asked for it back on 2027-01-02, so its name
+        // is on the tab row again - and still not in this menu, which is what
+        // the assertions below say.
         rule.onNodeWithContentDescription("About and help").assertExists()
         rule.onNodeWithContentDescription("Text to speech settings").assertExists()
         rule.onNodeWithContentDescription("Donate").assertDoesNotExist()
         org.junit.Assert.assertEquals(1, rule.onAllNodesWithContentDescription("About and help").fetchSemanticsNodes().size)
-        // THE DOWNLOAD VOICES TAB IS GONE (2026-12-31), so its name is nowhere: not on the row, and not in this menu.
-        rule.onNodeWithContentDescription("Download voices").assertDoesNotExist()
+        // THE DOWNLOAD VOICES TAB IS BACK (owner, 2027-01-02, through main: "वो वॉइस वाला टैब वापस चाहिए, as it is
+        // जैसा था"). It is a tab, so its name is on the tab row and still not in this menu; and its page is the two
+        // entries he named. The assertion walks to the page rather than only checking that a tab exists, because "the
+        // tab is back" is not what he asked for - "Piper voices and Downloaded voices are back" is.
+        org.junit.Assert.assertEquals("one Download voices tab", 1,
+            rule.onAllNodesWithContentDescription("Download voices").fetchSemanticsNodes().size)
+        rule.onNodeWithContentDescription("Download voices").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Piper voices").assertExists()
+        rule.onNodeWithContentDescription("Downloaded voices").assertExists()
         sweepSchemes()
     }
 
