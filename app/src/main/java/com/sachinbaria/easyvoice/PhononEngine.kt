@@ -70,7 +70,7 @@ object PhononEngine {
         loaded?.let { if (it.first == key) return it.second }
         val dir = PhononVoices.voiceDir(ctx, key)
         if (!dir.isDirectory) throw IllegalStateException("no Phonon voice folder for " + key)
-        val model = PhononTTS.load(dir.path, languageOf(key))
+        val model = PhononTTS.load(dir.path, languageOf(ctx, key))
             ?: throw IllegalStateException("Phonon could not load " + dir.path)
         // A KEY THAT NAMES A CATALOG VOICE SPEAKS WITH IT (2027-01-01): the checkpoint ships its own voices, and a voice
         // chosen on the screen is a file of its own. It is added and made the current one here, before the model is
@@ -92,10 +92,13 @@ object PhononEngine {
         return model
     }
 
-    // Phonon's text normalisation takes the checkpoint's own language code, which is the catalogue key ("en"), read
-    // from the part of the key before the voice's own name (PhononVoices.phononKey).
-    private fun languageOf(key: String): String =
-        phononCheckpointOf(key).substringBefore('_').lowercase(java.util.Locale.ROOT)
+    // Phonon's text normalisation takes the checkpoint's own language code. THE CATALOGUE SAYS WHICH LANGUAGE A
+    // CHECKPOINT SPEAKS (2027-01-01): a key is a path now ("phonon/models/phonon-31m-en"), so parsing it would hand the
+    // engine a path where a language belongs. The installed voice's own entry answers first; the old parse stays as the
+    // fallback for a key whose folder carries no entry.
+    private fun languageOf(ctx: Context, key: String): String =
+        PhononVoices.installedVoice(ctx, key)?.languageCode?.lowercase(java.util.Locale.ROOT)
+            ?: phononCheckpointOf(key).substringBefore('_').lowercase(java.util.Locale.ROOT)
 
     /** The voice is being deleted: it is unloaded first, so the folder is not removed under an open model. */
     fun forget(key: String, then: () -> Unit) {

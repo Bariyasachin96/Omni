@@ -78,6 +78,7 @@ def faults(cat):
             out.append("%s-downloads-no-weights" % key)
     out.extend(model_faults(cat))
     out.extend(voice_faults(cat))
+    out.extend(proven_faults(cat))
     return out
 
 
@@ -122,6 +123,23 @@ def model_faults(cat):
     default = str(cat.get("default_model", ""))
     if default and default not in keys:
         out.append("default-model-is-not-in-the-ladder:%s" % default)
+    return out
+
+
+def proven_faults(cat):
+    """WHAT HAS BEEN HEARD ON A DEVICE (2027-01-01, main: keep a checkpoint that has not earned a place visible as
+    not-yet-proven). `proven_models` records the checkpoints a device has actually spoken through; every name in it must
+    be a checkpoint the catalogue can install, and there must be at least one - a catalogue where nothing is proven is a
+    screen that offers only promises."""
+    out = []
+    loadable = set((cat.get("voices") or {}).keys())
+    proven = cat.get("proven_models")
+    if not isinstance(proven, list) or not proven:
+        out.append("no-proven-models")
+        return out
+    for key in proven:
+        if key not in loadable:
+            out.append("proven-model-is-not-installable:%s" % key)
     return out
 
 
@@ -205,6 +223,8 @@ def selftest():
     # phonon/voices/ is a URL the mirror does not serve.
     dup = {"id": "d1", "name": "Dup", "locale": "en-us", "file": "phonon/voices/d1.safetensors",
            "size_bytes": 256136, "sha256_digest": "b" * 64}
+    case("a proven checkpoint that cannot be installed", lambda v, c: c["proven_models"].append("phonon/models/phonon-9m-en"),
+         "proven-model-is-not-installable:phonon/models/phonon-9m-en")
     case("a model with no licence", lambda v, c: c["models"][0].update(licence=""),
          "%s-no-licence" % base["models"][0]["key"])
     case("a default model that is not in the ladder", lambda v, c: c.update(default_model="no-such-model"),

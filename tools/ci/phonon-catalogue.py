@@ -103,6 +103,12 @@ LICENSE["en"] = "CC-BY-NC-4.0"
 # The ones whose licence is settled enough to ship. An entry whose licence is not in here is written and held back.
 SHIPPED = ("en",)
 
+# THE APACHE CHECKPOINT, WIRED (2027-01-01, main): the only checkpoint whose voice a device has actually spoken, and the
+# one all three tiers were proved on. It sits under phonon/models/ rather than at the top level, so it is not a language
+# folder and the loop above never saw it; it is listed here with the language it speaks and its own licence.
+MODEL_FOLDERS = {"phonon/models/phonon-31m-en": ("en", "Apache-2.0")}
+SHIPPED = SHIPPED + tuple(MODEL_FOLDERS)
+
 # The repository is named by language code; these are the names a person reads. "multilingual" is a model
 # that speaks five languages rather than a language of its own, and it is named as what it is.
 NAMES = {
@@ -281,6 +287,42 @@ def main():
         }
         if folder not in SHIPPED and not args.include_all:
             held_back.append(folder)
+
+    # THE CHECKPOINTS UNDER phonon/models/ (2027-01-01): the same entry shape as a language folder, with the language
+    # the checkpoint speaks taken from this list rather than from the path.
+    for path, (lang, licence) in sorted(MODEL_FOLDERS.items()):
+        entries = {e["path"].split("/")[-1]: e for e in tree(path) if e["type"] == "file"}
+        files = {}
+        for name in FILES:
+            e = entries.get(name)
+            if e is None:
+                continue
+            size = int(e["size"])
+            digest = (e.get("lfs") or {}).get("oid")
+            if not digest:
+                body = get(FILE_URL % (REPO, e["path"]), raw=True)
+                if len(body) != size:
+                    print("phonon-catalogue: %s is %d bytes, the tree said %d" % (e["path"], len(body), size),
+                          file=sys.stderr)
+                    return 1
+                digest = hashlib.sha256(body).hexdigest()
+            files[name] = {"size_bytes": size, "sha256_digest": digest}
+        missing = [n for n in ("config.json", "tokenizer.json") if n not in files]
+        if missing:
+            print("phonon-catalogue: %s has no %s" % (path, ", ".join(missing)), file=sys.stderr)
+            return 1
+        cfg = json.loads(get(FILE_URL % (REPO, path + "/config.json"), raw=True))
+        voices[path] = {
+            "key": path,
+            "language": {"code": lang, "name_english": NAMES.get(lang, lang)},
+            "num_speakers": cfg.get("num_speakers"),
+            "files": files,
+            "tiers": {name: f for name, f in TIERS if f in files},
+            "shared": [name for name in SHARED if name in files],
+            "download": [name for name in SHARED if name in files] + ["model.q8.gguf"],
+            "license": licence,
+            "abi": "",
+        }
 
     if not args.include_all:
         voices = {k: v for k, v in voices.items() if k in SHIPPED}

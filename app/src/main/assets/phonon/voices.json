@@ -907,7 +907,7 @@
       "intended_model": "31m",
       "language": "es",
       "locale": "es-es",
-      "name": "Luc\u00eda-Sol",
+      "name": "Lucía-Sol",
       "sha256_digest": "275928c11b3c8b02e51c72653d060433e1d73a01458ef21b18e9a7f5cbd5205c",
       "size_bytes": 256136
     },
@@ -1245,7 +1245,7 @@
       "intended_model": "31m",
       "language": "fr",
       "locale": "fr-fr",
-      "name": "H\u00e9l\u00e8ne",
+      "name": "Hélène",
       "sha256_digest": "a8c97074fdb4044fc8da2873bdccd8b2a64beeedab859d241d5fc11c0c400aad",
       "size_bytes": 256136
     },
@@ -1310,7 +1310,7 @@
       "intended_model": "31m",
       "language": "fr",
       "locale": "fr-fr",
-      "name": "Ma\u00eblys",
+      "name": "Maëlys",
       "sha256_digest": "f7b80c03210e3fd736de6596586305e9b7eb0e615047dd1cbb1b58fc3f92985f",
       "size_bytes": 256136
     },
@@ -1336,7 +1336,7 @@
       "intended_model": "31m",
       "language": "fr",
       "locale": "fr-fr",
-      "name": "No\u00e9mie",
+      "name": "Noémie",
       "sha256_digest": "9f575447f6908727214c2a855e0e33a7c316e9360a0d8b66c6ccaa8f6e15dade",
       "size_bytes": 256136
     },
@@ -1362,7 +1362,7 @@
       "intended_model": "31m",
       "language": "fr",
       "locale": "fr-fr",
-      "name": "Sol\u00e8ne",
+      "name": "Solène",
       "sha256_digest": "fbed904e1c25c3410db4adc28b8e27686c9fd9d61353a02a23bcd1a6da054280",
       "size_bytes": 256136
     },
@@ -1869,7 +1869,7 @@
       "intended_model": "40m",
       "language": "pl",
       "locale": "pl-pl",
-      "name": "Micha\u0142",
+      "name": "Michał",
       "sha256_digest": "e38677041ebdb247506ee894ffe5efe445e0065debe30421954ca1608a8d9937",
       "size_bytes": 256136
     },
@@ -1895,7 +1895,7 @@
       "intended_model": "40m",
       "language": "pl",
       "locale": "pl-pl",
-      "name": "Pawe\u0142",
+      "name": "Paweł",
       "sha256_digest": "c332b6975eb6038ef5e93037f91ef4d8af530a3ac8bda8a1057aafb5b5865da5",
       "size_bytes": 256136
     },
@@ -1908,7 +1908,7 @@
       "intended_model": "40m",
       "language": "pl",
       "locale": "pl-pl",
-      "name": "\u0141ukasz",
+      "name": "Łukasz",
       "sha256_digest": "05ee2d3e67b08ac442519e5486594adb22b47f2d69d7e52903b436139378ae99",
       "size_bytes": 256136
     },
@@ -1947,7 +1947,7 @@
       "intended_model": "31m",
       "language": "pt",
       "locale": "pt-br",
-      "name": "D\u00e9bora",
+      "name": "Débora",
       "sha256_digest": "00d4323db427bb68d8b6eed15b1294840e2037bcabc1d6fe6385191efae414b0",
       "size_bytes": 256136
     },
@@ -1960,7 +1960,7 @@
       "intended_model": "31m",
       "language": "pt",
       "locale": "pt-br",
-      "name": "Fl\u00e1via",
+      "name": "Flávia",
       "sha256_digest": "f6e911481dd0bd60a36d77c1883f2f237b5b78275615498764a07456e8685c7c",
       "size_bytes": 256136
     },
@@ -1999,7 +1999,7 @@
       "intended_model": "31m",
       "language": "pt",
       "locale": "pt-br",
-      "name": "Kau\u00e3",
+      "name": "Kauã",
       "sha256_digest": "b0c3223c6de2597e3eef285e9def7998e9861b2056ee4784cddb29174bfc4dc4",
       "size_bytes": 256136
     },
@@ -2038,7 +2038,7 @@
       "intended_model": "31m",
       "language": "pt",
       "locale": "pt-br",
-      "name": "Ot\u00e1vio",
+      "name": "Otávio",
       "sha256_digest": "2450c247061a20c202f63caabe4594379a8fc8599f9fcbb28642a2dd3d247ad1",
       "size_bytes": 256136
     },
@@ -2653,6 +2653,61 @@
         "low": "model.q4k.gguf",
         "medium": "model.q8.gguf"
       }
+    },
+    "phonon/models/phonon-31m-en": {
+      "key": "phonon/models/phonon-31m-en",
+      "language": {
+        "code": "en",
+        "name_english": "English"
+      },
+      "num_speakers": 1,
+      "files": {
+        "config.json": {
+          "size_bytes": 4634,
+          "sha256_digest": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
+        },
+        "default-voice.safetensors": {
+          "size_bytes": 256136,
+          "sha256_digest": "dc537478eaadc1a5257fcda2e3501ab81e14c111a5d95a5838f350db2afd0f1a"
+        },
+        "model.q4k.gguf": {
+          "size_bytes": 55075168,
+          "sha256_digest": "b89e867e995b45835cbe30564fe360178fb39f1fe457c13e1e559c2e4260e4f3"
+        },
+        "model.q8.gguf": {
+          "size_bytes": 64512352,
+          "sha256_digest": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
+        },
+        "model.safetensors": {
+          "size_bytes": 102823920,
+          "sha256_digest": "8a04cf833cfe69b67c2ec968b2d31244655b9accc84ade9c0ebcc176f2074607"
+        },
+        "tokenizer.json": {
+          "size_bytes": 277967,
+          "sha256_digest": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
+        }
+      },
+      "tiers": {
+        "low": "model.q4k.gguf",
+        "medium": "model.q8.gguf",
+        "high": "model.safetensors"
+      },
+      "shared": [
+        "config.json",
+        "tokenizer.json",
+        "default-voice.safetensors"
+      ],
+      "download": [
+        "config.json",
+        "tokenizer.json",
+        "default-voice.safetensors",
+        "model.q8.gguf"
+      ],
+      "license": "Apache-2.0",
+      "abi": ""
     }
-  }
+  },
+  "proven_models": [
+    "phonon/models/phonon-31m-en"
+  ]
 }
