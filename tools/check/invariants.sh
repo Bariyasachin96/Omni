@@ -1034,8 +1034,23 @@ echo "$svc" | hasp 'if (InAppVoices.isInApp(rawPkg)) return$' \
   || f38="$f38 recoverEngineNotReadyMain can add or restore an in-app voice;"
 echo "$ef" | hasp 'lastScanVoices.filter { !InAppVoices.isInApp(it.pkg) }' \
   || f38="$f38 the saved scan can carry in-app rows;"
-echo "$iav" | hasp 'fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE || pkg == PhononVoices.ENGINE$' \
-  || f38="$f38 InAppVoices.isInApp does not name both in-app engines;"
+# THE LINE IS NOT THE RULE (2027-01-01). This anchor has now been rewritten twice by hand - once for Piper alone,
+# once, on 5bac2c7, when Phonon became a second in-app engine - and each time the fix was the new literal line, which
+# is the shape that breaks again the moment that line moves. It cost two runs: 5bac2c7 failed this whole job in its
+# pre-flight ("the tree ALREADY fails a check") before a single case ran, and the red named nothing. So the rule is
+# stated as what it is: isInApp must recognise EVERY in-app engine. The set comes from the sibling that already has
+# to list them all - engineName's `when`, where each in-app engine gets its display name. An engine added to one and
+# not the other fails here, and nobody edits this check to make it pass. Each name is matched with a boundary so that
+# PiperVoices.ENGINE_NAME cannot stand in for PiperVoices.ENGINE; the substring is what a looser match would accept.
+isline=$(printf '%s\n' "$iav" | grep -m1 'fun isInApp(pkg: String?): Boolean =' || true)
+inapp=$(printf '%s\n' "$iav" | sed -n '/fun engineName(pkg: String?): String? = when (pkg) {/,/^    }/p' \
+          | sed -n 's/^ *\([A-Za-z][A-Za-z0-9]*Voices\.ENGINE\) ->.*/\1/p' | sort -u)
+[ -n "$isline" ] || f38="$f38 InAppVoices has no isInApp(pkg: String?): Boolean = line;"
+# A SCAN THAT FOUND NOTHING FAILS, rather than passing because it looked at nothing.
+[ -n "$inapp" ] || f38="$f38 InAppVoices.engineName names no in-app engine, so isInApp cannot be judged;"
+for e in $inapp; do
+  printf '%s\n' "$isline" | hasp -E "${e//./\\.}([^A-Za-z_]|$)" || f38="$f38 InAppVoices.isInApp does not name $e;"
+done
 [ -z "$f38" ] \
   && ok "#38 an in-app voice (Piper or Phonon) never becomes a TextToSpeech client" \
   || bad "#38$f38"
