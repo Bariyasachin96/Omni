@@ -110,4 +110,10 @@
 # desktop classes, which this app never touches; without the warning suppression R8 fails the build on the missing ones.
 -keep class com.sun.jna.** { *; }
 -keep class * implements com.sun.jna.** { *; }
+# A STRUCTURE IS NOT "implements com.sun.jna" - IT EXTENDS Structure (2027-01-01, the audit's third finding, and it is
+# release-only: debug and the emulator harnesses never run R8). PhononTTS.Result extends com.sun.jna.Structure, which
+# neither rule above matches, and the names JNA needs live only in the @Structure.FieldOrder string, which R8 does not
+# rewrite. Under R8 full mode the struct's fields could be renamed or its class shrunk away, and the first line of every
+# speak would fail - silently, in the build he actually runs.
+-keep class com.sachinbaria.easyvoice.PhononTTS$Result { *; }
 -dontwarn java.awt.**
