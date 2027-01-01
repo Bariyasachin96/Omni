@@ -36,6 +36,9 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.dp
 // NOT androidx.compose.ui.test -- enableAccessibilityChecks lives in its own
 // package, androidx.compose.ui.test.junit4.accessibility, because it ships in
@@ -337,9 +340,9 @@ class AccessibilityChecksTest {
      *  of 11, 21 and 24 dp (run 53125542316). The app never draws it without the scroller, so neither does this. */
     private fun modeSection(mode: String) = @androidx.compose.runtime.Composable {
         androidx.compose.foundation.layout.Column(
-            modifier = androidx.compose.foundation.layout.Modifier
+            modifier = androidx.compose.ui.Modifier
                 .fillMaxSize()
-                .androidx.compose.foundation.verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .verticalScroll(rememberScrollState())
         ) {
             ModeSettingsSection(mode, LangStore.languageCodesFor(null), LangStore.languageLabelsFor(null))
         }
