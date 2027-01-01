@@ -465,7 +465,8 @@ class AccessibilityChecksTest {
             scanLine = scanLine,
             modeRefresh = 0,
             appIcon = null,
-            onOpenModeSettings = { },
+            // onOpenModeSettings went with the button it opened (2027-01-01): each mode's settings are drawn under
+            // that mode on the Modes tab, so the main screen has no such parameter any more.
             onAddLanguage = { },
             onLanguage = { },
             onDeleteConfiguration = { },
