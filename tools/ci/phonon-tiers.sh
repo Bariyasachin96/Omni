@@ -51,7 +51,7 @@ adb logcat -c || true
 # belongs to (PhononVoiceTest). Both need the same APK and the same emulator, so a second boot would be a second
 # download of the same 222 MB for no second answer.
 timeout 1800s adb shell am instrument -w -r \
-  -e class com.sachinbaria.easyvoice.PhononTierTest,com.sachinbaria.easyvoice.PhononVoiceTest,com.sachinbaria.easyvoice.PhononRouteTest "$runner" > "$log" 2>&1
+  -e class com.sachinbaria.easyvoice.PhononTierTest,com.sachinbaria.easyvoice.PhononVoiceTest,com.sachinbaria.easyvoice.PhononRouteTest,com.sachinbaria.easyvoice.VoiceListShotTest "$runner" > "$log" 2>&1
 status=$?
 echo "$status" > "$status_file"
 echo "instrument exit status: $status"
@@ -62,6 +62,11 @@ grep -aE "PHONON-TIER|VOICE-PROBE" "$log" || true
 tail -30 "$log" || true
 
 adb logcat -d -v time > logcat-phonon.txt || true
+# THE SCREENSHOT THE VOICE LIST'S OWN TEST TOOK (2027-01-01): main looks at the list before anything is sent to the owner,
+# so the picture leaves the device with the logs rather than staying in the app's folder on an emulator that is about to
+# be thrown away.
+adb pull /sdcard/Android/data/com.sachinbaria.easyvoice/files/voice-list.png voice-list.png 2>/dev/null || true
+[ -f voice-list.png ] && echo "voice-list.png: $(stat -c%s voice-list.png) bytes" || echo "voice-list.png: the test did not leave one"
 
 {
   echo "### Phonon tiers (31m-en: q4k / q8 / safetensors)"

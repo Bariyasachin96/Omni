@@ -29,6 +29,7 @@ on:
       - 'tools/check/phonon-abis.sh'
       - 'app/src/androidTest/java/com/sachinbaria/easyvoice/PhononTierTest.kt'
       - 'app/src/androidTest/java/com/sachinbaria/easyvoice/PhononRouteTest.kt'
+      - 'app/src/androidTest/java/com/sachinbaria/easyvoice/VoiceListShotTest.kt'
       - 'app/src/androidTest/java/com/sachinbaria/easyvoice/PhononVoiceTest.kt'
       - 'app/src/main/java/com/sachinbaria/easyvoice/PhononTTS.kt'
       - 'app/src/emulatorX86/**'
@@ -184,5 +185,6 @@ jobs:
           path: |
             instrument-phonon.log
             logcat-phonon.txt
+            voice-list.png
             exit-phonon.txt
           if-no-files-found: warn
