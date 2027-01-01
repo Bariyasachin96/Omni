@@ -31,6 +31,12 @@ OUT=${3:?usage: phonon-lib.sh <xn-ptts checkout> <default|portable> <record file
 : "${ANDROID_NDK_HOME:?ANDROID_NDK_HOME must point at the NDK (upstream needs it to find the toolchain)}"
 export CARGO_PROFILE_RELEASE_LTO=true
 export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
+# PANIC=ABORT (2027-01-01, main's decision on a measured pass): the same portable arm64 library built with it is
+# 6,887,104 bytes against 7,806,704 - 919,600 bytes, 11.8%, with all 23 ptts_ exports still there. It is free because
+# nothing in this library unwinds across the FFI boundary anyway: a Rust panic reaching the Kotlin side would abort
+# regardless. opt-level=s was measured too (-869,024) and NOT taken: it trades speed for size, and the low tier is
+# already the slow one.
+export CARGO_PROFILE_RELEASE_PANIC=abort
 case "$VARIANT" in
   default)  unset ARM64_FEATURES || true ;;   # upstream's own default: +dotprod,+fp16
   portable) export ARM64_FEATURES= ;;         # upstream's documented "runs everywhere, slower" build
@@ -47,6 +53,7 @@ bash "$SRC/android/build.sh"
   echo "arm64_features=${ARM64_FEATURES-<upstream default: +dotprod,+fp16>}"
   echo "cargo_profile_release_lto=$CARGO_PROFILE_RELEASE_LTO"
   echo "cargo_profile_release_codegen_units=$CARGO_PROFILE_RELEASE_CODEGEN_UNITS"
+  echo "cargo_profile_release_panic=$CARGO_PROFILE_RELEASE_PANIC"
   echo "upstream_cargo_toml=not edited"
   # THE ONE PATCH, AND WHETHER IT IS IN THIS BUILD: a library without it cannot load the owner's "low" quality, and the
   # record has to say which one this is (tools/ci/phonon-q4k.patch).
