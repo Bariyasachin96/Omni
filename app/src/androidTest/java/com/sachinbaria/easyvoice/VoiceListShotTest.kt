@@ -51,6 +51,30 @@ class VoiceListShotTest {
         out.parentFile?.mkdirs()
         out.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         println("VOICE-LIST-SHOT " + name + " bytes=" + out.length())
+        keepPastUninstall(name)
+    }
+
+    /** THE APP IS NOT ON THE DEVICE WHEN THE JOB LOOKS (2027-01-01, run 53113012964). The read-back answered
+     *  `run-as: unknown package: com.sachinbaria.easyvoice` - gradle's connectedDebugAndroidTest uninstalls the app
+     *  when it finishes, and the files directory goes with it, so a picture written into it was photographed and
+     *  thrown away in the same run. This copies it off the device WHILE the app is still installed: the shell opens
+     *  the destination (uid shell can write shared storage), and `run-as` reads the app's own file, so the app needs
+     *  no storage permission. The job then pulls /sdcard/Download/evshots, which the uninstall cannot reach.
+     *  A picture is evidence, never an assertion: a failure here is printed and the test carries on. */
+    private fun keepPastUninstall(name: String) {
+        val dir = "/sdcard/Download/evshots"
+        try {
+            val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(
+                "mkdir -p " + dir + "; run-as " + ctx.packageName + " cat files/" + name + " > " + dir + "/" + name +
+                    "; ls -l " + dir + "/" + name)
+            pfd.use { descriptor ->
+                java.io.FileInputStream(descriptor.fileDescriptor).use { stream ->
+                    println("VOICE-LIST-KEPT " + name + ": " + String(stream.readBytes(), Charsets.UTF_8).trim())
+                }
+            }
+        } catch (ex: Throwable) {
+            println("VOICE-LIST-KEPT " + name + " failed: " + ex.message)
+        }
     }
 
     /** ENGLISH, SET UP THE WAY THIS TREE'S OTHER SCREEN TESTS SET IT UP (AccessibilityChecksTest): the language entry
