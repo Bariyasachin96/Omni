@@ -76,9 +76,21 @@ class VoiceListShotTest {
             }
         }
         rule.waitForIdle()
+        // WHAT THE SCREEN DRAWS BEFORE ANYTHING IS TOUCHED, always: the run that failed said the voice dropdown's own
+        // label was not on screen at all, and a picture answers "what is there instead" without another guess.
+        shot("voice-list-before.png")
 
         // THE FIRST DROPDOWN, OPEN: it must carry "Phonon USA" and "Phonon UK" beside "Piper USA" and "Piper UK".
         val label = ctx.getString(R.string.choose_voice)
+        // THE LISTS ARE LOADED ON A BACKGROUND DISPATCHER, so the screen can be drawn before they are there: wait for
+        // the row rather than for idleness, and say so when it never comes.
+        try {
+            rule.waitUntil(timeoutMillis = 20_000) {
+                rule.onAllNodes(hasText(label, substring = true)).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (ex: Throwable) {
+            println("VOICE-LIST-NO-LABEL " + ex.message)
+        }
         // A SCROLLABLE IS NOT ASSUMED (2027-01-01): onNode(hasScrollAction()) threw "Failed: performScrollToNode(...)"
         // on the first run of this test because the screen did not have one, and that told us nothing about the list.
         // Scroll only when there is something to scroll, and when the row is missing print the tree so the next run
