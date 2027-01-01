@@ -744,14 +744,17 @@ class AccessibilityChecksTest {
     fun modeSettingsSitUnderTheirMode() {
         // THIS REPLACED mainScreenModeSettingsFabFollowsMode (2027-01-01). The button that opened a mode's settings on its
         // own screen was removed on the owner's instruction, and with it the content description this test used to find.
-        // What is asserted now is what the tab draws: both modes' headings are on the Modes tab at once, each above its
-        // own rows, and the mode rows still select.
+        // What is asserted now is what the tab draws: both mode rows and their descriptions at the top, and ONE section
+        // below them - the selected mode's. The other mode's section is not on screen at all, which is the owner's own
+        // rule ("the two must never both be on screen"), so absence is asserted, not just presence.
         themed { mainScreen(scanning = false, scanLine = "")() }
         rule.enableAccessibilityChecks()
+        rule.onNodeWithContentDescription("Auto language detect").performClick()
         rule.onNodeWithText("Auto language detect settings", substring = true).assertExists()
-        rule.onNodeWithText("Mixed mode settings", substring = true).assertExists()
+        rule.onNodeWithText("Mixed mode settings", substring = true).assertDoesNotExist()
         rule.onNodeWithContentDescription("Mixed mode").performClick()
         rule.onNodeWithText("Mixed mode settings", substring = true).assertExists()
+        rule.onNodeWithText("Auto language detect settings", substring = true).assertDoesNotExist()
         sweepSchemes()
     }
 

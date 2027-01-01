@@ -45,21 +45,13 @@ fun ModesScreen(
     val context = LocalContext.current
     var selectedMode by remember { mutableStateOf(LangStore.readingMode()) }
     val haptic = LocalHapticFeedback.current
-    // EACH MODE'S OWN LIST, SNAPSHOTTED (owner, 2027-01-01, through main): every mode's settings are drawn under it now,
-    // and a mode's language list is built by ensureList for that mode. The store keeps ONE list, so the last build wins -
-    // so each section's codes and labels are copied here, and the SELECTED mode's list is built again last, which is the
-    // list the rest of the app reads. Without that last call, drawing the Modes tab would leave the store on another
-    // mode's list.
-    val sectionLists = remember(refreshKey, selectedMode) {
-        val out = HashMap<String, Pair<List<String>, List<String>>>()
-        for (spec in modeRowSpecs) {
-            val mode = spec.first
-            if (mode in HIDDEN_MODES) continue
-            LangStore.ensureList(context, modeIntOf(mode))
-            out[mode] = Pair(LangStore.languageCodesFor(null), LangStore.languageLabelsFor(null))
-        }
+    // ONE SECTION, THE SELECTED MODE'S (owner, 2027-01-01, through main: "only the selected mode's settings should
+    // appear ... the two must never both be on screen"): the section is drawn once, below the mode rows, and it is the
+    // selected mode's. The other mode's is not composed at all - not hidden, not collapsed, not in the tree - so there
+    // is one list to build, and it is the list the rest of the app reads.
+    val sectionList = remember(refreshKey, selectedMode) {
         LangStore.ensureList(context, modeIntOf(selectedMode))
-        out
+        Pair(LangStore.languageCodesFor(null), LangStore.languageLabelsFor(null))
     }
     LaunchedEffect(refreshKey) {
         val mode = LangStore.readingMode()
@@ -113,12 +105,12 @@ fun ModesScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
-                // THE MODE'S SETTINGS, UNDER THE MODE (owner, 2027-01-01, through main): the button that opened them on a
-                // screen of its own is gone, and the heading and rows sit here, after the description, exactly as that
-                // screen drew them. Nothing is relabelled or reordered.
-                val lists = sectionLists[mode]
-                if (lists != null) ModeSettingsSection(mode, lists.first, lists.second)
             }
+            // THE SELECTED MODE'S SETTINGS, ONCE (owner, 2027-01-01, through main): the button that opened them on a
+            // screen of its own is gone. The rows above keep their names and descriptions; below them is the one
+            // section for the mode that is selected, in the same place whichever mode that is. The other mode's
+            // section is never built.
+            ModeSettingsSection(selectedMode, sectionList.first, sectionList.second)
         }
     }
 }
