@@ -398,11 +398,11 @@ object PhononVoices {
     // the checkpoints that have spoken on a device, and the base their files come from - so a screen can never show a
     // voice from one read beside a licence from another.
     private val catalogVoiceFlow = MutableStateFlow<List<PhononCatalogVoice>?>(null)
-    val catalogVoiceList: StateFlow<List<PhononCatalogVoice>?> = catalogVoiceFlow.asStateFlow()
+    internal val catalogVoiceList: StateFlow<List<PhononCatalogVoice>?> = catalogVoiceFlow.asStateFlow()
     private val provenFlow = MutableStateFlow<Set<String>>(emptySet())
     val provenModels: StateFlow<Set<String>> = provenFlow.asStateFlow()
     private val modelFlow = MutableStateFlow<List<PhononModel>>(emptyList())
-    val phononModels: StateFlow<List<PhononModel>> = modelFlow.asStateFlow()
+    internal val phononModels: StateFlow<List<PhononModel>> = modelFlow.asStateFlow()
     private val baseFlow = MutableStateFlow("")
     val catalogBase: StateFlow<String> = baseFlow.asStateFlow()
     private var voiceJob: Job? = null
