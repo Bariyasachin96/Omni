@@ -395,7 +395,10 @@ run "#38 the phone language's in-app voice becomes the first engine" "#38" \
 run "#38 a restore may take an in-app voice into the pool" "#38" \
     "sed -i '/^            if (InAppVoices.isInApp(rawPkg)) return$/d' $K/EasyVoiceTtsService.kt"
 run "#38 Piper is no longer an in-app engine" "#38" \
-    "sed -i 's/Boolean = pkg == PiperVoices.ENGINE$/Boolean = pkg == PiperVoices.ENGINE_NAME/' $K/InAppVoices.kt"
+    "sed -i 's/Boolean = pkg == PiperVoices.ENGINE ||/Boolean = pkg == PiperVoices.ENGINE_NAME ||/' $K/InAppVoices.kt"
+# PHONON'S HALF TOO (2027-01-01): the invariant now names two engines, and one half left out is the same defect.
+run "#38 Phonon is no longer an in-app engine" "#38" \
+    "sed -i 's/|| pkg == PhononVoices.ENGINE$/|| pkg == PhononVoices.ENGINE_NAME/' $K/InAppVoices.kt"
 # THE KEEP-ALIVE IS DELETED, SO THESE FOUR CASES ADD THE FORBIDDEN THING (2026-12-26) instead of editing it. The
 # old mutations deleted keepEngineStarted, engineServicesStarted.remove and the startService line - code that no
 # longer exists - so perl and sed matched nothing and the cases printed NOT CAUGHT without running. The checks

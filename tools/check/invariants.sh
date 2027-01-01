@@ -1013,12 +1013,14 @@ echo "$svc" | sed -n '/if (count == 0) {/,/^        }/p' | hasp 'recallScreenRea
 # 2026-11-25: the inbuilt Piper voices are spoken in this process (PiperEngine),
 # under the engine name PiperVoices.ENGINE, which is no installed package
 # (Supertonic stood beside it 2026-11-25 to 26, Ninada and Meta MMS 2026-11-26
-# to 2026-12-02; since 2026-12-03 Piper is the only one). A TextToSpeech client
+# to 2026-12-02; since 2026-12-03 Piper is the only one, and since 2027-01-01
+# Phonon stands beside it - both are names, neither is a package). A TextToSpeech client
 # built for one would bind the DEFAULT engine -- Easy Voice itself (AOSP
 # initTts) -- so it must never reach the engine list (the one source of
 # clients: buildEngineList, both the stored engines and the phone language's
 # engine), a restore or bind (recoverEngineNotReadyMain), or the saved scan; and
-# InAppVoices.isInApp, which every one of those asks, must name Piper.
+# InAppVoices.isInApp, which every one of those asks, must name EVERY in-app
+# engine - a name it does not name is a name that reaches a client.
 # docs/INVARIANTS.md #46. Comments are stripped.
 svc=$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt")
 ef=$(sed 's://.*::' "$KT/EngineFinder.kt")
@@ -1032,10 +1034,10 @@ echo "$svc" | hasp 'if (InAppVoices.isInApp(rawPkg)) return$' \
   || f38="$f38 recoverEngineNotReadyMain can add or restore an in-app voice;"
 echo "$ef" | hasp 'lastScanVoices.filter { !InAppVoices.isInApp(it.pkg) }' \
   || f38="$f38 the saved scan can carry in-app rows;"
-echo "$iav" | hasp 'fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE$' \
-  || f38="$f38 InAppVoices.isInApp does not name Piper;"
+echo "$iav" | hasp 'fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE || pkg == PhononVoices.ENGINE$' \
+  || f38="$f38 InAppVoices.isInApp does not name both in-app engines;"
 [ -z "$f38" ] \
-  && ok "#38 an in-app voice (Piper) never becomes a TextToSpeech client" \
+  && ok "#38 an in-app voice (Piper or Phonon) never becomes a TextToSpeech client" \
   || bad "#38$f38"
 
 # --- 39. nothing of ours holds another app's engine alive --------------------
