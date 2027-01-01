@@ -83,7 +83,7 @@ class VoiceListShotTest {
         shot("voice-list-phonon.png")
         val voices = rule.onAllNodes(hasText("31 million model", substring = true)).fetchSemanticsNodes()
         assertTrue("Phonon USA was chosen and its voices are not in the second dropdown", voices.isNotEmpty())
-        println("VOICE-LIST-SHOT rows=" + phononRows.size + " files=" +
+        println("VOICE-LIST-SHOT rows=" + voices.size + " files=" +
             (ctx.getExternalFilesDir(null)?.listFiles()?.joinToString { it.name } ?: "none"))
     }
 }
