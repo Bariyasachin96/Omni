@@ -143,11 +143,20 @@ run() {  # run <label> <expected FAIL tag> <command that breaks the rule>
 }
 
 echo "first, the unbroken tree must be clean:"
-if bash tools/check/invariants.sh >/dev/null 2>&1; then
+# A RED NOBODY CAN READ, THE OTHER WAY THIS JOB FAILS (2027-01-01). The case failures below have published their
+# first bad case as an annotation since 2026-12-29. This pre-flight did not: run 53073287696 (5bac2c7) exited 1
+# here with the reason - "FAIL  #38 InAppVoices.isInApp does not name Piper" - printed to a log that needs admin,
+# so the run page said "Process completed with exit code 1" and nothing else, and the whole job looked like a
+# broken harness rather than one stale anchor. Same rule as the other one: the annotation carries the reason, on
+# one line, and names the invariants that already fail.
+if already=$(bash tools/check/invariants.sh 2>&1); then
   echo "  ok"
 else
+  fails=$(printf '%s\n' "$already" | grep 'FAIL ' | head -5 | sed 's/^ *//' | tr '\n' ' ' | sed 's/  */ /g;s/ $//')
+  [ -n "$fails" ] || fails="invariants.sh failed without printing a FAIL line"
   echo "  the tree ALREADY fails a check -- fix that before trusting this"
-  bash tools/check/invariants.sh | grep FAIL
+  printf '%s\n' "$already" | grep 'FAIL ' || printf '%s\n' "$already" | tail -5
+  echo "::error::selftest: the tree already fails a check before any case runs: $fails"
   exit 1
 fi
 
