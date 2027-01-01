@@ -339,6 +339,8 @@
     <string name="piper_cancel">Cancel download</string>
     <string name="piper_delete">Delete</string>
     <string name="piper_downloading">Downloading: <xliff:g id="percent" example="40%">%1$s</xliff:g></string>
+    <!-- The system downloader reports through the notification shade, not this screen. -->
+    <string name="piper_downloading_system">Downloading. Progress is in your notifications.</string>
     <!-- Shown once every byte of a voice is on the phone, while it is checked and its speech data is set up. -->
     <string name="piper_preparing">Preparing the voice</string>
     <string name="piper_failed_setup">Easy Voice could not set up the speech data this voice needs, so it was not installed. Check that the phone has free storage and try again.</string>
@@ -378,6 +380,8 @@
     <string name="downloaded_voices_none">No voices are downloaded yet. Download them from Piper voices.</string>
     <!-- A downloaded voice's size on the phone: "61 MB on the phone". -->
     <string name="downloaded_voice_size"><xliff:g id="size" example="61 MB">%1$s</xliff:g> on the phone</string>
+    <!-- Each Delete button says which voice it deletes (WCAG 2.5.3, Label in Name). -->
+    <string name="downloaded_voice_delete">Delete <xliff:g id="voice" example="Hindi, India, rohan, Medium">%1$s</xliff:g></string>
     <!-- The languages that speak with a downloaded voice now: "Used for Hindi and Gujarati". -->
     <string name="downloaded_voice_used_for">Used for <xliff:g id="languages" example="Hindi and Gujarati">%1$s</xliff:g></string>
     <!-- What a screen reader says for a Delete button in the list: "Delete Hindi, India, rohan, Medium". -->
