@@ -81,7 +81,7 @@ tools/verify/rebuild/gen.py	63	py	app/src/main/java/com/sachinbaria/easyvoice/La
 tools/verify/rebuild/gen.py	39	py	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt	LangStore.bumpListVersion()
 tools/verify/registernatives/run.sh	54	sed	app/src/main/cpp/piper_bridge.c	env)->RegisterNatives(env, cls, &methods
 tools/verify/restore/gen.py	84	py	app/src/main/java/com/sachinbaria/easyvoice/Announcements.kt|app/src/main/java/com/sachinbaria/easyvoice/AudioFocus.kt|app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt|app/src/main/java/com/sachinbaria/easyvoice/InAppPlayer.kt|app/src/main/java/com/sachinbaria/easyvoice/PhoneSpeakerRoute.kt|app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt|app/src/main/java/com/sachinbaria/easyvoice/SpeechRoute.kt	android.media.AudioAttributes
-tools/verify/restore/gen.py	89	py	app/src/main/java/com/sachinbaria/easyvoice/ConfigurationScreen.kt|app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt|app/src/main/java/com/sachinbaria/easyvoice/EngineActivities.kt|app/src/main/java/com/sachinbaria/easyvoice/EngineFinder.kt|app/src/main/java/com/sachinbaria/easyvoice/InAppPlayer.kt|app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt|app/src/main/java/com/sachinbaria/easyvoice/VoiceRows.kt|app/src/main/java/com/sachinbaria/easyvoice/VoiceScreen.kt|app/src/main/java/com/sachinbaria/easyvoice/VoiceSetupActivity.kt|testttsengine/src/main/java/com/sachinbaria/easyvoice/testonly/stubengine/StubTtsService.java	android.speech.tts.TextToSpeech
+tools/verify/restore/gen.py	89	py	app/src/main/cpp/espeak_src/android/eSpeakTests/src/com/reecedunn/espeak/test/CheckVoiceDataTest.java|app/src/main/cpp/espeak_src/android/eSpeakTests/src/com/reecedunn/espeak/test/SpeechSynthesisTest.java|app/src/main/cpp/espeak_src/android/eSpeakTests/src/com/reecedunn/espeak/test/TextToSpeechServiceTest.java|app/src/main/cpp/espeak_src/android/eSpeakTests/src/com/reecedunn/espeak/test/TextToSpeechTest.java|app/src/main/cpp/espeak_src/android/eSpeakTests/src/com/reecedunn/espeak/test/TextToSpeechTestCase.java|app/src/main/cpp/espeak_src/android/eSpeakTests/src/com/reecedunn/espeak/test/TtsMatcher.java|app/src/main/cpp/espeak_src/android/src/com/reecedunn/espeak/CheckVoiceData.java|app/src/main/cpp/espeak_src/android/src/com/reecedunn/espeak/GetSampleText.java|app/src/main/cpp/espeak_src/android/src/com/reecedunn/espeak/TtsService.java|app/src/main/cpp/espeak_src/android/src/com/reecedunn/espeak/Voice.java|app/src/main/cpp/espeak_src/android/src/com/reecedunn/espeak/eSpeakActivity.java|app/src/main/java/com/sachinbaria/easyvoice/ConfigurationScreen.kt|app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt|app/src/main/java/com/sachinbaria/easyvoice/EngineActivities.kt|app/src/main/java/com/sachinbaria/easyvoice/EngineFinder.kt|app/src/main/java/com/sachinbaria/easyvoice/InAppPlayer.kt|app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt|app/src/main/java/com/sachinbaria/easyvoice/VoiceRows.kt|app/src/main/java/com/sachinbaria/easyvoice/VoiceScreen.kt|app/src/main/java/com/sachinbaria/easyvoice/VoiceSetupActivity.kt|testttsengine/src/main/java/com/sachinbaria/easyvoice/testonly/stubengine/StubTtsService.java	android.speech.tts.TextToSpeech
 tools/verify/restore/gen.py	94	py	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
 tools/verify/runjoin/run.sh	37	py	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	prev != null && prev.lang == lang
 tools/verify/runjoin/run.sh	38	py	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	chunks.add(chunk); last = null
@@ -191,79 +191,80 @@ tools/check/selftest.sh	393	selftest	app/src/main/java/com/sachinbaria/easyvoice
 tools/check/selftest.sh	395	selftest	app/src/main/java/com/sachinbaria/easyvoice/PhoneSpeakerRoute.kt	if (am.mode != AudioManager.MODE_NORMAL) {
 tools/check/selftest.sh	397	selftest	app/src/main/java/com/sachinbaria/easyvoice/PhoneSpeakerRoute.kt	if (inVoiceSession(am)) {
 tools/check/selftest.sh	400	selftest	app/src/main/java/com/sachinbaria/easyvoice/PhoneSpeakerRoute.kt	if (!watching || !EasyVoiceTtsService.phoneSpeakerFlag || !hasBluetoothMedia(am)) return
-tools/check/selftest.sh	402	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	defaultEngine != "Disable" && !InAppVoices.isInApp(defaultEngine))
-tools/check/selftest.sh	408	selftest	app/src/main/java/com/sachinbaria/easyvoice/InAppVoices.kt	Boolean = pkg == PiperVoices.ENGINE
-tools/check/selftest.sh	421	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (first) reportSynthesisWork(System.nanoTime() - workStart)
-tools/check/selftest.sh	434	selftest	app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt	PrimaryTabRow(selectedTabIndex = currentPage) {
-tools/check/selftest.sh	436	selftest	app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt	.clearAndSetSemantics { contentDescription = title }
-tools/check/selftest.sh	442	selftest	app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt	autoSize = WholeWordsAutoSize(
-tools/check/selftest.sh	444	selftest	app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt	&& laid.multiParagraph.intrinsics.minIntrinsicWidth <= constraints.maxWidth
-tools/check/selftest.sh	446	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	secondWave = (0 until count).filter { it !in first }
-tools/check/selftest.sh	448	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	for (myIndex in rest) startEngineClient(myIndex)
-tools/check/selftest.sh	454	selftest	app/src/main/cpp/piper_bridge.c	env)->RegisterNatives(env, cls, &methods
-tools/check/selftest.sh	456	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt	if (PiperEngine.cannotOpen(modelFile(ctx, voice.key))) {
-tools/check/selftest.sh	460	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	splitThread.post { checkOpens(ctx, key) }
-tools/check/selftest.sh	464	selftest	.github/workflows/build.yml	gradle-retry.sh :app:bundleRelease $EV_ORT_ARG
-tools/check/selftest.sh	468	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	ZipInputStream(XZInputStream(ctx.assets.open(CORE_ASSET).buffered()).buffered(1 shl 16))
-tools/check/selftest.sh	472	selftest	app/build.gradle.kts	the whole eSpeak NG data would ship again
-tools/check/selftest.sh	476	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt	synchronized(filesLock) {
-tools/check/selftest.sh	478	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt	if (downloadsFlow.value.containsKey(key) || jobs
-tools/check/selftest.sh	480	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt	synchronized(filesLock) { downloadsFlow.update { it
-tools/check/selftest.sh	482	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	splitThread.post { then() }
-tools/check/selftest.sh	484	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (chunkAppVoice != null) awaitAppEngineStarting(chunk.forcedEngine
-tools/check/selftest.sh	488	selftest	app/src/main/java/com/sachinbaria/easyvoice/VoiceRows.kt	if (whenReady != null && whenReady(row.pkg) {
-tools/check/selftest.sh	490	selftest	app/src/main/java/com/sachinbaria/easyvoice/VoiceSetupActivity.kt	testWhenReady = { enginePkg, retry ->
-tools/check/selftest.sh	492	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	made.length() != one.dictSize
-tools/check/selftest.sh	494	selftest	tools/ci/espeak-data.py	compiled from eSpeak NG's own sources is not
-tools/check/selftest.sh	498	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	private const val SHARED_LANGUAGE = "en"
-tools/check/selftest.sh	500	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	PiperVoices.hexDigest(local, MessageDigest.getInstance("SHA-256")) == need.sha256
-tools/check/selftest.sh	502	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	raw.githubusercontent.com/espeak-ng/espeak-ng/
-tools/check/selftest.sh	506	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	private fun deleteOwnSources(dir: File, one: LanguageData)
-tools/check/selftest.sh	510	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	synchronized(chunkQueue) { !handingAhead && ahead.get() == null
-tools/check/selftest.sh	518	selftest	tools/ci/zopfli-apks.sh	assert a.read(n) == b.read(n), n
-tools/check/selftest.sh	520	selftest	.github/workflows/build.yml	- name: Recompress the APKs with Zopfli and sign them again
-tools/check/selftest.sh	522	selftest	sender/src/main/java/com/sachinbaria/easyvoice/sender/SenderActivity.kt	ctx.contentResolver.openInputStream(uri)
-tools/check/selftest.sh	524	selftest	app/src/main/AndroidManifest.xml	android:name="com.google.firebase.provider.FirebaseInitProvider"
-tools/check/selftest.sh	526	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	private fun startupScan() {
-tools/check/selftest.sh	530	selftest	sender/src/main/java/com/sachinbaria/easyvoice/sender/FcmSender.kt	const val TOPIC = "announcements"
-tools/check/selftest.sh	532	selftest	app/src/main/java/com/sachinbaria/easyvoice/Announcements.kt	ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-tools/check/selftest.sh	536	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (wrapper.voiceName.isNotEmpty() && !wrapper.currentVoiceKnown) {
-tools/check/selftest.sh	538	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	private fun loadVoiceImpl(pkg: String, locale: java.util.Locale, variant: String, dedicated: Boolean, exact: Boolean = false) {
-tools/check/selftest.sh	542	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt	if (!roomFor(ctx, voice.downloadSize)) {
-tools/check/selftest.sh	549	selftest	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt	val again = shownIn != storedNamesIn
-tools/check/selftest.sh	553	selftest	app/src/main/java/com/sachinbaria/easyvoice/Announcements.kt	if (mode == MODE_DIALOG) {
-tools/check/selftest.sh	555	selftest	app/src/main/java/com/sachinbaria/easyvoice/Announcements.kt	: MODE_NOTIFICATION
-tools/check/selftest.sh	557	selftest	app/src/main/java/com/sachinbaria/easyvoice/AnnouncementDialog.kt	onDismissForever = { AnnouncementInbox.dismissForever(context, entry.id) }
-tools/check/selftest.sh	559	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt	downloadsFlow.collect { map -> bestEffort { syncNotices(app, map) } }
-tools/check/selftest.sh	561	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt	scope.launch { conn.disconnect() }
-tools/check/selftest.sh	565	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt	if (jobs.putIfAbsent(voice.key, job) != null) { job.cancel(); return }
-tools/check/selftest.sh	567	selftest	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt	if (restored != null) EngineFinder.applyMemory(restored)
-tools/check/selftest.sh	569	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	LangStore.ensureSettings(applicationContext, settings)
-tools/check/selftest.sh	571	selftest	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt	if (again || entry.displayName.isEmpty()) entry.displayName = name
-tools/check/selftest.sh	581	selftest	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt	if (!languagesKnown) {
-tools/check/selftest.sh	583	selftest	app/src/main/AndroidManifest.xml	android:name="ai.onnxruntime.TelemetryInitializer"
-tools/check/selftest.sh	585	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (!initDone || initializingIndex < walkList.size) return
-tools/check/selftest.sh	593	selftest	app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt	SecondaryTabRow(selectedTabIndex = configTab) {
-tools/check/selftest.sh	595	selftest	app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt	onNext = { if (currentPage < pageTitles.lastIndex) currentPage
-tools/check/selftest.sh	599	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	try { PiperEngine.startHeld(piper) }
-tools/check/selftest.sh	601	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (ok) speakingPkg = queued.wrapper.pkg
-tools/check/selftest.sh	603	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	try { PiperEngine.cancel(piper) }
-tools/check/selftest.sh	605	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	InAppVoices.stop(PiperVoices.ENGINE, orderOf(stoppingGeneration))
-tools/check/selftest.sh	609	selftest	app/src/main/java/com/sachinbaria/easyvoice/InAppPlayer.kt	private fun dead(item: Item) = stopped(item.order) || item.cancelled
-tools/check/selftest.sh	611	selftest	app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt	EasyVoiceTtsService.recallWhenBound(this, "app opened")
-tools/check/selftest.sh	613	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	recallWhenBound(app, "Easy Voice was updated")
-tools/check/selftest.sh	615	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (initializingIndex < walkList.size || enginePool.isEmpty()) {
-tools/check/selftest.sh	619	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	.let { recallWhenEveryEngineIsHeld(it) }
-tools/check/selftest.sh	621	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (pendingRecallWhy == null) pendingRecallWhy = why
-tools/check/selftest.sh	623	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	recallScreenReader(this, recallWhy)
-tools/check/selftest.sh	627	selftest	app/src/main/cpp/CMakeLists.txt	${CLD2_DIR}/cldutil.cc
-tools/check/selftest.sh	637	selftest	app/src/main/java/com/sachinbaria/easyvoice/ModesScreen.kt	.clearAndSetSemantics { contentDescription = options
-tools/check/selftest.sh	642	selftest	app/src/main/java/com/sachinbaria/easyvoice/ModesScreen.kt	.clearAndSetSemantics
-tools/check/selftest.sh	657	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (isStopped || isFlushed)
-tools/check/selftest.sh	659	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (!ownCommitted)
-tools/check/selftest.sh	664	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	@Volatile var frameMs = 0.0
-tools/check/selftest.sh	666	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	stage.loadNs = System.nanoTime() - loadStart
-tools/check/selftest.sh	668	selftest	app/src/androidTest/java/com/sachinbaria/easyvoice/TtsLatencyTest.kt	.put("firstChunkMs", ms(stage.firstChunkNs))
-tools/check/selftest.sh	672	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	setSmallIcon(R.drawable.ic_launcher_monochrome)
-tools/check/selftest.sh	678	selftest	app/src/main/java/com/sachinbaria/easyvoice/Announcements.kt	acknowledged = mode != MODE_DIALOG,
-tools/check/selftest.sh	680	selftest	app/src/main/java/com/sachinbaria/easyvoice/AnnouncementDialog.kt	openLink(context, entry.link)
+tools/check/selftest.sh	405	selftest	app/src/main/java/com/sachinbaria/easyvoice/PhoneSpeakerRoute.kt	private fun askByType(am: AudioManager) { am.setSpeakerphoneOn(true) }
+tools/check/selftest.sh	409	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	defaultEngine != "Disable" && !InAppVoices.isInApp(defaultEngine))
+tools/check/selftest.sh	415	selftest	app/src/main/java/com/sachinbaria/easyvoice/InAppVoices.kt	Boolean = pkg == PiperVoices.ENGINE
+tools/check/selftest.sh	428	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (first) reportSynthesisWork(System.nanoTime() - workStart)
+tools/check/selftest.sh	441	selftest	app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt	PrimaryTabRow(selectedTabIndex = currentPage) {
+tools/check/selftest.sh	443	selftest	app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt	.clearAndSetSemantics { contentDescription = title }
+tools/check/selftest.sh	449	selftest	app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt	autoSize = WholeWordsAutoSize(
+tools/check/selftest.sh	451	selftest	app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt	&& laid.multiParagraph.intrinsics.minIntrinsicWidth <= constraints.maxWidth
+tools/check/selftest.sh	453	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	secondWave = (0 until count).filter { it !in first }
+tools/check/selftest.sh	455	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	for (myIndex in rest) startEngineClient(myIndex)
+tools/check/selftest.sh	461	selftest	app/src/main/cpp/piper_bridge.c	env)->RegisterNatives(env, cls, &methods
+tools/check/selftest.sh	463	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt	if (PiperEngine.cannotOpen(modelFile(ctx, voice.key))) {
+tools/check/selftest.sh	467	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	splitThread.post { checkOpens(ctx, key) }
+tools/check/selftest.sh	471	selftest	.github/workflows/build.yml	gradle-retry.sh :app:bundleRelease $EV_ORT_ARG
+tools/check/selftest.sh	475	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	ZipInputStream(XZInputStream(ctx.assets.open(CORE_ASSET).buffered()).buffered(1 shl 16))
+tools/check/selftest.sh	479	selftest	app/build.gradle.kts	the whole eSpeak NG data would ship again
+tools/check/selftest.sh	483	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt	synchronized(filesLock) {
+tools/check/selftest.sh	485	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt	if (downloadsFlow.value.containsKey(key) || jobs
+tools/check/selftest.sh	487	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt	synchronized(filesLock) { downloadsFlow.update { it
+tools/check/selftest.sh	489	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	splitThread.post { then() }
+tools/check/selftest.sh	491	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (chunkAppVoice != null) awaitAppEngineStarting(chunk.forcedEngine
+tools/check/selftest.sh	495	selftest	app/src/main/java/com/sachinbaria/easyvoice/VoiceRows.kt	if (whenReady != null && whenReady(row.pkg) {
+tools/check/selftest.sh	497	selftest	app/src/main/java/com/sachinbaria/easyvoice/VoiceSetupActivity.kt	testWhenReady = { enginePkg, retry ->
+tools/check/selftest.sh	499	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	made.length() != one.dictSize
+tools/check/selftest.sh	501	selftest	tools/ci/espeak-data.py	compiled from eSpeak NG's own sources is not
+tools/check/selftest.sh	505	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	private const val SHARED_LANGUAGE = "en"
+tools/check/selftest.sh	507	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	PiperVoices.hexDigest(local, MessageDigest.getInstance("SHA-256")) == need.sha256
+tools/check/selftest.sh	509	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	raw.githubusercontent.com/espeak-ng/espeak-ng/
+tools/check/selftest.sh	513	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	private fun deleteOwnSources(dir: File, one: LanguageData)
+tools/check/selftest.sh	517	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	synchronized(chunkQueue) { !handingAhead && ahead.get() == null
+tools/check/selftest.sh	525	selftest	tools/ci/zopfli-apks.sh	assert a.read(n) == b.read(n), n
+tools/check/selftest.sh	527	selftest	.github/workflows/build.yml	- name: Recompress the APKs with Zopfli and sign them again
+tools/check/selftest.sh	529	selftest	sender/src/main/java/com/sachinbaria/easyvoice/sender/SenderActivity.kt	ctx.contentResolver.openInputStream(uri)
+tools/check/selftest.sh	531	selftest	app/src/main/AndroidManifest.xml	android:name="com.google.firebase.provider.FirebaseInitProvider"
+tools/check/selftest.sh	533	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	private fun startupScan() {
+tools/check/selftest.sh	537	selftest	sender/src/main/java/com/sachinbaria/easyvoice/sender/FcmSender.kt	const val TOPIC = "announcements"
+tools/check/selftest.sh	539	selftest	app/src/main/java/com/sachinbaria/easyvoice/Announcements.kt	ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+tools/check/selftest.sh	543	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (wrapper.voiceName.isNotEmpty() && !wrapper.currentVoiceKnown) {
+tools/check/selftest.sh	545	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	private fun loadVoiceImpl(pkg: String, locale: java.util.Locale, variant: String, dedicated: Boolean, exact: Boolean = false) {
+tools/check/selftest.sh	549	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt	if (!roomFor(ctx, voice.downloadSize)) {
+tools/check/selftest.sh	556	selftest	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt	val again = shownIn != storedNamesIn
+tools/check/selftest.sh	560	selftest	app/src/main/java/com/sachinbaria/easyvoice/Announcements.kt	if (mode == MODE_DIALOG) {
+tools/check/selftest.sh	562	selftest	app/src/main/java/com/sachinbaria/easyvoice/Announcements.kt	: MODE_NOTIFICATION
+tools/check/selftest.sh	564	selftest	app/src/main/java/com/sachinbaria/easyvoice/AnnouncementDialog.kt	onDismissForever = { AnnouncementInbox.dismissForever(context, entry.id) }
+tools/check/selftest.sh	566	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt	downloadsFlow.collect { map -> bestEffort { syncNotices(app, map) } }
+tools/check/selftest.sh	568	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt	scope.launch { conn.disconnect() }
+tools/check/selftest.sh	572	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt	if (jobs.putIfAbsent(voice.key, job) != null) { job.cancel(); return }
+tools/check/selftest.sh	574	selftest	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt	if (restored != null) EngineFinder.applyMemory(restored)
+tools/check/selftest.sh	576	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	LangStore.ensureSettings(applicationContext, settings)
+tools/check/selftest.sh	578	selftest	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt	if (again || entry.displayName.isEmpty()) entry.displayName = name
+tools/check/selftest.sh	588	selftest	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt	if (!languagesKnown) {
+tools/check/selftest.sh	590	selftest	app/src/main/AndroidManifest.xml	android:name="ai.onnxruntime.TelemetryInitializer"
+tools/check/selftest.sh	592	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (!initDone || initializingIndex < walkList.size) return
+tools/check/selftest.sh	600	selftest	app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt	SecondaryTabRow(selectedTabIndex = configTab) {
+tools/check/selftest.sh	602	selftest	app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt	onNext = { if (currentPage < pageTitles.lastIndex) currentPage
+tools/check/selftest.sh	606	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	try { PiperEngine.startHeld(piper) }
+tools/check/selftest.sh	608	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (ok) speakingPkg = queued.wrapper.pkg
+tools/check/selftest.sh	610	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	try { PiperEngine.cancel(piper) }
+tools/check/selftest.sh	612	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	InAppVoices.stop(PiperVoices.ENGINE, orderOf(stoppingGeneration))
+tools/check/selftest.sh	616	selftest	app/src/main/java/com/sachinbaria/easyvoice/InAppPlayer.kt	private fun dead(item: Item) = stopped(item.order) || item.cancelled
+tools/check/selftest.sh	618	selftest	app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt	EasyVoiceTtsService.recallWhenBound(this, "app opened")
+tools/check/selftest.sh	620	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	recallWhenBound(app, "Easy Voice was updated")
+tools/check/selftest.sh	622	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (initializingIndex < walkList.size || enginePool.isEmpty()) {
+tools/check/selftest.sh	626	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	.let { recallWhenEveryEngineIsHeld(it) }
+tools/check/selftest.sh	628	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (pendingRecallWhy == null) pendingRecallWhy = why
+tools/check/selftest.sh	630	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	recallScreenReader(this, recallWhy)
+tools/check/selftest.sh	634	selftest	app/src/main/cpp/CMakeLists.txt	${CLD2_DIR}/cldutil.cc
+tools/check/selftest.sh	644	selftest	app/src/main/java/com/sachinbaria/easyvoice/ModesScreen.kt	.clearAndSetSemantics { contentDescription = options
+tools/check/selftest.sh	649	selftest	app/src/main/java/com/sachinbaria/easyvoice/ModesScreen.kt	.clearAndSetSemantics
+tools/check/selftest.sh	664	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (isStopped || isFlushed)
+tools/check/selftest.sh	666	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (!ownCommitted)
+tools/check/selftest.sh	671	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	@Volatile var frameMs = 0.0
+tools/check/selftest.sh	673	selftest	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	stage.loadNs = System.nanoTime() - loadStart
+tools/check/selftest.sh	675	selftest	app/src/androidTest/java/com/sachinbaria/easyvoice/TtsLatencyTest.kt	.put("firstChunkMs", ms(stage.firstChunkNs))
+tools/check/selftest.sh	679	selftest	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	setSmallIcon(R.drawable.ic_launcher_monochrome)
+tools/check/selftest.sh	685	selftest	app/src/main/java/com/sachinbaria/easyvoice/Announcements.kt	acknowledged = mode != MODE_DIALOG,
+tools/check/selftest.sh	687	selftest	app/src/main/java/com/sachinbaria/easyvoice/AnnouncementDialog.kt	openLink(context, entry.link)
