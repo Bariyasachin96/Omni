@@ -96,6 +96,15 @@ class VoiceListShotTest {
      *  can be drawn before either is there - which is how an earlier run photographed "There is no Phonon voice for this
      *  language yet" and then clicked into nothing. */
     private fun waitFor(text: String) {
+        // WHAT THE SCREEN IS WAITING ON, SAID THROUGH Logcat: the screen offers a Phonon entry only when the catalogue's
+        // voices have loaded and one of their checkpoints is proven, and a println from a test does not reach the job
+        // log. logcat-phonon.txt does reach the artifact, so the counts are logged before and after the wait - the
+        // picture already told us "no Phonon voice for this language yet", and these three numbers say which of the
+        // three is empty. (Fully qualified: an import that is wrong is a red androidTest compile, which this test has
+        // paid for four times today.)
+        android.util.Log.e("EasyVoice", "VOICE-LIST before wait: voices=" + (PhononVoices.catalogVoiceList.value?.size ?: -1) +
+            " checkpoints=" + (PhononVoices.catalog.value?.size ?: -1) +
+            " proven=" + PhononVoices.provenModels.value + " available=" + PhononTTS.available())
         try {
             rule.waitUntil(timeoutMillis = 30_000) {
                 rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
@@ -103,6 +112,9 @@ class VoiceListShotTest {
         } catch (ex: Throwable) {
             println("VOICE-LIST-MISSING " + text + ": " + ex.message)
         }
+        android.util.Log.e("EasyVoice", "VOICE-LIST after wait for '" + text + "': voices=" +
+            (PhononVoices.catalogVoiceList.value?.size ?: -1) + " checkpoints=" + (PhononVoices.catalog.value?.size ?: -1) +
+            " proven=" + PhononVoices.provenModels.value)
     }
 
     /** OPEN THE FIRST DROPDOWN, scrolling to it only when there is something to scroll. */
