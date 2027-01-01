@@ -355,12 +355,19 @@ fun main() {
          ]}
         """.trimIndent()
         val proven = Phonon.provenCheckpoints(offeredJson)
-        val offeredVoices = Phonon.offerableRows(Phonon.parseCatalogVoices(offeredJson), proven, "en", "medium") { "Apache-2.0" }
+        val offeredVoices = Phonon.offerableRows(Phonon.parseCatalogVoices(offeredJson), proven, "en", "medium",
+            { "Apache-2.0" }, { key -> if (key == "phonon/models/phonon-31m-en") "en" else key })
         check("voices: the proven checkpoint's own language voices are offered", proven == setOf("phonon/models/phonon-31m-en"))
         check("voices: a voice whose checkpoint has not been heard is not offered",
             offeredVoices.map { it.first.name } == listOf("Zoey"))
         check("voices: nothing proven means nothing offered",
-            Phonon.offerableRows(Phonon.parseCatalogVoices(offeredJson), emptySet(), "en", "medium") { "" }.isEmpty())
+            Phonon.offerableRows(Phonon.parseCatalogVoices(offeredJson), emptySet(), "en", "medium", { "" }, { "en" }).isEmpty())
+        // ONE LANGUAGE, ONE MODEL (2027-01-01): a voice whose own language is not the checkpoint's is not offered, even
+        // when the checkpoint is proven and installable.
+        val mixed = Phonon.offerableRows(Phonon.parseCatalogVoices(offeredJson), proven, "en", "medium", { "Apache-2.0" },
+            { key -> if (key == "phonon/models/phonon-31m-en") "en" else key })
+        check("voices: a French voice is not offered on an English checkpoint",
+            mixed.map { it.first.name } == listOf("Zoey"))
         check("voices: the sentence is the row's own", offeredVoices.firstOrNull()?.second?.contains("31 million model") == true)
 
         // THE LADDER AND WHAT CAN LOAD (2027-01-01, main: a rung the engine cannot load is a row he picks and hears

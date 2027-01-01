@@ -295,7 +295,10 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     val phononProven by PhononVoices.provenModels.collectAsStateWithLifecycle()
     val phononBase by PhononVoices.catalogBase.collectAsStateWithLifecycle()
     val phononModels by PhononVoices.phononModels.collectAsStateWithLifecycle()
+    // The checkpoints themselves, for the one thing a model row does not say: which language a checkpoint speaks.
+    val phononCheckpoints by PhononVoices.catalog.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { PhononVoices.loadCatalogVoices(context) }
+    LaunchedEffect(Unit) { PhononVoices.loadCatalog(context) }
     // THE CHOSEN PHONON ROW, as the index in the one list it is shown in (voiceRows, then the countries, then these).
     var phononIndex by remember { mutableIntStateOf(-1) }
     var phononFailed by remember { mutableStateOf<Throwable?>(null) }
@@ -341,10 +344,10 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
         for (m in phononModels) byKey[m.key] = m.licence
         byKey
     }
-    val phononOffered = remember(phononVoices, phononProven, phononLanguage, phononLicence) {
-        offerableRows(phononVoices ?: emptyList(), phononProven, phononLanguage, "medium") { model ->
-            phononLicence[checkpointFor(phononLanguage, model)].orEmpty()
-        }
+    val phononOffered = remember(phononVoices, phononProven, phononLanguage, phononLicence, phononCheckpoints) {
+        offerableRows(phononVoices ?: emptyList(), phononProven, phononLanguage, "medium",
+            { model -> phononLicence[checkpointFor(phononLanguage, model)].orEmpty() },
+            { key -> phononCheckpoints?.firstOrNull { it.key == key }?.languageCode.orEmpty() })
     }
     val allVoiceLabels = voiceLabels + piperCountries.map { it.label } + phononOffered.map { it.second }
     val downloadedWord = stringResource(R.string.piper_state_downloaded)

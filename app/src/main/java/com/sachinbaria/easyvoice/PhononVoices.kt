@@ -274,8 +274,15 @@ internal fun checkpointFor(language: String, intendedModel: String): String = if
  *  by. A voice whose checkpoint is only installable but never heard stays out: he would pick it and hear something we
  *  have never listened to, which is the failure main named before the first APK. */
 internal fun offerableRows(catalog: List<PhononCatalogVoice>, proven: Set<String>, language: String, quality: String,
-                           licenceOf: (String) -> String): List<Pair<PhononRow, String>> {
-    val mine = catalog.filter { checkpointFor(it.language, it.intendedModel) in proven }
+                           licenceOf: (String) -> String, speaks: (String) -> String): List<Pair<PhononRow, String>> {
+    // ONE LANGUAGE, ONE MODEL, NOTHING MIXED (2027-01-01, the owner's answer through main): a voice is offered only when
+    // the checkpoint it would run on speaks its language. A French voice on an English model would get English
+    // normalisation in an English model's phonetics - numbers and dates would come out wrong and the row would not say so.
+    // [speaks] answers what a checkpoint's own language is, from the catalogue's entry for it.
+    val mine = catalog.filter { v ->
+        val key = checkpointFor(v.language, v.intendedModel)
+        key in proven && speaks(key).equals(v.language, ignoreCase = true)
+    }
     return voiceList(voiceRows(mine, licenceOf), language, quality)
 }
 
