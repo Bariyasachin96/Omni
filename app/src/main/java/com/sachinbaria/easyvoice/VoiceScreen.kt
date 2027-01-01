@@ -321,6 +321,10 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     // the same two slots Piper's country and voice use.
     var phononCode by remember(selectedIso) { mutableStateOf<String?>(null) }
     var phononVoiceIndex by remember { mutableIntStateOf(0) }
+    // THE CHOSEN QUALITY, as the index in the chosen entry's tier list. It is a real choice (2027-01-01, main: "make the
+    // download install the tier that is chosen"): it decides which weights file the download fetches, which tier is on
+    // the phone, and what each voice row says it is.
+    var phononTierIndex by remember { mutableIntStateOf(0) }
     var phononIndex by remember { mutableIntStateOf(-1) }
     var phononFailed by remember { mutableStateOf<Throwable?>(null) }
     val installedList by PiperVoices.installedVoices.collectAsStateWithLifecycle()
@@ -376,7 +380,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     // compile error (this one shipped red on 2027-01-01 and the build said so).
     val phononSourcesNow = remember(phononOffered, phononLanguage) {
         phononSources(phononOffered.map { it.first }, { cc -> LangStore.countryName(cc) },
-            { key -> phononModels.firstOrNull { it.key == key }?.tiers?.keys?.sorted() ?: emptyList() })
+            { key -> phononModels.firstOrNull { it.key == key }?.tiers?.keys?.let { tierOrder(it) } ?: emptyList() })
     }
     val allVoiceLabels = voiceLabels + piperCountries.map { it.label } + phononSourcesNow.map { it.label }
     val phononSource = remember(phononSourcesNow, phononCode) { phononSourcesNow.firstOrNull { it.code == phononCode } }
@@ -499,6 +503,11 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                         phononIndex = picked
                         phononCode = source.code
                         phononVoiceIndex = 0
+                        // THE QUALITY HE ALREADY HAS, when this checkpoint is installed: opening the entry must not show
+                        // "not downloaded" against the tier that is on the phone.
+                        val onPhone = PhononVoices.installedTier(context, source.checkpoint)
+                            ?: phononCheckpoints?.firstOrNull { it.key == source.checkpoint }?.defaultTier.orEmpty()
+                        phononTierIndex = source.tiers.indexOf(onPhone).coerceAtLeast(0)
                         phononFailed = null
                         previewCode = null
                     }
@@ -621,43 +630,61 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     // dropdown is the only difference. A voice is written onto the language only when its file AND its
                     // checkpoint are on the phone, the rule every other row follows.
                     val rows = phononSource.voices
+                    val checkpoint = phononSource.checkpoint
+                    // THE TIER IN FORCE: what the quality dropdown shows, what the download fetches, and what every row
+                    // and every tier says it is. One value, so the three cannot disagree.
+                    val tier = phononSource.tiers.getOrNull(phononTierIndex).orEmpty()
+                    val tierWord = if (tier.isEmpty()) "" else PiperVoices.qualityLabel(context, tier)
+                    // A ROW IS ON THE PHONE WHEN ITS VOICE FILE AND ITS CHECKPOINT AT THIS TIER ARE: the same rule the
+                    // rows have always had, with the tier added - a checkpoint holding the medium weights is not a low
+                    // download.
+                    val onPhone: (PhononRow) -> Boolean = { row ->
+                        PhononVoices.isInstalledAt(context, checkpoint, tier) &&
+                            PhononVoices.catalogFile(context, row.catalogId).isFile
+                    }
+                    val commitPhonon: (PhononRow) -> Unit = { row ->
+                        val voice = phononVoices?.firstOrNull { it.id == row.catalogId }
+                        if (voice != null) {
+                            if (entry != null) {
+                                entry.enginePkg = PhononVoices.ENGINE
+                                entry.localeTag = row.locale
+                                entry.variant = voice.id
+                                LangStore.persistLanguages(context, later = true)
+                            } else if (appPkg != null) {
+                                appVoice()?.let { v -> v.enginePkg = PhononVoices.ENGINE; v.localeTag = row.locale; v.variant = voice.id }
+                                LangStore.persistAppLangVoice(context, appPkg, selectedIso)
+                            }
+                        }
+                    }
                     val onVoice: (Int) -> Unit = { picked ->
                         val row = rows.getOrNull(picked)
                         if (row != null) {
                             phononVoiceIndex = picked
                             phononFailed = null
-                            val voice = phononVoices?.firstOrNull { it.id == row.catalogId }
-                            val here = PhononVoices.isInstalled(context, phononSource.checkpoint) &&
-                                PhononVoices.catalogFile(context, row.catalogId).isFile
-                            if (here && voice != null) {
-                                if (entry != null) {
-                                    entry.enginePkg = PhononVoices.ENGINE
-                                    entry.localeTag = row.locale
-                                    entry.variant = voice.id
-                                    LangStore.persistLanguages(context, later = true)
-                                } else if (appPkg != null) {
-                                    appVoice()?.let { v -> v.enginePkg = PhononVoices.ENGINE; v.localeTag = row.locale; v.variant = voice.id }
-                                    LangStore.persistAppLangVoice(context, appPkg, selectedIso)
-                                }
-                            }
+                            if (onPhone(row)) commitPhonon(row)
                         }
                     }
+                    // CHOOSING A QUALITY IS CHOOSING A FILE: the language moves onto the voice only when that tier is the
+                    // one on the phone, so a tier he has not downloaded never becomes the thing that speaks.
+                    val onQuality: (Int) -> Unit = { picked ->
+                        phononTierIndex = picked
+                        val row = rows.getOrNull(phononVoiceIndex)
+                        val now = phononSource.tiers.getOrNull(picked).orEmpty()
+                        if (row != null && PhononVoices.isInstalledAt(context, checkpoint, now) &&
+                            PhononVoices.catalogFile(context, row.catalogId).isFile) commitPhonon(row)
+                    }
                     VoiceAndQualityRows(
-                        stringResource(R.string.piper_voice), rows.map { it.announce("") },
-                        rows.map { row ->
-                            if (PhononVoices.isInstalled(context, phononSource.checkpoint) &&
-                                PhononVoices.catalogFile(context, row.catalogId).isFile) downloadedWord else notDownloadedWord
-                        },
+                        stringResource(R.string.piper_voice), rows.map { it.announce(tierWord) },
+                        rows.map { row -> if (onPhone(row)) downloadedWord else notDownloadedWord },
                         phononVoiceIndex, onVoice,
                         stringResource(R.string.piper_quality), phononSource.tiers.map { PiperVoices.qualityLabel(context, it) },
-                        phononSource.tiers.map { tier ->
-                            // THE INSTALL PUTS ONE TIER ON THE PHONE TODAY (the checkpoint's medium weights), so a tier is
-                            // downloaded exactly when it is that one and the checkpoint is there.
-                            if (tier == "medium" && PhononVoices.isInstalled(context, phononSource.checkpoint)) downloadedWord
-                            else notDownloadedWord
+                        phononSource.tiers.map { t ->
+                            // A TIER IS DOWNLOADED WHEN ITS OWN WEIGHTS ARE THE ONES IN THE FOLDER - not when the
+                            // checkpoint exists (2027-01-01). A dropdown that lists three tiers and can only ever
+                            // deliver the middle one is the defect main named.
+                            if (PhononVoices.isInstalledAt(context, checkpoint, t)) downloadedWord else notDownloadedWord
                         },
-                        // The tier list is drawn when there is more than one, by the same rule as Piper's.
-                        phononSource.tiers.indexOf("medium").coerceAtLeast(0), { },
+                        phononTierIndex, onQuality,
                         phononSource.tiers.size > 1,
                     )
                     // THE DOWNLOAD BUTTON, THE SAME ONE PIPER'S ROWS GET (2027-01-01): it appears when the chosen voice is
@@ -665,9 +692,8 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     // moved onto that voice - which is the one writer this screen has, for either engine.
                     val chosen = rows.getOrNull(phononVoiceIndex)
                     val chosenVoice = chosen?.let { row -> phononVoices?.firstOrNull { it.id == row.catalogId } }
-                    val here = chosen != null && PhononVoices.isInstalled(context, phononSource.checkpoint) &&
-                        PhononVoices.catalogFile(context, chosen.catalogId).isFile
-                    val progress = phononDownloads[phononSource.checkpoint]
+                    val here = chosen != null && onPhone(chosen)
+                    val progress = phononDownloads[checkpoint]
                     if (!here && chosenVoice != null) {
                         if (progress != null && progress.total > 0) {
                             Text(
@@ -684,15 +710,16 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             R.drawable.ic_download
                         ) {
-                            val checkpoint = phononSource.checkpoint
                             phononFailed = null
                             scope.launch {
                                 try {
                                     withContext(Dispatchers.IO) {
-                                        // THE CHECKPOINT FIRST, THEN THE VOICE: the voice file is 256 KB and the folder the
-                                        // engine loads is 64 MB, and a voice without its checkpoint is a pick that installs
-                                        // and then speaks nothing.
-                                        PhononVoices.ensureCheckpoint(context, checkpoint)
+                                        // THE CHECKPOINT FIRST, AT THE CHOSEN TIER, THEN THE VOICE: the voice file is
+                                        // 256 KB and the folder the engine loads is 55 to 103 MB depending on the tier,
+                                        // and a voice without its checkpoint is a pick that installs and then speaks
+                                        // nothing. The tier is what makes the quality dropdown a choice rather than a
+                                        // label (2027-01-01).
+                                        PhononVoices.ensureCheckpoint(context, checkpoint, tier)
                                         PhononVoices.installCatalogVoice(context, chosenVoice, phononBase)
                                     }
                                     if (entry != null) {

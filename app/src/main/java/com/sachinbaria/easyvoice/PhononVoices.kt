@@ -64,6 +64,13 @@ internal data class PhononEntry(
     val download: List<String> = emptyList(),
     val license: String = "",
     @SerialName("num_speakers") val numSpeakers: Int = 1,
+    // WHICH FILE IS WHICH QUALITY (2027-01-01, main: "make the download install the tier that is chosen"): tier name ->
+    // the weights file that IS that tier. The catalogue publishes three for the checkpoints it has heard, and a
+    // checkpoint that publishes none installs its download list as it stands.
+    val tiers: Map<String, String> = emptyMap(),
+    // THE FILES EVERY TIER NEEDS - the config, the tokenizer and the default voice. Named rather than inferred, so a
+    // future weights format is not read as a shared file just because it is not a .gguf.
+    val shared: List<String> = emptyList(),
 ) {
     @Serializable data class PhononLanguage(
         val code: String,
@@ -300,6 +307,14 @@ internal fun phononSources(rows: List<PhononRow>, countryName: (String) -> Strin
     }.sortedBy { it.label }
 }
 
+/** THE QUALITY TIERS IN THE ORDER THEY ARE OFFERED (2027-01-01): lowest first, the way Piper's own quality list reads,
+ *  whatever order the catalogue's map happens to hold them in. A tier this app does not know comes after the ones it
+ *  does, alphabetically, so a tier added to the catalogue is still reachable rather than dropped. */
+internal fun tierOrder(names: Collection<String>): List<String> {
+    val known = listOf("x_low", "low", "medium", "high")
+    return names.sortedWith(compareBy({ known.indexOf(it).let { i -> if (i < 0) known.size else i } }, { it }))
+}
+
 /** WHICH CHECKPOINT A CATALOG VOICE NEEDS (2027-01-01). The catalogue says which model each voice was made for
  *  ("31m", "40m"), and the checkpoint that model ships as is a folder in the same catalogue: the 31m English one under
  *  phonon/models/, and each 40m language at the top level under its own code. This is that mapping in one place, because
@@ -420,6 +435,11 @@ object PhononVoices {
         // The catalogue's own JSON for this entry, written into the folder as it stands. Keeping the element rather
         // than re-encoding the fields means the marker is exactly what the catalogue said.
         val entry: JsonElement,
+        // THE QUALITY TIERS THIS CHECKPOINT PUBLISHES: tier name -> the weights file that IS that tier, and the files
+        // every tier needs. Both are defaulted so a checkpoint that publishes no tiers - and a harness fixture written
+        // before they existed - installs its own download list and nothing changes for it.
+        val tiers: Map<String, String> = emptyMap(),
+        val shared: List<String> = emptyList(),
     ) {
         // THE FILES THIS VOICE ACTUALLY FETCHES, in the catalogue's order. A name in `download` that the entry has no
         // size or hash for is dropped rather than fetched unchecked: a file the app cannot verify is not a file the
@@ -429,6 +449,24 @@ object PhononVoices {
         // What the whole download is, for the bar and for the space check. A file whose published size is unknown
         // counts as nothing here, so the space check is an UNDERESTIMATE rather than a refusal.
         val downloadSize: Long = wanted.sumOf { it.size.coerceAtLeast(0L) }
+
+        /** THE FILES ONE TIER OF THIS CHECKPOINT FETCHES (2027-01-01): the shared files, then that tier's one weights
+         *  file - and only that one, because a folder holding two weights files is a folder the loader reads a tier out
+         *  of that nobody chose (it prefers q8). [tier] names one of [tiers]; anything else, including "" and a name
+         *  this checkpoint does not publish, is the catalogue's own download list, which is also the whole of it for a
+         *  checkpoint that publishes no tiers. */
+        fun wantedFor(tier: String): List<FileInfo> {
+            val weights = tiers[tier] ?: return wanted
+            val names = (if (shared.isNotEmpty()) shared else download.filter { it !in tiers.values }) + weights
+            return names.mapNotNull { name -> files.firstOrNull { it.path == name } }
+        }
+
+        /** What one tier's download is, for the bar and for the space check. */
+        fun sizeFor(tier: String): Long = wantedFor(tier).sumOf { it.size.coerceAtLeast(0L) }
+
+        /** THE TIER THIS CHECKPOINT INSTALLS WHEN NOTHING HAS BEEN CHOSEN: the one whose weights file the catalogue's
+         *  own download list names, else the first it publishes, else "" (no tiers). */
+        val defaultTier: String get() = tiers.entries.firstOrNull { it.value in download }?.key ?: tiers.keys.firstOrNull().orEmpty()
 
         fun url(path: String): String = base.trimEnd('/') + "/" + key + "/" + path
     }
@@ -544,6 +582,8 @@ object PhononVoices {
             base = base,
             numSpeakers = entry.numSpeakers,
             entry = element,
+            tiers = entry.tiers,
+            shared = entry.shared,
         )
     } catch (_: Exception) { null }
 
@@ -582,11 +622,26 @@ object PhononVoices {
         if (!marker.isFile) return null
         val m = phononJson.decodeFromJsonElement(PhononMarker.serializer(), phononJson.parseToJsonElement(marker.readText()))
         val voice = entryVoice(m.entry, m.base) ?: return null
-        val ok = voice.wanted.all { info ->
-            val f = File(voiceDir(ctx, key), info.path)
+        val dir = voiceDir(ctx, key)
+        val tier = tierInFolder(dir, voice) ?: return null
+        val ok = voice.wantedFor(tier).all { info ->
+            val f = File(dir, info.path)
             f.isFile && (info.size < 0L || f.length() == info.size)
         }
         return if (ok) voice else null
+    }
+
+    /** WHICH TIER A FOLDER HOLDS, read the way the loader reads it (2027-01-01). One weights file is what a folder this
+     *  app wrote holds; two is a folder an older build or a failed switch left, and the loader would then speak a tier
+     *  nobody chose - so the answer here is the file the catalogue's own download list names first (the q8 build), then
+     *  the order the entry lists its tiers. null when the folder holds no weights file at all, which is a folder that
+     *  cannot speak and is not an installed checkpoint. "" for a checkpoint that publishes no tiers. */
+    internal fun tierInFolder(dir: File, voice: Voice): String? {
+        if (voice.tiers.isEmpty()) return ""
+        val present = voice.tiers.filterValues { name -> File(dir, name).isFile }
+        if (present.isEmpty()) return null
+        return present.keys.firstOrNull { voice.tiers[it] in voice.download }
+            ?: voice.tiers.keys.firstOrNull { it in present }
     }
 
     /** THE CHECKPOINT ON THE PHONE, INSTALLED IF IT IS NOT (2027-01-01, the audit's first finding: "nothing in the app ever
@@ -597,18 +652,29 @@ object PhononVoices {
      *  failure) and hands back the voice the engine will load. The scan's cache is cleared afterwards, because a folder
      *  that has just appeared is a folder the next reader must find.
      */
-    internal suspend fun ensureCheckpoint(ctx: Context, key: String): Voice {
-        installedVoice(ctx, key)?.let { return it }
+    internal suspend fun ensureCheckpoint(ctx: Context, key: String, tier: String): Voice {
+        installedVoice(ctx, key)?.let { if (installedTier(ctx, key) == tier || tier.isEmpty()) return it }
         val text = ctx.assets.open(ASSET).use { it.reader().readText() }
         val voice = parseCatalogue(text).firstOrNull { it.key == key }
             ?: throw IOException("the catalogue carries no checkpoint " + key)
-        install(ctx, voice)
+        install(ctx, voice, tier)
         installedFlow.value = null
         return installedVoice(ctx, key) ?: throw IOException("the checkpoint did not install: " + key)
     }
 
     fun isInstalled(ctx: Context, key: String): Boolean = installed(ctx).any { it.key == key }
     fun installedVoice(ctx: Context, key: String): Voice? = installed(ctx).firstOrNull { it.key == key }
+
+    /** WHICH TIER OF A CHECKPOINT IS ON THE PHONE, or null when the checkpoint is not installed at all (2027-01-01). The
+     *  screen asks this rather than isInstalled: a checkpoint holding the medium weights is not a low download, and a
+     *  quality dropdown that says otherwise is the same defect as one that offers three tiers and delivers one. */
+    fun installedTier(ctx: Context, key: String): String? {
+        val voice = installedVoice(ctx, key) ?: return null
+        return tierInFolder(voiceDir(ctx, key), voice)
+    }
+
+    /** Whether that exact tier is the one on the phone. */
+    fun isInstalledAt(ctx: Context, key: String, tier: String): Boolean = installedTier(ctx, key) == tier
 
     // FOLDERS NO VOICE WILL EVER BE READ FROM, deleted as the service starts: a download the process died in, or a
     // folder whose files did not all arrive. A voice downloading right now is never touched - the decision and the
@@ -662,18 +728,18 @@ object PhononVoices {
     // रखना"). A download starts on whatever link the phone has, exactly as in PiperVoices, and there is no marker, no
     // question and no record of one. THE SPACE IS STILL CHECKED before the first byte (roomFor, below): that is not a
     // permission but whether the bytes will fit, and the owner's instruction was about the ask, not about that.
-    fun download(context: Context, voice: Voice) {
-        start(context.applicationContext, voice)
+    fun download(context: Context, voice: Voice, tier: String) {
+        start(context.applicationContext, voice, tier)
     }
 
-    private fun start(ctx: Context, voice: Voice) {
-        downloadInPlace(ctx, voice)
+    private fun start(ctx: Context, voice: Voice, tier: String) {
+        downloadInPlace(ctx, voice, tier)
     }
 
-    private fun downloadInPlace(ctx: Context, voice: Voice) {
+    private fun downloadInPlace(ctx: Context, voice: Voice, tier: String) {
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                install(ctx, voice)
+                install(ctx, voice, tier)
                 changed(ctx)
             } catch (ex: CancellationException) {
                 throw ex
@@ -688,17 +754,23 @@ object PhononVoices {
         }
         if (jobs.putIfAbsent(voice.key, job) != null) { job.cancel(); return }
         failuresFlow.update { it - voice.key }
-        synchronized(filesLock) { downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) } }
+        synchronized(filesLock) { downloadsFlow.update { it + (voice.key to Progress(0, voice.sizeFor(tier))) } }
         job.start()
     }
 
     // THE WHOLE FOLDER GOES ON ANY FAILURE, and the cleanup is HERE rather than in the job that called it, so it holds
     // for every way in: offline, no room, a refused status, a body cut short, a file that does not check. A half-folder
     // on the phone is a voice the screen would have to explain, and nothing here may leave one.
-    private suspend fun install(ctx: Context, voice: Voice) {
+    private suspend fun install(ctx: Context, voice: Voice, tier: String) {
         val dir = voiceDir(ctx, voice.key)
+        val wanted = voice.wantedFor(tier)
+        val total = voice.sizeFor(tier)
+        // WHAT THE FOLDER ALREADY HELD, and whether it already spoke: a switch from one tier to another must not take
+        // away the voice he is hearing unless the new one arrives whole (2027-01-01).
+        val before = dir.listFiles()?.map { it.name }?.toHashSet() ?: HashSet()
+        val keep = markerFile(ctx, voice.key).isFile
         try {
-            if (voice.wanted.isEmpty()) throw IOException("no files to download for " + voice.key)
+            if (wanted.isEmpty()) throw IOException("no files to download for " + voice.key)
             // NO NETWORK, SAID AT ONCE: otherwise the first thing the app learns about being offline is the connect
             // timeout, and it then says "Check the internet connection" after making a blind user wait. Asked BEFORE
             // the folder exists, so a download that never started leaves nothing behind.
@@ -706,16 +778,24 @@ object PhononVoices {
             dir.mkdirs()
             // ROOM FOR THE VOICE, ASKED BEFORE IT IS FETCHED: 75 MB is long enough that downloading it and then saying
             // "not enough storage" wastes the user's time and data both.
-            if (!roomFor(ctx, voice.downloadSize)) throw NoRoomException()
-            markerFile(ctx, voice.key).delete()
-            var before = 0L
-            for (info in voice.wanted) {
-                fetch(voice, info, File(dir, info.path), before, voice.downloadSize)
-                before += info.size.coerceAtLeast(0L)
+            if (!roomFor(ctx, total)) throw NoRoomException()
+            // THE MARKER GOES FIRST ONLY WHEN THERE IS NOTHING TO KEEP. A folder without it is a folder no voice is read
+            // from, so taking it away from a voice that already speaks would silence it for the length of the download.
+            if (!keep) markerFile(ctx, voice.key).delete()
+            var done = 0L
+            for (info in wanted) {
+                fetch(voice, info, File(dir, info.path), done, total)
+                done += info.size.coerceAtLeast(0L)
             }
+            // ONE WEIGHTS FILE, AND IT IS THE CHOSEN TIER'S (main, 2027-01-01: "the loader prefers q8 when both are
+            // present, and that trap is the reason"). The other tiers go only once every byte of this one is on the
+            // phone, so a switch that fails partway leaves the folder as it was.
+            for ((name, file) in voice.tiers) if (name != tier) File(dir, file).delete()
             writeMarker(ctx, voice)
         } catch (ex: Throwable) {
-            dir.deleteRecursively()
+            // UNDO ONLY WHAT THIS DOWNLOAD ADDED when the folder already spoke: the voice he had stays playable, and a
+            // download that failed costs him the bytes and not the voice.
+            if (keep) dir.listFiles()?.forEach { f -> if (f.name !in before) f.delete() } else dir.deleteRecursively()
             throw ex
         }
     }

@@ -152,8 +152,8 @@ fun fixture(name: String, shape: List<Pair<String, Int>> = SHAPE): Fixture {
     return Fixture(ctx, voice)
 }
 
-fun attempt(f: Fixture): Throwable? =
-    try { runBlocking { Phonon.install(f.ctx, f.voice) }; null } catch (ex: Throwable) { ex }
+fun attempt(f: Fixture, tier: String = ""): Throwable? =
+    try { runBlocking { Phonon.install(f.ctx, f.voice, tier) }; null } catch (ex: Throwable) { ex }
 
 fun main() {
     // ---- 1. THE FOUR FILES ARRIVE, AND THE MARKER IS THE LAST THING WRITTEN ----
@@ -444,8 +444,62 @@ fun main() {
                 Phonon.licenceSpoken("") == "licence not stated upstream")
     }
 
+    // ---- 11. ONE TIER AT A TIME (2027-01-01, main: "the download brings the checkpoint with the chosen tier's weights
+    // file, and only that one weights file ... switching tier later means the folder is replaced with the other
+    // weights, not that two weights files sit in it - the loader prefers q8 when both are present") ----
+    run {
+        cases++
+        Phonon.reset()
+        val ctx = Context(freshDir("tier"))
+        val names = listOf("config.json", "tokenizer.json", "default-voice.safetensors",
+            "model.q4k.gguf", "model.q8.gguf", "model.safetensors")
+        // EACH TIER'S WEIGHT IS A DIFFERENT SIZE, so "the size is that tier's own" is a number that can be wrong.
+        val sizes = mapOf("model.q4k.gguf" to 40, "model.q8.gguf" to 50, "model.safetensors" to 60)
+        val infos = names.map { name ->
+            val b = bytesOf(sizes[name] ?: 10, seed = name.length)
+            Phonon.served["https://h.test/en/" + name] = b
+            Phonon.FileInfo(name, b.size.toLong(), sha256Hex(b))
+        }
+        val tiers = mapOf("low" to "model.q4k.gguf", "medium" to "model.q8.gguf", "high" to "model.safetensors")
+        val shared = listOf("config.json", "tokenizer.json", "default-voice.safetensors")
+        val voice = Phonon.Voice("en", "en", "English", "Apache-2.0", infos,
+            shared + "model.q8.gguf", "https://h.test", 1, kotlinx.serialization.json.JsonNull, tiers, shared)
+        val dir = Phonon.voiceDir(ctx, "en")
+        for (name in names) Phonon.destFor["https://h.test/en/" + name] = File(dir, name).path
+
+        check("tier: the tier the catalogue's own download names is the default", voice.defaultTier == "medium")
+        check("tier: a tier fetches the shared files and its own one weight",
+            voice.wantedFor("low").map { it.path } == shared + "model.q4k.gguf")
+        check("tier: the high tier fetches the safetensors and not a gguf",
+            voice.wantedFor("high").map { it.path } == shared + "model.safetensors")
+        check("tier: the size is that tier's own", voice.sizeFor("low") == 70L && voice.sizeFor("high") == 90L)
+        check("tier: a checkpoint with no tiers installs its download list",
+            Phonon.Voice("en", "en", "English", "", infos, shared, "https://h.test", 1,
+                kotlinx.serialization.json.JsonNull).wantedFor("low").map { it.path } == shared)
+
+        // THE DEFAULT TIER, THEN A SWITCH: one weights file at the end, and it is the one that was chosen.
+        check("tier: medium installs cleanly", attempt(Fixture(ctx, voice), "medium") == null)
+        check("tier: the folder holds the medium weights and no other",
+            File(dir, "model.q8.gguf").isFile && !File(dir, "model.q4k.gguf").exists() &&
+                !File(dir, "model.safetensors").exists())
+        check("tier: the space asked for was the medium tier's own", Phonon.roomCalls == listOf(80L))
+        check("tier: medium installs four files and no more", Phonon.opens == 4)
+        check("tier: low switches the folder over", attempt(Fixture(ctx, voice), "low") == null)
+        check("tier: after the switch exactly one weights file is there, and it is low's",
+            File(dir, "model.q4k.gguf").isFile && !File(dir, "model.q8.gguf").exists() &&
+                !File(dir, "model.safetensors").exists())
+
+        // A SWITCH THAT FAILS LEAVES THE TIER HE WAS HEARING: the bytes are lost, the voice is not.
+        Phonon.truncated.add("https://h.test/en/model.safetensors")
+        val ex = attempt(Fixture(ctx, voice), "high")
+        check("tier: a cut switch fails as a short body", ex is Phonon.ShortBodyException)
+        check("tier: the low weights he had are still there", File(dir, "model.q4k.gguf").isFile)
+        check("tier: the half-arrived tier is not", !File(dir, "model.safetensors").exists())
+        check("tier: the folder still speaks, because its marker is still there", File(dir, "voice.json").isFile)
+    }
+
     // A SWEEP THAT NEVER RAN ITS CASES PROVES NOTHING.
-    if (cases != 10) { println("FAIL the sweep ran " + cases + " cases, not 10"); bad++ }
+    if (cases != 11) { println("FAIL the sweep ran " + cases + " cases, not 11"); bad++ }
     println("$cases cases")
     println("HARNESS VERDICT: " + (if (bad == 0) "PASS" else "FAIL") +
             " phononfiles cases=$cases wrong=$bad")

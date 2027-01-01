@@ -178,6 +178,11 @@ body = body.replace("internal data class VoiceSource(", "data class VoiceSource(
 body = body.replace("internal data class PhononEntry(", "@Serializable\ndata class PhononEntry(", 1)
 # The lifted code is a copy inside the harness's own object, so what was private to the app object is called
 # from the driver's main() here. Only the visibility keyword goes; not one line of the code does.
+# A TOP-LEVEL FUNCTION THAT NAMES THE OBJECT IT LIVES BESIDE (2027-01-01). phononSources is top-level and says
+# PhononVoices.ENGINE_NAME, because inside the app an unqualified name there does not resolve (that shipped red). The
+# lift puts the code INSIDE the harness's own object Phonon, where the same qualifier names an object that does not
+# exist. The qualifier is the only thing that differs, so it is the only thing removed.
+body = body.replace("PhononVoices.", "")
 for a, b in (("private suspend fun", "suspend fun"), ("private fun", "fun"), ("private val", "val"),
              ("private class", "class"), ("private const val", "const val"),
              ("internal suspend fun", "suspend fun"), ("internal fun", "fun"), ("internal val", "val"),
@@ -193,11 +198,11 @@ for a, b in (("private suspend fun", "suspend fun"), ("private fun", "fun"), ("p
 #   roomlate  the space is asked for after the first byte: the phone downloads 75 MB to then refuse it
 #   offlinelate the link is checked after the folder exists and the first request is made
 BREAKS = {
-    "noclean": ("            dir.deleteRecursively()\n            throw ex", "            throw ex"),
+    "noclean": ("            if (keep) dir.listFiles()?.forEach { f -> if (f.name !in before) f.delete() } else dir.deleteRecursively()\n", ""),
     "nopart": ('val part = File(dest.parentFile, dest.name + ".part")', "val part = dest"),
     "nohash": (" || (expected.isNotEmpty() && !hash.equals(expected, ignoreCase = true))", ""),
     "nosize": ("if (size >= 0 && received < size) {", "if (false) {"),
-    "roomlate": ("            if (!roomFor(ctx, voice.downloadSize)) throw NoRoomException()\n", ""),
+    "roomlate": ("            if (!roomFor(ctx, total)) throw NoRoomException()\n", ""),
     "offlinelate": ("            if (!online(ctx)) throw OfflineException()\n", ""),
     # THE DEDUPE, BROKEN: the guard that makes a voice appear once is the line this removes.
     "nodedupe": ("        if (!seen.add(v.rowKey)) continue\n", ""),

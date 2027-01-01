@@ -76,9 +76,54 @@ def faults(cat):
                 out.append("%s-downloads-a-file-it-does-not-describe:%s" % (key, name))
         if not any(n.endswith(".gguf") or n.endswith(".safetensors") for n in download):
             out.append("%s-downloads-no-weights" % key)
+    out.extend(tier_faults(cat))
     out.extend(model_faults(cat))
     out.extend(voice_faults(cat))
     out.extend(proven_faults(cat))
+    return out
+
+
+def tier_faults(cat):
+    """THE QUALITY TIERS, AS THE APP NOW INSTALLS THEM (2027-01-01, main: "the download brings the checkpoint with the
+    chosen tier's weights file, and only that one"). The app reads an entry's `tiers` as tier -> the weights file that
+    IS that tier, and fetches that file plus `shared`. A tier naming a file the entry does not describe with a size and
+    a sha256 is an install that fetches nothing verified - or, worse, nothing at all, because a name with no entry is
+    dropped and the folder then holds no weights: the voice downloads, is announced, and says nothing. The `download`
+    list must also name exactly one tier's file, because that is what decides which tier an entry installs when nothing
+    has been chosen; none, and the default would be whichever tier the map happens to list first."""
+    out = []
+    for key, v in sorted((cat.get("voices") or {}).items()):
+        files = v.get("files") or {}
+        tiers = v.get("tiers")
+        shared = v.get("shared")
+        if tiers is None:
+            # A checkpoint that publishes no tiers installs its download list, which is a state the app handles.
+            continue
+        if not isinstance(tiers, dict) or not tiers:
+            out.append("%s-has-an-empty-tier-map" % key)
+            continue
+        for tier, name in sorted(tiers.items()):
+            if tier not in ("low", "medium", "high"):
+                out.append("%s-unknown-tier:%s" % (key, tier))
+            if name not in files:
+                out.append("%s-%s-names-a-file-it-does-not-describe:%s" % (key, tier, name))
+                continue
+            f = files[name]
+            if not isinstance(f.get("size_bytes"), int) or f.get("size_bytes", 0) <= 0:
+                out.append("%s-%s-tier-file-has-no-size" % (key, tier))
+            d = str(f.get("sha256_digest", ""))
+            if len(d) != 64 or set(d.lower()) - HEX:
+                out.append("%s-%s-tier-file-has-no-sha256" % (key, tier))
+        if len(set(tiers.values())) != len(tiers):
+            out.append("%s-two-tiers-share-a-file" % key)
+        for name in shared or []:
+            if name not in files:
+                out.append("%s-shares-a-file-it-does-not-describe:%s" % (key, name))
+        if not shared:
+            out.append("%s-names-no-shared-files" % key)
+        named = [n for n in (v.get("download") or []) if n in tiers.values()]
+        if len(named) != 1:
+            out.append("%s-download-names-%d-tier-files" % (key, len(named)))
     return out
 
 
@@ -231,6 +276,22 @@ def selftest():
          "default-model-is-not-in-the-ladder:no-such-model")
     case("a tier with no sha256", lambda v, c: c["models"][0]["tiers"]["high"].update(sha256_digest=""),
          "%s-high-no-sha256" % base["models"][0]["key"])
+    # THE TIERS THE DOWNLOAD INSTALLS (2027-01-01): each one is a rule the app now depends on, so each one is planted.
+    case("a tier naming a file the entry does not describe",
+         lambda v, c: v["tiers"].update(low="model.q2.gguf"),
+         "%s-low-names-a-file-it-does-not-describe:model.q2.gguf" % key)
+    case("a tier whose file has no sha256",
+         lambda v, c: v["files"]["model.q4k.gguf"].update(sha256_digest=""),
+         "%s-low-tier-file-has-no-sha256" % key)
+    case("two tiers sharing one file",
+         lambda v, c: v["tiers"].update(low=v["tiers"]["medium"]),
+         "%s-two-tiers-share-a-file" % key)
+    case("a shared file the entry does not describe",
+         lambda v, c: v["shared"].append("vocab.txt"),
+         "%s-shares-a-file-it-does-not-describe:vocab.txt" % key)
+    case("no shared files named", lambda v, c: v.update(shared=[]), "%s-names-no-shared-files" % key)
+    case("a download naming no tier's file", lambda v, c: v.update(download=list(v["shared"])),
+         "%s-download-names-0-tier-files" % key)
     case("no licence context", lambda v, c: c.update(licence_context=""), "no-licence-context")
     case("a voice with no intended model", lambda v, c: c.update(catalog_voices=[{k: x for k, x in
          {"id": "n1", "name": "N", "locale": "en-us", "file": "phonon/voices/n1.safetensors",
