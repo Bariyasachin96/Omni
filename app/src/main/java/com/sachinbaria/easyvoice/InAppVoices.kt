@@ -105,11 +105,6 @@ object InAppVoices {
     @JvmStatic fun fullLabel(ctx: Context, voice: PiperVoices.Voice): String =
         ctx.getString(R.string.name_and_detail, languageLabel(ctx, voice), voiceLabel(ctx, voice))
 
-    // Its files' size on the phone (the two halves, once split for streaming).
-    @JvmStatic fun sizeOnPhone(ctx: Context, key: String): Long = try {
-        PiperVoices.voiceDir(ctx, key).walkTopDown().filter { it.isFile }.sumOf { it.length() }
-    } catch (_: Throwable) { 0L }
-
     // Off the phone, and out of memory.
     @JvmStatic fun delete(ctx: Context, key: String, onDone: (Boolean) -> Unit = {}) = PiperVoices.delete(ctx, key, onDone)
 
