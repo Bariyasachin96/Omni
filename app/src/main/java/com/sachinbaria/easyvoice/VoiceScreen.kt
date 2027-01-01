@@ -16,7 +16,6 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedIconButton
@@ -30,7 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -306,12 +304,9 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     // meaning (VoiceChoices).
     val catalog by PiperVoices.catalog.collectAsStateWithLifecycle()
     val installedList by PiperVoices.installedVoices.collectAsStateWithLifecycle()
-    val downloads by PiperVoices.downloads.collectAsStateWithLifecycle()
-    val downloadFailures by PiperVoices.failures.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { PiperVoices.installed(context) } }
     val catalogue = catalog ?: emptyList()
     val installedNow = installedList ?: emptyList()
-    val scope = rememberCoroutineScope()
     var voiceRows by remember {
         mutableStateOf(if (appPkg != null) VoiceRows.loadForApp(context, readingMode, selectedIso, startApp)
                        else VoiceRows.load(context, readingMode, selectedIso))
@@ -598,76 +593,6 @@ else if (variantOptions.isNotEmpty()) {
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                         .semantics { liveRegion = LiveRegionMode.Polite }
                 )
-                // THE ONE NEW CONTROL (owner through main, 2026-12-31): Download when the chosen voice is not on the
-                // phone, Delete when it is, in the same place as Test. A voice that is not downloaded is still in the
-                // lists above, carrying that state here rather than being hidden.
-                if (piperCode != null && piperComposed != null && piperVoice != null) {
-                    val piperKey = PiperVoices.keyOf(piperComposed)
-                    // The catalogue's own entry for what is composed: it is what Download fetches, and it is what
-                    // InAppVoices.fullLabel needs - a VoiceChoices.Voice is this screen's row, not the catalogue's.
-                    val catalogueVoice = catalogue.firstOrNull { it.key == piperKey }
-                    val progress = downloads[piperKey]
-                    val failure = downloadFailures[piperKey]
-                    val onPhone = PiperVoices.isInstalled(context, piperKey)
-                    val percent = if (progress != null && progress.total > 0) (progress.done * 100 / progress.total).toInt() else 0
-                    when {
-                        progress != null -> {
-                            // THE SAME TWO NODES THE DOWNLOAD SCREEN HAD, because the first version of this one lost them:
-                            // a polite live region that steps in tens (the phone's own percentage format, not a "%" glued
-                            // on) and a determinate LinearProgressIndicator, which carries ProgressBarRangeInfo so a reader
-                            // can ask for the figure at any moment. No liveRegion on the bar: the same number would be
-                            // announced twice.
-                            Text(
-                                text = if (progress.preparing) stringResource(R.string.piper_preparing)
-                                       else stringResource(R.string.piper_downloading,
-                                           java.text.NumberFormat.getPercentInstance().format((percent / 10) * 10 / 100.0)),
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                    .semantics { liveRegion = LiveRegionMode.Polite }
-                            )
-                            if (progress.total > 0) {
-                                LinearProgressIndicator(
-                                    progress = { (progress.done.toFloat() / progress.total).coerceIn(0f, 1f) },
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                                )
-                            }
-                            EvButton(
-                                stringResource(R.string.piper_cancel),
-                                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                R.drawable.ic_play_arrow,
-                                outlined = true
-                            ) {
-                                PiperVoices.cancel(piperKey)
-                            }
-                        }
-                        onPhone -> EvButton(
-                            stringResource(R.string.piper_delete),
-                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            R.drawable.ic_restore,
-                            outlined = true
-                        ) {
-                            val label = if (catalogueVoice != null) InAppVoices.fullLabel(context, catalogueVoice) else piperKey
-                            InAppVoices.delete(context, piperKey) { gone ->
-                                scope.launch {
-                                    InAppMessage.show(resources.getString(if (gone) R.string.voice_deleted else R.string.voice_delete_failed, label))
-                                }
-                            }
-                        }
-                        else -> EvButton(
-                            stringResource(R.string.piper_download),
-                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            R.drawable.ic_download
-                        ) {
-                            catalogueVoice?.let { voice -> PiperVoices.download(context, voice) }
-                        }
-                    }
-                    if (failure != null) Text(
-                        text = stringResource(failure),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                            .semantics { liveRegion = LiveRegionMode.Polite }
-                    )
-                }
                 // Written to the object the service reads, so Test hears it at once; saved when the screen is left.
                 ValueSlider(stringResource(R.string.speed), stringResource(R.string.slider_decrease_speed),
                     stringResource(R.string.slider_increase_speed), speed, 500) { picked -> speed = picked; if (entry != null) entry.speed = picked else appVoice()?.speed = picked }

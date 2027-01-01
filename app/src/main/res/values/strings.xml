@@ -32,6 +32,7 @@
     <!-- Tab name in the tab bar at the bottom of the main screen. -->
     <string name="tab_modes">Modes</string>
     <string name="tab_configuration">Configuration</string>
+    <string name="tab_download_voices">Download voices</string>
     <string name="tab_advanced">Advanced</string>
     <!-- The two tabs at the top of the Configuration tab: the voices the system uses, and each app's own. -->
     <string name="tab_system_voice">System voice configuration</string>
@@ -308,7 +309,10 @@
     <string name="app_languages_intro">Select the languages to set up for this app.</string>
     <string name="app_language_voices"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> voices in <xliff:g id="app" example="WhatsApp">%2$s</xliff:g></string>
     <!-- The Download voices tab: the voices Easy Voice can download and speak itself (Piper's). Its first heading. -->
+    <string name="download_voices_title">Voices to download</string>
     <!-- Piper is the name of the voice software; keep it. -->
+    <string name="download_piper_button"><xliff:g id="piper" example="Piper">Piper</xliff:g> voices</string>
+    <string name="download_piper_description">Many languages. Each voice is its own small download.</string>
     <!-- The Download Piper voices screen. Piper is the name of the voice software; keep it. -->
     <!-- Label of the dropdown that lists the voices of the chosen language. -->
     <string name="piper_voice">Voice</string>
@@ -366,8 +370,16 @@
          because promotion copies it across volumes; a phone that cannot give that
          gets the in-place fetch, and this is said when even that has no room. -->
     <!-- Download voices: the button to the list of voices already on the phone. -->
-    <!-- The Downloaded voices screen is gone (2027-01-01), and with it the strings these three comments described:
-         a voice's size on the phone, and the languages that speak with it. -->
+    <string name="downloaded_voices_button">Downloaded voices</string>
+    <string name="downloaded_voices_description">The voices on your phone, each with its own Delete button.</string>
+    <!-- The Downloaded voices screen. -->
+    <string name="downloaded_voices_title">Downloaded voices</string>
+    <string name="downloaded_voices_intro">These voices are on your phone. Delete the ones you do not need; a deleted voice can be downloaded again.</string>
+    <string name="downloaded_voices_none">No voices are downloaded yet. Download them from Piper voices.</string>
+    <!-- A downloaded voice's size on the phone: "61 MB on the phone". -->
+    <string name="downloaded_voice_size"><xliff:g id="size" example="61 MB">%1$s</xliff:g> on the phone</string>
+    <!-- The languages that speak with a downloaded voice now: "Used for Hindi and Gujarati". -->
+    <string name="downloaded_voice_used_for">Used for <xliff:g id="languages" example="Hindi and Gujarati">%1$s</xliff:g></string>
     <!-- What a screen reader says for a Delete button in the list: "Delete Hindi, India, rohan, Medium". -->
     <!-- Said after a voice is deleted: "Deleted: Hindi, India, rohan, Medium". -->
     <string name="voice_deleted">Deleted: <xliff:g id="voice" example="Hindi, India, rohan, Medium">%1$s</xliff:g></string>
@@ -378,4 +390,18 @@
     <!-- Said when a downloaded voice could not be removed: "Could not delete: Hindi, India, rohan, Medium". -->
     <string name="voice_delete_failed">Could not delete: <xliff:g id="voice" example="Hindi, India, rohan, Medium">%1$s</xliff:g></string>
     <!-- The Phonon voices live in the voice list itself; these two are said beside it, never as a list of their own. -->
+    <!-- The Download Piper voices screen. Piper is the name of the voice software; keep it. -->
+    <string name="piper_title">Download <xliff:g id="piper" example="Piper">Piper</xliff:g> voices</string>
+    <string name="piper_header"><xliff:g id="piper" example="Piper">Piper</xliff:g> voices</string>
+    <string name="piper_intro">These voices are spoken by Easy Voice itself, without another voice engine. Choose a language, a voice and a quality, listen with Preview, then download. A downloaded voice appears for its language in System voice configuration.</string>
+    <string name="piper_loading">Loading the list of voices.</string>
+    <string name="piper_list_failed">The list of voices could not be loaded. Check the internet connection and try again.</string>
+    <string name="piper_try_again">Try again</string>
+    <string name="piper_language">Language</string>
+    <!-- Added after a voice or quality that is already on the phone. -->
+    <string name="piper_downloaded_short">downloaded</string>
+    <string name="piper_preview">Preview</string>
+    <string name="piper_stop_preview">Stop preview</string>
+    <string name="piper_preview_failed">The preview could not be played.</string>
+    <string name="piper_downloaded">Downloaded. Choose it for its language in System voice configuration.</string>
 </resources>

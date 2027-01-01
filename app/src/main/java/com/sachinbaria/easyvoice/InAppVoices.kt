@@ -105,8 +105,30 @@ object InAppVoices {
     @JvmStatic fun fullLabel(ctx: Context, voice: PiperVoices.Voice): String =
         ctx.getString(R.string.name_and_detail, languageLabel(ctx, voice), voiceLabel(ctx, voice))
 
+    // Its files' size on the phone (the two halves, once split for streaming).
+    @JvmStatic fun sizeOnPhone(ctx: Context, key: String): Long = try {
+        PiperVoices.voiceDir(ctx, key).walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    } catch (_: Throwable) { 0L }
+
     // Off the phone, and out of memory.
     @JvmStatic fun delete(ctx: Context, key: String, onDone: (Boolean) -> Unit = {}) = PiperVoices.delete(ctx, key, onDone)
+
+    // The languages of the language list that speak with the voice now, COPIED under the list's lock and RESOLVED outside it - nothing else is taken while LangStore.languages is held (INVARIANTS). CODE_NOTES, IN-APP VOICES SLICE ZG.
+    @JvmStatic fun languagesUsing(ctx: Context, key: String): List<String> {
+        val entries = ArrayList<Triple<String, String, Pair<String, String>>>()
+        synchronized(LangStore.languages) {
+            for (i in 0 until LangStore.languages.size) {
+                val e = LangStore.languages[i]
+                if (!e.disabled && isInApp(e.enginePkg)) entries.add(Triple(e.displayName, e.enginePkg, e.localeTag to e.variant))
+            }
+        }
+        val out = ArrayList<String>()
+        for ((name, pkg, tagAndVariant) in entries) {
+            val choice = try { resolve(ctx, pkg, EngineFinder.parseStoredLocale(tagAndVariant.first), tagAndVariant.second) } catch (_: Throwable) { null }
+            if (choice?.key == key && name !in out) out.add(name)
+        }
+        return out
+    }
 
     // Ends Piper's requests up to `order` (its inference and its track).
     @JvmStatic fun stop(pkg: String, order: Long) {

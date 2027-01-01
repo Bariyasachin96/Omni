@@ -2029,9 +2029,10 @@ docs/INVARIANTS.md **#48** (three new paragraphs).
   test true (its downloaded voice is Hindi's, after Bengali, English and Gujarati).
 - **"Downloaded voices"** (hub's third button; `DownloadedVoicesActivity` / `DownloadedVoicesScreen` in
   DownloadVoicesActivity.kt): every voice on the phone under "Piper voices" / "Ninada voices", one stop for what it
-  is ("Hindi, India, rohan, Medium"), its size on the phone, then a Delete button named for that voice
+  is ("Hindi, India, rohan, Medium"), its size on the phone and "Used for Hindi" (`InAppVoices.languagesUsing`, the
+  language list copied under its lock and resolved outside it), then a Delete button named for that voice
   (`EvButton(name = ...)`, new: several buttons share the word, ATF's DuplicateSpeakableTextCheck). Helpers in
-  InAppVoices: `languageLabel`, `voiceLabel`, `fullLabel`, `delete`. Ninada's "Female" /
+  InAppVoices: `languageLabel`, `voiceLabel`, `fullLabel`, `sizeOnPhone`, `delete`. Ninada's "Female" /
   "Male" were English literals on screen: now `ninada_voice_female/male` (`VitsVoices.nameLabel`).
 - **Every split voice's decoder keeps its working memory** (`load`: `keepWorkingMemory = true`,
   `decoderKeepsMemory = true`), Piper's too: hi_IN-rohan-medium 15.8 s of speech 268-275 -> 228-239 ms (13% less;

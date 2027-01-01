@@ -11763,12 +11763,14 @@ things a Choice carries, and when it is null.
   several (-1 otherwise), and its name for the log.
 - null means no Piper voice for that language is on the phone - a missing voice, not an error.
 
-IN-APP VOICES SLICE ZG (2026-12-29, RETIRED 2027-01-01): InAppVoices.kt, the record over the lock discipline in
-languagesUsing. The function went with the Downloaded voices screen it was written for, and a sweep of every function name
-across app/src, sender/src, tools/ and testttsengine/src found nothing calling it. The rule it followed still stands for
-anything that reads the language list: entries are COPIED under the list's lock and RESOLVED OUTSIDE IT, because resolve()
-reads PiperVoices and a voice directory, and holding the list's lock across that would put file work inside the one lock
-every language reader shares (INVARIANTS).
+IN-APP VOICES SLICE ZG (2026-12-29): InAppVoices.kt, the record over the lock discipline in languagesUsing. 1 comment block, 4
+comment lines out, 1 in, no code line touched: stripped of comments the file is identical to f8a7440. One behaviour - what is
+copied under the list's lock and what is resolved outside it.
+
+- The languages of the language list that speak with the voice now, so its row can say so before it is deleted.
+- The entries are COPIED under the list's lock and RESOLVED OUTSIDE IT: nothing else is taken while LangStore.languages is held
+  (INVARIANTS), because resolve() reads PiperVoices and a voice directory, and holding the list's lock across that would put file
+  work inside the one lock every language reader shares.
 
 PIPERSPLIT SLICE ZH (2026-12-29): PiperSplit.kt, the record over what the file is for. 1 comment block, 2 comment lines out, 1
 in, no code line touched: stripped of comments the file is identical to c62a3a0. One behaviour - a voice is cut in two so its first
