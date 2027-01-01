@@ -47,3 +47,4 @@ tools/verify/scanmerge/Driver.kt|2|the same: the harness's copy of localeOf and 
 # function"). The ask is setCommunicationDevice, which is not deprecated; the three suppressions this file used
 # to carry went with setSpeakerphoneOn, and this row goes with them rather than sitting here covering nothing.
 app/src/main/java/com/sachinbaria/easyvoice/PackageQueries.kt|4|the int-flags overloads of the four package-manager calls do not exist above 33, so each is the typed ResolveInfoFlags/ApplicationInfoFlags call from 33 and the old one below it (2026-12-30)
+app/src/androidTest/java/com/sachinbaria/easyvoice/VoiceListShotTest.kt|1|the compose test rule this module's other instrumented tests use: the v2 rule queues coroutines instead of running them, which is a different test than the one written, and this test photographs a real screen rather than proving a dispatcher
