@@ -77,8 +77,10 @@ object PhononEngine {
         return model
     }
 
-    // Phonon's text normalisation takes the checkpoint's own language code, which is the catalogue key ("en").
-    private fun languageOf(key: String): String = key.substringBefore('_').lowercase(java.util.Locale.ROOT)
+    // Phonon's text normalisation takes the checkpoint's own language code, which is the catalogue key ("en"), read
+    // from the part of the key before the voice's own name (PhononVoices.phononKey).
+    private fun languageOf(key: String): String =
+        phononCheckpointOf(key).substringBefore('_').lowercase(java.util.Locale.ROOT)
 
     /** The voice is being deleted: it is unloaded first, so the folder is not removed under an open model. */
     fun forget(key: String, then: () -> Unit) {

@@ -202,6 +202,22 @@ internal fun voiceRows(catalog: List<PhononCatalogVoice>, licenceOf: (String) ->
     return out
 }
 
+/** A PHONON REQUEST'S KEY NAMES TWO THINGS (2027-01-01): the checkpoint folder the model is loaded from ("en", the
+ *  one folder the catalogue has) and, after a colon, the catalog voice to speak with ("en:tXOcU3EZ6Iigoooy"). A key
+ *  with no colon is the checkpoint alone - the voices it ships with - so every key written before this change still
+ *  means what it meant. It is one string because PiperEngine.Request carries one, and the service, the engine and the
+ *  screen all have to agree on it: that agreement is what these three functions are, so it is tested rather than
+ *  re-derived at each end. */
+internal const val PHONON_KEY_SEP = ':'
+
+internal fun phononKey(checkpoint: String, catalogId: String): String = if (catalogId.isEmpty()) checkpoint else checkpoint + PHONON_KEY_SEP + catalogId
+
+/** The checkpoint folder a key loads from: the whole key when it names no voice. */
+internal fun phononCheckpointOf(key: String): String = key.substringBefore(PHONON_KEY_SEP)
+
+/** The catalog voice a key speaks with, or "" when it speaks with the checkpoint's own voices. */
+internal fun phononVoiceIdOf(key: String): String = key.substringAfter(PHONON_KEY_SEP, "")
+
 /** THE LIST THE SCREEN SHOWS FOR ONE LANGUAGE (2027-01-01): the rows whose locale belongs to [language] (a code like
  *  "en", which both "en-us" and "en-gb" belong to), in the order [voiceRows] already put them, each paired with the
  *  sentence it is announced by. The label is built here rather than in the composable so it can be tested: a row that

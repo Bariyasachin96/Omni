@@ -336,6 +336,15 @@ fun main() {
         check("announce: a size a person would say",
             Phonon.sizeSpoken(256136) == "256.1 kilobytes" && Phonon.sizeSpoken(60397792) == "60.3 megabytes" &&
                 Phonon.sizeSpoken(0) == "size not stated")
+        // THE KEY THE SCREEN, THE SERVICE AND THE ENGINE AGREE ON: a checkpoint plus a voice, and a checkpoint alone.
+        check("key: a checkpoint and a voice round-trip",
+            Phonon.phononKey("en", "tXOcU3EZ6Iigoooy") == "en:tXOcU3EZ6Iigoooy" &&
+                Phonon.phononCheckpointOf("en:tXOcU3EZ6Iigoooy") == "en" &&
+                Phonon.phononVoiceIdOf("en:tXOcU3EZ6Iigoooy") == "tXOcU3EZ6Iigoooy")
+        check("key: a checkpoint with no voice is the checkpoint, and names none",
+            Phonon.phononKey("en", "") == "en" && Phonon.phononCheckpointOf("en") == "en" &&
+                Phonon.phononVoiceIdOf("en") == "")
+
         // THE LIST FOR ONE LANGUAGE: "en" is both en-us and en-gb, an empty language is everything, and the label is
         // the sentence the row is announced by - so what the screen shows and what he hears are the same value.
         val english = Phonon.voiceList(rows, "en", "medium")
