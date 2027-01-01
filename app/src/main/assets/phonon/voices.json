@@ -2148,10 +2148,458 @@
     }
   ],
   "catalog_voices_note": "165 voice(s) listed; 0 of gradium/phonon-voices' 165 are waiting for their bytes to land in sachinbaria/easyvoice/phonon/voices",
+  "default_model": "",
   "engine": "phonon",
   "held_back": "licence not settled (CC BY-NC 4.0, non-commercial): ar, de, es, fi, fr, hi, it, ja, ko, multilingual, nl, no, pl, pt, sv",
   "licence_context": "This app is free and not sold. Entries licensed CC-BY-NC-4.0 are used under that non-commercial term; a paid build would have to drop them.",
   "license": "",
+  "models": [
+    {
+      "key": "ar",
+      "language": "ar",
+      "licence": "CC-BY-NC-4.0",
+      "path": "ar",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "97a5a65df2fe7ea74b6613ea9b6ac73c8e6df37c462ff39d7961bf095110f37d",
+          "size_bytes": 121713400
+        },
+        "low": {
+          "file": "model.q4k.gguf",
+          "sha256_digest": "716f815ae7479454d56f9793f0b1aa19004f8f45cb2f69ce5287e4ec5f71d464",
+          "size_bytes": 60397792
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "116cf5247d91a9183950552a6f82ecfcbbec6ee1d2b10c4afce3bc9cfaa91385",
+          "size_bytes": 74553568
+        }
+      }
+    },
+    {
+      "key": "de",
+      "language": "de",
+      "licence": "CC-BY-NC-4.0",
+      "path": "de",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "19677e88d6d9c8923bc0c6b4a7a0dca4ce02040665efb2badd3210dd535bc6a9",
+          "size_bytes": 121713400
+        },
+        "low": {
+          "file": "model.q4k.gguf",
+          "sha256_digest": "d22c78840e865c2963ddd7aef87ddad825cb81682437912ea0964afaf64334ac",
+          "size_bytes": 60397792
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "9539ea17382814d94894b419a13a4329b0a3af38f217e98c406161f9ae542bb0",
+          "size_bytes": 74553568
+        }
+      }
+    },
+    {
+      "key": "en",
+      "language": "en",
+      "licence": "CC-BY-NC-4.0",
+      "path": "en",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "dcd22ffd4944e7dcce19762f2a34fa6e57b70ed5307b63784ec234656975daad",
+          "size_bytes": 121713400
+        },
+        "low": {
+          "file": "model.q4k.gguf",
+          "sha256_digest": "f03214b30b77e8ce92bccd6fc48450bf0a9a85e68e0376df3f96d91d8cd4dc72",
+          "size_bytes": 60397792
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "f6acc8f43cb296be31341b4428a6f01b6402659cd0039b624c4aea224936cf95",
+          "size_bytes": 74553568
+        }
+      }
+    },
+    {
+      "key": "es",
+      "language": "es",
+      "licence": "CC-BY-NC-4.0",
+      "path": "es",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "fab5eaeda2a738dfaa8559bfca045cf4bd92fbbb98b30f85315a4d08f04a5d30",
+          "size_bytes": 121713400
+        },
+        "low": {
+          "file": "model.q4k.gguf",
+          "sha256_digest": "a229d6f52f7569e9b13fa20c1a3f3041dc57a2facbea7e7ae375576646446877",
+          "size_bytes": 60397792
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c",
+          "size_bytes": 74553568
+        }
+      }
+    },
+    {
+      "key": "fi",
+      "language": "fi",
+      "licence": "CC-BY-NC-4.0",
+      "path": "fi",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "c6d242e8084c56b00209d86a510ed8e99ba588533029a7f0ba680cf320b0f5dd",
+          "size_bytes": 121713400
+        },
+        "low": {
+          "file": "model.q4k.gguf",
+          "sha256_digest": "57c2b2d96e023130ba94b76694578f8a728abc0979348e0b2dac8d14a95e567f",
+          "size_bytes": 60397792
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "e1741457d1f6173e252e1791c7bab97031d72801e4805cf499faea1c1a7f898a",
+          "size_bytes": 74553568
+        }
+      }
+    },
+    {
+      "key": "fr",
+      "language": "fr",
+      "licence": "CC-BY-NC-4.0",
+      "path": "fr",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "c756ccff23a765efb9493cffe981ebaec5a87046db7deb596b520bbc90c3b0ab",
+          "size_bytes": 121713400
+        },
+        "low": {
+          "file": "model.q4k.gguf",
+          "sha256_digest": "34945ab242f16d2cc8a0f1b9ac5a7b35e48be0d3f69046631eab53b53d5a4513",
+          "size_bytes": 60397792
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "5582f05aae9bd8fffcdf19782e5ca4c14a9c15c2233d9be6bd98e656762f5c97",
+          "size_bytes": 74553568
+        }
+      }
+    },
+    {
+      "key": "hi",
+      "language": "hi",
+      "licence": "CC-BY-NC-4.0",
+      "path": "hi",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "1a7229f4bbb14cddc91738aaf33b0fd53eece94a6fba8399d8e9726379c3d1cc",
+          "size_bytes": 121713400
+        },
+        "low": {
+          "file": "model.q4k.gguf",
+          "sha256_digest": "7ae931f3abb4b10841c974c3e870db39f95d2577c6805a8e0a3a445f0041303e",
+          "size_bytes": 60397792
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "8c4f4ebd57b30003033bfb8734de8fbdb293594440148d8e5136a20e8ffb2baa",
+          "size_bytes": 74553568
+        }
+      }
+    },
+    {
+      "key": "it",
+      "language": "it",
+      "licence": "CC-BY-NC-4.0",
+      "path": "it",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "a745ce986b4c6a5c65a48f9f7d78f3ab909e12964787d8c2f91ca2c7d0899ba7",
+          "size_bytes": 121713400
+        },
+        "low": {
+          "file": "model.q4k.gguf",
+          "sha256_digest": "8feb493fbe54c424aacf2d6962356800db97bda0387204a14db9a5e70cf19953",
+          "size_bytes": 60397792
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "1d20a3c3d5443f2aa8f0cd60a1f02d9ed8f52f37ee09d0d0e969139718937dcb",
+          "size_bytes": 74553568
+        }
+      }
+    },
+    {
+      "key": "ja",
+      "language": "ja",
+      "licence": "CC-BY-NC-4.0",
+      "path": "ja",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "7942792fbd3fd7e1f291e84a2b6fd503ab83f4e3f941de55391a4961f55c2987",
+          "size_bytes": 121713400
+        },
+        "low": {
+          "file": "model.q4k.gguf",
+          "sha256_digest": "72ffb96dc8c65d26fc7389606237b3570d3ec230033d77a0d0381fa868de4e75",
+          "size_bytes": 60397792
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "c791ed85beb759c55c408d9669c0539a2db44ba8238edbbe1c2d5ecc5dee9a6a",
+          "size_bytes": 74553568
+        }
+      }
+    },
+    {
+      "key": "ko",
+      "language": "ko",
+      "licence": "CC-BY-NC-4.0",
+      "path": "ko",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "32f6a9bab78e1c0134b0f3c9d64803a5a750178da176591911bdebb7fc05e902",
+          "size_bytes": 121713400
+        },
+        "low": {
+          "file": "model.q4k.gguf",
+          "sha256_digest": "990fbcb6eeaa777c23080a3bba9c7a877932c57618454e877f1f5b00002ca3e7",
+          "size_bytes": 60397792
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "d873673cb6e17503d4f64e4ce42454075b8ff661954233c397894f0e976d6151",
+          "size_bytes": 74553568
+        }
+      }
+    },
+    {
+      "key": "multilingual",
+      "language": "multilingual",
+      "licence": "CC-BY-NC-4.0",
+      "path": "multilingual",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "54337d793c7e6ee231a4b24164fe23621cac06a726ddb55d57776ac0f8133210",
+          "size_bytes": 121713400
+        },
+        "low": {
+          "file": "model.q4k.gguf",
+          "sha256_digest": "e747dba85aad8ab0e2bd8b04cf32815e0b110a90e95353dcdfa9c1817fb2adce",
+          "size_bytes": 60397792
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "96fa067813244e0c6c5997b98ec2596b65ec8574b14916b48e97db056ff97e27",
+          "size_bytes": 74553568
+        }
+      }
+    },
+    {
+      "key": "nl",
+      "language": "nl",
+      "licence": "CC-BY-NC-4.0",
+      "path": "nl",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "533a53d8e32177272be86508cec466d7ece293788df379b9ed56565fabf8c3ec",
+          "size_bytes": 121713400
+        },
+        "low": {
+          "file": "model.q4k.gguf",
+          "sha256_digest": "728b3f5b46b7bce05be34b46c024e3041a187b94a745981af235a49a4c267e34",
+          "size_bytes": 60397792
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "3174501e34eaf3445b1faa953c65b93deb5b9d00c9939ac01c59c87efca21d3a",
+          "size_bytes": 74553568
+        }
+      }
+    },
+    {
+      "key": "no",
+      "language": "no",
+      "licence": "CC-BY-NC-4.0",
+      "path": "no",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "e40c081c80a97afe267dfee7a238143ab595e49508ee712cc4e95660bd83e9e5",
+          "size_bytes": 121713400
+        },
+        "low": {
+          "file": "model.q4k.gguf",
+          "sha256_digest": "651e577c5082fa3709bbf30b3914fda31a29b9591d30fbb5fe37142967b05669",
+          "size_bytes": 60397792
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "ad52a1c6327d5d4e35e26f0c583360877a973b9521ccdea5eb10871fb23e2282",
+          "size_bytes": 74553568
+        }
+      }
+    },
+    {
+      "key": "phonon/models/phonon-13.3m-en",
+      "language": "phonon-13.3m-en",
+      "licence": "",
+      "path": "phonon/models/phonon-13.3m-en",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "2535753d906087b53e3aa73557785140c3809affc1bbc51795b7990332b0472e",
+          "size_bytes": 39332286
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "76451f2ac8c4657c77ecb6001ac8679e36fb1c3b443081edda525a59c9be0923",
+          "size_bytes": 22149792
+        }
+      }
+    },
+    {
+      "key": "phonon/models/phonon-31m-en",
+      "language": "phonon-31m-en",
+      "licence": "Apache-2.0",
+      "path": "phonon/models/phonon-31m-en",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "8a04cf833cfe69b67c2ec968b2d31244655b9accc84ade9c0ebcc176f2074607",
+          "size_bytes": 102823920
+        },
+        "low": {
+          "file": "model.q4k.gguf",
+          "sha256_digest": "b89e867e995b45835cbe30564fe360178fb39f1fe457c13e1e559c2e4260e4f3",
+          "size_bytes": 55075168
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae",
+          "size_bytes": 64512352
+        }
+      }
+    },
+    {
+      "key": "phonon/models/phonon-4.5m-en-9voices",
+      "language": "phonon-4.5m-en-9voices",
+      "licence": "",
+      "path": "phonon/models/phonon-4.5m-en-9voices",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "699c4037436f7ae4546217b695a572721a5e16abb4c45e5a8b5969e55af286ec",
+          "size_bytes": 21889832
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "655374cc3af17bd2f1e1e49960ae68900ed7dc146114ca2674ca84b1f6ee505c",
+          "size_bytes": 11505152
+        }
+      }
+    },
+    {
+      "key": "phonon/models/phonon-6.8m-en",
+      "language": "phonon-6.8m-en",
+      "licence": "",
+      "path": "phonon/models/phonon-6.8m-en",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "6f3043abab14c467d11c6865bb7b79b8947bd17bd1ef7f0f53b020b68225803f",
+          "size_bytes": 26229166
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "7cb8106a65d662086a93111cc144b01daee5d264626bb481aa788f699f370183",
+          "size_bytes": 14625440
+        }
+      }
+    },
+    {
+      "key": "pl",
+      "language": "pl",
+      "licence": "CC-BY-NC-4.0",
+      "path": "pl",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "43e48b4c3dbf5754f90a22550999fb6648a0c19446628d81397c076df1cdabcc",
+          "size_bytes": 121713400
+        },
+        "low": {
+          "file": "model.q4k.gguf",
+          "sha256_digest": "521ec23e7f5c47ca286974799285d147e02a7a0f0dca2669958ed3908ea31052",
+          "size_bytes": 60397792
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "6a074e442fd108a0c2bcb02d3b4aab6c7f7dd18bba2efa7f537a6c3d21de6e1d",
+          "size_bytes": 74553568
+        }
+      }
+    },
+    {
+      "key": "pt",
+      "language": "pt",
+      "licence": "CC-BY-NC-4.0",
+      "path": "pt",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "0476ffceef72755956bc11f47c9f4defe5c5e1b77abb45c6d6e060034dbbf4d8",
+          "size_bytes": 121713400
+        },
+        "low": {
+          "file": "model.q4k.gguf",
+          "sha256_digest": "0a53359b77eab5b23119eab4332ffe693e88c00ef59363835290f53f02c77ce2",
+          "size_bytes": 60397792
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "e1ab3d6a1a6835ab73ac1fc1b326c9a8238292c101d2050296413ab30dba7681",
+          "size_bytes": 74553568
+        }
+      }
+    },
+    {
+      "key": "sv",
+      "language": "sv",
+      "licence": "CC-BY-NC-4.0",
+      "path": "sv",
+      "tiers": {
+        "high": {
+          "file": "model.safetensors",
+          "sha256_digest": "dacfdbede1867be3989b1739aab0b13915f16b335dcefc1a13803087aae15f59",
+          "size_bytes": 121713400
+        },
+        "low": {
+          "file": "model.q4k.gguf",
+          "sha256_digest": "9e725098638a542467881bbe7133569c25ae930648e0004afc74e02ada6b181e",
+          "size_bytes": 60397792
+        },
+        "medium": {
+          "file": "model.q8.gguf",
+          "sha256_digest": "f984704038ee06eed82f028cc831d92ce17b2fa5e87ae5efa48e3414e5839ab3",
+          "size_bytes": 74553568
+        }
+      }
+    }
+  ],
   "url_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/",
   "voices": {
     "en": {

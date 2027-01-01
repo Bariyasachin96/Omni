@@ -58,6 +58,12 @@ VOICES_FACTS = "https://huggingface.co/gradium/phonon-voices/raw/main/voices.jso
 # Korean, Polish, Dutch, Finnish, Norwegian and Japanese voices on the Phonon 40m model of their language, the others
 # on Phonon S (31M)". Recorded per voice because it decides two things a reader needs: whether that voice depends on
 # the 40m family (CC BY-NC 4.0), and that its quality on the 31M checkpoint is unheard rather than measured.
+# THE LICENCE OF EACH MIRRORED CHECKPOINT, read from its own model card. A key that is absent is a model whose card
+# states none, and that is recorded as an empty string rather than filled in from a neighbouring model's card.
+MODEL_LICENCES = {
+    "phonon-31m-en": "Apache-2.0",
+    "phonon-40m-en": "CC-BY-NC-4.0",
+}
 ON_40M = ("it-it", "ar", "hi-in", "sv-se", "ko-kr", "pl-pl", "nl-nl", "fi-fi", "no-no", "ja-jp")
 VOICE_DIR = "phonon/voices"
 MIRROR_TREE = "https://huggingface.co/api/models/%s/tree/main/%s"
@@ -117,6 +123,57 @@ def tree_of(repo, path):
         if e.code == 404:
             return []
         raise
+
+
+def model_ladder():
+    """EVERY MODEL, WITH ONLY THE TIERS IT REALLY HAS (owner through main, 2027-01-01: "take every model, small to big,
+    whatever the size - they all appear in quality, in order").
+
+    Built from OUR mirror's own tree, so every size and hash is a file the app can fetch: the 16 language folders at the
+    top of the repository (the 40m family) and the directories under phonon/models/. The tiers are the file names
+    themselves - a model with no model.q4k.gguf has no "low", which is true of the 4.5m, 6.8m and 13.3m checkpoints and
+    must not be shown as if it had one. The licence is upstream's, per model, and blank means upstream states none
+    rather than that nobody looked.
+    """
+    tiers = {"low": "model.q4k.gguf", "medium": "model.q8.gguf", "high": "model.safetensors"}
+    out = []
+    sources = []
+    for e in tree_of(REPO, ""):
+        if e.get("type") == "directory" and e["path"] in NAMES:
+            sources.append((e["path"], e["path"], LICENSE.get(e["path"], "")))
+    for e in tree_of(REPO, "phonon/models"):
+        if e.get("type") == "directory":
+            sources.append((e["path"], e["path"], MODEL_LICENCES.get(e["path"].split("/")[-1], "")))
+    for path, key, licence in sources:
+        files = {f["path"].split("/")[-1]: f for f in tree_of(REPO, path) if f.get("type") == "file"}
+        if not files:
+            continue
+        present = {}
+        for tier, name in tiers.items():
+            f = files.get(name)
+            if f is None:
+                continue
+            digest = (f.get("lfs") or {}).get("oid")
+            if not digest:
+                digest = hash_of_file(path, name)
+            present[tier] = {"file": name, "size_bytes": int(f.get("size") or 0), "sha256_digest": digest}
+        if not present:
+            continue
+        out.append({
+            "key": key,
+            "path": path,
+            "language": key.split("/")[-1],
+            "licence": licence,
+            "tiers": present,
+        })
+    out.sort(key=lambda m: m["path"])
+    return out
+
+
+def hash_of_file(path, name):
+    """A file the API has no LFS id for: the hash of the bytes themselves, downloaded once at build time."""
+    body = get(FILE_URL % (REPO, path + "/" + name), raw=True)
+    return hashlib.sha256(body).hexdigest()
 
 
 def catalog_voices():
@@ -239,6 +296,11 @@ def main():
     # THE VOICE LAYER IS ITS OWN LIST, and it is empty today for a stated reason rather than a silent one: the
     # mirror does not carry phonon/voices yet (tools/ci/phonon-mirror.py --apply puts it there). The count says how
     # many are waiting, so a reader cannot mistake an un-run mirror for a catalogue with no voices.
+    # THE LADDER, AND ONE PLACE TO SET WHICH MODEL A READER STARTS ON. Empty today: which model the app opens on is a
+    # product decision the owner makes once there is a screen to show him, and it is ONE field here rather than a
+    # default scattered through the UI.
+    catalogue["models"] = model_ladder()
+    catalogue["default_model"] = ""
     catalogue["catalog_voices"], waiting = catalog_voices()
     catalogue["catalog_voices_note"] = (
         "%d voice(s) listed; %d of gradium/phonon-voices' %d are waiting for their bytes to land in %s/%s"

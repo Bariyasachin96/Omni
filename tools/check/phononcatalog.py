@@ -76,7 +76,48 @@ def faults(cat):
                 out.append("%s-downloads-a-file-it-does-not-describe:%s" % (key, name))
         if not any(n.endswith(".gguf") or n.endswith(".safetensors") for n in download):
             out.append("%s-downloads-no-weights" % key)
+    out.extend(model_faults(cat))
     out.extend(voice_faults(cat))
+    return out
+
+
+def model_faults(cat):
+    """THE LADDER (2027-01-01): every model the mirror carries, with only the tiers it really has. A tier with no size
+    or no hash is a download nothing verifies; a model with no tiers is a row that cannot be installed; and
+    default_model has to name a model that is in the ladder or be empty - it is the one place the starting model is
+    set, so a name that is not there would be a screen that opens on nothing."""
+    out = []
+    models = cat.get("models")
+    if not isinstance(models, list) or not models:
+        out.append("no-models")
+        return out
+    keys = set()
+    for m in models:
+        key = str(m.get("key", "")).strip()
+        if not key:
+            out.append("a-model-with-no-key")
+            continue
+        if key in keys:
+            out.append("%s-appears-twice" % key)
+        keys.add(key)
+        if not str(m.get("path", "")).strip():
+            out.append("%s-no-path" % key)
+        tiers = m.get("tiers") or {}
+        if not tiers:
+            out.append("%s-has-no-tiers" % key)
+        for tier, t in sorted(tiers.items()):
+            if tier not in ("low", "medium", "high"):
+                out.append("%s-unknown-tier:%s" % (key, tier))
+            if not str(t.get("file", "")).strip():
+                out.append("%s-%s-no-file" % (key, tier))
+            if not isinstance(t.get("size_bytes"), int) or t.get("size_bytes", 0) <= 0:
+                out.append("%s-%s-no-size" % (key, tier))
+            d = str(t.get("sha256_digest", ""))
+            if len(d) != 64 or set(d.lower()) - HEX:
+                out.append("%s-%s-no-sha256" % (key, tier))
+    default = str(cat.get("default_model", ""))
+    if default and default not in keys:
+        out.append("default-model-is-not-in-the-ladder:%s" % default)
     return out
 
 
@@ -160,6 +201,10 @@ def selftest():
     # phonon/voices/ is a URL the mirror does not serve.
     dup = {"id": "d1", "name": "Dup", "locale": "en-us", "file": "phonon/voices/d1.safetensors",
            "size_bytes": 256136, "sha256_digest": "b" * 64}
+    case("a default model that is not in the ladder", lambda v, c: c.update(default_model="no-such-model"),
+         "default-model-is-not-in-the-ladder:no-such-model")
+    case("a tier with no sha256", lambda v, c: c["models"][0]["tiers"]["high"].update(sha256_digest=""),
+         "%s-high-no-sha256" % base["models"][0]["key"])
     case("no licence context", lambda v, c: c.update(licence_context=""), "no-licence-context")
     case("a voice with no intended model", lambda v, c: c.update(catalog_voices=[{k: x for k, x in
          {"id": "n1", "name": "N", "locale": "en-us", "file": "phonon/voices/n1.safetensors",
