@@ -4342,8 +4342,8 @@ lines out, 2 in, no code line touched: stripped of comments the file is identica
 and above the persistent notification starts ON, and one function answers that question.
 
 - ANDROID 17 AND ABOVE: THE FOREGROUND SERVICE IS THE DEFAULT (2026-12-24, the build the owner asked for). From API 37 the
-  platform silences an app's own audio playback unless a foreground service of type mediaPlayback is up while the app is in
-  the background, so "Show persistent notification" is ON there from the start rather than OFF; below 37 nothing changes,
+  platform silences an app's own audio playback unless a foreground service is up while the app is in the background, so
+  "Show persistent notification" is ON there from the start rather than OFF; below 37 nothing changes,
   because nothing there needs it and the switch is the owner's choice. One place answers the question, so the stored
   default, the field's own initial value and any later reader cannot disagree.
 
@@ -10156,9 +10156,13 @@ conversation expecting a patch from 2026-12-27 will find documentation and one s
 correct, and it is not work that was lost.
 
 **What the platform rule is, in one paragraph.** From Android 17, an app's own audio playback in the background needs
-either a visible activity or a running foreground service of type `mediaPlayback`, and for targetSdk 37 that service
-needs while-in-use capability, which comes from being STARTED while the app was visible
-(developer.android.com/about/versions/17/changes/bg-audio). It is not a permission and it does not throw: the playback
+either a visible activity or a running foreground service that is not of type `SHORT_SERVICE`, and for targetSdk 37 that
+service needs while-in-use capability, which comes from being STARTED while the app was visible
+(developer.android.com/about/versions/17/changes/bg-audio). THE TYPE IS NOT PART OF THE RULE (2027-01-01): the page's own
+words are "must have a visible activity or must be running a foreground service that is not of type `SHORT_SERVICE`", and
+`mediaPlayback` appears there only in the best-practice advice about media3 and media apps. This file said mediaPlayback was
+the requirement for six days; it was wrong, and the service's type is `specialUse` from 2027-01-01, which satisfies the
+rule the same way because specialUse is not shortService. It is not a permission and it does not throw: the playback
 is silenced, `AudioTrack.write` still returns success and `onDone` still reaches the client, so nothing in our log can
 see it - only an `AudioHardening` line in logcat says so, `level: full` for a foreground service without WIU and
 `level: partial` for no foreground service at all. Easy Voice's inbuilt voices are our own `AudioTrack` in
@@ -10254,14 +10258,14 @@ app cannot start a foreground service from the background at all (it throws
 `ForegroundServiceStartNotAllowedException`), and from Android 15, for an app targeting 35+ (ours is 37), the exemption
 that used to cover us is gone (the FGS allow-start reasons in AOSP's `ActiveServices`, and the install-freeze case). The start is refused outright, not
 delayed. And a BOOT_COMPLETED receiver does not help, which is the obvious fix somebody will propose next: from Android
-15 a boot-completed broadcast may not start a `mediaPlayback` foreground service either. Nobody should read this note as
+15 a boot-completed broadcast may not start a media-playback foreground service either. Nobody should read this note as
 Android 17 having been solved - only as the legal cases having been taken.
 
 **WHAT A DEVICE PASS WOULD SHOW, which is the only thing that proves any of it.** Before, on Android 17, with the app
 not opened since boot: `adb shell dumpsys activity services com.sachinbaria.easyvoice` lists no service for the package;
 TalkBack reading another app produces no sound; logcat carries an `AudioHardening` line naming our uid with
 `level: partial`. After, with the app opened once and then left: the same `dumpsys` shows the service with
-`isForeground=true` and a `foregroundServiceType` of `mediaPlayback`, the notification "Easy Voice active" is up (unless
+`isForeground=true` and a `foregroundServiceType` of `specialUse`, the notification "Easy Voice active" is up (unless
 notifications are off for the app), the same TalkBack reading is audible, and there is no `AudioHardening` line for our
 uid. Still silent, and expected to be: after a reboot or a kill with no screen shown, and with the switch explicitly
 OFF. An emulator can show the `dumpsys` state, the notification, and the presence or absence of the `AudioHardening`

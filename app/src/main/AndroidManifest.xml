@@ -36,7 +36,7 @@
          Import and Troubleshoot, are gone. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Per-app voice (owner, 2026-11-10). Usage Access: read ON THE DEVICE
          which app is in the foreground so that app's chosen voice is used.
          The user grants it in system Settings; it is OFF until they do, the
@@ -109,9 +109,16 @@
         <service
             tools:ignore="ExportedService"
             android:exported="true"
-            android:foregroundServiceType="mediaPlayback"
+            android:foregroundServiceType="specialUse"
             android:label="@string/app_name"
             android:name=".EasyVoiceTtsService">
+            <!-- WHAT THIS SERVICE IS, IN THE PLATFORM'S OWN FIELD (owner, 2027-01-01, through main). specialUse is
+                 the type for a foreground service no other type describes: this is a speech engine, not a media
+                 player, and the owner refused to declare it as one. Play reads this value as the justification for
+                 the type, so it is written to be checked against the code, not to persuade. -->
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Easy Voice is a text-to-speech engine that reads screen text aloud for blind and low-vision users. The service runs in the foreground only while the persistent notification is enabled (on by default from Android 17), so speech from a screen reader is not cut off when another app is in front. No Android 14 foreground service type covers a speech engine. It plays only that speech, takes audio focus briefly for each utterance, and never uses media files, the camera, location or the microphone." />
             <intent-filter android:priority="100">
                 <action android:name="android.intent.action.TTS_SERVICE" />
                 <category android:name="android.intent.category.DEFAULT" />

@@ -532,7 +532,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         foregroundStarted = false
     }
     // InlinedApi, with a reason: the type is an int constant compiled into the call, and ServiceCompat passes it on only at
-    // 29+, so 24-28 never see it.
+    // 29+, so 24-28 never see it. SPECIAL_USE itself arrived at 34 and the manifest carries the same value, which is the
+    // pair Play checks; below 34 the platform ignores a type it does not know.
     @android.annotation.SuppressLint("InlinedApi")
     private fun startForegroundIfPossible() {
         try {
@@ -542,7 +543,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             createNotificationChannel()
             ServiceCompat.startForeground(this, FOREGROUND_NOTIFICATION_ID, buildNotification(),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             foregroundStarted = true
             noteForegroundRefused(false)
         } catch (ex: Exception) {

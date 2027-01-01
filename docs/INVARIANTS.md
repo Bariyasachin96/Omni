@@ -3336,8 +3336,9 @@ whether his defence against the platform is up, so it may not say ON when it is 
 initial value is it, so a process that has not loaded settings yet cannot disagree with a process that has. Below 37
 nothing changes: OFF, as AutoTTS's is, because nothing below 37 needs it and the switch is the owner's choice. The
 reason the default moves is the platform's own rule, not a preference: from Android 17 an app's playback in the
-background is silenced unless a `mediaPlayback` foreground service is up, which is the finding the Android 17 section
-of CLAUDE.md records.
+background is silenced unless a foreground service is up (the page's words: "a foreground service that is not of type
+`SHORT_SERVICE`", plus while-in-use capability when targeting 37 - the TYPE is not part of the rule, corrected
+2027-01-01), which is the finding the Android 17 section of CLAUDE.md records.
 
 **The refusal, made visible.** `startForegroundIfPossible` records a refusal twice: `foregroundRefused` on the instance
 (what an utterance checks before retrying) and `noteForegroundRefused(true)`, which publishes

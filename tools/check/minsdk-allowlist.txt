@@ -26,7 +26,7 @@
 #   where its guard is.
 
 EasyVoiceTtsService.kt:S                        # guard: SDK_INT < android.os.Build.VERSION_CODES.S | the early return at the top of reportSynthesisWork; reportWork31 is @RequiresApi(S) and is called on the next line
-EasyVoiceTtsService.kt:FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK  # const: static final int (29), inlined; handed to androidx ServiceCompat.startForeground, which forwards the type only on 29+; @SuppressLint("InlinedApi") on startForegroundIfPossible
+EasyVoiceTtsService.kt:FOREGROUND_SERVICE_TYPE_SPECIAL_USE  # const: static final int (34), inlined; handed to androidx ServiceCompat.startForeground, which forwards the type only on 29+; @SuppressLint("InlinedApi") on startForegroundIfPossible
 InAppPlayer.kt:S                                # guard: SDK_INT < Build.VERSION_CODES.S | inside `playFrames < capacity && ...`; the silence fill is inside that branch
 MainActivity.kt:POST_NOTIFICATIONS              # const: static final String (33), inlined; asked only when NotificationManagerCompat.areNotificationsEnabled() is false, at three sites; @SuppressLint("InlinedApi") on the first
 # BOTH TYPE_BLE ROWS CAME BACK (2026-12-30, CI health, harness compile 52799266172 at 1ba57ac1). The paragraph that

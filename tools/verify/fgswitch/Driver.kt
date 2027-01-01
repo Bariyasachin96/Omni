@@ -34,7 +34,7 @@ object NotificationManagerCompat {
     fun areNotificationsEnabled(): Boolean = Fake.notificationsOn
 }
 object android { object os { object Build { object VERSION { val SDK_INT: Int get() = Fake.sdk } } } }
-object ServiceInfo { const val FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK = 2 }
+object ServiceInfo { const val FOREGROUND_SERVICE_TYPE_SPECIAL_USE = 1073741824 }
 const val FOREGROUND_NOTIFICATION_ID = 1
 object ServiceCompat {
     fun startForeground(svc: Any, id: Int, notification: Any, type: Int) {
@@ -55,8 +55,8 @@ fun expect(name: String, ok: Boolean, detail: String = "") {
 
 fun main() {
     // THE DEFAULT, BY VERSION. Android 17 is API 37, and it is the version whose
-    // rule (an app's own playback is silenced without a mediaPlayback foreground
-    // service) is the reason the default moves.
+    // rule (an app's own playback is silenced without a foreground service that is
+    // not shortService) is the reason the default moves.
     Fake.sdk = 34; expect("F1 below 37 the default is still OFF, as it was", !Svc.notificationDefaultOn(), "sdk=34")
     Fake.sdk = 35; expect("F1 below 37 the default is still OFF, as it was", !Svc.notificationDefaultOn(), "sdk=35")
     Fake.sdk = 36; expect("F1 below 37 the default is still OFF, as it was", !Svc.notificationDefaultOn(), "sdk=36")
