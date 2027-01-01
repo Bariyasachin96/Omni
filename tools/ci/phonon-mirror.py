@@ -54,6 +54,16 @@ NOT_THIS_ENGINE = ("-audiocpp", "-llamacpp", "-compute-flow")
 NOT_A_CHECKPOINT = ("phonon-mimi", "phonon-voices")
 
 
+def _with_token(req):
+    """The mirror's own token on every Hub call when there is one. A GATED repository answers an anonymous caller with
+    MASKED LFS object ids - the literal string of stars - so the sha256 this script checks a download against would be
+    39 asterisks. --plan without HF_TOKEN stays anonymous and prints what it can see."""
+    token = os.environ.get("HF_TOKEN")
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
+    return req
+
+
 def api(path):
     with urllib.request.urlopen(HUB + path, timeout=120) as r:
         return json.loads(r.read())
@@ -66,7 +76,12 @@ def tree(repo, path=""):
 def sha_of(entry):
     """The sha256 of a file entry: the LFS object id when it is stored through LFS, else None (small files are hashed
     by downloading them, which --apply does before uploading)."""
-    return (entry.get("lfs") or {}).get("oid")
+    oid = (entry.get("lfs") or {}).get("oid")
+    # A MASKED OID IS NOT A HASH: a gated repository answers an anonymous caller with asterisks, and comparing a real
+    # download against them fails the mirror for a reason that has nothing to do with the bytes.
+    if not oid or set(oid) == {"*"}:
+        return None
+    return oid
 
 
 def model_card_licence(repo):
@@ -126,7 +141,8 @@ def plan_models():
 def plan_voices():
     rows = []
     try:
-        with urllib.request.urlopen(HUB + "/%s/raw/main/voices.jsonl" % VOICES_REPO, timeout=120) as r:
+        with urllib.request.urlopen(
+                _with_token(urllib.request.Request(HUB + "/%s/raw/main/voices.jsonl" % VOICES_REPO)), timeout=120) as r:
             for line in r.read().decode("utf-8").splitlines():
                 line = line.strip()
                 if line:
@@ -163,8 +179,19 @@ def report(wanted, left_out, voices, voice_files):
 def download(repo, path, dest):
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     url = "%s/%s/resolve/main/%s" % (HUB, repo, path)
+    # THE GATED FAMILY NEEDS THE TOKEN ON THE DOWNLOAD TOO (2027-01-01). gradium's 40m repositories are gated: an
+    # anonymous GET answers 401, which is what stopped the first run. The token is the one the mirror uploads with, and
+    # the account has been granted access to them. Sent only when it is set, so --plan stays anonymous.
+    req = urllib.request.Request(url)
+    token = os.environ.get("HF_TOKEN")
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
     h = hashlib.sha256()
-    with urllib.request.urlopen(url, timeout=600) as r, open(dest, "wb") as f:
+    try:
+        r = urllib.request.urlopen(req, timeout=600)
+    except urllib.error.HTTPError as e:
+        raise SystemExit("phonon-mirror: %s/%s answered HTTP %d -- nothing was uploaded for it" % (repo, path, e.code))
+    with r as r, open(dest, "wb") as f:
         while True:
             b = r.read(1 << 20)
             if not b:
@@ -172,6 +199,41 @@ def download(repo, path, dest):
             h.update(b)
             f.write(b)
     return h.hexdigest()
+
+
+def already_there():
+    """What our repository already holds, as {path: {file name: size}} - so a mirror run can refuse to upload a second
+    copy of bytes it already has.
+
+    WHY THIS EXISTS (2027-01-01, the owner through main: "कहीं कुछ already हमारे repo में पड़ा न हो ... double न हो").
+    The 16 language folders at the top level of our repository ARE the 40m family: `en/` holds exactly
+    gradium/phonon-40m-en's five files at exactly its sizes. Without this, the first real run would have uploaded the
+    same 4.1 GB again under phonon/models/, and the repository would carry every one of those bytes twice.
+    """
+    try:
+        top = api("/api/models/%s/tree/main" % OURS)
+    except Exception:
+        return {}
+    out = {}
+    for e in top:
+        if e.get("type") != "directory" or e["path"] in ("piper-voices", "phonon"):
+            continue
+        try:
+            files = {f["path"].split("/")[-1]: f.get("size") for f in api("/api/models/%s/tree/main/%s" % (OURS, e["path"]))
+                     if f.get("type") == "file"}
+        except Exception:
+            continue
+        if files:
+            out[e["path"]] = files
+    return out
+
+
+def where_already(have, files):
+    """The existing path that holds every one of these files at the same size, or None."""
+    for path, present in sorted(have.items()):
+        if all(present.get(name) == f.get("size") for name, f in files.items()):
+            return path
+    return None
 
 
 def apply(wanted, voices, voice_files, only):
@@ -187,9 +249,24 @@ def apply(wanted, voices, voice_files, only):
     api_client = HfApi(token=token)
     tmp = os.environ.get("TMPDIR", "/tmp")
     manifest = {"models": {}, "voices": {"catalog": [], "files": {}}}
+    have = already_there()
+    if have:
+        print("== already in %s: %s" % (OURS, ", ".join(sorted(have))))
 
     for m in wanted:
-        if only and only not in m["repo"]:
+        # EXACT, NOT A SUBSTRING (2027-01-01): "--only voices" matched gradium/phonon-4.5m-en-9voices, because that
+        # repository's name ends in the word, and started mirroring a model when the caller asked for the voice files.
+        if only and only not in (m["repo"], m["dir"].split("/")[-1]):
+            continue
+        # THE SAME BYTES AT A SECOND PATH IS A DOUBLING, NOT A MIRROR (2027-01-01): if a folder in our repository
+        # already holds every one of this model's files at the same sizes, the model is mirrored and is recorded as
+        # living THERE. Nothing is uploaded, and the manifest says which path the app should read.
+        there = where_already(have, m["files"])
+        if there:
+            print("  %s is already mirrored at %s (%d file(s)) - not uploaded again"
+                  % (m["repo"], there, len(m["files"])))
+            manifest["models"][m["repo"]] = {"dir": there, "licence": m["licence"], "files": m["files"],
+                                             "already_mirrored": True}
             continue
         for name, f in sorted(m["files"].items()):
             dest = os.path.join(tmp, "phonon-mirror", m["repo"].split("/")[1], name)
@@ -203,22 +280,38 @@ def apply(wanted, voices, voice_files, only):
             os.remove(dest)
         manifest["models"][m["repo"]] = {"dir": m["dir"], "licence": m["licence"], "files": m["files"]}
 
-    if voices and not (only and only not in ("voices",)):
-        rows = []
+    if voices and (not only or only == "voices"
+                   or any(only in (v.get("name") or "") or only in (v.get("locale") or "") for v in voices)):
+        # ONE COMMIT FOR THE CATALOG, NOT 165 (2027-01-01). A file at a time took about ten seconds each - a commit
+        # per voice - so the first attempt did not finish and would have put 165 commits in the repository's history
+        # for one mirror run. Every file is downloaded and CHECKED FIRST, then they go up together.
+        from huggingface_hub import CommitOperationAdd
+        rows, ops = [], []
         for v in voices:
             name = (v.get("filename") or "").split("/")[-1]
             if not name:
                 continue
-            if only and only not in (v.get("locale") or "") and only not in (v.get("name") or ""):
+            # "--only voices" means the whole voice catalog; a name or a locale narrows it further.
+            if only and only != "voices" and only not in (v.get("locale") or "") and only not in (v.get("name") or ""):
                 continue
             dest = os.path.join(tmp, "phonon-mirror", "voices", name)
             got = download(VOICES_REPO, "voices/" + name, dest)
-            api_client.upload_file(path_or_fileobj=dest, path_in_repo="%s/%s" % (VOICE_PREFIX, name), repo_id=OURS,
-                                   commit_message="phonon: mirror voice %s" % name)
-            print("  uploaded %s/%s" % (VOICE_PREFIX, name))
-            os.remove(dest)
+            want = (voice_files.get(name) or {}).get("sha256")
+            if want and got != want:
+                sys.exit("phonon-mirror: voice %s hashed %s, upstream says %s -- nothing was uploaded for it"
+                         % (name, got, want))
+            if not rows:
+                print("  first voice verified: %s sha256=%s (%d bytes) against upstream's own hash"
+                      % (name, got, os.path.getsize(dest)))
             rows.append(v)
             manifest["voices"]["files"][name] = {"size": (voice_files.get(name) or {}).get("size"), "sha256": got}
+            ops.append(CommitOperationAdd(path_in_repo="%s/%s" % (VOICE_PREFIX, name), path_or_fileobj=dest))
+        if ops:
+            api_client.create_commit(repo_id=OURS, operations=ops,
+                                     commit_message="phonon: mirror %d voice(s) from %s" % (len(ops), VOICES_REPO))
+            print("  uploaded %d voice file(s) to %s in one commit" % (len(ops), VOICE_PREFIX))
+            for op in ops:
+                os.remove(op.path_or_fileobj)
         manifest["voices"]["catalog"] = rows
         with open(os.path.join(tmp, "phonon-mirror", "voices.jsonl"), "w", encoding="utf-8") as f:
             for v in rows:
