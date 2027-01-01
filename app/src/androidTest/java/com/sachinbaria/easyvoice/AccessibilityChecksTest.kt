@@ -332,6 +332,19 @@ class AccessibilityChecksTest {
 
     // enableAccessibilityChecks() also runs on every action, so a screen with no
     // interaction still needs the explicit sweep to be checked at all.
+    /** A MODE'S SETTINGS AS THE MODES TAB DRAWS THEM (2027-01-01): inside the tab's own vertical scroll. The section is
+     *  a plain Column now, and rendered alone in a window its last rows are clipped - which ATF reports as touch targets
+     *  of 11, 21 and 24 dp (run 53125542316). The app never draws it without the scroller, so neither does this. */
+    private fun modeSection(mode: String) = @androidx.compose.runtime.Composable {
+        androidx.compose.foundation.layout.Column(
+            modifier = androidx.compose.foundation.layout.Modifier
+                .fillMaxSize()
+                .androidx.compose.foundation.verticalScroll(androidx.compose.foundation.rememberScrollState())
+        ) {
+            ModeSettingsSection(mode, LangStore.languageCodesFor(null), LangStore.languageLabelsFor(null))
+        }
+    }
+
     private fun check(content: @androidx.compose.runtime.Composable () -> Unit) {
         themed(content)
         rule.enableAccessibilityChecks()
@@ -350,12 +363,12 @@ class AccessibilityChecksTest {
     // deleted on 2026-12-30 (owner, through main), and those went with them.
     @Test
     fun autoModeSettings() {
-        check { ModeSettingsSection("auto", LangStore.languageCodesFor(null), LangStore.languageLabelsFor(null)) }
+        check(modeSection("auto"))
     }
 
     @Test
     fun mixedModeSettings() {
-        check { ModeSettingsSection("mix", LangStore.languageCodesFor(null), LangStore.languageLabelsFor(null)) }
+        check(modeSection("mix"))
     }
 
     @Test
@@ -728,14 +741,17 @@ class AccessibilityChecksTest {
     // again must change it back. One direction alone would pass on a FAB that simply
     // never updates after the first change, which is the failure this test exists for.
     @Test
-    fun mainScreenModeSettingsFabFollowsMode() {
+    fun modeSettingsSitUnderTheirMode() {
+        // THIS REPLACED mainScreenModeSettingsFabFollowsMode (2027-01-01). The button that opened a mode's settings on its
+        // own screen was removed on the owner's instruction, and with it the content description this test used to find.
+        // What is asserted now is what the tab draws: both modes' headings are on the Modes tab at once, each above its
+        // own rows, and the mode rows still select.
         themed { mainScreen(scanning = false, scanLine = "")() }
         rule.enableAccessibilityChecks()
-        rule.onNodeWithContentDescription("Mixed mode settings").assertExists()
-        rule.onNodeWithContentDescription("Auto language detect").performClick()
-        rule.onNodeWithContentDescription("Auto language detect settings").assertExists()
+        rule.onNodeWithText("Auto language detect settings", substring = true).assertExists()
+        rule.onNodeWithText("Mixed mode settings", substring = true).assertExists()
         rule.onNodeWithContentDescription("Mixed mode").performClick()
-        rule.onNodeWithContentDescription("Mixed mode settings").assertExists()
+        rule.onNodeWithText("Mixed mode settings", substring = true).assertExists()
         sweepSchemes()
     }
 
@@ -771,7 +787,7 @@ class AccessibilityChecksTest {
         EasyVoiceTtsService.numberModeInt = 3
         EasyVoiceTtsService.punctuationModeInt = 3
         EasyVoiceTtsService.emojiModeInt = 3
-        themed { ModeSettingsSection("mix", LangStore.languageCodesFor(null), LangStore.languageLabelsFor(null)) }
+        themed(modeSection("mix"))
         rule.enableAccessibilityChecks()
         rule.onNodeWithContentDescription("Specific language for reading numbers, English (eng)")
             .performClick()

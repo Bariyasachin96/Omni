@@ -3,8 +3,10 @@ package com.sachinbaria.easyvoice
 import android.graphics.Bitmap
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
@@ -133,15 +135,21 @@ class VoiceListShotTest {
      *  input and the semantics tree with it. Sleeping on the test thread leaves the app's thread alone. */
     private fun waitFor(text: String) {
         for (attempt in 0 until 40) {
-            if (rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()) break
+            if (rule.onAllNodes(hasContentDescription(text, substring = true)).fetchSemanticsNodes().isNotEmpty()) break
             Thread.sleep(250)
             rule.waitForIdle()
         }
         android.util.Log.e("EasyVoice", "VOICE-LIST after wait for '" + text + "': found=" +
-            rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().size)
+            rule.onAllNodes(hasContentDescription(text, substring = true)).fetchSemanticsNodes().size)
     }
 
-    /** OPEN THE FIRST DROPDOWN, scrolling to it only when there is something to scroll. */
+    /** OPEN THE FIRST DROPDOWN, scrolling to it only when there is something to scroll.
+     *
+     *  BY CONTENT DESCRIPTION, NOT BY TEXT (2027-01-01, run 53125542316): three runs failed here with "Failed to inject
+     *  touch input" and the tree dump finally said why - the label is not a Text node at all. The merged dropdown node
+     *  reads `ContentDescription = '[Choose a voice for language, Google Speech Services, United States]'`, because
+     *  LabeledDropdown clears its children and names the control itself. A test that looked for the label as TEXT was
+     *  looking for a node the screen never draws. */
     private fun openFirstDropdown() {
         val label = ctx.getString(R.string.choose_voice)
         if (rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty()) {
@@ -156,14 +164,14 @@ class VoiceListShotTest {
         // node ... contains 'Choose a voice for language'" while the same test logged label=0 AND gone=0 - neither of the
         // screen's two branches - so the tree itself is the only thing that can say what was drawn instead of it. The
         // whole tree goes to the logcat the job already reads, before the assertion throws it away.
-        if (rule.onAllNodes(hasText(label, substring = true)).fetchSemanticsNodes().isEmpty()) {
+        if (rule.onAllNodes(hasContentDescription(label, substring = true)).fetchSemanticsNodes().isEmpty()) {
             // ONE LINE, BECAUSE THE JOB GREPS FOR ONE (2027-01-01): the dump is a dozen lines, logcat keeps only the
             // first as a VOICE-LIST line and the job's grep drops the rest, which is why the run that first printed this
             // said nothing but "Printing with useUnmergedTree = 'true'". Newlines become " | " so the whole tree arrives.
             android.util.Log.e("EasyVoice", "VOICE-LIST no label on the tree; tree=" +
                 rule.onRoot(useUnmergedTree = true).printToString(maxDepth = 14).replace("\n", " | "))
         }
-        rule.onNodeWithText(label, substring = true).performClick()
+        rule.onNodeWithContentDescription(label, substring = true).performClick()
         rule.waitForIdle()
     }
 
@@ -181,7 +189,7 @@ class VoiceListShotTest {
         val gone = ctx.getString(R.string.voices_language_gone)
         waitFor(label)
         android.util.Log.e("EasyVoice", "VOICE-LIST branch: label=" +
-            rule.onAllNodes(hasText(label, substring = true)).fetchSemanticsNodes().size + " gone=" +
+            rule.onAllNodes(hasContentDescription(label, substring = true)).fetchSemanticsNodes().size + " gone=" +
             rule.onAllNodes(hasText(gone, substring = true)).fetchSemanticsNodes().size)
         shot("voice-list-before.png")
         openFirstDropdown()
