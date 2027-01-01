@@ -38,11 +38,13 @@ done
 
 read_artifacts() {
   python3 - "$mode" "$@" <<'PY'
-import sys, zipfile
+import re, sys, zipfile
 
 mode = sys.argv[1]
 paths = [p for p in sys.argv[2:] if p]
 LIB = "libptts_ffi.so"
+# lib/<abi>/<file> in an APK, base/lib/<abi>/<file> in a bundle.
+BUNDLE_LIB = re.compile(r"^(?:[^/]+/)?lib/([^/]+)/([^/]+\.so)$")
 problems = []
 notes = []
 
@@ -54,13 +56,17 @@ for path in paths:
         problems.append("%s is not a readable artifact" % path)
         continue
     names = z.namelist()
-    libs = [n for n in names if n.startswith("lib/") and n.endswith(".so")]
+    # AN APP BUNDLE KEEPS THE SAME LIBRARIES ONE LEVEL DOWN (2027-01-01): a bundle stores them under base/lib/<abi>/, so a
+    # check that only knew the APK's lib/ read a perfectly good bundle as "nothing to read" and failed the build. Both
+    # shapes are read, and the ABI is the segment before the file in either.
+    libs = [n for n in names if BUNDLE_LIB.match(n)]
     if not libs:
         print("  %s: no lib/<abi>/*.so entries at all -- nothing to read, so nothing is proven" % path)
         problems.append("%s carries no lib/ entries" % path)
         continue
-    abis = sorted({n.split("/")[1] for n in libs})
-    has = {abi: ("lib/%s/%s" % (abi, LIB)) in names for abi in abis}
+    abis = sorted({BUNDLE_LIB.match(n).group(1) for n in libs})
+    has = {abi: any(BUNDLE_LIB.match(n).group(1) == abi and BUNDLE_LIB.match(n).group(2) == LIB for n in libs)
+           for abi in abis}
     notes.append("%s: ABIs %s; %s %s" % (path, ", ".join(abis), LIB,
                                          ", ".join("%s=%s" % (a, "yes" if has.get(a) else "no")
                                                    for a in ("arm64-v8a", "armeabi-v7a", "x86_64"))))
@@ -105,12 +111,16 @@ mk("leaked.apk", ["lib/arm64-v8a/libptts_ffi.so", "lib/armeabi-v7a/libptts_ffi.s
 mk("emulator.apk", ["lib/arm64-v8a/libptts_ffi.so", "lib/armeabi-v7a/libptts_ffi.so",
                     "lib/x86_64/libptts_ffi.so"])
 mk("nolibs.apk", ["classes.dex"])
+# THE BUNDLE'S OWN SHAPE (2027-01-01): the same two libraries under base/lib/. The build that found this had a green
+# bundle and a red check.
+mk("good.aab", ["base/lib/arm64-v8a/libptts_ffi.so", "base/lib/armeabi-v7a/libptts_ffi.so"])
 open(os.path.join(tmp, "notazip.apk"), "wb").write(b"not a zip")
 PY
   rc=0
   ok() { if ! read_artifacts "$1" >/dev/null 2>&1; then echo "  FAIL  $2"; rc=1; fi; }
   bad() { if read_artifacts "$1" >/dev/null 2>&1; then echo "  FAIL  $2"; rc=1; fi; }
   ok "$tmp/good.apk" "an artifact carrying the library for both shipped ABIs was rejected"
+  ok "$tmp/good.aab" "a bundle carrying the library under base/lib/ was rejected"
   bad "$tmp/missing-v7a.apk" "an artifact shipping armeabi-v7a without the library was accepted"
   bad "$tmp/leaked.apk" "an artifact carrying the emulator's x86_64 library was accepted as published"
   bad "$tmp/nolibs.apk" "an artifact with no lib/ entries was accepted"
