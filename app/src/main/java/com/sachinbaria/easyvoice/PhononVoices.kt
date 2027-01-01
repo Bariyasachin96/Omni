@@ -257,6 +257,12 @@ internal fun voiceRows(catalog: List<PhononCatalogVoice>, licenceOf: (String) ->
     return out
 }
 
+/** THE FOLDER A CHECKPOINT LIVES IN (2027-01-01). A checkpoint's key is its path in the catalogue
+ *  ("phonon/models/phonon-31m-en"), and a key with slashes would nest folders the installed scan never looks into: it
+ *  reads one level under phonon/voices and found "phonon" instead of the checkpoint. The folder is the key with its
+ *  separators flattened, and the entry inside keeps the real key, which is what a request names. */
+internal fun voiceFolder(key: String): String = key.replace('/', '-')
+
 /** WHICH CHECKPOINT A CATALOG VOICE NEEDS (2027-01-01). The catalogue says which model each voice was made for
  *  ("31m", "40m"), and the checkpoint that model ships as is a folder in the same catalogue: the 31m English one under
  *  phonon/models/, and each 40m language at the top level under its own code. This is that mapping in one place, because
@@ -514,7 +520,9 @@ object PhononVoices {
             if (!dir.isDirectory) continue
             val key = dir.name
             val voice = try { markerVoice(ctx, key) } catch (_: Exception) { null } ?: continue
-            if (voice.key != key) continue
+            // THE FOLDER'S NAME IS THE KEY WITH ITS SEPARATORS FLATTENED, and the entry inside keeps the real key: what
+            // has to match is the folder that key names, not the key itself.
+            if (voiceFolder(voice.key) != key) continue
             out.add(voice)
         }
         out.sortBy { it.key }
@@ -805,7 +813,7 @@ object PhononVoices {
     private fun root(ctx: Context): File = File(ctx.filesDir, "phonon")
     private fun voicesDir(ctx: Context): File = File(root(ctx), "voices")
     // Internal: PhononEngine loads the model from this folder (it is the voice).
-    internal fun voiceDir(ctx: Context, key: String): File = File(voicesDir(ctx), key)
+    internal fun voiceDir(ctx: Context, key: String): File = File(voicesDir(ctx), voiceFolder(key))
     // WHERE A CATALOG VOICE'S ONE FILE LIVES: files/phonon/catalog/<id>.safetensors. Its own folder, because it is not
     // a checkpoint and nothing about the folder layout above applies to it.
     internal fun catalogDir(ctx: Context): File = File(root(ctx), "catalog")

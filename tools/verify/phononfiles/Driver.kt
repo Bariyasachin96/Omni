@@ -336,6 +336,12 @@ fun main() {
         check("announce: a size a person would say",
             Phonon.sizeSpoken(256136) == "256.1 kilobytes" && Phonon.sizeSpoken(60397792) == "60.3 megabytes" &&
                 Phonon.sizeSpoken(0) == "size not stated")
+        // THE FOLDER A PATH-KEYED CHECKPOINT LIVES IN (2027-01-01): the emulator found that a key with slashes nested a
+        // folder the installed scan never looked into, so the engine could not see a checkpoint that had installed.
+        check("folder: a path key is one folder, and a plain key is itself",
+            Phonon.voiceFolder("phonon/models/phonon-31m-en") == "phonon-models-phonon-31m-en" &&
+                Phonon.voiceFolder("en") == "en")
+
         // WHICH VOICES THE SCREEN MAY OFFER (2027-01-01): only those whose checkpoint has actually spoken. A 31m voice
         // needs the 31m checkpoint; a 40m voice needs the language's own; a checkpoint nobody has heard offers nothing.
         val offeredJson = """

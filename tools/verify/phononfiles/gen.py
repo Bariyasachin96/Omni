@@ -136,6 +136,7 @@ PARTS = [
     (r"^[ \t]*internal fun loadableKeys\(", "loadableKeys"),
     (r"^[ \t]*internal fun parseModels\(", "parseModels"),
     (r"^[ \t]*internal fun checkpointFor\(", "checkpointFor"),
+    (r"^[ \t]*internal fun voiceFolder\(", "voiceFolder"),
     (r"^[ \t]*internal fun offerableRows\(", "offerableRows"),
     (r"^[ \t]*internal fun provenCheckpoints\(", "provenCheckpoints"),
     (r"^[ \t]*internal data class PhononModel\(", "PhononModel"),
