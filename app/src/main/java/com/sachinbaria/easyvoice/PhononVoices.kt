@@ -307,6 +307,16 @@ internal fun phononSources(rows: List<PhononRow>, countryName: (String) -> Strin
     }.sortedBy { it.label }
 }
 
+/** THE LANGUAGE CODE THE CATALOGUE SPEAKS, WHICH IS NOT THE STORE'S ISO3 (2027-01-01). LangEntry.iso3 is "eng" and
+ *  every catalogue voice and checkpoint says "en", so the screen filtered its Phonon list by a code no row carries: the
+ *  list was empty for every language and the screen said "There is no Phonon voice for this language yet" - which the
+ *  before-picture showed and the owner's missing entry matches. The locale tag is the value that speaks the catalogue's
+ *  language ("en-US" -> "en"), and the ISO3 is the fallback for an entry that carries no tag. */
+internal fun phononLanguageOf(localeTag: String, iso3: String): String {
+    val fromTag = localeTag.substringBefore('-').substringBefore('_').lowercase()
+    return if (fromTag.isNotEmpty()) fromTag else iso3.substringBefore('-').lowercase()
+}
+
 /** THE QUALITY TIERS IN THE ORDER THEY ARE OFFERED (2027-01-01): lowest first, the way Piper's own quality list reads,
  *  whatever order the catalogue's map happens to hold them in. A tier this app does not know comes after the ones it
  *  does, alphabetically, so a tier added to the catalogue is still reachable rather than dropped. */

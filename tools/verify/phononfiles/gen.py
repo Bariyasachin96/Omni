@@ -150,6 +150,7 @@ PARTS = [
     (r"^[ \t]*internal fun phononVoiceIdOf\(", "phononVoiceIdOf"),
     (r"^[ \t]*internal const val PHONON_KEY_SEP =", "PHONON_KEY_SEP"),
     (r"^[ \t]*internal fun localeLabel\(", "localeLabel"),
+    (r"^[ \t]*internal fun phononLanguageOf\(", "phononLanguageOf"),
     (r"^[ \t]*internal fun modelSpoken\(", "modelSpoken"),
     (r"^[ \t]*internal fun sizeSpoken\(", "sizeSpoken"),
     (r"^[ \t]*internal fun licenceSpoken\(", "licenceSpoken"),

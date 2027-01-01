@@ -363,7 +363,10 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     // WHICH PHONON VOICES THIS LANGUAGE MAY BE GIVEN: those whose checkpoint has spoken on a device, each with the
     // sentence it is announced by. The licence comes from the model the voice runs on, so a row can never show one
     // model's licence beside another model's voice.
-    val phononLanguage = selectedIso.substringBefore('-').lowercase()
+    // THE CATALOGUE'S OWN LANGUAGE CODE (2027-01-01): selectedIso is the store's ISO3 ("eng") and the catalogue says
+    // "en", so this used to filter every Phonon voice out of the list while the catalogue was loaded and proven.
+    val phononLanguage = phononLanguageOf(
+        entry?.localeTag ?: (if (appPkg != null) appVoice()?.localeTag.orEmpty() else ""), selectedIso)
     val phononLicence = remember(phononModels) {
         val byKey = HashMap<String, String>(phononModels.size)
         for (m in phononModels) byKey[m.key] = m.licence

@@ -370,6 +370,18 @@ fun main() {
             mixed.map { it.first.name } == listOf("Zoey"))
         check("voices: the sentence is the row's own", offeredVoices.firstOrNull()?.second?.contains("31 million model") == true)
 
+        // THE LANGUAGE THE SCREEN HANDS THIS LIST (2027-01-01). LangEntry.iso3 is "eng" and every catalogue voice and
+        // checkpoint says "en", so the screen - which passed selectedIso - filtered every Phonon voice out while the
+        // catalogue was loaded and proven, and said "There is no Phonon voice for this language yet". Proved both ways
+        // here, on the app's own functions: the ISO3 alone finds nothing, and the catalogue's own code finds the voice.
+        val rowsForList = Phonon.voiceRows(Phonon.parseCatalogVoices(offeredJson), { "Apache-2.0" })
+        check("language: the store's ISO3 finds nothing in the catalogue's rows",
+            Phonon.voiceList(rowsForList, "eng", "medium").isEmpty())
+        check("language: the catalogue's code comes from the locale tag, and finds the voice",
+            Phonon.phononLanguageOf("en-US", "eng") == "en" && Phonon.phononLanguageOf("", "eng") == "eng" &&
+                Phonon.phononLanguageOf("hi_IN", "hin") == "hi" &&
+                Phonon.voiceList(rowsForList, Phonon.phononLanguageOf("en-US", "eng"), "medium").isNotEmpty())
+
         // THE TWO ENTRIES THE FIRST DROPDOWN SHOWS (2027-01-01): "Phonon USA" and "Phonon UK", each carrying its own
         // voices and the tiers of the checkpoint they run on - the shape the owner asked for, as a value.
         run {
