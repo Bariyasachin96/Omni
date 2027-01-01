@@ -2312,7 +2312,7 @@ object PortDirect {
 object PhoneSpeakerRoute {
     @JvmStatic fun noteUtteranceStart(ctx: Context) {}
     @JvmStatic fun sync(ctx: Context) {}
-    // THE SENTENCE GATE (2026-01-01, CI health). EasyVoiceTtsService calls this immediately before cb.start()
+    // THE SENTENCE GATE (2027-01-01, CI health). EasyVoiceTtsService calls this immediately before cb.start()
     // since c181ffa, and this harness compiles the lifted service without PhoneSpeakerRoute.kt, so the call needs
     // an answer here. It returns false - the applied route is already the phone speaker, so nothing was asked -
     // because the route is not what this harness measures: tools/verify/phoneroute measures it, and invariant #36
