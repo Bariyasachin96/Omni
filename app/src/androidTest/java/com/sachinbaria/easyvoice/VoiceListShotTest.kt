@@ -67,25 +67,22 @@ class VoiceListShotTest {
         }
         rule.waitForIdle()
 
-        // THE ONE LIST, OPENED THE WAY HE OPENS IT.
-        // A PICTURE AT EVERY STAGE, SO A FAILED STEP STILL LEAVES ONE: the first two runs each failed a different way
-        // (a click outside the viewport, then a scroll that could not find its container) and neither left a photograph.
-        shot("voice-list-before.png")
-        // IT IS BELOW THE FOLD ON A PHONE: the scrollable container is asked to bring the label into view, which is the
-        // API for exactly this, and then the label is tapped.
+        // THE FIRST DROPDOWN, OPEN: it must carry "Phonon USA" and "Phonon UK" beside "Piper USA" and "Piper UK".
         val label = ctx.getString(R.string.choose_voice)
         rule.onNode(hasScrollAction()).performScrollToNode(hasText(label, substring = true))
         rule.waitForIdle()
-        shot("voice-list-scrolled.png")
         rule.onNodeWithText(label, substring = true).performClick()
         rule.waitForIdle()
         shot("voice-list.png")
+        val phononEntries = rule.onAllNodes(hasText("Phonon ", substring = true)).fetchSemanticsNodes()
+        println("VOICE-LIST-SHOT entries=" + phononEntries.size)
 
-        val phononRows = rule.onAllNodes(hasText("31 million model", substring = true)).fetchSemanticsNodes()
-        assertTrue("the voice list carries no Phonon row: the list is " +
-            rule.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes().size + " entries and none of them " +
-            "is a Phonon voice", phononRows.isNotEmpty())
-
+        // PHONON USA CHOSEN: the second dropdown now lists its voices, and the picture is of that.
+        rule.onNodeWithText("Phonon USA", substring = true).performClick()
+        rule.waitForIdle()
+        shot("voice-list-phonon.png")
+        val voices = rule.onAllNodes(hasText("31 million model", substring = true)).fetchSemanticsNodes()
+        assertTrue("Phonon USA was chosen and its voices are not in the second dropdown", voices.isNotEmpty())
         println("VOICE-LIST-SHOT rows=" + phononRows.size + " files=" +
             (ctx.getExternalFilesDir(null)?.listFiles()?.joinToString { it.name } ?: "none"))
     }

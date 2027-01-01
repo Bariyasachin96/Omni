@@ -65,7 +65,7 @@ adb logcat -d -v time > logcat-phonon.txt || true
 # THE SCREENSHOT THE VOICE LIST'S OWN TEST TOOK (2027-01-01): main looks at the list before anything is sent to the owner,
 # so the picture leaves the device with the logs rather than staying in the app's folder on an emulator that is about to
 # be thrown away.
-for shot in voice-list.png voice-list-scrolled.png voice-list-before.png; do
+for shot in voice-list.png voice-list-phonon.png voice-list-scrolled.png voice-list-before.png; do
   adb pull "/sdcard/Android/data/com.sachinbaria.easyvoice/files/$shot" "$shot" 2>/dev/null || true
   if [ -f "$shot" ]; then echo "$shot: $(stat -c%s "$shot") bytes"; else echo "$shot: the test did not leave one"; fi
 done
