@@ -133,7 +133,16 @@ class VoiceListShotTest {
     fun theFirstDropdownCarriesPiperCountries() {
         val index = setUpEnglish()
         render(index)
-        waitFor("Piper ")
+        // WAIT FOR THE LABEL THE MAIN BRANCH DRAWS, and say WHICH branch is on screen when it never comes: the screen's
+        // other branch is the "this language is no longer in the list" sentence, and a test that waits for a Piper row
+        // cannot tell "the rows have not loaded" from "the screen drew the other branch" - which cost three runs on the
+        // engine that has since been removed.
+        val label = ctx.getString(R.string.choose_voice)
+        val gone = ctx.getString(R.string.voices_language_gone)
+        waitFor(label)
+        android.util.Log.e("EasyVoice", "VOICE-LIST branch: label=" +
+            rule.onAllNodes(hasText(label, substring = true)).fetchSemanticsNodes().size + " gone=" +
+            rule.onAllNodes(hasText(gone, substring = true)).fetchSemanticsNodes().size)
         shot("voice-list-before.png")
         openFirstDropdown()
         shot("voice-list.png")
