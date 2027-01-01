@@ -3732,10 +3732,11 @@ LANGSTORE SLICE OI (2026-12-28): LangStore.kt, the record over the notification 
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the new default
 reaching a phone that already stores false.
 
-- THE MIGRATION IS GONE WITH THE DEFAULT (2027-01-01). These two bullets described moving a platform-dependent default
-  onto a phone that already stored false, and the marker (NOTIFICATION_CHOSEN_KEY) that told a real choice from that
-  default. The owner removed the default - OFF everywhere until he turns the switch on - so there is nothing to
-  migrate, nothing to write back, and no marker to keep.
+- THE MIGRATION NOW RUNS THE OTHER WAY (2027-01-01). These two bullets described moving a platform-dependent default
+  onto a phone that already stored false. The owner removed that default, and the SAME marker
+  (NOTIFICATION_CHOSEN_KEY) now does the reverse job: for six days the old code wrote `show_notification = true` on
+  every phone whose default was ON, so a stored true WITHOUT the marker is the old default rather than a decision, and
+  `LangStore.loadFlags` clears it once. A phone whose owner moved the switch carries the marker and keeps its choice.
 
 LANGSTORE SLICE OJ (2026-12-28): LangStore.kt, the record over where "dedicated engines" is read. 1 comment block, 5 comment
 lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the dedicated
@@ -8327,10 +8328,10 @@ comment lines out, 95 in, no code line touched.
   every other setting and is also written at once, because an arriving announcement may start a process that loaded no
   settings; "applied" is what the topic was last brought to ("on", "off", or "" when nothing was applied yet), "asked"
   that the notification permission was asked once, "installation" the Firebase installation id.
-- THE MIGRATION IS GONE WITH THE DEFAULT (2027-01-01). This bullet described reaching a phone that already stored a
-  false written by the old default, and the NOTIFICATION_CHOSEN_KEY marker that told a real choice from that default.
-  The owner removed the default: OFF everywhere until he turns the switch on, so the stored value is the whole answer
-  and there is nothing to migrate.
+- THE MIGRATION NOW RUNS THE OTHER WAY (2027-01-01). This bullet described reaching a phone that already stored a false
+  written by the old default. The owner removed that default, and the NOTIFICATION_CHOSEN_KEY marker now does the
+  reverse job: a stored true without the marker is the true the OLD default wrote, and it is cleared once; a real
+  choice carries the marker and is kept.
 - "Use dedicated engines" is loaded HERE, with every other setting, once per process (2026-12-16). It was read only by
   the service's voice-list loader, and only when that list was still empty -- so a process a screen started (Easy
   Voice not the phone's TTS, or the service not started yet) showed the switch OFF on Voice setup, and the first save
@@ -9565,9 +9566,9 @@ trap and pointing here. What follows is the reasoning that lived only in the cod
   there is nothing for the switch to do.
 - THE LAST THREE SWITCHES ARE IN THE OWNER'S ORDER (2026-09-23): persistent notification, then battery optimization,
   then logging - "sabse last mein log wala, log ke upar battery wala, uske upar persistent notification".
-- THE CHOSEN MARKER IS GONE (2027-01-01): markNotificationChosen existed to stop LangStore.loadFlags' migration from
-  overriding a decision made here. The owner removed the default that migration carried, so the switch's own write to
-  show_notification is the whole record of the choice, and nothing else is written when it moves.
+- THE CHOSEN MARKER STAYS, AND NOW PROTECTS THE CHOICE THE OTHER WAY ROUND (2027-01-01): the owner removed the
+  default-on, so the migration in LangStore clears a stored true that the OLD default wrote - and this marker is what
+  proves such a true is not a decision. Written on every move of the switch, on or off, at once.
 - THE BATTERY BUTTON'S TYPED SERVICE CALL: ContextCompat.getSystemService, not getSystemService(String) plus an
   unchecked cast, so a device that answers null for POWER_SERVICE is a null here rather than a ClassCastException on
   the next line. WITHOUT ITS MESSAGE THE BUTTON WAS COMPLETELY SILENT whenever the exemption was already granted -
@@ -10167,10 +10168,11 @@ see it - only an `AudioHardening` line in logcat says so, `level: full` for a fo
 app and no foreground service is up.
 
 **What is already in the tree:**
-- the default, REMOVED ON THE OWNER'S INSTRUCTION (2027-01-01). `notificationDefaultOn()` and the migration built on
-  it are gone: the switch is OFF on every version until the owner turns it on, `EasyVoiceTtsService.showNotificationFlag`
-  starts false, and `LangStore.loadFlags` reads the stored value with `?: false`. Everything else in this entry (the
-  visible-moment start, the refusal, the switch that draws it) stands unchanged.
+- the default, REMOVED ON THE OWNER'S INSTRUCTION (2027-01-01). `notificationDefaultOn()` is gone: the switch is OFF on
+  every version until the owner turns it on, `EasyVoiceTtsService.showNotificationFlag` starts false, and
+  `LangStore.loadFlags` reads the stored value with `?: false`. The marker that used to carry the default forward now
+  carries its removal: a stored true without the marker was written by the old default and is cleared once. Everything
+  else in this entry (the visible-moment start, the refusal, the switch that draws it) stands unchanged.
 - how the start becomes legal, which is all "visible moments" ever meant. Every app screen extends `EvActivity`
   (`MainActivity` and eight others), whose `onResume` calls `EasyVoiceTtsService.screenInFront` (EvActivity.kt);
   that starts the service at the visible moment and raises the foreground service on the instance already there

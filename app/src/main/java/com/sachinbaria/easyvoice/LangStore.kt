@@ -144,6 +144,14 @@ object LangStore {
         settings.edit { it.remove(key) }
     }
     private const val SCAN_MEMORY_KEY = "scan_memory"
+    // True once the owner has moved the persistent-notification switch themselves. Its job now is the reverse of the job
+    // it had on 2026-12-25: it tells a choice apart from the true the OLD default wrote, so the migration in loadFlags can
+    // clear that one once and keep a real decision (2027-01-01).
+    const val NOTIFICATION_CHOSEN_KEY = "notification_switch_chosen"
+    // Called by the persistent-notification switch, and only by it: the key is LangStore's business, not a screen's.
+    @JvmStatic
+    fun markNotificationChosen(ctx: Context) =
+        writeLater(ctx) { it[booleanPreferencesKey(NOTIFICATION_CHOSEN_KEY)] = true }
     // The scan's result as ScanMemory writes it, built on the queue's own thread; null means nothing changed. CODE_NOTES, LANGSTORE SLICE AEI.
     @JvmStatic
     fun saveScanMemory(ctx: Context, build: () -> String?) {
@@ -836,12 +844,20 @@ object LangStore {
         EasyVoiceTtsService.stripAudioAttrFlag = (settings[booleanPreferencesKey("strip_audio_attr")] ?: false)
         EasyVoiceTtsService.phoneSpeakerFlag = (settings[booleanPreferencesKey("speech_on_phone_speaker")] ?: false)
         EasyVoiceTtsService.backupLangs = backupLanguagesIn(settings)
-        // OFF UNLESS THE USER TURNED IT ON (owner, 2027-01-01): the stored value is the whole answer again, and a phone
-        // that has never chosen stores nothing. The migration that used to apply a platform-dependent default here went
-        // with that default; a stored false is a decision or an absence, and both mean OFF. CODE_NOTES, LANGSTORE SLICE OI.
+        // OFF UNLESS THE USER TURNED IT ON (owner, 2027-01-01): a phone that has never chosen stores nothing, and a stored
+        // false is a decision or an absence - both mean OFF. CODE_NOTES, LANGSTORE SLICE OI.
+        //
+        // AND A true THE OLD DEFAULT WROTE IS NOT A CHOICE (2027-01-01). For six days the switch defaulted ON from Android
+        // 17 and the old code wrote that true into the store, so a phone that ran one of those builds holds a value its
+        // owner never chose. The marker says which is which: markNotificationChosen is written only when the switch itself
+        // moves, so a stored true WITHOUT the marker is the old default and is cleared once, exactly as the old migration
+        // wrote it once. A phone whose owner did turn it on carries the marker and keeps it.
         val storedNotification = settings[booleanPreferencesKey("show_notification")] ?: false
+        val notificationChosen = settings[booleanPreferencesKey(NOTIFICATION_CHOSEN_KEY)] ?: false
+        val writtenByTheOldDefault = storedNotification && !notificationChosen
         val notificationBefore = EasyVoiceTtsService.showNotificationFlag
-        EasyVoiceTtsService.showNotificationFlag = storedNotification
+        EasyVoiceTtsService.showNotificationFlag = storedNotification && !writtenByTheOldDefault
+        if (writtenByTheOldDefault) writeLater(ctx) { it[booleanPreferencesKey("show_notification")] = false }
         // ARMED ONLY BY A REAL CHANGE (2026-12-29): the utterance's notification retry is one-shot per instance, so
         // something has to arm it again when the user turns the setting on or off - and only then, which is why this
         // compares instead of arming on every settings emission.

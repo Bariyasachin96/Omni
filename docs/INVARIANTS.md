@@ -3331,9 +3331,10 @@ version - "it should be on only if the user wants it" - and the switch must not 
 refused. The second half is unchanged from 2026-12-24 and is the one this invariant is about: the switch is the only
 place the owner can see whether his defence against the platform is up, so it may not say ON when it is not.
 
-**The default.** There is no longer a version-dependent default: `notificationDefaultOn()` and the migration built on it
-were deleted on the owner's instruction, `EasyVoiceTtsService.showNotificationFlag` starts false, and `LangStore.loadFlags`
-reads the stored value with `?: false`. It was ON from Android 17 for six days because that platform silences an app's
+**The default.** There is no longer a version-dependent default: `notificationDefaultOn()` was deleted on the owner's
+instruction, `EasyVoiceTtsService.showNotificationFlag` starts false, and `LangStore.loadFlags` reads the stored value
+with `?: false`. A stored true written by the old default - no NOTIFICATION_CHOSEN_KEY marker - is cleared once, so a
+phone that ran one of those builds comes up OFF too. It was ON from Android 17 for six days because that platform silences an app's
 own playback in the background unless a foreground service is up (the page's words: "a foreground service that is not of
 type `SHORT_SERVICE`", plus while-in-use capability when targeting 37 - the TYPE is not part of the rule, corrected
 2027-01-01); the owner weighed that against a notification appearing without his say-so and chose the switch.
