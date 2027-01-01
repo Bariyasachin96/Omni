@@ -813,7 +813,11 @@ object PhononVoices {
     private fun root(ctx: Context): File = File(ctx.filesDir, "phonon")
     private fun voicesDir(ctx: Context): File = File(root(ctx), "voices")
     // Internal: PhononEngine loads the model from this folder (it is the voice).
-    internal fun voiceDir(ctx: Context, key: String): File = File(voicesDir(ctx), voiceFolder(key))
+    // THE FOLDER BELONGS TO THE CHECKPOINT, NOT TO THE REQUEST (2027-01-01): a request's key may carry a voice's name
+    // after a colon (phononKey), and the folder is still the checkpoint's - the voice's own file lives in catalog/. The
+    // emulator found this as "no Phonon voice folder for phonon/models/phonon-31m-en:dGyGDKo2osj7h3s7": the engine was
+    // looking in a folder named after the voice.
+    internal fun voiceDir(ctx: Context, key: String): File = File(voicesDir(ctx), voiceFolder(phononCheckpointOf(key)))
     // WHERE A CATALOG VOICE'S ONE FILE LIVES: files/phonon/catalog/<id>.safetensors. Its own folder, because it is not
     // a checkpoint and nothing about the folder layout above applies to it.
     internal fun catalogDir(ctx: Context): File = File(root(ctx), "catalog")
