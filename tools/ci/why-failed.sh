@@ -79,17 +79,28 @@ fi
 # registernatives step now does: `bash tools/verify/<h>/run.sh 2>&1 | tee "$EV_STEP_LOG"`. Reading $LOG
 # alone is not enough - the Gradle log carries no harness lines.
 if pushlog | grep -q '^HARNESS VERDICT:'; then
-  verdict=$(pushlog | grep -m1 '^HARNESS VERDICT:')
-  cases=$(pushlog | grep -m1 '^HARNESS CASES:' || true)
+  verdict=$(pushlog | grep '^HARNESS VERDICT:' | tail -1)
+  cases=$(pushlog | grep '^HARNESS CASES:' | tail -1 || true)
+  # A PASSING HARNESS IS NOT THE REASON THE STEP FAILED (2027-01-01). This rule fired on ANY verdict line, PASS
+  # included, and the log it reads is shared by every step in the job. Build Easy Voice Native run 53085082169
+  # failed in "Check which ABIs carry the Phonon library" - a script that runs no harness at all - and the summary
+  # said "A HARNESS FAILED ... HARNESS VERDICT: PASS registernatives piperphase=0 pexported=0 piperjvm=0": a passing
+  # harness from an earlier step, blamed for a later step's failure, with advice to read a baseline table the failing
+  # step never touched. So a PASS is printed as what it is and the classifier keeps looking for the real cause.
+  case "$verdict" in
+    *"VERDICT: PASS"*)
+      printf '%s\n' "the last HARNESS VERDICT in this log is a PASS, so no harness is the reason for this red: $verdict" ;;
+    *)
   # THE ADVICE IS NOT THE EVIDENCE (2026-12-30). This rule used to put its advice in the annotation and the harness's
   # own verdict on the next line of STDOUT - the job log - so a run's summary told a reader to compare figures they
   # could not see, and the log they were told to read needs admin rights the lane does not have (403 on the jobs API).
   # The verdict IS the message: it names the harness and the numbers that moved. It goes in the annotation, so the
   # summary is enough on its own.
-  say "A HARNESS FAILED, and this is its own line: $verdict -- read the figures against tools/ci/harness-baselines.tsv: a figure above its row (or below, for a coverage row) is the red, and the runner names which one moved. A harness that says CANNOT SEE, or that has no verdict line at all, measured NOTHING - that is a fault in the harness, not a finding about the app."
-  printf '%s\n' "$verdict"
-  [ -z "$cases" ] || printf '%s\n' "$cases"
-  exit 0
+      say "A HARNESS FAILED, and this is its own line: $verdict -- read the figures against tools/ci/harness-baselines.tsv: a figure above its row (or below, for a coverage row) is the red, and the runner names which one moved. A harness that says CANNOT SEE, or that has no verdict line at all, measured NOTHING - that is a fault in the harness, not a finding about the app."
+      printf '%s\n' "$verdict"
+      [ -z "$cases" ] || printf '%s\n' "$cases"
+      exit 0 ;;
+  esac
 fi
 
 # A HARNESS THAT STOPPED BEFORE STATING ITS VERDICT (2026-12-28, run 52343848906). The registernatives step tees the
