@@ -97,7 +97,7 @@ object PhononEngine {
     // engine a path where a language belongs. The installed voice's own entry answers first; the old parse stays as the
     // fallback for a key whose folder carries no entry.
     private fun languageOf(ctx: Context, key: String): String =
-        PhononVoices.installedVoice(ctx, key)?.languageCode?.lowercase(java.util.Locale.ROOT)
+        PhononVoices.installedVoice(ctx, phononCheckpointOf(key))?.languageCode?.lowercase(java.util.Locale.ROOT)
             ?: phononCheckpointOf(key).substringBefore('_').lowercase(java.util.Locale.ROOT)
 
     /** The voice is being deleted: it is unloaded first, so the folder is not removed under an open model. */
