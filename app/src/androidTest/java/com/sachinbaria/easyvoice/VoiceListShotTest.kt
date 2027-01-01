@@ -2,10 +2,12 @@ package com.sachinbaria.easyvoice
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -83,13 +85,14 @@ class VoiceListShotTest {
         EasyVoiceTtsService.mixLatinLang = "eng"
         EasyVoiceTtsService.mixNonLatinLang = "eng"
 
-        // THE SCREEN GETS THE SCROLLER THE APP GIVES IT (2027-01-01). Rendered bare, this screen is taller than the
-        // window and nothing scrolls it, so the voice dropdown is laid out below the fold: the first run had no
-        // scrollable at all and the second could not inject a touch on the row. In the app the screen sits in its own
-        // scrolling page, so wrapping it here is the app's own arrangement, not a convenience.
+        // THE SCREEN GETS A SCROLLER WITH A HEIGHT, NOT A SCROLLER ON INFINITE CONSTRAINTS (2027-01-01). A bare
+        // Column(Modifier.verticalScroll()) inside the test rule is measured with an infinite maximum height, and
+        // Compose refuses that: "Vertically scrollable component was measured with an infinity maximum height
+        // constraints, which is disallowed" - which is how the run before this one died, before a single picture was
+        // taken. The height is what the app's own page gives it, so the dropdown can be scrolled to and clicked.
         rule.setContent {
             MaterialTheme {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
+                Column(Modifier.height(2000.dp).verticalScroll(rememberScrollState())) {
                     VoiceScreen(index, LangStore.languages.size, {}, testTtsProvider = { null })
                 }
             }
