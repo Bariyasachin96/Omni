@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -56,7 +57,9 @@ class VoiceListShotTest {
         rule.waitForIdle()
 
         // THE ONE LIST, OPENED THE WAY HE OPENS IT.
-        rule.onNodeWithText(ctx.getString(R.string.choose_voice), substring = true).performClick()
+        // IT IS BELOW THE FOLD ON A PHONE, and a click on a node outside the viewport cannot be injected (the first run
+        // said so: "Failed to inject touch input"). Scrolled to first, the way he scrolls to it.
+        rule.onNodeWithText(ctx.getString(R.string.choose_voice), substring = true).performScrollTo().performClick()
         rule.waitForIdle()
 
         val phononRows = rule.onAllNodes(hasText("31 million model", substring = true)).fetchSemanticsNodes()
