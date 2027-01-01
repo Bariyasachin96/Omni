@@ -257,6 +257,34 @@ internal fun voiceRows(catalog: List<PhononCatalogVoice>, licenceOf: (String) ->
     return out
 }
 
+/** WHICH CHECKPOINT A CATALOG VOICE NEEDS (2027-01-01). The catalogue says which model each voice was made for
+ *  ("31m", "40m"), and the checkpoint that model ships as is a folder in the same catalogue: the 31m English one under
+ *  phonon/models/, and each 40m language at the top level under its own code. This is that mapping in one place, because
+ *  a voice offered against the wrong checkpoint is a voice that installs and then speaks in something else. */
+internal fun checkpointFor(language: String, intendedModel: String): String = if (intendedModel == "31m") "phonon/models/phonon-31m-en" else language
+
+/** THE PHONON VOICES THE SCREEN MAY OFFER FOR ONE LANGUAGE (2027-01-01): the catalog voices of that language whose
+ *  checkpoint has actually spoken on a device - the catalogue's `proven_models` - with the sentence each is announced
+ *  by. A voice whose checkpoint is only installable but never heard stays out: he would pick it and hear something we
+ *  have never listened to, which is the failure main named before the first APK. */
+internal fun offerableRows(catalog: List<PhononCatalogVoice>, proven: Set<String>, language: String, quality: String,
+                           licenceOf: (String) -> String): List<Pair<PhononRow, String>> {
+    val mine = catalog.filter { checkpointFor(it.language, it.intendedModel) in proven }
+    return voiceList(voiceRows(mine, licenceOf), language, quality)
+}
+
+/** The proven checkpoints a catalogue names, or none when it names none. */
+internal fun provenCheckpoints(text: String): Set<String> {
+    val root = phononJson.parseToJsonElement(text).jsonObject
+    val array = root["proven_models"] as? kotlinx.serialization.json.JsonArray ?: return emptySet()
+    val out = HashSet<String>(array.size)
+    for (element in array) {
+        val key = (element as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull.orEmpty()
+        if (key.isNotEmpty()) out.add(key)
+    }
+    return out
+}
+
 /** WHICH IN-APP ENGINE TAKES A REQUEST (2027-01-01). The service has two engines inside it and one dispatch, and the
  *  rule is a value so it can be tested with the engines' own names: the names are parameters rather than constants
  *  because this function must not be the second place that decides what they are called. An engine name that is

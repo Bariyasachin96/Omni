@@ -336,6 +336,27 @@ fun main() {
         check("announce: a size a person would say",
             Phonon.sizeSpoken(256136) == "256.1 kilobytes" && Phonon.sizeSpoken(60397792) == "60.3 megabytes" &&
                 Phonon.sizeSpoken(0) == "size not stated")
+        // WHICH VOICES THE SCREEN MAY OFFER (2027-01-01): only those whose checkpoint has actually spoken. A 31m voice
+        // needs the 31m checkpoint; a 40m voice needs the language's own; a checkpoint nobody has heard offers nothing.
+        val offeredJson = """
+        {"proven_models":["phonon/models/phonon-31m-en"],
+         "voices":{"en":{"language":{"code":"en","name_english":"English"},"license":"CC-BY-NC-4.0",
+           "files":{"config.json":{"size_bytes":1,"sha256_digest":"x"}},"download":["config.json"],"num_speakers":1}},
+         "catalog_voices":[
+          {"id":"a","name":"Zoey","locale":"en-us","language":"en","intended_model":"31m","file":"phonon/voices/a.safetensors","size_bytes":256136,"sha256_digest":"x"},
+          {"id":"b","name":"Ammar","locale":"ar","language":"ar","intended_model":"40m","file":"phonon/voices/b.safetensors","size_bytes":256136,"sha256_digest":"x"},
+          {"id":"c","name":"Alba","locale":"en-gb","language":"en","intended_model":"40m","file":"phonon/voices/c.safetensors","size_bytes":256136,"sha256_digest":"x"}
+         ]}
+        """.trimIndent()
+        val proven = Phonon.provenCheckpoints(offeredJson)
+        val offeredVoices = Phonon.offerableRows(Phonon.parseCatalogVoices(offeredJson), proven, "en", "medium") { "Apache-2.0" }
+        check("voices: the proven checkpoint's own language voices are offered", proven == setOf("phonon/models/phonon-31m-en"))
+        check("voices: a voice whose checkpoint has not been heard is not offered",
+            offeredVoices.map { it.first.name } == listOf("Zoey"))
+        check("voices: nothing proven means nothing offered",
+            Phonon.offerableRows(Phonon.parseCatalogVoices(offeredJson), emptySet(), "en", "medium") { "" }.isEmpty())
+        check("voices: the sentence is the row's own", offeredVoices.firstOrNull()?.second?.contains("31 million model") == true)
+
         // THE LADDER AND WHAT CAN LOAD (2027-01-01, main: a rung the engine cannot load is a row he picks and hears
         // nothing from). The fixture is the catalogue's own shape: three checkpoints, one of them with a folder.
         val ladderJson = """
