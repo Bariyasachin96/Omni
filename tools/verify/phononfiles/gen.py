@@ -138,6 +138,8 @@ PARTS = [
     (r"^[ \t]*internal fun checkpointFor\(", "checkpointFor"),
     (r"^[ \t]*internal fun voiceFolder\(", "voiceFolder"),
     (r"^[ \t]*internal fun offerableRows\(", "offerableRows"),
+    (r"^[ \t]*internal data class VoiceSource\(", "VoiceSource"),
+    (r"^[ \t]*internal fun phononSources\(", "phononSources"),
     (r"^[ \t]*internal fun provenCheckpoints\(", "provenCheckpoints"),
     (r"^[ \t]*internal data class PhononModel\(", "PhononModel"),
     (r"^[ \t]*internal data class PhononTier\(", "PhononTier"),
@@ -171,6 +173,8 @@ body = body.replace("internal data class PhononRow(", "data class PhononRow(", 1
 # annotation they compile and then have no serializer.
 body = body.replace("internal data class PhononModel(", "@Serializable\ndata class PhononModel(", 1)
 body = body.replace("internal data class PhononTier(", "@Serializable\ndata class PhononTier(", 1)
+# VoiceSource carries no JSON: it is built in memory, like PhononRow.
+body = body.replace("internal data class VoiceSource(", "data class VoiceSource(", 1)
 body = body.replace("internal data class PhononEntry(", "@Serializable\ndata class PhononEntry(", 1)
 # The lifted code is a copy inside the harness's own object, so what was private to the app object is called
 # from the driver's main() here. Only the visibility keyword goes; not one line of the code does.

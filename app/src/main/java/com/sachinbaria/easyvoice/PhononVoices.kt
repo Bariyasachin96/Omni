@@ -263,6 +263,43 @@ internal fun voiceRows(catalog: List<PhononCatalogVoice>, licenceOf: (String) ->
  *  separators flattened, and the entry inside keeps the real key, which is what a request names. */
 internal fun voiceFolder(key: String): String = key.replace('/', '-')
 
+/** ONE ENTRY IN THE FIRST DROPDOWN, whatever engine it belongs to (2027-01-01, the owner's shape through main: "Phonon
+ *  should appear exactly the way Piper appears - same three dropdowns, same slots, same behaviour, same download button,
+ *  and the name is the only difference"). A source is what the first dropdown shows and what the other two are drawn
+ *  from: the label he hears ("Phonon USA"), the voices behind it, the tiers they can be heard at, and the checkpoint they
+ *  run on. It is a value so the screen can treat Piper's and Phonon's entries the same way rather than growing a second
+ *  copy of the same three dropdowns. */
+internal data class VoiceSource(
+    val label: String,
+    val code: String,
+    val engine: String,
+    val voices: List<PhononRow>,
+    val tiers: List<String>,
+    val checkpoint: String,
+)
+
+/** THE PHONON ENTRIES FOR A LANGUAGE, one per locale that has voices to offer, named the way Piper's countries are: the
+ *  engine's name and the country ("Phonon USA", "Phonon UK"), and the locale's own name where there is no country - the
+ *  character voices are not from anywhere, so they say what they are. [rows] are the voices already filtered by the rules
+ *  that decide what may be offered at all (a proven checkpoint, its own language); this groups them, it does not filter. */
+internal fun phononSources(rows: List<PhononRow>, countryName: (String) -> String, tiersOf: (String) -> List<String>): List<VoiceSource> {
+    return rows.groupBy { it.locale }.map { (locale, voices) ->
+        val first = voices.first()
+        val checkpoint = checkpointFor(first.language, first.intendedModel)
+        val country = locale.substringAfter('-', "")
+        // A LOCALE'S COUNTRY IS LOWERCASE AND THE PHONE'S NAMES ARE KEYED UPPERCASE ("en-us" -> "US" -> "USA").
+        val name = if (country.isEmpty()) locale.replaceFirstChar { it.uppercase() } else countryName(country.uppercase()).ifEmpty { country.uppercase() }
+        VoiceSource(
+            label = ENGINE_NAME + " " + name,
+            code = locale,
+            engine = ENGINE,
+            voices = voices,
+            tiers = tiersOf(checkpoint),
+            checkpoint = checkpoint,
+        )
+    }.sortedBy { it.label }
+}
+
 /** WHICH CHECKPOINT A CATALOG VOICE NEEDS (2027-01-01). The catalogue says which model each voice was made for
  *  ("31m", "40m"), and the checkpoint that model ships as is a folder in the same catalogue: the 31m English one under
  *  phonon/models/, and each 40m language at the top level under its own code. This is that mapping in one place, because

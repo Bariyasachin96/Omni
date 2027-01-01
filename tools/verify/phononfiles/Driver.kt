@@ -370,6 +370,18 @@ fun main() {
             mixed.map { it.first.name } == listOf("Zoey"))
         check("voices: the sentence is the row's own", offeredVoices.firstOrNull()?.second?.contains("31 million model") == true)
 
+        // THE TWO ENTRIES THE FIRST DROPDOWN SHOWS (2027-01-01): "Phonon USA" and "Phonon UK", each carrying its own
+        // voices and the tiers of the checkpoint they run on - the shape the owner asked for, as a value.
+        run {
+            val rows = Phonon.offerableRows(Phonon.parseCatalogVoices(offeredJson), setOf("phonon/models/phonon-31m-en"),
+                "en", "medium", { "Apache-2.0" }, { key -> if (key == "phonon/models/phonon-31m-en") "en" else key }).map { it.first }
+            val sources = Phonon.phononSources(rows, { cc -> if (cc == "US") "USA" else if (cc == "GB") "UK" else cc },
+                { key -> if (key == "phonon/models/phonon-31m-en") listOf("low", "medium", "high") else emptyList() })
+            check("sources: one entry per locale, named like Piper's countries", sources.map { it.label } == listOf("Phonon USA"))
+            check("sources: the entry carries its voices and its checkpoint's tiers",
+                sources.firstOrNull()?.let { it.voices.map { v -> v.name } == listOf("Zoey") && it.tiers == listOf("low", "medium", "high") } == true)
+        }
+
         // THE LADDER AND WHAT CAN LOAD (2027-01-01, main: a rung the engine cannot load is a row he picks and hears
         // nothing from). The fixture is the catalogue's own shape: three checkpoints, one of them with a folder.
         val ladderJson = """
