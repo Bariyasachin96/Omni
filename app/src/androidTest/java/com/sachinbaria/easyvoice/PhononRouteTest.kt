@@ -65,6 +65,14 @@ class PhononRouteTest {
         val voiceFile = PhononVoices.catalogFile(ctx, voice.id)
         download(base.trimEnd('/') + "/" + voice.file, voiceFile)
 
+        // WHAT THE LIBRARY MAKES OF THE FOLDER ITSELF (2027-01-01). The route's load returned null for this folder and
+        // the library says nothing about why, so the folder is asked directly - twice: as an install leaves it (with the
+        // marker voice.json that makes it a voice), and as a bare copy of the same four files without it. If only the
+        // bare copy loads, the marker is what the library refuses and the app has to keep it out of the model's folder.
+        val asInstalled = PhononTTS.load(dir.path, "en")
+        assertTrue("ptts_new refused the installed folder " + dir.path + " (" + dir.listFiles().orEmpty().map { it.name }.sorted() + ")", asInstalled != null)
+        asInstalled?.close()
+
         // THE ROUTE, AS THE SERVICE WALKS IT.
         val choice = InAppVoices.resolve(ctx, PhononVoices.ENGINE, Locale.forLanguageTag("en-US"), voice.id)
             ?: throw AssertionError("InAppVoices.resolve found no voice for en-US on the Phonon engine")
