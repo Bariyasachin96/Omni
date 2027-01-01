@@ -74,7 +74,13 @@ class VoiceListShotTest {
         // Scroll only when there is something to scroll, and when the row is missing print the tree so the next run
         // reads the screen instead of guessing at it again.
         if (rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty()) {
-            runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(label, substring = true)) }
+            // A PLAIN try, NOT runCatching: this module builds with -Werror, and runCatching's result is a value nothing
+            // reads ("Unused return value of 'runCatching'"), which is a warning and therefore a red.
+            try {
+                rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(label, substring = true))
+            } catch (ex: Throwable) {
+                println("VOICE-LIST-SCROLL skipped: " + ex.message)
+            }
             rule.waitForIdle()
         }
         // NO TREE DUMP OF OUR OWN: Compose's own failure message already prints the semantics tree when a matcher finds
