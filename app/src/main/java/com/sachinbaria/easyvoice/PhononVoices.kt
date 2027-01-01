@@ -111,6 +111,61 @@ internal data class PhononCatalogVoice(
 @Serializable
 internal data class PhononMarker(val base: String = "", val entry: JsonElement)
 
+/** ONE TIER OF ONE MODEL, as the catalogue states it: the file, its size and its sha256. */
+@Serializable
+internal data class PhononTier(
+    val file: String = "",
+    @SerialName("size_bytes") val sizeBytes: Long = -1L,
+    @SerialName("sha256_digest") val sha256Digest: String = "",
+)
+
+/** ONE RUNG OF THE MODEL LADDER (2027-01-01): a checkpoint the mirror carries, with the tiers it really has and its
+ *  licence. [key] is the folder name a request names (PhononVoices.phononKey). */
+@Serializable
+internal data class PhononModel(
+    val key: String = "",
+    val language: String = "",
+    val licence: String = "",
+    val path: String = "",
+    val tiers: Map<String, PhononTier> = emptyMap(),
+)
+
+/** WHAT THE SCREEN MAY OFFER (2027-01-01, main: "a check that every model the screen can offer resolves to a checkpoint
+ *  the engine can actually load ... not a reading of the diff"). The ladder describes twenty checkpoints; the engine
+ *  can load the ones the catalogue carries a voice folder for, and a folder is what makes a checkpoint installable at
+ *  all. Offering a rung with no folder is offering a voice that will not speak, so the offered list is the ladder
+ *  filtered by what can load - one row per checkpoint, in the ladder's own order.
+ *
+ *  [loadable] is the catalogue's `voices` keys, read by [loadableKeys] from the same asset. */
+internal fun offeredModels(models: List<PhononModel>, loadable: Set<String>): List<PhononModel> = models.filter { it.key in loadable }
+
+/** THE CHECKPOINTS THE CATALOGUE CAN INSTALL: the keys of its `voices` map. An entry with no download list is not one -
+ *  a folder nothing fills is a row that installs nothing. */
+internal fun loadableKeys(text: String): Set<String> {
+    val root = phononJson.parseToJsonElement(text).jsonObject
+    val voices = root["voices"] as? JsonObject ?: return emptySet()
+    val out = HashSet<String>(voices.size)
+    for ((key, element) in voices) {
+        val entry = try { phononJson.decodeFromJsonElement(PhononEntry.serializer(), element) } catch (_: Exception) { null }
+        if (entry != null && entry.download.isNotEmpty() && entry.files.isNotEmpty()) out.add(key)
+    }
+    return out
+}
+
+/** The ladder as the catalogue states it, one row per checkpoint, skipping an entry with no key. */
+internal fun parseModels(text: String): List<PhononModel> {
+    val root = phononJson.parseToJsonElement(text).jsonObject
+    val array = root["models"] as? kotlinx.serialization.json.JsonArray ?: return emptyList()
+    val out = ArrayList<PhononModel>(array.size)
+    val seen = HashSet<String>(array.size)
+    for (element in array) {
+        val model = try { phononJson.decodeFromJsonElement(PhononModel.serializer(), element) } catch (_: Exception) { null } ?: continue
+        if (model.key.isEmpty() || !seen.add(model.key)) continue
+        out.add(model)
+    }
+    return out
+}
+
 /** ONE ROW ON THE VOICE SCREEN (2027-01-01). A catalog voice, with the facts the screen shows: its name and locale,
  *  the model it was made for, that model's licence, and the file it installs. The identity is [key] - the same name in
  *  the same locale is the same voice, however it reached the list. */

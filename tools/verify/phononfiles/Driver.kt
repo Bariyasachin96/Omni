@@ -336,6 +336,26 @@ fun main() {
         check("announce: a size a person would say",
             Phonon.sizeSpoken(256136) == "256.1 kilobytes" && Phonon.sizeSpoken(60397792) == "60.3 megabytes" &&
                 Phonon.sizeSpoken(0) == "size not stated")
+        // THE LADDER AND WHAT CAN LOAD (2027-01-01, main: a rung the engine cannot load is a row he picks and hears
+        // nothing from). The fixture is the catalogue's own shape: three checkpoints, one of them with a folder.
+        val ladderJson = """
+        {"voices":{"en":{"language":{"code":"en","name_english":"English"},"license":"CC-BY-NC-4.0",
+          "files":{"config.json":{"size_bytes":1,"sha256_digest":"x"}},
+          "download":["config.json"],"num_speakers":1}},
+         "models":[
+          {"key":"en","language":"en","licence":"CC-BY-NC-4.0","path":"en","tiers":{"high":{"file":"a","size_bytes":1,"sha256_digest":"x"}}},
+          {"key":"fr","language":"fr","licence":"CC-BY-NC-4.0","path":"fr","tiers":{"high":{"file":"b","size_bytes":1,"sha256_digest":"x"}}},
+          {"key":"phonon/models/phonon-31m-en","language":"en","licence":"Apache-2.0","path":"phonon/models/phonon-31m-en",
+           "tiers":{"high":{"file":"c","size_bytes":1,"sha256_digest":"x"}}}
+         ]}
+        """.trimIndent()
+        val ladder = Phonon.parseModels(ladderJson)
+        val loadable = Phonon.loadableKeys(ladderJson)
+        val offered = Phonon.offeredModels(ladder, loadable)
+        check("ladder: every rung is read, in its own order", ladder.map { it.key } == listOf("en", "fr", "phonon/models/phonon-31m-en"))
+        check("ladder: a checkpoint with no folder is not offered", loadable == setOf("en") && offered.map { it.key } == listOf("en"))
+        check("ladder: offering nothing loadable is nothing offered", Phonon.offeredModels(ladder, emptySet<String>()).isEmpty())
+
         // WHICH ENGINE A REQUEST REACHES (2027-01-01, main: "prove that choosing a Phonon voice actually reaches
         // PhononEngine.speak and not PiperEngine - a routing test, not a reading of the diff"). The rule is called with
         // the two names the service passes, and each name must reach its own target and no other.

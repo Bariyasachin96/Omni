@@ -41,6 +41,37 @@ def block_from(i):
         j += 1
 
 
+def paren_end(i):
+    """WHERE A DECLARATION'S PARAMETER LIST CLOSES. A class with no body - a @Serializable data class of plain fields -
+    is its parameter list and nothing else, so a lift that assumed a body ran on into the next declaration and lifted
+    it twice (2027-01-01: PhononTier swallowed PhononModel, and the harness reported conflicting declarations rather
+    than the duplicate it was). Strings are skipped, because a default value can hold a bracket."""
+    j = text.index("(", i)
+    depth = 0
+    while True:
+        c = text[j]
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return j
+        elif c == '"':
+            j = skip_string(j)
+        j += 1
+
+
+def declaration_end(i):
+    """The end of a declaration that starts at i: its parameter list, and its body only if it has one."""
+    close = paren_end(i)
+    k = close + 1
+    while k < len(text) and text[k] in " \t\r\n":
+        k += 1
+    if k < len(text) and text[k] == "{":
+        return block_from(i)
+    return text[i:close + 1]
+
+
 def lift(pattern, name):
     m = re.search(pattern, text, re.M)
     if not m:
@@ -60,6 +91,10 @@ def lift(pattern, name):
         return line
     if line.rstrip().endswith(")"):
         return line
+    # A PARAMETER LIST THAT RUNS OVER LINES IS STILL ONE DECLARATION (2027-01-01): read to its closing bracket, and take
+    # a body only when one follows.
+    if line.rstrip().endswith("("):
+        return declaration_end(i)
     return block_from(i)
 
 
@@ -97,6 +132,12 @@ PARTS = [
     (r"^[ \t]*internal fun phononKey\(", "phononKey"),
     (r"^[ \t]*internal (?:inline )?fun routeInApp\(", "routeInApp"),
     (r"^[ \t]*internal fun catalogFile\(", "catalogFile"),
+    (r"^[ \t]*internal fun offeredModels\(", "offeredModels"),
+    (r"^[ \t]*internal fun loadableKeys\(", "loadableKeys"),
+    (r"^[ \t]*internal fun parseModels\(", "parseModels"),
+    (r"^[ \t]*internal data class PhononModel\(", "PhononModel"),
+    (r"^[ \t]*internal data class PhononTier\(", "PhononTier"),
+    (r"^[ \t]*internal data class PhononEntry\(", "PhononEntry"),
     (r"^[ \t]*const val ENGINE =", "ENGINE"),
     (r"^[ \t]*const val ENGINE_NAME =", "ENGINE_NAME"),
     (r"^[ \t]*internal fun phononCheckpointOf\(", "phononCheckpointOf"),
@@ -122,6 +163,11 @@ body = body.replace("internal data class PhononCatalogVoice(", "@Serializable\nd
 # PhononRow carries no JSON: it is built in memory, so it is lifted WITHOUT an annotation - and the class below is
 # lifted with its body, which is what gen.py's block reader needs to find.
 body = body.replace("internal data class PhononRow(", "data class PhononRow(", 1)
+# THE LADDER'S TWO CLASSES CARRY JSON TOO (2027-01-01), and for the same reason as PhononCatalogVoice: without the
+# annotation they compile and then have no serializer.
+body = body.replace("internal data class PhononModel(", "@Serializable\ndata class PhononModel(", 1)
+body = body.replace("internal data class PhononTier(", "@Serializable\ndata class PhononTier(", 1)
+body = body.replace("internal data class PhononEntry(", "@Serializable\ndata class PhononEntry(", 1)
 # The lifted code is a copy inside the harness's own object, so what was private to the app object is called
 # from the driver's main() here. Only the visibility keyword goes; not one line of the code does.
 for a, b in (("private suspend fun", "suspend fun"), ("private fun", "fun"), ("private val", "val"),
