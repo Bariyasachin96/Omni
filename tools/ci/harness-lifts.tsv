@@ -367,3 +367,4 @@ voicenow	app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt
 voicerows	app/src/main/java/com/sachinbaria/easyvoice/EngineFinder.kt
 voicerows	app/src/main/java/com/sachinbaria/easyvoice/VoiceRows.kt
 writequeue	app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
+inappvoices	app/src/main/java/com/sachinbaria/easyvoice/PhononVoices.kt
