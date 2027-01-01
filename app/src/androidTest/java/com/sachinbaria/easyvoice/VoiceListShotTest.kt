@@ -6,6 +6,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.performScrollToNode
@@ -149,6 +151,14 @@ class VoiceListShotTest {
                 println("VOICE-LIST-SCROLL skipped: " + ex.message)
             }
             rule.waitForIdle()
+        }
+        // WHEN THE LABEL IS NOT THERE, SAY WHAT IS (2027-01-01). Three runs have now failed with "could not find any
+        // node ... contains 'Choose a voice for language'" while the same test logged label=0 AND gone=0 - neither of the
+        // screen's two branches - so the tree itself is the only thing that can say what was drawn instead of it. The
+        // whole tree goes to the logcat the job already reads, before the assertion throws it away.
+        if (rule.onAllNodes(hasText(label, substring = true)).fetchSemanticsNodes().isEmpty()) {
+            android.util.Log.e("EasyVoice", "VOICE-LIST no label on the tree; tree=" +
+                rule.onRoot(useUnmergedTree = true).printToString(maxDepth = 14))
         }
         rule.onNodeWithText(label, substring = true).performClick()
         rule.waitForIdle()
