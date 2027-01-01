@@ -24,12 +24,12 @@ object InAppVoices {
         }
     }
 
-    // TWO ENGINES SPEAK FROM INSIDE THIS APP (2027-01-01): Piper, and Phonon beside it. Both are names, never packages.
-    @JvmStatic fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE || pkg == PhononVoices.ENGINE
+    // ONE ENGINE SPEAKS FROM INSIDE THIS APP (2027-01-01, the owner's instruction: Phonon is out of the app until a
+    // standalone build makes it speak). The name is still a name and never a package.
+    @JvmStatic fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE
 
     @JvmStatic fun engineName(pkg: String?): String? = when (pkg) {
         PiperVoices.ENGINE -> PiperVoices.ENGINE_NAME
-        PhononVoices.ENGINE -> PhononVoices.ENGINE_NAME
         else -> null
     }
 
@@ -40,7 +40,6 @@ object InAppVoices {
     // Whether anything of the engine is on the phone: a voice.
     @JvmStatic fun hasVoices(ctx: Context, pkg: String): Boolean = when (pkg) {
         PiperVoices.ENGINE -> PiperVoices.installed(ctx).isNotEmpty()
-        PhononVoices.ENGINE -> PhononTTS.available() && PhononVoices.installed(ctx).isNotEmpty()
         else -> false
     }
 
@@ -52,40 +51,27 @@ object InAppVoices {
     // THE VOICE A LANGUAGE SET UP ON PIPER SPEAKS WITH: the engine, the voice's key, the speaker (-1 when it has none) and its name for the log. null: no Piper voice for that language is on the phone. CODE_NOTES, IN-APP VOICES SLICE ZF.
     class Choice(val engine: String, val key: String, val speaker: Long, val label: String)
     @JvmStatic fun resolve(ctx: Context, pkg: String, locale: java.util.Locale, variant: String): Choice? {
-        if (pkg == PhononVoices.ENGINE) return resolvePhonon(ctx, locale, variant)
         if (pkg != PiperVoices.ENGINE) return null
         val voice = PiperVoices.resolve(ctx, locale, variant) ?: return null
         val speaker = if (PiperVoices.keyOf(variant) == voice.key) PiperVoices.speakerOf(variant) else -1L
         return Choice(pkg, voice.key, speaker, PiperVoices.ENGINE_NAME + " " + voice.key)
     }
 
-    // THE VOICE A LANGUAGE SET UP ON PHONON SPEAKS WITH: the checkpoint folder installed for that language, and the
-    // catalog voice the language's variant names. A variant that names a file not on the phone resolves to NOTHING
-    // rather than to the checkpoint's own voice: speaking a different voice than the one chosen would sound almost
-    // right, which is the worst kind of wrong here (main, 2027-01-01). No Phonon library for this device is also
-    // nothing - the caller then says so instead of offering a voice that cannot speak.
-    @JvmStatic fun resolvePhonon(ctx: Context, locale: java.util.Locale, variant: String): Choice? {
-        if (!PhononTTS.available()) return null
-        val checkpoint = PhononVoices.installed(ctx).firstOrNull {
-            it.languageCode.equals(locale.language, true)
-        } ?: return null
-        val id = variant.trim()
-        if (id.isNotEmpty() && !PhononVoices.catalogFile(ctx, id).isFile) return null
-        val key = phononKey(checkpoint.key, id)
-        return Choice(PhononVoices.ENGINE, key, -1L, PhononVoices.ENGINE_NAME + " " + if (id.isEmpty()) checkpoint.nameEnglish else id)
+    // THE ONE WAY THE SERVICE HANDS A CHUNK TO AN IN-APP ENGINE. With one engine left the routing is a check rather
+    // than a choice, and it keeps the rule the two-engine version had: a name that is not an in-app engine is a FAULT,
+    // not a silence, so a stale stored name says so instead of leaving the reader with nothing.
+    private fun requirePiper(engine: String) {
+        if (engine != PiperVoices.ENGINE) throw IllegalStateException("no in-app engine " + engine)
     }
 
-    // The one way the service hands a chunk to an in-app engine: the routing rule itself is PhononVoices.routeInApp,
-    // tested with these two names.
     @JvmStatic fun speak(ctx: Context, engine: String, request: PiperEngine.Request) {
-        routeInApp(engine, PiperVoices.ENGINE, PhononVoices.ENGINE,
-            { PiperEngine.speak(ctx, request) }, { PhononEngine.speak(ctx, request) })
+        requirePiper(engine)
+        PiperEngine.speak(ctx, request)
     }
 
-    // The one way it asks for a voice to be held: a Phonon voice is its own model folder, loaded on the same thread.
     @JvmStatic fun hold(ctx: Context, engine: String, key: String) {
-        routeInApp(engine, PiperVoices.ENGINE, PhononVoices.ENGINE,
-            { PiperEngine.hold(ctx, key) }, { PhononEngine.hold(ctx, key) })
+        requirePiper(engine)
+        PiperEngine.hold(ctx, key)
     }
 
     // The keys of every downloaded voice (for the service's start: one not yet
@@ -147,7 +133,6 @@ object InAppVoices {
     // Ends Piper's requests up to `order` (its inference and its track).
     @JvmStatic fun stop(pkg: String, order: Long) {
         if (!isInApp(pkg)) return
-        routeInApp(pkg, PiperVoices.ENGINE, PhononVoices.ENGINE,
-            { PiperEngine.stop(order) }, { PhononEngine.stop(order) })
+        PiperEngine.stop(order)
     }
 }

@@ -232,20 +232,6 @@ android {
     // nothing and costs a pass of inflate at every read.
     sourceSets.getByName("main").assets.srcDir("espeak/assets")
 
-    // THE EMULATOR GETS A PHONON LIBRARY AND NOTHING ELSE DOES (2027-01-01).
-    // libptts_ffi.so ships for arm64-v8a and armeabi-v7a. CI's emulators are x86_64, so on every emulator job
-    // Phonon is absent from the APK -- correct behaviour (the app says "Phonon is not available"), but it means
-    // nothing in CI can ever ask whether a quality tier actually synthesises. The x86_64 library is the same
-    // build as the arm64 one (run 53034702792, sha256 b2d6c849...), and it is 9,593,328 bytes, which is the whole
-    // reason it does not go in the shipping APK: the owner's size rule is about the file he downloads, not about
-    // what a runner needs.
-    //
-    // So it lives in its own source directory and is added ONLY when a job asks for the emulator ABI, the same
-    // opt-in shape as -PevEmulatorAbis itself. No release step passes that property, and
-    // tools/check/phonon-abis.sh reads the published APKs and the bundle to prove no x86_64 entry reached them.
-    if (project.hasProperty("evEmulatorAbis")) {
-        sourceSets.getByName("main").jniLibs.srcDir("src/emulatorX86/jniLibs")
-    }
     androidResources { noCompress += "xz" }
     signingConfigs {
         // The owner's release key (2026-10-14), restored from build.yml into
@@ -546,10 +532,6 @@ dependencies {
     // The eSpeak NG data's decoder (PiperEngine.ensureEspeak): the data ships as
     // a stored zip compressed with xz, 2.0 MB smaller than a zip (2026-12-11).
     implementation(libs.tukaani.xz)
-    // PHONON'S C LIBRARY, CALLED THROUGH JNA (2026-12-31). The aar, not the jar: it is the artifact that carries
-    // libjnidispatch.so for every ABI, and the plain jar has the classes and none of the native side. Upstream's own
-    // Android binding is this shape (xn-ptts android/README.md), and its R8 rules are in proguard-rules.pro.
-    implementation(libs.jna) { artifact { type = "aar" } }
     implementation(libs.kotlinx.coroutines.android)
     // Announcements from the developer: Firebase Cloud Messaging (Announcements.kt,
     // AnnouncementService.kt). The BoM sets the Firebase versions together.

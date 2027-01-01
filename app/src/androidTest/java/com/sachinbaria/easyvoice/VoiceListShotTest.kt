@@ -18,10 +18,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-// THE VOICE LIST, AS HE WALKS IT, WITH PHONON IN IT (2027-01-01). The owner installed 1449 and found no Phonon in the
-// dropdown he uses - the list was right and the work had gone into a second list under it. This renders that same
-// VoiceScreen for English and photographs the open list, so the thing he was promised is a picture before it is a claim:
-// the engine rows, the countries, then Phonon's voices, each option the sentence the row announces.
+// THE VOICE LIST, AS HE WALKS IT (2027-01-01). This renders the real VoiceScreen for English and photographs the open
+// list, so what the screen shows is a picture before it is a claim: the engine rows and Piper's countries, each option
+// the sentence the row announces. It was written while a second in-app engine sat in the same list; that engine is out
+// of the app by the owner's instruction, and the photograph of this screen is worth keeping on its own - it is the
+// screen he keeps finding defects in.
 //
 // A COMPOSE TEST AND NOT A TAP-THROUGH OF THE WHOLE APP: what is being proved is the list's contents, and the screen is
 // the real composable with the real catalogue behind it. The screenshot is the whole device screen
@@ -92,27 +93,19 @@ class VoiceListShotTest {
         rule.waitForIdle()
     }
 
-    /** WAIT FOR A ROW, NOT FOR IDLENESS: the screen loads its voices and its catalogue on a background dispatcher, so it
-     *  can be drawn before either is there - which is how an earlier run photographed "There is no Phonon voice for this
-     *  language yet" and then clicked into nothing. */
+    /** WAIT FOR A ROW, NOT FOR IDLENESS: the screen loads its voices on a background dispatcher, so it can be drawn
+     *  before they are there. A REAL-TIME POLL, NOT ONE LONG waitUntil - waitUntil spins the app's main looper for its
+     *  whole timeout, and on the emulator that starved the launcher: a before-picture from an earlier run shows the
+     *  screen drawn correctly under a system dialog reading "Pixel Launcher isn't responding", and the dialog takes the
+     *  input and the semantics tree with it. Sleeping on the test thread leaves the app's thread alone. */
     private fun waitFor(text: String) {
-        // A REAL-TIME POLL, NOT ONE LONG waitUntil (2027-01-01). waitUntil spins the app's main looper for its whole
-        // timeout, and on the emulator that starved the system: voice-list-before.png from run 53104871903 shows the
-        // screen drawn correctly - "Choose a voice for language", Google's voice, everything - with a system dialog on
-        // top reading "Pixel Launcher isn't responding". The dialog takes the input and the semantics tree, which is why
-        // every click said the label was not there. Sleeping on the test thread leaves the app's thread alone.
-        android.util.Log.e("EasyVoice", "VOICE-LIST before wait: voices=" + (PhononVoices.catalogVoiceList.value?.size ?: -1) +
-            " checkpoints=" + (PhononVoices.catalog.value?.size ?: -1) +
-            " proven=" + PhononVoices.provenModels.value + " available=" + PhononTTS.available())
         for (attempt in 0 until 40) {
             if (rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()) break
             Thread.sleep(250)
             rule.waitForIdle()
         }
         android.util.Log.e("EasyVoice", "VOICE-LIST after wait for '" + text + "': found=" +
-            rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().size +
-            " voices=" + (PhononVoices.catalogVoiceList.value?.size ?: -1) +
-            " checkpoints=" + (PhononVoices.catalog.value?.size ?: -1))
+            rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().size)
     }
 
     /** OPEN THE FIRST DROPDOWN, scrolling to it only when there is something to scroll. */
@@ -130,35 +123,18 @@ class VoiceListShotTest {
         rule.waitForIdle()
     }
 
-    /** THE FIRST DROPDOWN, OPEN, WITH PHONON IN IT (2027-01-01). This is the picture main asked for before anything goes
-     *  to the owner: the entries he walks must include "Phonon USA" and "Phonon UK", the same kind of entry as Piper's
-     *  countries. It is a test of its own so that a failure in the second dropdown cannot take this picture with it. */
+    /** THE FIRST DROPDOWN, OPEN, WITH PIPER'S COUNTRIES IN IT. Photographed, then asserted: a picture of a list that does
+     *  not carry them would be a picture of the wrong thing, and the assertion says which. */
     @Test
-    fun theFirstDropdownCarriesPhonon() {
+    fun theFirstDropdownCarriesPiperCountries() {
         val index = setUpEnglish()
         render(index)
-        waitFor("Phonon USA")
+        waitFor("Piper ")
         shot("voice-list-before.png")
         openFirstDropdown()
         shot("voice-list.png")
-        val entries = rule.onAllNodes(hasText("Phonon ", substring = true)).fetchSemanticsNodes()
+        val entries = rule.onAllNodes(hasText("Piper ", substring = true)).fetchSemanticsNodes()
         println("VOICE-LIST-SHOT entries=" + entries.size)
-        assertTrue("the first dropdown carries no Phonon entry", entries.isNotEmpty())
-    }
-
-    /** PHONON USA CHOSEN: the second dropdown is that entry's voices, each row the sentence it announces. */
-    @Test
-    fun phononUsaOffersItsVoicesInTheSecondDropdown() {
-        val index = setUpEnglish()
-        render(index)
-        waitFor("Phonon USA")
-        openFirstDropdown()
-        rule.onNodeWithText("Phonon USA", substring = true).performClick()
-        rule.waitForIdle()
-        shot("voice-list-phonon.png")
-        val voices = rule.onAllNodes(hasText("31 million model", substring = true)).fetchSemanticsNodes()
-        println("VOICE-LIST-SHOT rows=" + voices.size + " files=" +
-            (ctx.getExternalFilesDir(null)?.listFiles()?.joinToString { it.name } ?: "none"))
-        assertTrue("Phonon USA was chosen and its voices are not in the second dropdown", voices.isNotEmpty())
+        assertTrue("the first dropdown carries no Piper country", entries.isNotEmpty())
     }
 }

@@ -722,20 +722,6 @@ jobs:
             EasyVoiceSender-${{ github.run_number }}.apk \
             --bundle EasyVoice-${{ github.run_number }}.aab
 
-      # PHONON'S LIBRARY IS IN EVERY PUBLISHED FILE, AND THE EMULATOR'S IS IN NONE (2027-01-01). An APK that ships
-      # without libptts_ffi.so does not fail to build, install or launch: it lists the Phonon voices and then says
-      # "Phonon is not available on this device" when one is chosen, which is also exactly what a packaging mistake
-      # looks like. And the x86_64 copy that CI's emulators need (app/src/emulatorX86, added only with
-      # -PevEmulatorAbis) is 9,593,328 bytes the owner must not download, so a source-set mistake that put it in a
-      # published file would cost him bytes silently. This reads the finished files for both answers.
-      - name: Check which ABIs carry the Phonon library
-        run: |
-          bash tools/check/phonon-abis.sh \
-            EasyVoice-${{ github.run_number }}.apk \
-            EasyVoice-${{ github.run_number }}-arm64-v8a.apk \
-            EasyVoice-${{ github.run_number }}-armeabi-v7a.apk \
-            --bundle EasyVoice-${{ github.run_number }}.aab
-
       # SIGNED WITH THE OWNER'S KEY (2026-10-14). Every file published below must
       # carry its certificate: one signed with any other key would not install
       # over the app on the owner's phone.

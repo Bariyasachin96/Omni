@@ -359,12 +359,6 @@
          the two engines will not drift together - Phonon fetches four files per voice and has no speech data to
          set up, so "not enough storage" and "damaged" may yet need to say different things about a different
          download - and because a message that names one engine's failure should not be edited for the other's. -->
-    <string name="phonon_failed_network">The download failed. Check the internet connection and try again.</string>
-    <string name="phonon_failed_offline">There is no internet connection right now. Nothing was downloaded.</string>
-    <string name="phonon_failed_status">The download server refused the file. The problem is at their end, not with your connection.</string>
-    <string name="phonon_failed_partway">The connection dropped part-way through, so the file did not arrive whole.</string>
-    <string name="phonon_failed_storage">There is not enough free storage on the phone for this voice. Free some space, then try again.</string>
-    <string name="phonon_failed_damaged">The downloaded file was damaged. Try again.</string>
     <!-- The row of a voice the system downloader is fetching. No percentage here: the
          app's own notification carries the number (VoiceDownloadNotice), read from the
          downloader's row, and a second number on this row would only chatter at a screen
@@ -389,6 +383,4 @@
     <!-- Said when a downloaded voice could not be removed: "Could not delete: Hindi, India, rohan, Medium". -->
     <string name="voice_delete_failed">Could not delete: <xliff:g id="voice" example="Hindi, India, rohan, Medium">%1$s</xliff:g></string>
     <!-- The Phonon voices live in the voice list itself; these two are said beside it, never as a list of their own. -->
-    <string name="phonon_unavailable">The Phonon engine is not available on this device, so its voices are not offered here.</string>
-    <string name="phonon_no_voices">There is no Phonon voice for this language yet.</string>
 </resources>
