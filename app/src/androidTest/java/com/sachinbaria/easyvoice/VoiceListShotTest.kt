@@ -73,6 +73,12 @@ class VoiceListShotTest {
                 LangEntry("English", "eng", 100, 100, 100, "com.google.android.tts", "en-US", "*Default"))
             0
         }
+        // THE MODE THE SCREEN READS THE LIST THROUGH. VoiceScreen asks LangStore.voiceEntryAt(modeIntOf(readingMode), i),
+        // and readingMode() answers "google" for an unset mode - a view that shows only rows the BUILT-IN engine offers,
+        // and builtInEngine is whatever the image's default TTS is (empty on an emulator with none). The list was then
+        // empty and the screen drew its "language is gone" branch. Mix (4) shows every enabled row, which is the list
+        // this test is about; AccessibilityChecksTest sets modeInt the same way.
+        EasyVoiceTtsService.modeInt = 4
         EasyVoiceTtsService.autoLang = "eng"
         EasyVoiceTtsService.mixLatinLang = "eng"
         EasyVoiceTtsService.mixNonLatinLang = "eng"
