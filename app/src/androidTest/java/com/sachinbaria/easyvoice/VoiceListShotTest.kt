@@ -6,7 +6,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -35,6 +36,16 @@ class VoiceListShotTest {
 
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
 
+    /** The whole device screen, because the dropdown is a popup window and a capture of the main window alone would
+     *  photograph the screen with the list closed. */
+    private fun shot(name: String) {
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        val out = File(ctx.getExternalFilesDir(null), name)
+        out.parentFile?.mkdirs()
+        out.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("VOICE-LIST-SHOT " + name + " bytes=" + out.length())
+    }
+
     @Test
     fun theVoiceListCarriesThePhononVoices() {
         // ENGLISH, SET UP THE WAY THE APP SETS IT UP, so the screen has a language to draw.
@@ -57,20 +68,25 @@ class VoiceListShotTest {
         rule.waitForIdle()
 
         // THE ONE LIST, OPENED THE WAY HE OPENS IT.
-        // IT IS BELOW THE FOLD ON A PHONE, and a click on a node outside the viewport cannot be injected (the first run
-        // said so: "Failed to inject touch input"). Scrolled to first, the way he scrolls to it.
-        rule.onNodeWithText(ctx.getString(R.string.choose_voice), substring = true).performScrollTo().performClick()
+        // A PICTURE AT EVERY STAGE, SO A FAILED STEP STILL LEAVES ONE: the first two runs each failed a different way
+        // (a click outside the viewport, then a scroll that could not find its container) and neither left a photograph.
+        shot("voice-list-before.png")
+        // IT IS BELOW THE FOLD ON A PHONE: the scrollable container is asked to bring the label into view, which is the
+        // API for exactly this, and then the label is tapped.
+        val label = ctx.getString(R.string.choose_voice)
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText(label, substring = true))
         rule.waitForIdle()
+        shot("voice-list-scrolled.png")
+        rule.onNodeWithText(label, substring = true).performClick()
+        rule.waitForIdle()
+        shot("voice-list.png")
 
         val phononRows = rule.onAllNodes(hasText("31 million model", substring = true)).fetchSemanticsNodes()
         assertTrue("the voice list carries no Phonon row: the list is " +
             rule.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes().size + " entries and none of them " +
             "is a Phonon voice", phononRows.isNotEmpty())
 
-        val shot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-        val out = File(ctx.getExternalFilesDir(null), "voice-list.png")
-        out.parentFile?.mkdirs()
-        out.outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        println("VOICE-LIST-SHOT " + out.absolutePath + " bytes=" + out.length() + " phononRows=" + phononRows.size)
+        println("VOICE-LIST-SHOT rows=" + phononRows.size + " files=" +
+            (ctx.getExternalFilesDir(null)?.listFiles()?.joinToString { it.name } ?: "none"))
     }
 }

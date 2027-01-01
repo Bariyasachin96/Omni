@@ -186,5 +186,7 @@ jobs:
             instrument-phonon.log
             logcat-phonon.txt
             voice-list.png
+            voice-list-scrolled.png
+            voice-list-before.png
             exit-phonon.txt
           if-no-files-found: warn
