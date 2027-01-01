@@ -716,11 +716,17 @@ class AccessibilityChecksTest {
             if (sub != null) rule.onNode(hasContentDescription(sub).and(isTab)).assertIsSelected()
         }
         on("Modes", null)
-        for ((main, sub) in listOf("Configuration" to "System voice configuration", "Advanced" to null)) {
+        // THE SWIPE WALKS ALL FOUR TABS, IN BOTH DIRECTIONS (2027-01-02). The three-tab version of this test stepped
+        // Modes -> Configuration -> Advanced, which was right only while Download voices was gone; with the tab back, the
+        // second swipe lands on Download voices and "Advanced" is not selected, which is how this went red. Every tab
+        // between the ends is asserted selected, so no tab can be skipped without failing.
+        for ((main, sub) in listOf("Configuration" to "System voice configuration",
+                "Download voices" to null, "Advanced" to null)) {
             pane.performTouchInput { swipeLeft() }
             on(main, sub)
         }
-        for ((main, sub) in listOf("Configuration" to "System voice configuration", "Modes" to null)) {
+        for ((main, sub) in listOf("Download voices" to null,
+                "Configuration" to "System voice configuration", "Modes" to null)) {
             pane.performTouchInput { swipeRight() }
             on(main, sub)
         }
@@ -730,7 +736,7 @@ class AccessibilityChecksTest {
         rule.onNode(hasContentDescription("App voice configuration").and(isTab)).performClick()
         on("Configuration", "App voice configuration")
         pane.performTouchInput { swipeLeft() }
-        on("Advanced", null)
+        on("Download voices", null)
         pane.performTouchInput { swipeRight() }
         on("Configuration", "App voice configuration")
         pane.performTouchInput { swipeRight() }
