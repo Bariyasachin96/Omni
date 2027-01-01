@@ -77,6 +77,32 @@ internal data class PhononEntry(
     )
 }
 
+/** ONE VOICE FROM THE CATALOGUE, WHICH IS NOT A FOLDER (2027-01-01). The 165 voices in gradium/phonon-voices are one
+ *  .safetensors each - a 256 KB speaker embedding the engine adds by name - where the older entries above describe a
+ *  checkpoint folder of four files. The two are different things and stay different types: a folder is installed,
+ *  a catalog voice is downloaded and handed to ptts_add_voice.
+ *
+ *  The numbers are the mirror's, not upstream's: tools/ci/phonon-catalogue.py writes a voice only when its file is in
+ *  our own repository, so an entry here is one the app can actually fetch. */
+@Serializable
+internal data class PhononCatalogVoice(
+    val id: String = "",
+    val name: String = "",
+    val locale: String = "",
+    val language: String = "",
+    val gender: String = "",
+    val age: String = "",
+    val description: String = "",
+    // Relative to the catalogue's url_base, and always under phonon/voices/ (the check enforces both).
+    val file: String = "",
+    @SerialName("size_bytes") val sizeBytes: Long = -1L,
+    @SerialName("sha256_digest") val sha256Digest: String = "",
+) {
+    /** The identity a row on the screen is one of: the same name in the same locale is the same voice, whichever way
+     *  it reached the list. Lowercased because two spellings of one name are one voice to a reader. */
+    val rowKey: String get() = locale + "/" + name.lowercase()
+}
+
 /** What an installed voice's folder carries: its own entry, and the base its files came from (which the entry itself
  *  does not hold - it is the catalogue's, and a voice read back from its folder must still know its own URL). */
 @Serializable
@@ -164,6 +190,29 @@ object PhononVoices {
             out.add(voice)
         }
         out.sortBy { it.key }
+        return out
+    }
+
+    // THE VOICE LAYER, PARSED BY THE SAME RULE: one bad entry does not take the rest, and the list is one row per
+    // voice. A voice with no id, no name, no file, no size or no sha256 is dropped rather than offered, because every
+    // one of those is something the download needs; a second entry with the same id, or the same name in the same
+    // locale, is the same voice and is kept once (the owner's rule: one row per voice, however it reaches the list).
+    internal fun parseCatalogVoices(text: String): List<PhononCatalogVoice> {
+        val root = phononJson.parseToJsonElement(text).jsonObject
+        val array = root["catalog_voices"] as? kotlinx.serialization.json.JsonArray ?: return emptyList()
+        val out = ArrayList<PhononCatalogVoice>(array.size)
+        val ids = HashSet<String>(array.size)
+        val named = HashSet<String>(array.size)
+        for (element in array) {
+            val voice = try { phononJson.decodeFromJsonElement(PhononCatalogVoice.serializer(), element) }
+            catch (_: Exception) { null } ?: continue
+            if (voice.id.isEmpty() || voice.name.isEmpty() || voice.file.isEmpty()) continue
+            if (voice.sizeBytes <= 0L || voice.sha256Digest.isEmpty()) continue
+            if (!ids.add(voice.id)) continue
+            if (!named.add(voice.rowKey)) continue
+            out.add(voice)
+        }
+        out.sortWith(compareBy({ it.locale }, { it.name }))
         return out
     }
 
@@ -491,5 +540,32 @@ object PhononVoices {
     private fun voicesDir(ctx: Context): File = File(root(ctx), "voices")
     // Internal: PhononEngine loads the model from this folder (it is the voice).
     internal fun voiceDir(ctx: Context, key: String): File = File(voicesDir(ctx), key)
+    // WHERE A CATALOG VOICE'S ONE FILE LIVES: files/phonon/catalog/<id>.safetensors. Its own folder, because it is not
+    // a checkpoint and nothing about the folder layout above applies to it.
+    internal fun catalogDir(ctx: Context): File = File(root(ctx), "catalog")
+
+    /** Download one catalog voice and hand back the file, ready for ptts_add_voice.
+     *
+     *  The transport is the one every other download in this file uses: refuse without a network, ask for the room,
+     *  stream into "<name>.part", check the size and the sha256, then rename into place. A voice is 256 KB, so this is
+     *  one fetch rather than a loop, but every rule about what the phone is left with is the same rule.
+     */
+    internal suspend fun installCatalogVoice(ctx: Context, voice: PhononCatalogVoice, base: String): File {
+        val dir = catalogDir(ctx)
+        val dest = File(dir, voice.id + ".safetensors")
+        if (dest.isFile && dest.length() == voice.sizeBytes) return dest
+        if (!online(ctx)) throw OfflineException()
+        dir.mkdirs()
+        if (!roomFor(ctx, voice.sizeBytes)) throw NoRoomException()
+        try {
+            fetchFile(voice.id, base + voice.file, dest, voice.sizeBytes, voice.sha256Digest, sha256(), 0L,
+                voice.sizeBytes, voice.file.substringAfterLast('/'))
+        } catch (ex: Throwable) {
+            dest.delete()
+            throw ex
+        }
+        return dest
+    }
+
     private fun markerFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), MARKER)
 }

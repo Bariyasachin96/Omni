@@ -264,8 +264,43 @@ fun main() {
             emptyList(), emptyList(), "https://h.test/", 1, kotlinx.serialization.json.JsonNull).url("x") == "https://h.test/en/x")
     }
 
+    // ---- 9. ONE CATALOG VOICE: A SINGLE FILE, AND ONE ROW PER VOICE (2027-01-01) ----
+    // The 165 voices in gradium/phonon-voices are not checkpoint folders: each is one 256 KB .safetensors that the
+    // engine adds by name. The transport is the same transport, so the rules are the same rules - the file lands where
+    // the engine reads it, at the published bytes, with no .part left behind - and the list is one row per voice.
+    run {
+        cases++
+        Phonon.reset()
+        val ctx = Context(freshDir("catalog"))
+        val bytes = bytesOf(256, seed = 7)
+        val url = "https://h.test/phonon/voices/abc.safetensors"
+        Phonon.served[url] = bytes
+        val voice = Phonon.PhononCatalogVoice(id = "abc", name = "Zoey", locale = "en-us", language = "en",
+            file = "phonon/voices/abc.safetensors", sizeBytes = 256, sha256Digest = sha256Hex(bytes))
+        Phonon.destFor[url] = File(Phonon.catalogDir(ctx), "abc.safetensors").path
+        val got = runBlocking { Phonon.installCatalogVoice(ctx, voice, "https://h.test/") }
+        check("catalog: the file is in the catalog folder", got.isFile && got.parentFile == Phonon.catalogDir(ctx))
+        check("catalog: its bytes are the published ones", sha256Hex(got.readBytes()) == voice.sha256Digest)
+        check("catalog: no .part is left behind", Phonon.catalogDir(ctx).listFiles()?.none { it.name.endsWith(".part") } == true)
+        check("catalog: one request for one file", Phonon.opens == 1)
+
+        // THE LIST: three entries that are two voices. The second repeats the first by id; the third is the same
+        // NAME in the same LOCALE as the first, which is the same voice reaching the list by a second path. The fourth
+        // has no sha256, so nothing could verify its download.
+        val json = """{"catalog_voices":[
+            {"id":"a","name":"Zoey","locale":"en-us","language":"en","file":"phonon/voices/a.safetensors","size_bytes":10,"sha256_digest":"aa"},
+            {"id":"a","name":"Zoey","locale":"en-us","language":"en","file":"phonon/voices/a.safetensors","size_bytes":10,"sha256_digest":"aa"},
+            {"id":"b","name":"Zoey","locale":"en-us","language":"en","file":"phonon/voices/b.safetensors","size_bytes":10,"sha256_digest":"bb"},
+            {"id":"c","name":"Noemie","locale":"fr-fr","language":"fr","file":"phonon/voices/c.safetensors","size_bytes":10},
+            {"id":"d","name":"Ada","locale":"en-gb","language":"en","file":"phonon/voices/d.safetensors","size_bytes":10,"sha256_digest":"dd"}]}"""
+        val list = Phonon.parseCatalogVoices(json)
+        check("catalog: one row per voice, however it reaches the list", list.count { it.locale == "en-us" } == 1)
+        check("catalog: a voice with no sha256 is not offered", list.none { it.id == "c" })
+        check("catalog: sorted by locale then name", list.map { it.id } == listOf("d", "a"))
+    }
+
     // A SWEEP THAT NEVER RAN ITS CASES PROVES NOTHING.
-    if (cases != 8) { println("FAIL the sweep ran " + cases + " cases, not 8"); bad++ }
+    if (cases != 9) { println("FAIL the sweep ran " + cases + " cases, not 9"); bad++ }
     println("$cases cases")
     println("HARNESS VERDICT: " + (if (bad == 0) "PASS" else "FAIL") +
             " phononfiles cases=$cases wrong=$bad")

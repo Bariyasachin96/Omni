@@ -87,13 +87,29 @@ PARTS = [
     (r"^[ \t]*private class HttpStatusException", "HttpStatusException"),
     (r"^[ \t]*private class ShortBodyException", "ShortBodyException"),
     (r"^[ \t]*private class BadFileException", "BadFileException"),
+    # THE CATALOG VOICE'S ONE FILE (2027-01-01): a single .safetensors added by name, not a folder of four files.
+    (r"^[ \t]*internal data class PhononCatalogVoice\(", "PhononCatalogVoice"),
+    (r"^[ \t]*internal val phononJson", "phononJson"),
+    (r"^[ \t]*internal fun parseCatalogVoices\(", "parseCatalogVoices"),
+    (r"^[ \t]*internal fun catalogDir\(", "catalogDir"),
+    (r"^[ \t]*internal suspend fun installCatalogVoice\(", "installCatalogVoice"),
 ]
 
 body = "\n\n".join(lift(p, n).strip() for p, n in PARTS)
+# THE ANNOTATION IS PART OF THE DECLARATION (2027-01-01). A lift starts at the line its pattern matches, and
+# PhononCatalogVoice's pattern is the class line - one line BELOW its @Serializable. Without the annotation the class
+# compiles and then has no serializer, which is how the harness failed with "unresolved reference 'serializer'" on a
+# call that looks perfectly ordinary.
+# The prepend happens BEFORE the visibility words are stripped, so it matches the declaration as the source writes it;
+# matching the stripped form left "internal @Serializable" in place of an annotated class, and the lift then exposed an
+# internal type from a public function.
+body = body.replace("internal data class PhononCatalogVoice(", "@Serializable\ndata class PhononCatalogVoice(", 1)
 # The lifted code is a copy inside the harness's own object, so what was private to the app object is called
 # from the driver's main() here. Only the visibility keyword goes; not one line of the code does.
 for a, b in (("private suspend fun", "suspend fun"), ("private fun", "fun"), ("private val", "val"),
-             ("private class", "class"), ("private const val", "const val")):
+             ("private class", "class"), ("private const val", "const val"),
+             ("internal suspend fun", "suspend fun"), ("internal fun", "fun"), ("internal val", "val"),
+             ("internal data class", "data class")):
     body = body.replace(a, b)
 
 # THE BREAKS ARE MUTATIONS OF THE TRANSPORT, NEVER OF AN ASSERTION (2026-12-31). Each one is a defect this
@@ -133,7 +149,14 @@ import java.util.concurrent.ConcurrentHashMap
 import java.security.MessageDigest
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
 import okio.ByteString.Companion.toByteString
 import okio.Path.Companion.toOkioPath
 
