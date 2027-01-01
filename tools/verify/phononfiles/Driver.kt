@@ -299,8 +299,50 @@ fun main() {
         check("catalog: sorted by locale then name", list.map { it.id } == listOf("d", "a"))
     }
 
+    // ---- 10. THE SCREEN'S ROWS: ONE PER VOICE, HOWEVER IT REACHES THE LIST (2027-01-01) ----
+    // The owner's rule, and the defect it exists to stop: the same voice twice on the screen. The two entries below
+    // are one voice reaching the list by two paths (same name, same locale, different ids), and the third is a
+    // different voice in the same locale. The licence comes from the model the voice was made for.
+    run {
+        cases++
+        val catalog = listOf(
+            Phonon.PhononCatalogVoice(id = "a1", name = "Zoey", locale = "en-us", language = "en",
+                intendedModel = "31m", file = "phonon/voices/a1.safetensors", sizeBytes = 10, sha256Digest = "aa"),
+            Phonon.PhononCatalogVoice(id = "a2", name = "Zoey", locale = "en-us", language = "en",
+                intendedModel = "31m", file = "phonon/voices/a2.safetensors", sizeBytes = 10, sha256Digest = "aa"),
+            Phonon.PhononCatalogVoice(id = "b1", name = "Ada", locale = "en-gb", language = "en",
+                intendedModel = "40m", file = "phonon/voices/b1.safetensors", sizeBytes = 10, sha256Digest = "bb"),
+        )
+        val rows = Phonon.voiceRows(catalog) { model -> if (model == "40m") "CC-BY-NC-4.0" else "Apache-2.0" }
+        check("rows: one row per voice, however it reaches the list", rows.size == 2)
+        check("rows: the surviving en-us row is the first of the two", rows.count { it.locale == "en-us" } == 1)
+        check("rows: sorted by locale then name", rows.map { it.key } == listOf("en-gb/ada", "en-us/zoey"))
+        check("rows: the licence is the one of the model it was made for",
+            rows.first { it.locale == "en-us" }.licence == "Apache-2.0" &&
+                rows.first { it.locale == "en-gb" }.licence == "CC-BY-NC-4.0")
+        check("rows: what the screen calls a locale",
+            Phonon.localeLabel("en-us") == "Phonon USA" && Phonon.localeLabel("en-gb") == "Phonon UK" &&
+                Phonon.localeLabel("characters") == "Phonon English" && Phonon.localeLabel("fr-fr") == "Phonon Fr")
+        // THE ROW AS HE HEARS IT (owner through main, 2027-01-01): he navigates by ear, so the announced sentence is a
+        // value of the row and is asserted here word for word - a row that reads badly aloud is a fault like a wrong
+        // count, not a matter of taste.
+        val us = rows.first { it.locale == "en-us" }
+        check("announce: the whole sentence, in the order it is read",
+            us.announce("medium") == "Zoey, Phonon USA, 31 million model, medium quality, 10 bytes, Apache 2.0 licence.")
+        val gb = rows.first { it.locale == "en-gb" }
+        check("announce: a restriction is said, not spelled",
+            gb.announce("high") == "Ada, Phonon UK, 40 million model, high quality, 10 bytes, " +
+                "non-commercial licence, CC BY-NC 4.0.")
+        check("announce: a size a person would say",
+            Phonon.sizeSpoken(256136) == "256.1 kilobytes" && Phonon.sizeSpoken(60397792) == "60.3 megabytes" &&
+                Phonon.sizeSpoken(0) == "size not stated")
+        check("announce: a licence nobody stated says so",
+            Phonon.licenceSpoken("not stated upstream") == "not stated upstream licence" &&
+                Phonon.licenceSpoken("") == "licence not stated upstream")
+    }
+
     // A SWEEP THAT NEVER RAN ITS CASES PROVES NOTHING.
-    if (cases != 9) { println("FAIL the sweep ran " + cases + " cases, not 9"); bad++ }
+    if (cases != 10) { println("FAIL the sweep ran " + cases + " cases, not 10"); bad++ }
     println("$cases cases")
     println("HARNESS VERDICT: " + (if (bad == 0) "PASS" else "FAIL") +
             " phononfiles cases=$cases wrong=$bad")

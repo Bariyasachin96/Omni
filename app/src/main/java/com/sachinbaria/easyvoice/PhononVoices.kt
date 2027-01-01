@@ -93,6 +93,9 @@ internal data class PhononCatalogVoice(
     val gender: String = "",
     val age: String = "",
     val description: String = "",
+    // THE MODEL IT WAS MADE FOR, recorded by the catalogue from the voices README ("31m" or "40m"). It is what says
+    // whether this voice depends on the non-commercial family, and what the row announces.
+    @SerialName("intended_model") val intendedModel: String = "",
     // Relative to the catalogue's url_base, and always under phonon/voices/ (the check enforces both).
     val file: String = "",
     @SerialName("size_bytes") val sizeBytes: Long = -1L,
@@ -107,6 +110,106 @@ internal data class PhononCatalogVoice(
  *  does not hold - it is the catalogue's, and a voice read back from its folder must still know its own URL). */
 @Serializable
 internal data class PhononMarker(val base: String = "", val entry: JsonElement)
+
+/** ONE ROW ON THE VOICE SCREEN (2027-01-01). A catalog voice, with the facts the screen shows: its name and locale,
+ *  the model it was made for, that model's licence, and the file it installs. The identity is [key] - the same name in
+ *  the same locale is the same voice, however it reached the list. */
+internal data class PhononRow(
+    val key: String,
+    val name: String,
+    val locale: String,
+    val language: String,
+    val intendedModel: String,
+    val licence: String,
+    val catalogId: String,
+    val file: String,
+    val sizeBytes: Long,
+    val sha256Digest: String,
+) {
+    /** WHAT A SCREEN READER ANNOUNCES FOR THIS ROW (owner through main, 2027-01-01: he navigates by ear, and a
+     *  screenshot explains nothing to him). The order is the order that makes sense read aloud - what it is, where it
+     *  is from, which model it runs on, how good the chosen quality is, how big the download is, and the licence where
+     *  the licence restricts anything. Nothing here is conveyed by colour, icon or position: this string is the row.
+     *
+     *  It is a VALUE OF THE ROW and not something the composable assembles, so the wording is tested like any other
+     *  number this app shows. [quality] is the chosen tier's spoken name ("low", "medium", "high"). */
+    fun announce(quality: String): String {
+        val parts = ArrayList<String>(6)
+        parts.add(name)
+        parts.add(localeLabel(locale))
+        parts.add(modelSpoken(intendedModel))
+        if (quality.isNotEmpty()) parts.add(quality + " quality")
+        parts.add(sizeSpoken(sizeBytes))
+        parts.add(licenceSpoken(licence))
+        return parts.joinToString(", ") + "."
+    }
+}
+
+/** The model a voice runs on, as a sentence: "31 million model". A number read aloud needs its unit, and "31m" does
+ *  not have one. */
+internal fun modelSpoken(intendedModel: String): String = when (intendedModel) {
+    "31m" -> "31 million model"
+    "40m" -> "40 million model"
+    else -> intendedModel + " model"
+}
+
+/** A download size as a sentence: "256 kilobytes", "60 megabytes". Rounded the way a person says it, because the exact
+ *  byte count is not what a reader is deciding on. */
+internal fun sizeSpoken(bytes: Long): String = when {
+    bytes <= 0L -> "size not stated"
+    bytes >= 1_000_000_000L -> (bytes / 100_000_000L / 10.0).toString() + " gigabytes"
+    bytes >= 1_000_000L -> (bytes / 100_000L / 10.0).toString() + " megabytes"
+    bytes >= 1_000L -> (bytes / 100L / 10.0).toString() + " kilobytes"
+    else -> bytes.toString() + " bytes"
+}
+
+/** A licence as a sentence, and a restriction is SAID rather than spelled: "non-commercial licence, CC BY-NC 4.0" tells
+ *  a reader what it means, where "CC-BY-NC-4.0" read letter by letter does not. */
+internal fun licenceSpoken(licence: String): String = when {
+    licence.isEmpty() -> "licence not stated upstream"
+    licence.equals("Apache-2.0", ignoreCase = true) -> "Apache 2.0 licence"
+    licence.startsWith("CC-BY-NC", ignoreCase = true) -> "non-commercial licence, CC BY-NC 4.0"
+    else -> licence + " licence"
+}
+
+/** The rows the screen shows: ONE PER VOICE, however it reaches the list (owner, through main, 2027-01-01).
+ *
+ *  Two paths can carry the same voice - the catalogue can list it twice, or a later source can offer a voice the
+ *  catalogue already has - and two rows for one voice is the defect this exists to stop. [licenceOf] answers with the
+ *  licence of the model a voice was made for, so the row states it rather than the screen recomputing it.
+ */
+internal fun voiceRows(catalog: List<PhononCatalogVoice>, licenceOf: (String) -> String): List<PhononRow> {
+    val seen = HashSet<String>(catalog.size)
+    val out = ArrayList<PhononRow>(catalog.size)
+    for (v in catalog) {
+        if (!seen.add(v.rowKey)) continue
+        out.add(
+            PhononRow(
+                key = v.rowKey,
+                name = v.name,
+                locale = v.locale,
+                language = v.language,
+                intendedModel = v.intendedModel,
+                licence = licenceOf(v.intendedModel),
+                catalogId = v.id,
+                file = v.file,
+                sizeBytes = v.sizeBytes,
+                sha256Digest = v.sha256Digest,
+            ),
+        )
+    }
+    out.sortWith(compareBy({ it.locale }, { it.name }))
+    return out
+}
+
+/** What the screen calls a locale, in Piper's shape: "Phonon USA", "Phonon UK", "Phonon English" for the character
+ *  voices, and the language name for everything else. */
+internal fun localeLabel(locale: String): String = when (locale) {
+    "en-us" -> "Phonon USA"
+    "en-gb" -> "Phonon UK"
+    "characters" -> "Phonon English"
+    else -> "Phonon " + locale.substringBefore('-').replaceFirstChar { it.uppercase() }
+}
 
 internal val phononJson = Json {
     ignoreUnknownKeys = true

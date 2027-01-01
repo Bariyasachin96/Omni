@@ -91,6 +91,12 @@ PARTS = [
     (r"^[ \t]*internal data class PhononCatalogVoice\(", "PhononCatalogVoice"),
     (r"^[ \t]*internal val phononJson", "phononJson"),
     (r"^[ \t]*internal fun parseCatalogVoices\(", "parseCatalogVoices"),
+    (r"^[ \t]*internal data class PhononRow\(", "PhononRow"),
+    (r"^[ \t]*internal fun voiceRows\(", "voiceRows"),
+    (r"^[ \t]*internal fun localeLabel\(", "localeLabel"),
+    (r"^[ \t]*internal fun modelSpoken\(", "modelSpoken"),
+    (r"^[ \t]*internal fun sizeSpoken\(", "sizeSpoken"),
+    (r"^[ \t]*internal fun licenceSpoken\(", "licenceSpoken"),
     (r"^[ \t]*internal fun catalogDir\(", "catalogDir"),
     (r"^[ \t]*internal suspend fun installCatalogVoice\(", "installCatalogVoice"),
 ]
@@ -104,6 +110,9 @@ body = "\n\n".join(lift(p, n).strip() for p, n in PARTS)
 # matching the stripped form left "internal @Serializable" in place of an annotated class, and the lift then exposed an
 # internal type from a public function.
 body = body.replace("internal data class PhononCatalogVoice(", "@Serializable\ndata class PhononCatalogVoice(", 1)
+# PhononRow carries no JSON: it is built in memory, so it is lifted WITHOUT an annotation - and the class below is
+# lifted with its body, which is what gen.py's block reader needs to find.
+body = body.replace("internal data class PhononRow(", "data class PhononRow(", 1)
 # The lifted code is a copy inside the harness's own object, so what was private to the app object is called
 # from the driver's main() here. Only the visibility keyword goes; not one line of the code does.
 for a, b in (("private suspend fun", "suspend fun"), ("private fun", "fun"), ("private val", "val"),
@@ -127,6 +136,8 @@ BREAKS = {
     "nosize": ("if (size >= 0 && received < size) {", "if (false) {"),
     "roomlate": ("            if (!roomFor(ctx, voice.downloadSize)) throw NoRoomException()\n", ""),
     "offlinelate": ("            if (!online(ctx)) throw OfflineException()\n", ""),
+    # THE DEDUPE, BROKEN: the guard that makes a voice appear once is the line this removes.
+    "nodedupe": ("        if (!seen.add(v.rowKey)) continue\n", ""),
 }
 neg = os.environ.get("EV_NEG", "")
 if neg:
