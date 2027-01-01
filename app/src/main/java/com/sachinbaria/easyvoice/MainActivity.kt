@@ -110,9 +110,7 @@ class MainActivity : EvActivity() {
                     modeRefresh = modeRefresh + scan.applied,
                     // core-ktx toBitmap: it restores the drawable's bounds and reuses a BitmapDrawable's own bitmap.
                     appIcon = remember { launcherIcon() },
-                    onOpenModeSettings = { mode ->
-                        startActivity(Intent(this, ModeSettingsActivity::class.java).putExtra("mode", mode))
-                    },
+
                     onAddLanguage = { startActivity(Intent(this, LanguagesActivity::class.java)) },
                     onLanguage = { index ->
                         startActivity(Intent(this, VoiceSetupActivity::class.java).putExtra(IntentExtras.LANG_INDEX, index))
@@ -197,7 +195,6 @@ fun MainScreen(
     scanLine: String,
     modeRefresh: Int,
     appIcon: androidx.compose.ui.graphics.ImageBitmap?,
-    onOpenModeSettings: (String) -> Unit,
     onAddLanguage: () -> Unit,
     onLanguage: (Int) -> Unit,
     onDeleteConfiguration: (Int) -> Unit,
@@ -225,20 +222,8 @@ fun MainScreen(
     Scaffold(
         floatingActionButton = {
             // A mode that is not a row gets no button (owner, 2026-09-09). CODE_NOTES, "the mode button".
-            if (!scanning && currentPage == 0 && readingMode !in HIDDEN_MODES) {
-                val modeTitleRes = modeRowSpecs.firstOrNull { it.first == readingMode }?.second
-                val settingsName =
-                    if (modeTitleRes == null) stringResource(R.string.mode_settings)
-                    else stringResource(R.string.mode_settings_of, stringResource(modeTitleRes))
-                val openSettings = { onOpenModeSettings(readingMode) }
-                // Stated, not left to the default: the baseline primaryContainer measured 1.28:1 against the page.
-                ExtendedFloatingActionButton(
-                    onClick = openSettings,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.semantics { contentDescription = settingsName },
-                ) { FabLabel(R.drawable.ic_settings, stringResource(R.string.fab_settings)) }
-            }
+            // THE MODE-SETTINGS BUTTON IS GONE (owner, 2027-01-01, through main): each mode's settings are drawn under
+            // that mode on the Modes tab, so there is nothing left for a button to open and no second screen to swap to.
             if (!scanning && currentPage == 1 && configTab == 0) {
                 val addLanguage = stringResource(R.string.add_language)
                 ExtendedFloatingActionButton(

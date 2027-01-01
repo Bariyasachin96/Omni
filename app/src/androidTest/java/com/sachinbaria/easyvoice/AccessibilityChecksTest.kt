@@ -350,12 +350,12 @@ class AccessibilityChecksTest {
     // deleted on 2026-12-30 (owner, through main), and those went with them.
     @Test
     fun autoModeSettings() {
-        check { ModeSettingsScreen("auto") }
+        check { ModeSettingsSection("auto", LangStore.languageCodesFor(null), LangStore.languageLabelsFor(null)) }
     }
 
     @Test
     fun mixedModeSettings() {
-        check { ModeSettingsScreen("mix") }
+        check { ModeSettingsSection("mix", LangStore.languageCodesFor(null), LangStore.languageLabelsFor(null)) }
     }
 
     @Test
@@ -770,7 +770,7 @@ class AccessibilityChecksTest {
         EasyVoiceTtsService.numberModeInt = 3
         EasyVoiceTtsService.punctuationModeInt = 3
         EasyVoiceTtsService.emojiModeInt = 3
-        themed { ModeSettingsScreen("mix") }
+        themed { ModeSettingsSection("mix", LangStore.languageCodesFor(null), LangStore.languageLabelsFor(null)) }
         rule.enableAccessibilityChecks()
         rule.onNodeWithContentDescription("Specific language for reading numbers, English (eng)")
             .performClick()

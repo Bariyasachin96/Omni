@@ -39,7 +39,6 @@
     <string name="mode_settings">Mode settings</string>
     <string name="mode_settings_of"><xliff:g id="mode" example="Mixed mode">%1$s</xliff:g> settings</string>
     <!-- Floating button that opens the settings of the selected mode. -->
-    <string name="fab_settings">Settings</string>
     <!-- Floating button that opens the list of languages. -->
     <string name="add_language">Add language</string>
     <!-- Spoken name of the three-dot menu button in the app bar. -->

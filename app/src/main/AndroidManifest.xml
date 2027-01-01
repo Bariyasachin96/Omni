@@ -157,7 +157,6 @@
         </activity>
         <activity android:exported="false" android:label="@string/about_header" android:name=".AboutActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="false" android:label="@string/languages_header" android:name=".LanguagesActivity" android:theme="@style/AppTheme.NoActionBar" />
-        <activity android:exported="false" android:label="@string/mode_settings" android:name=".ModeSettingsActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="false" android:label="@string/label_voice_setup" android:name=".VoiceSetupActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="false" android:label="@string/apps_title" android:name=".AppsActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="false" android:label="@string/app_config_title" android:name=".AppConfigActivity" android:theme="@style/AppTheme.NoActionBar" />

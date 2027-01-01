@@ -45,6 +45,22 @@ fun ModesScreen(
     val context = LocalContext.current
     var selectedMode by remember { mutableStateOf(LangStore.readingMode()) }
     val haptic = LocalHapticFeedback.current
+    // EACH MODE'S OWN LIST, SNAPSHOTTED (owner, 2027-01-01, through main): every mode's settings are drawn under it now,
+    // and a mode's language list is built by ensureList for that mode. The store keeps ONE list, so the last build wins -
+    // so each section's codes and labels are copied here, and the SELECTED mode's list is built again last, which is the
+    // list the rest of the app reads. Without that last call, drawing the Modes tab would leave the store on another
+    // mode's list.
+    val sectionLists = remember(refreshKey, selectedMode) {
+        val out = HashMap<String, Pair<List<String>, List<String>>>()
+        for (spec in modeRowSpecs) {
+            val mode = spec.first
+            if (mode in HIDDEN_MODES) continue
+            LangStore.ensureList(context, modeIntOf(mode))
+            out[mode] = Pair(LangStore.languageCodesFor(null), LangStore.languageLabelsFor(null))
+        }
+        LangStore.ensureList(context, modeIntOf(selectedMode))
+        out
+    }
     LaunchedEffect(refreshKey) {
         val mode = LangStore.readingMode()
         selectedMode = mode
@@ -53,10 +69,9 @@ fun ModesScreen(
         onModeChanged(mode)
     }
     ResponsiveContent {
-        // The bottom padding is the FAB's clearance, the same 88dp the Configuration list gives its own floating button.
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .selectableGroup().padding(bottom = 88.dp)
+                .selectableGroup()
         ) {
             SectionHeader(stringResource(R.string.modes_header))
             for (spec in modeRowSpecs) {
@@ -98,6 +113,11 @@ fun ModesScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
+                // THE MODE'S SETTINGS, UNDER THE MODE (owner, 2027-01-01, through main): the button that opened them on a
+                // screen of its own is gone, and the heading and rows sit here, after the description, exactly as that
+                // screen drew them. Nothing is relabelled or reordered.
+                val lists = sectionLists[mode]
+                if (lists != null) ModeSettingsSection(mode, lists.first, lists.second)
             }
         }
     }
@@ -217,51 +237,33 @@ private fun LocaleSpanRow() {
         EasyVoiceTtsService.localeSpansFlag = picked
     }
 }
+/** ONE MODE'S SETTINGS, AS A BLOCK: the heading the screen used to carry, then exactly the rows it drew, in the same
+ *  order and with the same labels. It no longer loads anything and no longer sets the reading mode - the Modes tab draws
+ *  one of these under each mode, and a section that wrote the mode would move the user's selection as it was drawn
+ *  (owner, 2027-01-01, through main: the button that opened these is gone, the settings sit under their mode). */
 @Composable
-fun ModeSettingsScreen(mode: String) {
-    val context = LocalContext.current
-    val modeInt = modeIntOf(mode)
-    val loaded = remember(mode) {
-        LangStore.setReadingMode(mode)
-        LangStore.ensureList(context, modeInt)
-        val loadedCodes = ArrayList<String>()
-        // Under the list monitor - see LangStore.replaceAll.
-        synchronized(LangStore.languages) {
-            var codeIdx = 0
-            while (codeIdx < LangStore.languages.size) { loadedCodes.add(LangStore.languages[codeIdx].iso3); codeIdx++ }
-        }
-        val loadedLabels = LangStore.languageLabelsFor(if (mode == "google") EngineFinder.builtInEngine else null)
-        Pair(loadedCodes, loadedLabels)
-    }
-    val codes = loaded.first
-    val labels = loaded.second
-    // The heading names the mode you opened; it used to read the generic "Mode Settings", so the window title was the only thing saying which mode's settings these were. CODE_NOTES, MODES SCREEN SLICE.
+fun ModeSettingsSection(mode: String, codes: List<String>, labels: List<String>) {
     val modeTitle = modeRowSpecs.firstOrNull { it.first == mode }?.second
-    ResponsiveContent {
-        Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            SectionHeader(if (modeTitle == null) stringResource(R.string.mode_settings)
-                          else stringResource(R.string.mode_settings_of, stringResource(modeTitle)))
-            if (mode == "auto" || mode == "google") {
-                LanguageChoice(stringResource(R.string.preferred_language), codes, labels,
-                    EasyVoiceTtsService.autoLang) { EasyVoiceTtsService.autoLang = it }
-            }
-            if (mode == "mix") {
-                // NO SectionHeader here either (owner, 2026-09-03): both dropdowns are already named in full, so it only repeated them. CODE_NOTES, MODES SCREEN SLICE.
-                LanguageChoice(stringResource(R.string.preferred_latin), codes, labels,
-                    EasyVoiceTtsService.mixLatinLang) { EasyVoiceTtsService.mixLatinLang = it }
-                LanguageChoice(stringResource(R.string.preferred_non_latin), codes, labels,
-                    EasyVoiceTtsService.mixNonLatinLang) { EasyVoiceTtsService.mixNonLatinLang = it }
-                ReadingSettings(codes, labels)
-            }
-            // onRadioButtonClicked assigns CommonSettings for every mode except google, which leaves it at the layout's gone - same for ReadingSettings. CODE_NOTES, MODES SCREEN SLICE.
-            if (mode != "google") {
-                // Through the one component, for the same reason "Experimental" is: it introduces a group, and a second hand-rolled heading style is how the two drift apart. CODE_NOTES, MODES SCREEN SLICE.
-                SectionHeader(stringResource(R.string.other_options))
-                LocaleSpanRow()
-            }
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SectionHeader(if (modeTitle == null) stringResource(R.string.mode_settings)
+                      else stringResource(R.string.mode_settings_of, stringResource(modeTitle)))
+        if (mode == "auto" || mode == "google") {
+            LanguageChoice(stringResource(R.string.preferred_language), codes, labels,
+                EasyVoiceTtsService.autoLang) { EasyVoiceTtsService.autoLang = it }
+        }
+        if (mode == "mix") {
+            // NO SectionHeader here either (owner, 2026-09-03): both dropdowns are already named in full, so it only repeated them. CODE_NOTES, MODES SCREEN SLICE.
+            LanguageChoice(stringResource(R.string.preferred_latin), codes, labels,
+                EasyVoiceTtsService.mixLatinLang) { EasyVoiceTtsService.mixLatinLang = it }
+            LanguageChoice(stringResource(R.string.preferred_non_latin), codes, labels,
+                EasyVoiceTtsService.mixNonLatinLang) { EasyVoiceTtsService.mixNonLatinLang = it }
+            ReadingSettings(codes, labels)
+        }
+        // onRadioButtonClicked assigns CommonSettings for every mode except google, which leaves it at the layout's gone - same for ReadingSettings. CODE_NOTES, MODES SCREEN SLICE.
+        if (mode != "google") {
+            // Through the one component, for the same reason "Experimental" is: it introduces a group, and a second hand-rolled heading style is how the two drift apart. CODE_NOTES, MODES SCREEN SLICE.
+            SectionHeader(stringResource(R.string.other_options))
+            LocaleSpanRow()
         }
     }
 }
@@ -275,17 +277,3 @@ val modeRowSpecs = listOf(
     Triple("mix", R.string.mode_mix, R.string.mode_mix_description)
 )
 
-class ModeSettingsActivity : EvActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        // This screen persists in onPause, so it must not run with unloaded statics: Android can restore it alone into a fresh process. No-op once anything is loaded (LangStore.ensureLoaded). CODE_NOTES, MODES SCREEN SLICE.
-        LangStore.ensureLoaded(this)
-        val mode = intent.getStringExtra("mode") ?: LangStore.readingMode()
-        // NO setTitle HERE ANY MORE: the manifest's title is spoken when the window appears, and changing it in onCreate produced a SECOND announcement (owner, 2026-09-04). CODE_NOTES, MODES SCREEN SLICE.
-        setContent { EasyVoiceTheme { ModeSettingsScreen(mode) } }
-    }
-    override fun onPause() {
-        LangStore.persistAll(this)
-        super.onPause()
-    }
-}
