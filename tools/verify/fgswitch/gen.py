@@ -31,7 +31,6 @@ def fun(text, name):
         j += 1
 
 text = open(svc, encoding="utf-8").read()
-default = fun(text, "notificationDefaultOn")
 start = fun(text, "startForegroundIfPossible")
 # THE LOG LINE THE START WRITES WHEN THE NOTIFICATION IS OFF (2026-12-25): the app
 # asks notificationsShown() before saying so, and a lifted function that calls a
@@ -39,13 +38,6 @@ start = fun(text, "startForegroundIfPossible")
 # the Driver stubs the platform call underneath (NotificationManagerCompat).
 shown = fun(text, "notificationsShown")
 note = fun(text, "noteForegroundRefused")
-
-# EV_NEG=nodefault: the default the app shipped before 2026-12-24, OFF on every
-# version. The SDK 37 case below must then fail, which is what proves this proof
-# is looking at the default and not at its own expectation.
-if os.environ.get("EV_NEG") == "nodefault":
-    assert "SDK_INT >= 37" in default, default
-    default = default.replace("android.os.Build.VERSION.SDK_INT >= 37", "false")
 
 drv = open(driver, encoding="utf-8").read()
 with open(out, "w", encoding="utf-8") as f:
@@ -56,7 +48,7 @@ with open(out, "w", encoding="utf-8") as f:
     f.write("    fun isForegroundActive(): Boolean = foregroundStarted\n")
     f.write("    fun createNotificationChannel() {}\n")
     f.write("    fun buildNotification(): Any = Any()\n")
-    for body in (start, shown, note, default):
+    for body in (start, shown, note):
         f.write("\n".join("    " + l for l in body.split("\n")) + "\n")
     f.write("}\n")
     f.write(drv)

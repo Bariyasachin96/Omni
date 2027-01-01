@@ -118,7 +118,7 @@
                  the type, so it is written to be checked against the code, not to persuade. -->
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Easy Voice is a text-to-speech engine that reads screen text aloud for blind and low-vision users. The service runs in the foreground only while the persistent notification is enabled (on by default from Android 17), so speech from a screen reader is not cut off when another app is in front. No Android 14 foreground service type covers a speech engine. It plays only that speech, takes audio focus briefly for each utterance, and never uses media files, the camera, location or the microphone." />
+                android:value="Easy Voice is a text-to-speech engine that reads screen text aloud for blind and low-vision users. The service runs in the foreground only while the user has the persistent notification turned on, so speech from a screen reader is not cut off when another app is in front. No Android 14 foreground service type covers a speech engine. It plays only that speech, takes audio focus briefly for each utterance, and never uses media files, the camera, location or the microphone." />
             <intent-filter android:priority="100">
                 <action android:name="android.intent.action.TTS_SERVICE" />
                 <category android:name="android.intent.category.DEFAULT" />

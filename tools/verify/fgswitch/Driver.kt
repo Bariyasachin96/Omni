@@ -54,14 +54,9 @@ fun expect(name: String, ok: Boolean, detail: String = "") {
 }
 
 fun main() {
-    // THE DEFAULT, BY VERSION. Android 17 is API 37, and it is the version whose
-    // rule (an app's own playback is silenced without a foreground service that is
-    // not shortService) is the reason the default moves.
-    Fake.sdk = 34; expect("F1 below 37 the default is still OFF, as it was", !Svc.notificationDefaultOn(), "sdk=34")
-    Fake.sdk = 35; expect("F1 below 37 the default is still OFF, as it was", !Svc.notificationDefaultOn(), "sdk=35")
-    Fake.sdk = 36; expect("F1 below 37 the default is still OFF, as it was", !Svc.notificationDefaultOn(), "sdk=36")
-    Fake.sdk = 37; expect("F2 Android 17 and above the default is ON", Svc.notificationDefaultOn(), "sdk=37")
-    Fake.sdk = 38; expect("F2 Android 17 and above the default is ON", Svc.notificationDefaultOn(), "sdk=38")
+    // THE DEFAULT IS NOT THIS HARNESS'S SUBJECT ANY MORE (2027-01-01): it was ON from API 37 for six days and the
+    // owner removed it, so there is no version-dependent default to assert. What is left here is the refusal and the
+    // switch that draws it, which is what this harness was built for in the first place.
 
     // A REFUSED START IS RECORDED, IN BOTH PLACES. The instance flag is what an
     // utterance checks before retrying; the flow is what the switch draws.

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# The persistent-notification default and the refusal its switch draws
-# (2026-12-24): the default is ON from Android 17 (API 37) and OFF below it, and
-# a refused startForeground() is published where the Advanced screen's switch can
-# read it instead of being a log line that no longer exists.
+# The refusal the persistent-notification switch draws (2026-12-24, narrowed
+# 2027-01-01): a refused startForeground() is published where the Advanced
+# screen's switch can read it instead of being a log line that no longer exists.
+# The version-dependent default this harness also carried was removed by the
+# owner, so its cases and its EV_NEG are gone with it.
 #   run.sh             all scenarios
-#   EV_NEG=nodefault   the default the app shipped before 2026-12-24: F2 must fail
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)

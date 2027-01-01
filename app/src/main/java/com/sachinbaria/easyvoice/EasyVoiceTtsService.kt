@@ -4809,10 +4809,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // wrong expectedId so every callback is dropped by the id guard. CODE_NOTES, SERVICE SLICE DB.
         @Volatile @JvmField var chunkCounter = 0
         @Volatile @JvmField var utteranceId = ""
-        // ANDROID 17 AND ABOVE: THE FOREGROUND SERVICE IS THE DEFAULT (2026-12-24): API 37 silences an app's own
-        // playback without one, so the switch starts ON there. CODE_NOTES, SERVICE SLICE EW.
-        @JvmStatic fun notificationDefaultOn(): Boolean = android.os.Build.VERSION.SDK_INT >= 37
-        @Volatile @JvmField var showNotificationFlag = notificationDefaultOn()
+        // OFF UNTIL THE USER TURNS IT ON, ON EVERY VERSION (owner, 2027-01-01, through main: "it should not be like
+        // that, it should be on only if the user wants it"). The switch was ON by default from Android 17 for six days,
+        // because that platform silences an app's own playback without a foreground service; the owner decided a
+        // persistent notification must never appear on a phone whose owner did not ask for it. Nothing answers this
+        // question but the stored choice now, and the declaration Play reviews says exactly that. CODE_NOTES, "the
+        // foreground service and its flag".
+        @Volatile @JvmField var showNotificationFlag = false
         // The refusal made observable, so the switch cannot claim ON. CODE_NOTES, ADVANCED SCREEN SLICE.
         private val foregroundRefusedFlow = MutableStateFlow(false)
         @JvmStatic val foregroundRefusedState: StateFlow<Boolean> = foregroundRefusedFlow.asStateFlow()

@@ -3732,12 +3732,10 @@ LANGSTORE SLICE OI (2026-12-28): LangStore.kt, the record over the notification 
 out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the new default
 reaching a phone that already stores false.
 
-- THE NEW DEFAULT HAS TO REACH A PHONE THAT ALREADY HAS A false (2026-12-25, bug 3). putFlags writes show_notification on
-  every persist, so a phone that has ever left a screen holds an explicit false written by the OLD default, and
-  `?: notificationDefaultOn()` never applies to it: on Android 17 that phone runs no foreground service and the inbuilt
-  voices stay silenced.
-- The switch now records that the USER chose (NOTIFICATION_CHOSEN_KEY), so a stored false without that marker is the old
-  default and the new default applies once; a phone whose owner turned it off carries the marker and keeps their choice.
+- THE MIGRATION IS GONE WITH THE DEFAULT (2027-01-01). These two bullets described moving a platform-dependent default
+  onto a phone that already stored false, and the marker (NOTIFICATION_CHOSEN_KEY) that told a real choice from that
+  default. The owner removed the default - OFF everywhere until he turns the switch on - so there is nothing to
+  migrate, nothing to write back, and no marker to keep.
 
 LANGSTORE SLICE OJ (2026-12-28): LangStore.kt, the record over where "dedicated engines" is read. 1 comment block, 5 comment
 lines out, 1 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the dedicated
@@ -4341,11 +4339,12 @@ SERVICE SLICE EW (2026-12-28): EasyVoiceTtsService.kt, the record over notificat
 lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - on API 37
 and above the persistent notification starts ON, and one function answers that question.
 
-- ANDROID 17 AND ABOVE: THE FOREGROUND SERVICE IS THE DEFAULT (2026-12-24, the build the owner asked for). From API 37 the
-  platform silences an app's own audio playback unless a foreground service is up while the app is in the background, so
-  "Show persistent notification" is ON there from the start rather than OFF; below 37 nothing changes,
-  because nothing there needs it and the switch is the owner's choice. One place answers the question, so the stored
-  default, the field's own initial value and any later reader cannot disagree.
+- ANDROID 17 AND ABOVE: THE FOREGROUND SERVICE IS THE DEFAULT - AND THAT IS REVERSED (2026-12-24, reversed 2027-01-01).
+  From API 37 the platform silences an app's own audio playback unless a foreground service is up while the app is in the
+  background, so "Show persistent notification" was made ON there from the start. The owner has since decided the
+  opposite and said why: a persistent notification must be on only if the user wants it. So `notificationDefaultOn()` is
+  deleted, the field starts false on every version, and `LangStore` reads the stored value with `?: false`. The
+  platform's silencing is still real; what protects against it now is the switch, which the user turns on.
 
 SERVICE SLICE EV (2026-12-28): EasyVoiceTtsService.kt, the record over startFromVisibleMoment. 1 comment block, 6
 comment lines out, 2 in, no code line touched: stripped of comments the file is identical to the tip. One behaviour - the
@@ -8328,12 +8327,10 @@ comment lines out, 95 in, no code line touched.
   every other setting and is also written at once, because an arriving announcement may start a process that loaded no
   settings; "applied" is what the topic was last brought to ("on", "off", or "" when nothing was applied yet), "asked"
   that the notification permission was asked once, "installation" the Firebase installation id.
-- THE NEW DEFAULT HAS TO REACH A PHONE THAT ALREADY HAS A false (2026-12-25, bug 3). putFlags writes show_notification
-  on every persist, so any phone that has ever left a screen holds an explicit false written by the OLD default - and
-  `?: notificationDefaultOn()` never applies to it. On Android 17 that phone runs no foreground service and the
-  inbuilt voices stay silenced until someone finds the switch. The switch now records that the USER chose
-  (NOTIFICATION_CHOSEN_KEY), so a stored false without that marker is the old default rather than a decision, and the
-  new default applies once. A phone whose owner actually turned it off carries the marker and keeps their choice.
+- THE MIGRATION IS GONE WITH THE DEFAULT (2027-01-01). This bullet described reaching a phone that already stored a
+  false written by the old default, and the NOTIFICATION_CHOSEN_KEY marker that told a real choice from that default.
+  The owner removed the default: OFF everywhere until he turns the switch on, so the stored value is the whole answer
+  and there is nothing to migrate.
 - "Use dedicated engines" is loaded HERE, with every other setting, once per process (2026-12-16). It was read only by
   the service's voice-list loader, and only when that list was still empty -- so a process a screen started (Easy
   Voice not the phone's TTS, or the service not started yet) showed the switch OFF on Voice setup, and the first save
@@ -9568,9 +9565,9 @@ trap and pointing here. What follows is the reasoning that lived only in the cod
   there is nothing for the switch to do.
 - THE LAST THREE SWITCHES ARE IN THE OWNER'S ORDER (2026-09-23): persistent notification, then battery optimization,
   then logging - "sabse last mein log wala, log ke upar battery wala, uske upar persistent notification".
-- THE CHOSEN MARKER (2026-12-25, bug 3): markNotificationChosen is what stops LangStore.loadFlags' migration from ever
-  overriding a decision made here. Written on every move of the switch, on or off, because either one is a decision,
-  and written at once - while this screen shows, not at the next utterance.
+- THE CHOSEN MARKER IS GONE (2027-01-01): markNotificationChosen existed to stop LangStore.loadFlags' migration from
+  overriding a decision made here. The owner removed the default that migration carried, so the switch's own write to
+  show_notification is the whole record of the choice, and nothing else is written when it moves.
 - THE BATTERY BUTTON'S TYPED SERVICE CALL: ContextCompat.getSystemService, not getSystemService(String) plus an
   unchecked cast, so a device that answers null for POWER_SERVICE is a null here rather than a ClassCastException on
   the next line. WITHOUT ITS MESSAGE THE BUTTON WAS COMPLETELY SILENT whenever the exemption was already granted -
@@ -10170,13 +10167,10 @@ see it - only an `AudioHardening` line in logcat says so, `level: full` for a fo
 app and no foreground service is up.
 
 **What is already in the tree:**
-- the default. `EasyVoiceTtsService.notificationDefaultOn()` answers it in one place (EasyVoiceTtsService.kt) and
-  the field's own initial value is it; `LangStore` reads the stored setting with it. It is `SDK_INT >= 37`:
-  ON from Android 17, unchanged below it.
-- the migration. A phone that has ever left a screen holds an explicit `false` written by the OLD default, which
-  `?: notificationDefaultOn()` can never reach. `LangStore` treats a stored false with no
-  `NOTIFICATION_CHOSEN_KEY` as the old default and applies the new one once; a real choice keeps the marker
-  and is kept.
+- the default, REMOVED ON THE OWNER'S INSTRUCTION (2027-01-01). `notificationDefaultOn()` and the migration built on
+  it are gone: the switch is OFF on every version until the owner turns it on, `EasyVoiceTtsService.showNotificationFlag`
+  starts false, and `LangStore.loadFlags` reads the stored value with `?: false`. Everything else in this entry (the
+  visible-moment start, the refusal, the switch that draws it) stands unchanged.
 - how the start becomes legal, which is all "visible moments" ever meant. Every app screen extends `EvActivity`
   (`MainActivity` and eight others), whose `onResume` calls `EasyVoiceTtsService.screenInFront` (EvActivity.kt);
   that starts the service at the visible moment and raises the foreground service on the instance already there
@@ -10211,12 +10205,11 @@ back is caught rather than merged.
 the switch off, `screenInFront` returns early and `onStartCommand`'s foreground branch is skipped, so no
 foreground service runs and the inbuilt voices are silenced in the background on 17. A default may protect everyone who
 has not chosen otherwise; it may not put a persistent notification back on the phone of the person who switched it off.
-The cost of the choice is in front of him at the switch, in the description. DO NOT change this without the owner
-saying so, and here is the change if he ever does: in `screenInFront` `if (!showNotificationFlag && !notificationDefaultOn())
-return`; the same `|| notificationDefaultOn()` in `onStartCommand` and `onCreate`; and the drawn value in
-`AdvancedScreen.kt` (the line has moved since this entry was first drafted: 0035's Advanced-screen audit added seven
-lines above it) made `(showNotification || notificationDefaultOn()) && !foregroundRefused`. That would make the
-switch unable to turn it off at all, which is why it needs a string saying so.
+The cost of the choice is in front of him at the switch, in the description. HE CHANGED IT HIMSELF ON 2027-01-01: the
+default is OFF on every version, and `notificationDefaultOn()` - the only thing that could make the switch on without
+him - is deleted. Any future proposal to make the switch default on has to come back to him, because the declaration
+Play reviews now says the service runs in the foreground only while the user has turned it on, and that sentence has to
+stay true.
 
 **THE NOTIFICATION ITSELF, AND WHAT HE DECIDED ABOUT IT.** He asked for no notification at all: *"notification nahin
 dikhni chahiye, bilkul bhi nahin"*. He was told, from the documentation rather than from memory, that a foreground

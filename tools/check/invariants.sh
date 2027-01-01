@@ -1985,9 +1985,9 @@ EOF
 # one screen that could have said the foreground service was not up drew ON while none existed. What is
 # drawn is the stored choice AND the refusal the service publishes. The notification permission is NOT in it since
 # 2026-12-27: it decides whether a notification is DRAWN, not whether the service runs, so a switch drawn OFF for a
-# missing permission would be a control that cannot fix what it displays. And the
-# default the setting is read with comes from notificationDefaultOn() -- ON from Android 17 (API 37), OFF
-# below it -- so no second literal can disagree with it.
+# missing permission would be a control that cannot fix what it displays. The default used to come from
+# notificationDefaultOn() (ON from API 37); the owner removed it on 2027-01-01, so the default is a literal false
+# in one place and the checks below hold that it stays one.
 fail64=$(python3 - <<'EOF'
 import re
 adv = open("app/src/main/java/com/sachinbaria/easyvoice/AdvancedScreen.kt", encoding="utf-8").read()
@@ -2007,12 +2007,10 @@ else:
         fails.append("drawn as [" + drawn.strip() + "]: the notification permission is back, and the service does not depend on it")
 if "EasyVoiceTtsService.foregroundRefusedState.collectAsStateWithLifecycle()" not in adv:
     fails.append("the screen does not read the published refusal")
-if "notificationDefaultOn()" not in ls:
-    fails.append("LangStore does not ask notificationDefaultOn for the stored default")
-if re.search(r'show_notification"\)\]\s*\?:\s*false', ls):
-    fails.append("the stored default is a literal false again")
-if not re.search(r"fun notificationDefaultOn\(\): Boolean = android\.os\.Build\.VERSION\.SDK_INT >= 37", svc):
-    fails.append("notificationDefaultOn is gone, or no longer 37")
+if not re.search(r'show_notification"\)\]\s*\?:\s*false', ls):
+    fails.append("the stored default is not the literal false the owner asked for (2027-01-01)")
+if "notificationDefaultOn" in svc or "notificationDefaultOn" in ls:
+    fails.append("a platform-dependent notification default is back")
 print("; ".join(fails))
 EOF
 ) || fail64="the check itself did not run (python exited non-zero)"

@@ -3326,19 +3326,17 @@ broadcasts cannot be received by a manifest receiver at all, so a process that i
 
 ## 72. The notification switch never claims ON without a foreground service, and its default has one source
 
-Owner, 2026-12-24, through main: the persistent-notification switch defaults ON where the platform requires a
-foreground service (Android 17 and above) and keeps its current default everywhere else, and the switch must not read
-ON while the foreground service was refused. Both halves are one fact: the switch is the only place the owner can see
-whether his defence against the platform is up, so it may not say ON when it is not.
+Owner, 2027-01-01, through main: the persistent-notification switch is OFF until the user turns it on, on every
+version - "it should be on only if the user wants it" - and the switch must not read ON while the foreground service was
+refused. The second half is unchanged from 2026-12-24 and is the one this invariant is about: the switch is the only
+place the owner can see whether his defence against the platform is up, so it may not say ON when it is not.
 
-**The default.** `EasyVoiceTtsService.notificationDefaultOn()` is the one place that answers it: `SDK_INT >= 37`
-(Android 17). `LangStore.loadFlags` reads the stored setting with it (`?: notificationDefaultOn()`) and the field's own
-initial value is it, so a process that has not loaded settings yet cannot disagree with a process that has. Below 37
-nothing changes: OFF, as AutoTTS's is, because nothing below 37 needs it and the switch is the owner's choice. The
-reason the default moves is the platform's own rule, not a preference: from Android 17 an app's playback in the
-background is silenced unless a foreground service is up (the page's words: "a foreground service that is not of type
-`SHORT_SERVICE`", plus while-in-use capability when targeting 37 - the TYPE is not part of the rule, corrected
-2027-01-01), which is the finding the Android 17 section of CLAUDE.md records.
+**The default.** There is no longer a version-dependent default: `notificationDefaultOn()` and the migration built on it
+were deleted on the owner's instruction, `EasyVoiceTtsService.showNotificationFlag` starts false, and `LangStore.loadFlags`
+reads the stored value with `?: false`. It was ON from Android 17 for six days because that platform silences an app's
+own playback in the background unless a foreground service is up (the page's words: "a foreground service that is not of
+type `SHORT_SERVICE`", plus while-in-use capability when targeting 37 - the TYPE is not part of the rule, corrected
+2027-01-01); the owner weighed that against a notification appearing without his say-so and chose the switch.
 
 **The refusal, made visible.** `startForegroundIfPossible` records a refusal twice: `foregroundRefused` on the instance
 (what an utterance checks before retrying) and `noteForegroundRefused(true)`, which publishes
@@ -3363,10 +3361,10 @@ question -- whether the foreground service is what silences the inbuilt voices o
 with frames presented (`AudioTrack.getTimestamp`) or a capture, never with `onDone`, `AudioTrack.write`'s return or
 `playbackHeadPosition`.
 
-**Gated by:** `tools/check/invariants.sh` #64 (the drawn value, the screen's read of the refusal, the one source of the
-default and the absence of a literal `false`), and `tools/verify/fgswitch/run.sh` (the default at 34/35/36/37/38, a
-refused start recording both facts, a successful start clearing both, a screen's start clearing before it asks, and
-`EV_NEG=nodefault` failing exactly the two SDK 37/38 cases).
+**Gated by:** `tools/check/invariants.sh` #64 (the drawn value, the screen's read of the refusal, and the stored default
+being the literal `false` the owner asked for with no platform-dependent default anywhere), and
+`tools/verify/fgswitch/run.sh` (a refused start recording both facts, a successful start clearing both, and a screen's
+start clearing before it asks - the version-by-version default cases went with the default on 2027-01-01).
 
 ---
 

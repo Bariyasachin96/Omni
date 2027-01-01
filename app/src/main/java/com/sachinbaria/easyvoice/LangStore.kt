@@ -144,13 +144,6 @@ object LangStore {
         settings.edit { it.remove(key) }
     }
     private const val SCAN_MEMORY_KEY = "scan_memory"
-    // True once the owner has moved the persistent-notification switch themselves. Its only job is to tell the
-    // migration above apart from a value the old default wrote (2026-12-25, bug 3).
-    const val NOTIFICATION_CHOSEN_KEY = "notification_switch_chosen"
-    // Called by the persistent-notification switch, and only by it: the key is LangStore's business, not a screen's.
-    @JvmStatic
-    fun markNotificationChosen(ctx: Context) =
-        writeLater(ctx) { it[booleanPreferencesKey(NOTIFICATION_CHOSEN_KEY)] = true }
     // The scan's result as ScanMemory writes it, built on the queue's own thread; null means nothing changed. CODE_NOTES, LANGSTORE SLICE AEI.
     @JvmStatic
     fun saveScanMemory(ctx: Context, build: () -> String?) {
@@ -843,22 +836,16 @@ object LangStore {
         EasyVoiceTtsService.stripAudioAttrFlag = (settings[booleanPreferencesKey("strip_audio_attr")] ?: false)
         EasyVoiceTtsService.phoneSpeakerFlag = (settings[booleanPreferencesKey("speech_on_phone_speaker")] ?: false)
         EasyVoiceTtsService.backupLangs = backupLanguagesIn(settings)
-        // The notification default reaches a phone that already stores false, once, and keeps a real choice. CODE_NOTES, LANGSTORE SLICE OI.
-        val storedNotification = settings[booleanPreferencesKey("show_notification")]
-        val notificationChosen = settings[booleanPreferencesKey(NOTIFICATION_CHOSEN_KEY)] ?: false
-        val unDecided = storedNotification == false && !notificationChosen
+        // OFF UNLESS THE USER TURNED IT ON (owner, 2027-01-01): the stored value is the whole answer again, and a phone
+        // that has never chosen stores nothing. The migration that used to apply a platform-dependent default here went
+        // with that default; a stored false is a decision or an absence, and both mean OFF. CODE_NOTES, LANGSTORE SLICE OI.
+        val storedNotification = settings[booleanPreferencesKey("show_notification")] ?: false
         val notificationBefore = EasyVoiceTtsService.showNotificationFlag
-        EasyVoiceTtsService.showNotificationFlag =
-            if (unDecided) EasyVoiceTtsService.notificationDefaultOn()
-            else (storedNotification ?: EasyVoiceTtsService.notificationDefaultOn())
+        EasyVoiceTtsService.showNotificationFlag = storedNotification
         // ARMED ONLY BY A REAL CHANGE (2026-12-29): the utterance's notification retry is one-shot per instance, so
         // something has to arm it again when the user turns the setting on or off - and only then, which is why this
         // compares instead of arming on every settings emission.
         if (notificationBefore != EasyVoiceTtsService.showNotificationFlag) EasyVoiceTtsService.rearmNotification()
-        // Written back once, so the migration is a one-time event and not a rule that keeps overriding a value.
-        if (unDecided && EasyVoiceTtsService.showNotificationFlag) {
-            writeLater(ctx) { it[booleanPreferencesKey("show_notification")] = true }
-        }
         EasyVoiceTtsService.announcementsFlag = (settings[booleanPreferencesKey(ANNOUNCEMENTS_KEY)] ?: true)
         EasyVoiceTtsService.disableAdvancedFlag = (settings[booleanPreferencesKey("disable_advanced_detection")] ?: false)
         EasyVoiceTtsService.quickCharacterFlag = (settings[booleanPreferencesKey("quick_character_reading")] ?: false)

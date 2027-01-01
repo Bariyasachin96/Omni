@@ -24,7 +24,6 @@ tools/verify/espeakunpack/gen.py	251	py	app/src/main/java/com/sachinbaria/easyvo
 tools/verify/espeakunpack/gen.py	211	py	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	val local = if (path.startsWith("dictsource/")) File(sources, path.substringAfterLast('/'))\n                            else File(dir, path)
 tools/verify/espeakunpack/gen.py	216	py	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	for (path in listOf(one.langFile) + one.sources) {
 tools/verify/espeakunpack/gen.py	220	py	app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt	if (!tablesHere(dir) || !stamp.isFile || stamp.readText().trim() != wanted) {
-tools/verify/fgswitch/gen.py	48	py	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	android.os.Build.VERSION.SDK_INT >= 37
 tools/verify/googlepick/gen.py	41	py	app/src/main/java/com/sachinbaria/easyvoice/EngineFinder.kt	.firstOrNull { it.pkg.startsWith(GOOGLE_NAMESPACE) }?.pkg ?: ""
 tools/verify/isocache/run.sh	25	py	app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt	?: throw java.util.MissingResourceException("no 3-letter language code for " + language, "Locale", language)
 tools/verify/isocache/run.sh	27	py	app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt	fun Locale.cachedIso3Country(): String = (iso3CountryCache[this]
