@@ -2456,7 +2456,7 @@
     {
       "key": "phonon/models/phonon-13.3m-en",
       "language": "phonon-13.3m-en",
-      "licence": "",
+      "licence": "not stated upstream",
       "path": "phonon/models/phonon-13.3m-en",
       "tiers": {
         "high": {
@@ -2497,7 +2497,7 @@
     {
       "key": "phonon/models/phonon-4.5m-en-9voices",
       "language": "phonon-4.5m-en-9voices",
-      "licence": "",
+      "licence": "not stated upstream",
       "path": "phonon/models/phonon-4.5m-en-9voices",
       "tiers": {
         "high": {
@@ -2515,7 +2515,7 @@
     {
       "key": "phonon/models/phonon-6.8m-en",
       "language": "phonon-6.8m-en",
-      "licence": "",
+      "licence": "not stated upstream",
       "path": "phonon/models/phonon-6.8m-en",
       "tiers": {
         "high": {

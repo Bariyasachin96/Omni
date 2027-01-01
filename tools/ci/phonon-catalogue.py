@@ -63,6 +63,13 @@ VOICES_FACTS = "https://huggingface.co/gradium/phonon-voices/raw/main/voices.jso
 MODEL_LICENCES = {
     "phonon-31m-en": "Apache-2.0",
     "phonon-40m-en": "CC-BY-NC-4.0",
+    # SILENCE IS NOT A LICENCE, AND IT IS NOT CC BY-NC EITHER (main, 2027-01-01). These three checkpoints' model cards
+    # state no licence at all. The row says so in words rather than leaving the field empty, because a blank field reads
+    # as "no problem" and what is actually known is "upstream said nothing". They stay in the ladder because the owner
+    # asked for every model; whether they stay downloadable is his decision, not this script's.
+    "phonon-13.3m-en": "not stated upstream",
+    "phonon-6.8m-en": "not stated upstream",
+    "phonon-4.5m-en-9voices": "not stated upstream",
 }
 ON_40M = ("it-it", "ar", "hi-in", "sv-se", "ko-kr", "pl-pl", "nl-nl", "fi-fi", "no-no", "ja-jp")
 VOICE_DIR = "phonon/voices"
@@ -132,8 +139,8 @@ def model_ladder():
     Built from OUR mirror's own tree, so every size and hash is a file the app can fetch: the 16 language folders at the
     top of the repository (the 40m family) and the directories under phonon/models/. The tiers are the file names
     themselves - a model with no model.q4k.gguf has no "low", which is true of the 4.5m, 6.8m and 13.3m checkpoints and
-    must not be shown as if it had one. The licence is upstream's, per model, and blank means upstream states none
-    rather than that nobody looked.
+    must not be shown as if it had one. The licence is upstream's, per model; where the card states none the row says
+    "not stated upstream" in words, because an empty field reads as "no problem" and that is not what is known.
     """
     tiers = {"low": "model.q4k.gguf", "medium": "model.q8.gguf", "high": "model.safetensors"}
     out = []

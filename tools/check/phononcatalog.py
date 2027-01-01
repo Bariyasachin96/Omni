@@ -102,6 +102,10 @@ def model_faults(cat):
         keys.add(key)
         if not str(m.get("path", "")).strip():
             out.append("%s-no-path" % key)
+        # A BLANK LICENCE IS NOT A LICENCE (main, 2027-01-01): a row whose card states nothing says so in words. An
+        # empty string is the one value that would let a reader assume there is nothing to think about.
+        if not str(m.get("licence", "")).strip():
+            out.append("%s-no-licence" % key)
         tiers = m.get("tiers") or {}
         if not tiers:
             out.append("%s-has-no-tiers" % key)
@@ -201,6 +205,8 @@ def selftest():
     # phonon/voices/ is a URL the mirror does not serve.
     dup = {"id": "d1", "name": "Dup", "locale": "en-us", "file": "phonon/voices/d1.safetensors",
            "size_bytes": 256136, "sha256_digest": "b" * 64}
+    case("a model with no licence", lambda v, c: c["models"][0].update(licence=""),
+         "%s-no-licence" % base["models"][0]["key"])
     case("a default model that is not in the ladder", lambda v, c: c.update(default_model="no-such-model"),
          "default-model-is-not-in-the-ladder:no-such-model")
     case("a tier with no sha256", lambda v, c: c["models"][0]["tiers"]["high"].update(sha256_digest=""),
