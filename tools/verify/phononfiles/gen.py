@@ -97,6 +97,8 @@ PARTS = [
     (r"^[ \t]*internal fun phononKey\(", "phononKey"),
     (r"^[ \t]*internal (?:inline )?fun routeInApp\(", "routeInApp"),
     (r"^[ \t]*internal fun catalogFile\(", "catalogFile"),
+    (r"^[ \t]*const val ENGINE =", "ENGINE"),
+    (r"^[ \t]*const val ENGINE_NAME =", "ENGINE_NAME"),
     (r"^[ \t]*internal fun phononCheckpointOf\(", "phononCheckpointOf"),
     (r"^[ \t]*internal fun phononVoiceIdOf\(", "phononVoiceIdOf"),
     (r"^[ \t]*internal const val PHONON_KEY_SEP =", "PHONON_KEY_SEP"),

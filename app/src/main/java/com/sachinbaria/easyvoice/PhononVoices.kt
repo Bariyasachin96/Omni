@@ -264,6 +264,9 @@ internal val phononJson = Json {
 
 object PhononVoices {
     const val ENGINE_NAME = "Phonon"
+    // THE NAME A LANGUAGE IS SET UP ON, shaped like Piper's: a name no package has, so a TextToSpeech client can never
+    // be built for it (AOSP's initTts would bind this app). It is not the display name: the row says "Phonon".
+    const val ENGINE = "com.sachinbaria.easyvoice.phonon"
 
     private const val ASSET = "phonon/voices.json"
     // The file written LAST, the one that makes a folder a voice.

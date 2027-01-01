@@ -342,16 +342,16 @@ fun main() {
         run {
             var piper = 0
             var phonon = 0
-            Phonon.routeInApp("com.sachinbaria.easyvoice.piper", "com.sachinbaria.easyvoice.piper", "Phonon",
+            Phonon.routeInApp("com.sachinbaria.easyvoice.piper", "com.sachinbaria.easyvoice.piper", Phonon.ENGINE,
                 { piper++ }, { phonon++ })
             check("route: Piper's name reaches Piper and not Phonon", piper == 1 && phonon == 0)
             piper = 0; phonon = 0
-            Phonon.routeInApp("Phonon", "com.sachinbaria.easyvoice.piper", "Phonon", { piper++ }, { phonon++ })
+            Phonon.routeInApp(Phonon.ENGINE, "com.sachinbaria.easyvoice.piper", Phonon.ENGINE, { piper++ }, { phonon++ })
             check("route: Phonon's name reaches Phonon and not Piper", phonon == 1 && piper == 0)
             var threw = false
             piper = 0; phonon = 0
             try {
-                Phonon.routeInApp("com.example.other", "com.sachinbaria.easyvoice.piper", "Phonon", { piper++ }, { phonon++ })
+                Phonon.routeInApp("com.example.other", "com.sachinbaria.easyvoice.piper", Phonon.ENGINE, { piper++ }, { phonon++ })
             } catch (_: IllegalStateException) { threw = true }
             check("route: a name that is neither engine is a fault, not a silence", threw && piper == 0 && phonon == 0)
         }
