@@ -370,13 +370,15 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
             { model -> phononLicence[checkpointFor(phononLanguage, model)].orEmpty() },
             { key -> phononCheckpoints?.firstOrNull { it.key == key }?.languageCode.orEmpty() })
     }
-    val allVoiceLabels = voiceLabels + piperCountries.map { it.label } + phononSourcesNow.map { it.label }
     // THE FIRST DROPDOWN'S PHONON ENTRIES: "Phonon USA", "Phonon UK", one per locale that has voices to offer - the same
-    // kind of entry as "Piper USA", and the second and third dropdowns are drawn from whichever one is chosen.
+    // kind of entry as "Piper USA", and the second and third dropdowns are drawn from whichever one is chosen. Declared
+    // before the label list that includes them: Kotlin reads top to bottom, and a local used above its own val is a
+    // compile error (this one shipped red on 2027-01-01 and the build said so).
     val phononSourcesNow = remember(phononOffered, phononLanguage) {
         phononSources(phononOffered.map { it.first }, { cc -> LangStore.countryName(cc) },
             { key -> phononModels.firstOrNull { it.key == key }?.tiers?.keys?.sorted() ?: emptyList() })
     }
+    val allVoiceLabels = voiceLabels + piperCountries.map { it.label } + phononSourcesNow.map { it.label }
     val phononSource = remember(phononSourcesNow, phononCode) { phononSourcesNow.firstOrNull { it.code == phononCode } }
     val downloadedWord = stringResource(R.string.piper_state_downloaded)
     val notDownloadedWord = stringResource(R.string.piper_state_not_downloaded)

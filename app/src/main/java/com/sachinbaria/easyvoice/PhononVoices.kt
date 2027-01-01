@@ -290,9 +290,9 @@ internal fun phononSources(rows: List<PhononRow>, countryName: (String) -> Strin
         // A LOCALE'S COUNTRY IS LOWERCASE AND THE PHONE'S NAMES ARE KEYED UPPERCASE ("en-us" -> "US" -> "USA").
         val name = if (country.isEmpty()) locale.replaceFirstChar { it.uppercase() } else countryName(country.uppercase()).ifEmpty { country.uppercase() }
         VoiceSource(
-            label = ENGINE_NAME + " " + name,
+            label = PhononVoices.ENGINE_NAME + " " + name,
             code = locale,
-            engine = ENGINE,
+            engine = PhononVoices.ENGINE,
             voices = voices,
             tiers = tiersOf(checkpoint),
             checkpoint = checkpoint,
