@@ -54,6 +54,11 @@ OUT = "app/src/main/assets/phonon/voices.json"
 # not in the mirror is a 404 in the middle of an install (main: "a voice whose bytes are not in the mirror yet must
 # not appear as downloadable"). So this reads the mirror's own tree and emits a voice only when its file is there.
 VOICES_FACTS = "https://huggingface.co/gradium/phonon-voices/raw/main/voices.jsonl"
+# WHICH MODEL EACH VOICE WAS MADE FOR, from the voices repository's own README: "the Italian, Arabic, Hindi, Swedish,
+# Korean, Polish, Dutch, Finnish, Norwegian and Japanese voices on the Phonon 40m model of their language, the others
+# on Phonon S (31M)". Recorded per voice because it decides two things a reader needs: whether that voice depends on
+# the 40m family (CC BY-NC 4.0), and that its quality on the 31M checkpoint is unheard rather than measured.
+ON_40M = ("it-it", "ar", "hi-in", "sv-se", "ko-kr", "pl-pl", "nl-nl", "fi-fi", "no-no", "ja-jp")
 VOICE_DIR = "phonon/voices"
 MIRROR_TREE = "https://huggingface.co/api/models/%s/tree/main/%s"
 
@@ -139,6 +144,7 @@ def catalog_voices():
             "gender": v.get("gender") or "",
             "age": v.get("age") or "",
             "description": v.get("description") or "",
+            "intended_model": "40m" if (v.get("locale") or "") in ON_40M else "31m",
             "file": "%s/%s" % (VOICE_DIR, fname),
             "size_bytes": int(e["size"]),
             "sha256_digest": digest,

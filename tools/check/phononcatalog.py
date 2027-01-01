@@ -107,6 +107,10 @@ def voice_faults(cat):
             out.append("%s-has-no-name" % vid)
         if not locale:
             out.append("%s-has-no-locale" % vid)
+        # WHICH MODEL A VOICE WAS MADE FOR IS NOT OPTIONAL (2027-01-01): it is what says whether the voice depends on
+        # the 40m family, and a blank one would read as "no dependency" rather than "nobody recorded it".
+        if str(v.get("intended_model", "")) not in ("31m", "40m"):
+            out.append("%s-no-intended-model" % vid)
         pair = (locale, name.lower())
         if pair in names:
             out.append("%s-%s-appears-twice-in-%s" % (vid, name, locale))
@@ -152,6 +156,9 @@ def selftest():
     # phonon/voices/ is a URL the mirror does not serve.
     dup = {"id": "d1", "name": "Dup", "locale": "en-us", "file": "phonon/voices/d1.safetensors",
            "size_bytes": 256136, "sha256_digest": "b" * 64}
+    case("a voice with no intended model", lambda v, c: c.update(catalog_voices=[{k: x for k, x in
+         {"id": "n1", "name": "N", "locale": "en-us", "file": "phonon/voices/n1.safetensors",
+          "size_bytes": 256136, "sha256_digest": "c" * 64}.items()}]), "n1-no-intended-model")
     case("the same voice twice", lambda v, c: c.update(catalog_voices=[dict(dup), dict(dup)]), "d1-appears-twice")
     case("a voice file outside phonon/voices",
          lambda v, c: c.update(catalog_voices=[{"id": "x1", "name": "X", "locale": "en-us", "file": "voices/x1.safetensors",
