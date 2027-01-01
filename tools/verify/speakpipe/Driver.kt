@@ -2102,6 +2102,12 @@ object InAppVoices {
     open class Choice(val key: String, val engine: String = PiperVoices.ENGINE, val speaker: Long = -1L, val label: String = "Piper " + key)
     fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE
     fun stop(pkg: String, order: Long) { if (isInApp(pkg)) PiperEngine.stop(order) }
+    // THE ONE WAY THE APP NOW HANDS A CHUNK TO AN IN-APP ENGINE (2027-01-01). The speaking loop used to call
+    // PiperEngine.speak directly; since the service gained a second in-app engine it calls InAppVoices.speak, which
+    // routes by name. This harness's subject is the speaking loop - what reaches the engine, and when - so the stand-in
+    // hands a Piper request straight to the recorder it already had, exactly the call the app made before the dispatch
+    // existed. The routing rule itself is tools/verify/inappvoices' subject, and it is lifted there, not stood in for.
+    fun speak(ctx: Context, engine: String, request: PiperEngine.Request) { if (isInApp(engine)) PiperEngine.speak(ctx, request) }
 }
 class PiperSim(val run: Run) {
     val hop = 0.1
