@@ -394,6 +394,37 @@ object PhononVoices {
     private var catalogJob: Job? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    // THE VOICE LAYER AS STATE (2027-01-01): what the screen reads. One read of the asset fills all three - the voices,
+    // the checkpoints that have spoken on a device, and the base their files come from - so a screen can never show a
+    // voice from one read beside a licence from another.
+    private val catalogVoiceFlow = MutableStateFlow<List<PhononCatalogVoice>?>(null)
+    val catalogVoiceList: StateFlow<List<PhononCatalogVoice>?> = catalogVoiceFlow.asStateFlow()
+    private val provenFlow = MutableStateFlow<Set<String>>(emptySet())
+    val provenModels: StateFlow<Set<String>> = provenFlow.asStateFlow()
+    private val modelFlow = MutableStateFlow<List<PhononModel>>(emptyList())
+    val phononModels: StateFlow<List<PhononModel>> = modelFlow.asStateFlow()
+    private val baseFlow = MutableStateFlow("")
+    val catalogBase: StateFlow<String> = baseFlow.asStateFlow()
+    private var voiceJob: Job? = null
+
+    fun loadCatalogVoices(context: Context) {
+        val ctx = context.applicationContext
+        if (catalogVoiceFlow.value != null || voiceJob?.isActive == true) return
+        voiceJob = scope.launch {
+            try {
+                val text = ctx.assets.open(ASSET).use { it.reader().readText() }
+                val root = phononJson.parseToJsonElement(text).jsonObject
+                baseFlow.value = (root["url_base"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+                provenFlow.value = provenCheckpoints(text)
+                modelFlow.value = parseModels(text)
+                catalogVoiceFlow.value = parseCatalogVoices(text)
+            } catch (ex: Exception) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Phonon voices: " + ex.toString())
+                catalogVoiceFlow.value = emptyList()
+            }
+        }
+    }
+
     fun loadCatalog(context: Context) {
         val ctx = context.applicationContext
         if (catalogFlow.value != null || catalogJob?.isActive == true) return

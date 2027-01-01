@@ -289,6 +289,15 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     // variant string the app already stores ("en_US-amy-medium", plus "#<speaker id>"), so no stored setting changes
     // meaning (VoiceChoices).
     val catalog by PiperVoices.catalog.collectAsStateWithLifecycle()
+    // THE PHONON VOICES, AS THE SCREEN SEES THEM (2027-01-01): the catalogue's voice layer, the checkpoints that have
+    // actually spoken on a device, and the base their files come from - one read, three values.
+    val phononVoices by PhononVoices.catalogVoiceList.collectAsStateWithLifecycle()
+    val phononProven by PhononVoices.provenModels.collectAsStateWithLifecycle()
+    val phononBase by PhononVoices.catalogBase.collectAsStateWithLifecycle()
+    val phononModels by PhononVoices.phononModels.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { PhononVoices.loadCatalogVoices(context) }
+    var phononIndex by remember { mutableIntStateOf(-1) }
+    var phononFailed by remember { mutableStateOf<Throwable?>(null) }
     val installedList by PiperVoices.installedVoices.collectAsStateWithLifecycle()
     val downloads by PiperVoices.downloads.collectAsStateWithLifecycle()
     val downloadFailures by PiperVoices.failures.collectAsStateWithLifecycle()
@@ -323,6 +332,20 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
         VoiceChoices.countriesFor(selectedIso, catalogue, scanCodes)
     }
     val allVoiceLabels = voiceLabels + piperCountries.map { it.label }
+    // WHICH PHONON VOICES THIS LANGUAGE MAY BE GIVEN: those whose checkpoint has spoken on a device, each with the
+    // sentence it is announced by. The licence comes from the model the voice runs on, so a row can never show one
+    // model's licence beside another model's voice.
+    val phononLanguage = selectedIso.substringBefore('-').lowercase()
+    val phononLicence = remember(phononModels) {
+        val byKey = HashMap<String, String>(phononModels.size)
+        for (m in phononModels) byKey[m.key] = m.licence
+        byKey
+    }
+    val phononOffered = remember(phononVoices, phononProven, phononLanguage, phononLicence) {
+        offerableRows(phononVoices ?: emptyList(), phononProven, phononLanguage, "medium") { model ->
+            phononLicence[checkpointFor(phononLanguage, model)].orEmpty()
+        }
+    }
     val downloadedWord = stringResource(R.string.piper_state_downloaded)
     val notDownloadedWord = stringResource(R.string.piper_state_not_downloaded)
     // The screen's own convention: the chosen row is rows[0], so a Piper row in front means Piper is the active engine.
@@ -456,6 +479,62 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     variantOptions = VoiceRows.variantsFor(voiceRows, variantNow())
                     variantIndex = 0
                 }
+            }
+            // ----- PHONON (2027-01-01) -----
+            // WHAT HE HEARS HERE IS THE ROW ITSELF: each option is the sentence the row is announced by, built and tested
+            // in PhononRow.announce. Only voices whose checkpoint has spoken on a device are offered, and the two cases
+            // that have nothing to offer say so in a sentence rather than showing an empty list.
+            if (!PhononTTS.available()) {
+                Text(
+                    text = stringResource(R.string.phonon_unavailable),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            } else if (phononOffered.isNotEmpty()) {
+                LabeledDropdown(
+                    stringResource(R.string.choose_phonon_voice),
+                    phononOffered.map { it.second },
+                    phononIndex,
+                    optionStates = phononOffered.map { pair ->
+                        if (PhononVoices.catalogFile(context, pair.first.catalogId).isFile) downloadedWord else notDownloadedWord
+                    }
+                ) { picked ->
+                    val row = phononOffered.getOrNull(picked)?.first ?: return@LabeledDropdown
+                    val voice = phononVoices?.firstOrNull { it.id == row.catalogId } ?: return@LabeledDropdown
+                    phononIndex = picked
+                    phononFailed = null
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { PhononVoices.installCatalogVoice(context, voice, phononBase) }
+                            // NOTHING MOVES UNTIL THE FILE IS ON THE PHONE (his rule, 2026-12-31): the pick writes the
+                            // engine and the voice only after the download has landed, so an interrupted download cannot
+                            // leave the language set up on a voice that is not there.
+                            if (entry != null) {
+                                entry.enginePkg = PhononVoices.ENGINE
+                                entry.variant = voice.id
+                                LangStore.persistLanguages(context, later = true)
+                            } else if (appPkg != null) {
+                                appVoice()?.let { v -> v.enginePkg = PhononVoices.ENGINE; v.variant = voice.id }
+                                LangStore.persistAppLangVoice(context, appPkg, selectedIso)
+                            }
+                        } catch (ex: Throwable) {
+                            phononFailed = ex
+                        }
+                    }
+                }
+                phononFailed?.let { failed ->
+                    Text(
+                        text = stringResource(PhononVoices.failureKey(failed)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
+            } else {
+                Text(
+                    text = stringResource(R.string.phonon_no_voices),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
             // Nothing below here means anything until a voice is chosen: firstOrNull() is null then, the same test speakTest
             // and variantsFor use.

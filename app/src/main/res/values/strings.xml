@@ -388,4 +388,8 @@
     <string name="toast_settings_not_saved">Easy Voice could not read its settings, so this change was not saved. Restart the app to try again.</string>
     <!-- Said when a downloaded voice could not be removed: "Could not delete: Hindi, India, rohan, Medium". -->
     <string name="voice_delete_failed">Could not delete: <xliff:g id="voice" example="Hindi, India, rohan, Medium">%1$s</xliff:g></string>
+    <!-- The Phonon voices: the list, and the two things that are said instead of an empty list. -->
+    <string name="choose_phonon_voice">Choose a Phonon voice</string>
+    <string name="phonon_unavailable">The Phonon engine is not available on this device, so its voices are not offered here.</string>
+    <string name="phonon_no_voices">There is no Phonon voice for this language yet.</string>
 </resources>
