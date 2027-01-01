@@ -77,13 +77,13 @@
     <string name="mode_mix_description">Intelligently splits and reads mixed-script text, switching voices for each language segment.</string>
 
     <!-- Advanced tab -->
-    <!-- REWRITTEN, NOT DELETED (owner, 2026-12-30): the two settings became one, and the OEM fact this sentence records is the
-         reason the remaining one exists. A reader on an Oppo must still find it. -->
-    <!-- THE LABEL IS UNCHANGED AND STILL TRUE: ON removes the attributes. The description names BOTH directions, because
-         OFF is no longer "nothing was decided" - it is the accessibility attributes. The old sentence "Only this switch
-         turns it on" was false even before 2026-12-30: the force switch removed them too for the engines this is about. -->
+    <!-- THE DESCRIPTION DESCRIBES THIS SWITCH AND NOTHING ELSE (owner, 2027-01-01, through main): the sentence used to
+         name Oppo, OnePlus and Realme and to explain why the switch exists, which is not what it does, and it was too
+         long to be read in one breath by ear. The OEM names are gone on his instruction; what a reader on one of those
+         phones needs is the behaviour, and the behaviour is the whole sentence now. ON removes the attributes from the
+         request, OFF leaves them on it, and the accessibility audio stream with them. -->
     <string name="strip_audio_attributes">Remove audio attributes from synthesis request.</string>
-    <string name="strip_audio_attributes_description">Turn this on if you hear nothing on an Oppo, OnePlus or Realme: it takes the speech off the accessibility audio stream, which those phones give to one app only.</string>
+    <string name="strip_audio_attributes_description">Sends the speech without audio attributes, so it is not tied to the accessibility audio stream.</string>
     <string name="phone_speaker">Screen reader voice on the phone</string>
     <string name="phone_speaker_description">While Bluetooth audio is connected, music and videos stay on Bluetooth and the screen reader\'s voice comes from the phone\'s speaker.</string>
     <string name="disable_advanced_detection">Disable advanced language detection</string>
