@@ -69,11 +69,14 @@ class VoiceListShotTest {
                     "; ls -l " + dir + "/" + name)
             pfd.use { descriptor ->
                 java.io.FileInputStream(descriptor.fileDescriptor).use { stream ->
-                    println("VOICE-LIST-KEPT " + name + ": " + String(stream.readBytes(), Charsets.UTF_8).trim())
+                    // LOGCAT, NOT println (2027-01-01): println goes to the instrumentation's stdout, which the job's
+                    // JUnit XML does not carry, so the run that first tried this could not say whether the copy worked.
+                    // android.util.Log reaches the logcat the job already reads.
+                    android.util.Log.e("EasyVoice", "VOICE-LIST-KEPT " + name + ": " + String(stream.readBytes(), Charsets.UTF_8).trim())
                 }
             }
         } catch (ex: Throwable) {
-            println("VOICE-LIST-KEPT " + name + " failed: " + ex.message)
+            android.util.Log.e("EasyVoice", "VOICE-LIST-KEPT " + name + " failed: " + ex)
         }
     }
 
