@@ -66,7 +66,7 @@ class PhononRouteTest {
         download(base.trimEnd('/') + "/" + voice.file, voiceFile)
 
         // THE ROUTE, AS THE SERVICE WALKS IT.
-        val choice = InAppVoices.resolve(ctx, PhononVoices.ENGINE, Locale("en", "US"), voice.id)
+        val choice = InAppVoices.resolve(ctx, PhononVoices.ENGINE, Locale.forLanguageTag("en-US"), voice.id)
             ?: throw AssertionError("InAppVoices.resolve found no voice for en-US on the Phonon engine")
         assertTrue("the choice did not name the catalog voice: " + choice.key, choice.key == phononKey(checkpoint, voice.id))
 
@@ -82,6 +82,9 @@ class PhononRouteTest {
             object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
                 override fun onDone(utteranceId: String?) { done.countDown() }
+                // THE FRAMEWORK'S OLDER CALLBACK IS ABSTRACT, so it has to be overridden; the language marks an override
+                // of a deprecated member as deprecated too, and this build treats that as an error.
+                @Deprecated("the framework's older signature, which is still abstract")
                 override fun onError(utteranceId: String?) { done.countDown() }
                 override fun onError(utteranceId: String?, errorCode: Int) { done.countDown() }
             },
