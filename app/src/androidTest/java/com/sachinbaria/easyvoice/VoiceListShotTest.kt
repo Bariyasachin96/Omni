@@ -24,6 +24,9 @@ import org.junit.runner.RunWith
 // (uiAutomation.takeScreenshot), because the dropdown is a popup window and a capture of the main window alone would
 // photograph the screen with the list closed.
 @RunWith(AndroidJUnit4::class)
+// The deprecated rule is the one this module's other tests use; the v2 rule queues coroutines instead of running them,
+// which is a different test than the one written here.
+@Suppress("DEPRECATION")
 class VoiceListShotTest {
 
     @get:Rule

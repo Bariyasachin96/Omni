@@ -466,7 +466,13 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                         phononFailed = null
                         scope.launch {
                             try {
-                                withContext(Dispatchers.IO) { PhononVoices.installCatalogVoice(context, voice, phononBase) }
+                                withContext(Dispatchers.IO) {
+                                    // THE CHECKPOINT FIRST, THEN THE VOICE: the voice file is 256 KB and the folder the
+                                    // engine loads is 64 MB, and a voice without its checkpoint is a pick that installs
+                                    // and then speaks nothing.
+                                    PhononVoices.ensureCheckpoint(context, checkpointFor(phononLanguage, pair.first.intendedModel))
+                                    PhononVoices.installCatalogVoice(context, voice, phononBase)
+                                }
                                 if (entry != null) {
                                     entry.enginePkg = PhononVoices.ENGINE
                                     entry.variant = voice.id

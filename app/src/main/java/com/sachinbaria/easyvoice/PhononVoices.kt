@@ -545,6 +545,24 @@ object PhononVoices {
         return if (ok) voice else null
     }
 
+    /** THE CHECKPOINT ON THE PHONE, INSTALLED IF IT IS NOT (2027-01-01, the audit's first finding: "nothing in the app ever
+     *  installs a Phonon checkpoint ... he would pick a voice, be told it downloaded, and hear nothing").
+     *
+     *  A voice's file is 256 KB and useless without the folder the engine loads, so picking a voice installs BOTH: this
+     *  runs the same install a download button would (offline, room, every file, the marker last, the folder gone on any
+     *  failure) and hands back the voice the engine will load. The scan's cache is cleared afterwards, because a folder
+     *  that has just appeared is a folder the next reader must find.
+     */
+    internal suspend fun ensureCheckpoint(ctx: Context, key: String): Voice {
+        installedVoice(ctx, key)?.let { return it }
+        val text = ctx.assets.open(ASSET).use { it.reader().readText() }
+        val voice = parseCatalogue(text).firstOrNull { it.key == key }
+            ?: throw IOException("the catalogue carries no checkpoint " + key)
+        install(ctx, voice)
+        installedFlow.value = null
+        return installedVoice(ctx, key) ?: throw IOException("the checkpoint did not install: " + key)
+    }
+
     fun isInstalled(ctx: Context, key: String): Boolean = installed(ctx).any { it.key == key }
     fun installedVoice(ctx: Context, key: String): Voice? = installed(ctx).firstOrNull { it.key == key }
 
