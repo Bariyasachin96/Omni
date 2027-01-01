@@ -43,7 +43,11 @@ class VoiceListShotTest {
      *  photograph the screen with the list closed. */
     private fun shot(name: String) {
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-        val out = File(ctx.getExternalFilesDir(null), name)
+        // THE APP'S OWN FILES DIRECTORY, NOT THE EXTERNAL ONE (2027-01-01). The external directory needs a mounted
+        // sdcard and the pull of it found nothing in the accessibility job - twice the picture that would have explained
+        // a red was written somewhere the job never looked. This one is always there, and the job reads it back with
+        // `adb shell run-as`, which a debug build allows.
+        val out = File(ctx.filesDir, name)
         out.parentFile?.mkdirs()
         out.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         println("VOICE-LIST-SHOT " + name + " bytes=" + out.length())

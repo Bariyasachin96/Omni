@@ -1197,7 +1197,7 @@ jobs:
             #
             # ONE TAG, NOT A DUMP: this log is where every other diagnosis in the repo lands, and a general logcat
             # would bury it. EVTABS is the only tag this reads.
-            bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=com.sachinbaria.easyvoice.PortWiringTest ; ev=$?; echo "### EVTABS: the size each settings tab label was laid out at"; adb logcat -d -s 'EasyVoice:*' 2>/dev/null | grep -E 'EVTABS|auto-size picked' || true; adb pull /sdcard/Android/data/com.sachinbaria.easyvoice/files/ ./instrumented-screenshots 2>/dev/null || true; echo "### screenshots kept: $(ls instrumented-screenshots 2>/dev/null | tr '\n' ' ')"; exit $ev
+            bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=com.sachinbaria.easyvoice.PortWiringTest ; ev=$?; echo "### EVTABS: the size each settings tab label was laid out at"; adb logcat -d -s 'EasyVoice:*' 2>/dev/null | grep -E 'EVTABS|auto-size picked' || true; mkdir -p instrumented-screenshots; for f in $(adb shell run-as com.sachinbaria.easyvoice ls files 2>/dev/null | tr -d '\r' | grep '\.png$'); do adb shell run-as com.sachinbaria.easyvoice cat "files/$f" > "instrumented-screenshots/$f" 2>/dev/null || true; done; echo "### screenshots kept: $(ls instrumented-screenshots 2>/dev/null | tr '\n' ' ')"; exit $ev
 
       # Uploaded on failure too -- the HTML report names the exact node and the
       # exact check, which is the only way to fix a failure you cannot reproduce
