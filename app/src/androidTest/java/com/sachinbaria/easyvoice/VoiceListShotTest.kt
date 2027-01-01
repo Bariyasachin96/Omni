@@ -1,7 +1,11 @@
 package com.sachinbaria.easyvoice
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -60,9 +64,15 @@ class VoiceListShotTest {
         }
         LangStore.persistLanguages(ctx)
 
+        // THE SCREEN GETS THE SCROLLER THE APP GIVES IT (2027-01-01). Rendered bare, this screen is taller than the
+        // window and nothing scrolls it, so the voice dropdown is laid out below the fold: the first run had no
+        // scrollable at all and the second could not inject a touch on the row. In the app the screen sits in its own
+        // scrolling page, so wrapping it here is the app's own arrangement, not a convenience.
         rule.setContent {
             MaterialTheme {
-                VoiceScreen(index, LangStore.languages.size, {}, testTtsProvider = { null })
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    VoiceScreen(index, LangStore.languages.size, {}, testTtsProvider = { null })
+                }
             }
         }
         rule.waitForIdle()
