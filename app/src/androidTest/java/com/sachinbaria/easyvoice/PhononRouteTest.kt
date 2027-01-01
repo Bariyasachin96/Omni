@@ -47,7 +47,7 @@ class PhononRouteTest {
         val text = ctx.assets.open("phonon/voices.json").use { it.reader().readText() }
         val loadable = loadableKeys(text)
         assertTrue("$checkpoint is not an installable checkpoint in the catalogue", checkpoint in loadable)
-        val voice = parseCatalogVoices(text).firstOrNull { it.language == "en" && it.intendedModel == "31m" }
+        val voice = PhononVoices.parseCatalogVoices(text).firstOrNull { it.language == "en" && it.intendedModel == "31m" }
             ?: throw AssertionError("the catalogue lists no English voice made for the 31m model")
         val base = phononJson.parseToJsonElement(text).jsonObject["url_base"]?.let { (it as kotlinx.serialization.json.JsonPrimitive).content }.orEmpty()
         assertTrue("the catalogue has no url_base", base.startsWith("https://"))
