@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -128,6 +129,35 @@ class VoiceListShotTest {
         rule.waitForIdle()
     }
 
+    /** THE CATALOGUE, LOADED THE WAY THE REAL SCREEN'S ACTIVITY LOADS IT (2027-01-01, run 53129517055). The Piper
+     *  countries in this list come from PiperVoices.catalog, and the only thing in the app that fills that flow is
+     *  VoiceSetupActivity.onCreate calling PiperVoices.loadCatalog - VoiceScreen itself only calls installed(). This test
+     *  renders VoiceScreen directly, so without this call the list has no Piper country at all and the assertion below
+     *  fails on a screen the app never draws. */
+    private fun loadCatalogue(): Int {
+        PiperVoices.loadCatalog(ctx)
+        for (attempt in 0 until 40) {
+            val loaded = PiperVoices.catalog.value
+            if (loaded != null) return loaded.size
+            Thread.sleep(250)
+        }
+        return -1
+    }
+
+    /** EVERY ROOT'S TREE ON ONE LINE, so a red says what was actually drawn. The open dropdown is a popup in a window of
+     *  its own, so the main root alone would not show it; isRoot() finds both. */
+    private fun dumpRoots(tag: String) {
+        val matcher = isRoot()
+        val roots = rule.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes()
+        val text = StringBuilder()
+        for (i in roots.indices) {
+            text.append(" ROOT").append(i).append(": ")
+                .append(rule.onAllNodes(matcher, useUnmergedTree = true)[i].printToString(maxDepth = 20))
+        }
+        android.util.Log.e("EasyVoice", "VOICE-LIST " + tag + " roots=" + roots.size + " tree=" +
+            text.toString().replace("\n", " | "))
+    }
+
     /** WAIT FOR A ROW, NOT FOR IDLENESS: the screen loads its voices on a background dispatcher, so it can be drawn
      *  before they are there. A REAL-TIME POLL, NOT ONE LONG waitUntil - waitUntil spins the app's main looper for its
      *  whole timeout, and on the emulator that starved the launcher: a before-picture from an earlier run shows the
@@ -180,6 +210,11 @@ class VoiceListShotTest {
     @Test
     fun theFirstDropdownCarriesPiperCountries() {
         val index = setUpEnglish()
+        val catalogueSize = loadCatalogue()
+        // What the list must carry, from the same function the screen uses: the catalogue's English countries, none of
+        // which the scan reported (the scan here is Google's rows only).
+        val expected = VoiceChoices.countriesFor("eng", PiperVoices.catalog.value.orEmpty(), emptySet()).map { it.label }
+        android.util.Log.e("EasyVoice", "VOICE-LIST catalogue=" + catalogueSize + " expected=" + expected)
         render(index)
         // WAIT FOR THE LABEL THE MAIN BRANCH DRAWS, and say WHICH branch is on screen when it never comes: the screen's
         // other branch is the "this language is no longer in the list" sentence, and a test that waits for a Piper row
@@ -194,8 +229,17 @@ class VoiceListShotTest {
         shot("voice-list-before.png")
         openFirstDropdown()
         shot("voice-list.png")
-        val entries = rule.onAllNodes(hasText("Piper ", substring = true)).fetchSemanticsNodes()
-        println("VOICE-LIST-SHOT entries=" + entries.size)
-        assertTrue("the first dropdown carries no Piper country", entries.isNotEmpty())
+        // THE ROWS ARRIVE WITH THE CATALOGUE, WHICH IS A FLOW: poll rather than read once, and when nothing comes say
+        // what the open list did draw - the picture cannot be relied on to come back from the device.
+        var entries = 0
+        for (attempt in 0 until 20) {
+            entries = rule.onAllNodes(hasText("Piper ", substring = true)).fetchSemanticsNodes().size
+            if (entries > 0) break
+            Thread.sleep(250)
+            rule.waitForIdle()
+        }
+        if (entries == 0) dumpRoots("open list")
+        assertTrue("the first dropdown carries no Piper country (expected " + expected + ", catalogue entries " +
+            catalogueSize + ")", entries > 0)
     }
 }
