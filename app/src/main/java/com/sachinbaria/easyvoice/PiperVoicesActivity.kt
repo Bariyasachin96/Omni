@@ -374,10 +374,6 @@ private fun PiperChooser(
     // What is happening to this voice, said once per change.
     val status = when {
         progress?.preparing == true -> stringResource(R.string.piper_preparing)
-        // The system downloader has it: no percentage on this row, because the real one is
-        // in Easy Voice's own notification (VoiceDownloadNotice) and a second number here
-        // could only disagree with it -- and would chatter at a screen reader once a second.
-        progress != null && progress.system -> stringResource(R.string.piper_downloading_system)
         progress != null -> {
             val percent = if (progress.total > 0) (progress.done * 100 / progress.total).toInt() else 0
             // The phone's own way of writing a percentage ("40%", "٤٠٪").
@@ -398,9 +394,10 @@ private fun PiperChooser(
     // A DETERMINATE BAR IS THE NUMBER A READER CAN ASK FOR (2026-12-27). The line above steps in tens and speaks when it
     // changes, which is right for a live region and no use to anyone who wants the figure now; a LinearProgressIndicator
     // carries ProgressBarRangeInfo, so the value is on the node whenever a screen reader asks. No liveRegion on the bar,
-    // or the same percentage would be announced twice, once by each. Drawn only where a real fraction exists: the system
-    // downloader's row says so in words and has no number of its own to draw.
-    if (progress != null && !progress.system && progress.total > 0) {
+    // or the same percentage would be announced twice, once by each. Drawn only where a real fraction exists: before the
+    // size is known there is no number to draw. There is ONE transport since 2026-12-31 (our in-place fetch), so there is
+    // no second kind of progress to branch on any more - the system downloader and its flag are gone.
+    if (progress != null && progress.total > 0) {
         LinearProgressIndicator(
             progress = { (progress.done.toFloat() / progress.total).coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
