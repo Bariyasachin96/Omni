@@ -162,6 +162,29 @@ jobs:
           cd ..
           echo "== the 32-bit record =="
           tail -60 phonon-lib-armv7.txt
+      # A MEASURED SIZE PASS (2027-01-01, the owner through main: "the size is still too big - can more come off?").
+      # Nothing here ships: it builds the same portable arm64 library twice more, changing ONE cargo profile setting each
+      # time, and prints the size and the export count beside the build that is shipped. A saving that costs an export
+      # is not a saving, so the count is printed with every size, and the job fails if either probe loses one.
+      - name: Size probe, arm64 portable
+        run: |
+          set -uo pipefail
+          base=$(stat -c%s libptts_ffi-arm64-v8a-portable.so)
+          base_exports=$(grep -o 'exports=[0-9]*' phonon-lib-portable.txt | head -1 | cut -d= -f2)
+          echo "== shipped portable: size=$base exports=${base_exports:-?}" | tee -a phonon-size-probe.txt
+          probe() {
+            name=$1; shift
+            env "$@" bash tools/ci/phonon-lib.sh xn-ptts portable "phonon-size-$name.txt" >/dev/null 2>&1
+            so=xn-ptts/android/jniLibs/arm64-v8a/libptts_ffi.so
+            size=$(stat -c%s "$so")
+            exports=$(grep -o 'exports=[0-9]*' "phonon-size-$name.txt" | head -1 | cut -d= -f2)
+            echo "$name: size=$size exports=${exports:-?} delta=$((size - base))" | tee -a phonon-size-probe.txt
+            [ "${exports:-0}" = "${base_exports:-0}" ] || { echo "PROBE $name LOST EXPORTS: ${exports:-?} against ${base_exports:-?}"; return 1; }
+          }
+          rc=0
+          probe panic_abort CARGO_PROFILE_RELEASE_PANIC=abort || rc=1
+          probe opt_level_s CARGO_PROFILE_RELEASE_OPT_LEVEL=s || rc=1
+          exit "$rc"
       - name: What was built
         run: |
           cat phonon-lib-default.txt phonon-lib-portable.txt
