@@ -51,7 +51,7 @@ adb logcat -c || true
 # belongs to (PhononVoiceTest). Both need the same APK and the same emulator, so a second boot would be a second
 # download of the same 222 MB for no second answer.
 timeout 1800s adb shell am instrument -w -r \
-  -e class com.sachinbaria.easyvoice.PhononTierTest,com.sachinbaria.easyvoice.PhononVoiceTest "$runner" > "$log" 2>&1
+  -e class com.sachinbaria.easyvoice.PhononTierTest,com.sachinbaria.easyvoice.PhononVoiceTest,com.sachinbaria.easyvoice.PhononRouteTest "$runner" > "$log" 2>&1
 status=$?
 echo "$status" > "$status_file"
 echo "instrument exit status: $status"
