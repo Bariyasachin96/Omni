@@ -3,6 +3,8 @@ package com.sachinbaria.easyvoice
 import android.graphics.Bitmap
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -12,7 +14,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -144,18 +145,18 @@ class VoiceListShotTest {
         return -1
     }
 
-    /** EVERY ROOT'S TREE ON ONE LINE, so a red says what was actually drawn. The open dropdown is a popup in a window of
-     *  its own, so the main root alone would not show it; isRoot() finds both. */
-    private fun dumpRoots(tag: String) {
-        val matcher = isRoot()
-        val roots = rule.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes()
-        val text = StringBuilder()
-        for (i in roots.indices) {
-            text.append(" ROOT").append(i).append(": ")
-                .append(rule.onAllNodes(matcher, useUnmergedTree = true)[i].printToString(maxDepth = 20))
+    /** THE NAMES THE TREE ACTUALLY CARRIES, one line, texts and content descriptions only. A full printToString is
+     *  several thousand characters and logcat cut it in run 53132814995 at the point the open list began, so the dump
+     *  has to be the names and nothing else. */
+    private fun dumpNames(tag: String) {
+        val all = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("any node") { true },
+            useUnmergedTree = true).fetchSemanticsNodes()
+        val names = ArrayList<String>()
+        for (node in all) {
+            node.config.getOrNull(SemanticsProperties.ContentDescription)?.forEach { if (it.isNotEmpty()) names.add("cd=" + it) }
+            node.config.getOrNull(SemanticsProperties.Text)?.forEach { if (it.isNotEmpty()) names.add("t=" + it.text) }
         }
-        android.util.Log.e("EasyVoice", "VOICE-LIST " + tag + " roots=" + roots.size + " tree=" +
-            text.toString().replace("\n", " | "))
+        android.util.Log.e("EasyVoice", "VOICE-LIST " + tag + " nodes=" + all.size + " names=" + names.joinToString(" ; "))
     }
 
     /** WAIT FOR A ROW, NOT FOR IDLENESS: the screen loads its voices on a background dispatcher, so it can be drawn
@@ -233,12 +234,16 @@ class VoiceListShotTest {
         // what the open list did draw - the picture cannot be relied on to come back from the device.
         var entries = 0
         for (attempt in 0 until 20) {
-            entries = rule.onAllNodes(hasText("Piper ", substring = true)).fetchSemanticsNodes().size
+            // BY CONTENT DESCRIPTION, NOT BY TEXT (2027-01-01, run 53132814995): the menu item's name is its
+            // contentDescription and its visible text is SilentText, which draws the glyphs with drawBehind and puts no
+            // text in the semantics tree at all - the same trap as the control itself. A hasText lookup here can never
+            // find a row, however many rows there are.
+            entries = rule.onAllNodes(hasContentDescription("Piper ", substring = true)).fetchSemanticsNodes().size
             if (entries > 0) break
             Thread.sleep(250)
             rule.waitForIdle()
         }
-        if (entries == 0) dumpRoots("open list")
+        if (entries == 0) dumpNames("open list")
         assertTrue("the first dropdown carries no Piper country (expected " + expected + ", catalogue entries " +
             catalogueSize + ")", entries > 0)
     }
