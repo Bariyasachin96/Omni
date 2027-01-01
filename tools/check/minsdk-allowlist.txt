@@ -25,7 +25,6 @@
 #   matcher's own selftest caught it). A guard-block row kind is still not earned while a row can name the call and say
 #   where its guard is.
 
-AdvancedScreen.kt:TIRAMISU                      # guard: SDK_INT < Build.VERSION_CODES.TIRAMISU | the message it holds back is the next line
 EasyVoiceTtsService.kt:S                        # guard: SDK_INT < android.os.Build.VERSION_CODES.S | the early return at the top of reportSynthesisWork; reportWork31 is @RequiresApi(S) and is called on the next line
 EasyVoiceTtsService.kt:FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK  # const: static final int (29), inlined; handed to androidx ServiceCompat.startForeground, which forwards the type only on 29+; @SuppressLint("InlinedApi") on startForegroundIfPossible
 InAppPlayer.kt:S                                # guard: SDK_INT < Build.VERSION_CODES.S | inside `playFrames < capacity && ...`; the silence fill is inside that branch
