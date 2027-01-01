@@ -96,25 +96,23 @@ class VoiceListShotTest {
      *  can be drawn before either is there - which is how an earlier run photographed "There is no Phonon voice for this
      *  language yet" and then clicked into nothing. */
     private fun waitFor(text: String) {
-        // WHAT THE SCREEN IS WAITING ON, SAID THROUGH Logcat: the screen offers a Phonon entry only when the catalogue's
-        // voices have loaded and one of their checkpoints is proven, and a println from a test does not reach the job
-        // log. logcat-phonon.txt does reach the artifact, so the counts are logged before and after the wait - the
-        // picture already told us "no Phonon voice for this language yet", and these three numbers say which of the
-        // three is empty. (Fully qualified: an import that is wrong is a red androidTest compile, which this test has
-        // paid for four times today.)
+        // A REAL-TIME POLL, NOT ONE LONG waitUntil (2027-01-01). waitUntil spins the app's main looper for its whole
+        // timeout, and on the emulator that starved the system: voice-list-before.png from run 53104871903 shows the
+        // screen drawn correctly - "Choose a voice for language", Google's voice, everything - with a system dialog on
+        // top reading "Pixel Launcher isn't responding". The dialog takes the input and the semantics tree, which is why
+        // every click said the label was not there. Sleeping on the test thread leaves the app's thread alone.
         android.util.Log.e("EasyVoice", "VOICE-LIST before wait: voices=" + (PhononVoices.catalogVoiceList.value?.size ?: -1) +
             " checkpoints=" + (PhononVoices.catalog.value?.size ?: -1) +
             " proven=" + PhononVoices.provenModels.value + " available=" + PhononTTS.available())
-        try {
-            rule.waitUntil(timeoutMillis = 30_000) {
-                rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
-            }
-        } catch (ex: Throwable) {
-            println("VOICE-LIST-MISSING " + text + ": " + ex.message)
+        for (attempt in 0 until 40) {
+            if (rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()) break
+            Thread.sleep(250)
+            rule.waitForIdle()
         }
-        android.util.Log.e("EasyVoice", "VOICE-LIST after wait for '" + text + "': voices=" +
-            (PhononVoices.catalogVoiceList.value?.size ?: -1) + " checkpoints=" + (PhononVoices.catalog.value?.size ?: -1) +
-            " proven=" + PhononVoices.provenModels.value)
+        android.util.Log.e("EasyVoice", "VOICE-LIST after wait for '" + text + "': found=" +
+            rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().size +
+            " voices=" + (PhononVoices.catalogVoiceList.value?.size ?: -1) +
+            " checkpoints=" + (PhononVoices.catalog.value?.size ?: -1))
     }
 
     /** OPEN THE FIRST DROPDOWN, scrolling to it only when there is something to scroll. */
