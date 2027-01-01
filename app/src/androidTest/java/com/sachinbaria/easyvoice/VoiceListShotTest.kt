@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.util.Locale
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -52,17 +53,29 @@ class VoiceListShotTest {
 
     @Test
     fun theVoiceListCarriesThePhononVoices() {
-        // ENGLISH, SET UP THE WAY THE APP SETS IT UP, so the screen has a language to draw.
+        // ENGLISH, SET UP THE WAY THIS TREE'S OTHER SCREEN TESTS SET IT UP (AccessibilityChecksTest): the language entry
+        // names the engine that speaks it, the scan voices are what the screen lists, and the service's own defaults
+        // are stated. The first version invented an entry with NO ENGINE and relied on persistLanguages, and the screen
+        // drew its "This language is no longer in the list" branch - which voice-list-before.png proved, instead of the
+        // two guesses before it (a missing scrollable, then a row below the fold) that were both wrong.
+        Locale.setDefault(Locale.forLanguageTag("en-US"))
         LangStore.ensureLoaded(ctx)
+        EngineFinder.lastScanVoices = listOf(
+            EngineFinder.ScanVoice("com.google.android.tts", "Google Speech Services",
+                Locale.forLanguageTag("en-US"), arrayListOf("*Default")),
+            EngineFinder.ScanVoice("com.google.android.tts", "Google Speech Services",
+                Locale.forLanguageTag("en-GB"), arrayListOf("*Default")),
+        )
+        EngineFinder.lastScanEngines = listOf("com.google.android.tts")
         val index = synchronized(LangStore.languages) {
-            var at = LangStore.languages.indexOfFirst { it.iso3 == "eng" }
-            if (at < 0) {
-                LangStore.languages.add(LangEntry("English", "eng", 100, 100, 100, "", "en-US", "*Default"))
-                at = LangStore.languages.size - 1
-            }
-            at
+            LangStore.languages.clear()
+            LangStore.languages.add(
+                LangEntry("English", "eng", 100, 100, 100, "com.google.android.tts", "en-US", "*Default"))
+            0
         }
-        LangStore.persistLanguages(ctx)
+        EasyVoiceTtsService.autoLang = "eng"
+        EasyVoiceTtsService.mixLatinLang = "eng"
+        EasyVoiceTtsService.mixNonLatinLang = "eng"
 
         // THE SCREEN GETS THE SCROLLER THE APP GIVES IT (2027-01-01). Rendered bare, this screen is taller than the
         // window and nothing scrolls it, so the voice dropdown is laid out below the fold: the first run had no
