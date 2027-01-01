@@ -145,7 +145,6 @@ object EasyVoiceLogger {
     fun errorWithStack(tag: String, msg: String, throwable: Throwable) = writeLine("E", tag, msg + "\n" + Log.getStackTraceString(throwable))
     private const val SHARE_FILE = "easy_voice_share.log"
     // COPY TAKES THE NEWEST PART, AND SAYS SO (owner, 2026-12-25): the joined log can reach 8 MB, so Copy takes the last 512 KB - the newest lines - and says so in its first line. Share sends everything. CODE_NOTES, LOGGER SLICE.
-    private const val COPY_CHARS = 512 * 1024
     // The files a share or a copy sends, OLDEST FIRST, under the writer's own monitor so no rotation moves a file in the middle of the read. CODE_NOTES, LOGGER SLICE.
     @Synchronized private fun partsOldestFirst(): List<File>? {
         val file = logFile ?: return null
@@ -173,24 +172,6 @@ object EasyVoiceLogger {
             Log.e("TtsLogger", "Failed to join the log files", ex)
             if (file.exists()) file else null
         }
-    }
-    // THE SAME TEXT, FOR THE CLIPBOARD. Read off the main thread by the screen.
-    @Synchronized fun textForCopy(maxChars: Int = COPY_CHARS): String? {
-        val parts = partsOldestFirst() ?: return null
-        val text = try {
-            val out = StringBuilder()
-            for (part in parts) out.append(okio.FileSystem.SYSTEM.read(part.toOkioPath()) { readUtf8() })
-            out.toString()
-        } catch (ex: Throwable) {
-            Log.e("TtsLogger", "Failed to read the log for Copy", ex)
-            return null
-        }
-        if (text.length <= maxChars) return text
-        var start = text.length - maxChars
-        while (start < text.length && text[start] != '\n') start++
-        if (start < text.length) start++
-        return "# the last " + (text.length - start) + " of " + text.length +
-            " characters of the log; Share logs sends the whole file\n" + text.substring(start)
     }
     @Synchronized fun clear() {
         val file = logFile ?: return

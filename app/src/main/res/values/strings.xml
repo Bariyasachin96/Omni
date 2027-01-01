@@ -130,9 +130,6 @@
          file. -->
     <string name="log_share_chooser">Share Easy Voice Log</string>
     <string name="clear_logs">Clear logs</string>
-    <string name="copy_logs">Copy logs</string>
-    <string name="toast_logs_copied">Logs copied</string>
-    <string name="toast_logs_copy_failed">Could not copy the logs</string>
     <string name="toast_logs_cleared">Logs cleared</string>
 
     <!-- Languages screen -->

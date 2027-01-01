@@ -100,14 +100,6 @@ fun main(args: Array<String>) {
     val got = new.EasyVoiceLogger.shareFileOrNull()
     expect(got != null && got.readText() == want, "Share joins the parts oldest first (" + (got?.length() ?: 0) + " bytes)")
 
-    // ---- 4. COPY: the whole text, and over the cap the last part with a first line that says so ----
-    val full = new.EasyVoiceLogger.textForCopy(1_000_000)
-    expect(full == want, "Copy with room returns the whole log")
-    val tail = new.EasyVoiceLogger.textForCopy(500)
-    val tailLines = tail?.split("\n")?.filter { it.isNotEmpty() } ?: emptyList()
-    expect(tailLines.isNotEmpty() && tailLines[0].startsWith("# the last "), "Copy over its cap says it is the last part, on its first line")
-    expect(tailLines.isNotEmpty() && tailLines.last() == (want.split("\n").filter { it.isNotEmpty() }.last()),
-        "Copy over its cap ends with the log's newest line")
 
     // ---- 5. CLEAR: the log, its rotations and the share copy all go ----
     new.EasyVoiceLogger.clear()
@@ -184,14 +176,11 @@ private fun writeSample(dir: File) {
     L.debug("EasyVoice") { "playback ended: 24000 Hz, buffer 20 ms; pieces 3, samples 14400; producer gap max 12 ms" }
     for (i in 1..40) L.debug("EasyVoice") { "line " + i + " filler to rotate the file once: engine=com.google.android.tts state=ready" }
     L.setLoggingEnabled(false)
-    val copy = new.EasyVoiceLogger.textForCopy(600) ?: ""
-    File(dir, "copy-tail.txt").writeText(copy)
     File(dir, "README.txt").writeText(
         "What each file is, for the owner's log after the switch is turned on:\n\n" +
         "easy_voice.log.1  the part that rotated out first (the oldest lines), header at its top\n" +
         "easy_voice.log    the current file (the newest lines), header at its top\n" +
-        "copy-tail.txt     what Copy puts on the clipboard when the log is longer than 512 KB:\n" +
-        "                  its first line says how much of the file it is, and Share sends everything\n\n" +
+        "\n" +
         "Clear logs empties the log, removes .1 .2 .3 and the share copy; the next line written\n" +
         "starts the file again with the header.\n")
 }

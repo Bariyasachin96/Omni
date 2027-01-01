@@ -101,12 +101,6 @@ class EasyVoiceLoggerTest {
             "the error line must carry the timestamp, the level, the tag and the message: " + lines[3],
             Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} \[E] EasyVoice: second line$""").matches(lines[3])
         )
-        // COPY (2026-12-25): the same words on the clipboard, header and all, so what he
-        // pastes into a message is the file he would have sent.
-        val copied = requireNotNull(EasyVoiceLogger.textForCopy())
-        assertTrue("Copy carries the header", copied.startsWith("# easy voice log, pid="))
-        assertTrue("Copy carries the last line written", copied.contains("second line"))
-
         // 3. "Clear logs" means all of it: the current file, the rotated parts and
         //    the joined copy that Share sends.
         val dir = requireNotNull(requireNotNull(file).parentFile)

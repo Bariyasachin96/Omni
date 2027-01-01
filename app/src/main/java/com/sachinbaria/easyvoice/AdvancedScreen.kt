@@ -371,40 +371,10 @@ fun AdvancedScreen(
                     } }
                 )
             }
-            // COPY IS SHARE'S TWIN FOR A MESSAGE, NOT A FILE (owner, 2026-12-25): the same words on the clipboard, the last
-            // 512 KB of them, with a first line that says so.
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                EvButton(
-                    stringResource(R.string.copy_logs),
-                    Modifier.weight(1f),
-                    onClick = { logScope.launch {
-                        // Reading and joining up to four 2 MB files is disk work: off the main thread, as Share does it.
-                        val text = withContext(Dispatchers.IO) { EasyVoiceLogger.textForCopy() }
-                        if (text == null) {
-                            InAppMessage.show(resources.getString(R.string.toast_no_log))
-                        } else {
-                            // The typed overload, which this file argues for eighty lines above: the standard was stated and not followed here
-                            // (2026-12-27). Same null handling, same behaviour, one line.
-                            val clipboard = ContextCompat.getSystemService(context, android.content.ClipboardManager::class.java)
-                            if (clipboard == null) {
-                                InAppMessage.show(resources.getString(R.string.toast_logs_copy_failed))
-                            } else {
-                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText(resources.getString(R.string.copy_logs), text))
-                                // ON 13 AND LATER SYSTEMUI ALREADY ANNOUNCES THE CLIP TO ACCESSIBILITY SERVICES (2026-12-27), after the
-                                // minimized/expanded branch, so our own message would be the second time he hears it. Below 13 there is no
-                                // overlay and our message stays. WHAT THIS TRUSTS: AOSP's SystemUI - an OEM that replaced the overlay would
-                                // leave no confirmation on 13+, and that trade was made deliberately. If it is reported on a named device, restore
-                                // the message for that vendor rather than make every phone hear it twice.
-                                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                                    InAppMessage.show(resources.getString(R.string.toast_logs_copied))
-                                }
-                            }
-                        }
-                    } }
-                )
                 // A message says it was done: the button changed nothing on screen (2026-11-21).
                 EvButton(stringResource(R.string.clear_logs), Modifier.weight(1f), R.drawable.ic_delete) {
                     EasyVoiceLogger.clear()
