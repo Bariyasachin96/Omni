@@ -13,11 +13,12 @@
 # RECORDER, because what it does with the order - terminating an inference, flushing a track - is PiperEngine's and
 # inappplayer's subject, and what this harness asserts is the order that reaches it and the predicate that decides.
 import os, re, sys
-svc, voices, player, pv, driver, out = sys.argv[1:7]
+svc, voices, player, pv, phonon, driver, out = sys.argv[1:8]
 svcText = open(svc, encoding="utf-8").read()
 voicesText = open(voices, encoding="utf-8").read()
 playerText = open(player, encoding="utf-8").read()
 pvText = open(pv, encoding="utf-8").read()
+phononText = open(phonon, encoding="utf-8").read()
 
 def block(text, i):
     j = text.index("{", i)
@@ -56,13 +57,16 @@ parts = [
     lift(voicesText, r"^[ \t]*@JvmStatic fun isInApp\(", "isInApp", "InAppVoices.kt"),
     lift(voicesText, r"^[ \t]*@JvmStatic fun stop\(", "stop", "InAppVoices.kt"),
     lift(svcText, r"^[ \t]*private fun orderOf\(", "orderOf", "EasyVoiceTtsService.kt"),
-
+    # THE ROUTING RULE ITSELF, NOT A STAND-IN FOR IT (2027-01-01). stop(pkg, order) used to hand the order straight to
+    # PiperEngine; it now goes through PhononVoices.routeInApp, which picks the engine by name and throws on a name that
+    # is neither. That rule is app code and the harness asserts what it decides, so the real one is lifted.
+    lift(phononText, r"^[ \t]*internal inline fun routeInApp\(", "routeInApp", "PhononVoices.kt"),
 ]
 # THE DECLARATIONS KEEP THEIR SHAPE AND LOSE THEIR VISIBILITY (2026-12-30, 0161a): the lifted functions are private in
 # the app because they are the app's own business, and the driver has to call them. Only the modifier goes; the body,
 # the signature and the annotations are the app's.
 body = "\n\n".join(p.strip() for p in parts).replace("@JvmStatic ", "")
-for mod in ("private inline fun ", "private fun ", "private var ", "private val "):
+for mod in ("private inline fun ", "private fun ", "private var ", "private val ", "internal inline fun "):
     body = body.replace(mod, mod.replace("private ", ""))
 
 neg = os.environ.get("EV_NEG", "")
@@ -90,5 +94,10 @@ with open(out, "w", encoding="utf-8") as f:
     # app, so the lifted isInApp compares against the app's own answer and not a string this harness chose.
     eng = lift(pvText, r"^[ \t]*val ENGINE: String", "ENGINE", "PiperVoices.kt")
     f.write("object PiperVoices {\n" + eng.strip() + "\n}\n")
+    # THE SECOND IN-APP ENGINE'S TWO NAMES (2027-01-01): the app's own constants, lifted, so the harness compares against
+    # what the app calls them rather than a string it chose. Both are literals in PhononVoices.kt.
+    pen = lift(phononText, r"^[ \t]*const val ENGINE_NAME =", "ENGINE_NAME", "PhononVoices.kt")
+    peg = lift(phononText, r"^[ \t]*const val ENGINE =", "ENGINE", "PhononVoices.kt")
+    f.write("object PhononVoices {\n" + pen.strip() + "\n" + peg.strip() + "\n}\n")
     d = open(driver, encoding="utf-8").read()
     f.write(d.replace("//APP//", body))

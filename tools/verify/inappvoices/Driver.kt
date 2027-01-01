@@ -30,10 +30,19 @@ object BuildConfig { const val APPLICATION_ID = "com.sachinbaria.easyvoice" }
 // line would be a different program, not a smaller one.
 object PiperEngine { fun stop(order: Long) { App.markStopped(order); App.engine.stop(order) } }
 
+// PHONON'S ENGINE, THE SAME KIND OF RECORDER (2027-01-01). InAppVoices.stop now routes to one of two in-app engines, so
+// the harness has to provide both names. What PhononEngine.stop does with the order - ending a synthesis, releasing a
+// player - is PhononEngine's and phononfiles' subject; what is asserted here is the order that reaches it, which is why
+// it records exactly as PiperEngine does, through the app's own markStopped first.
+object PhononEngine { fun stop(order: Long) { App.markStopped(order); App.phonon.stop(order) } }
+
 object App {
     // WHICH SERVICE INSTANCE IS SPEAKING, as an input: the real field is `nextInstanceSerial.incrementAndGet()`.
     var instanceSerial = 1L
     val engine = Rec()
+    // PHONON'S ORDERS ARE KEPT APART FROM PIPER'S (2027-01-01), so a case can say WHICH engine a stop reached. One shared
+    // recorder would let a stop routed to the wrong engine pass as the right one.
+    val phonon = Rec()
     fun stopOrder(order: Long) { engine.stop(order) }
 //APP//
 }
@@ -47,6 +56,27 @@ var cases = 0
 fun check(what: String, ok: Boolean) { if (!ok) { println("FAIL " + what); bad++ } }
 
 fun main() {
+    // ---- WHICH ENGINE A STOP REACHES (2027-01-01) ----
+    // InAppVoices.stop hands the order to PhononVoices.routeInApp, which picks by name and throws on a name that is
+    // neither. Both arms are asked, because a route tested only on the arm that already worked says nothing about the
+    // one that was just added.
+    run {
+        App.stoppedThrough = Long.MIN_VALUE
+        App.engine.orders.clear(); App.phonon.orders.clear()
+        App.stop(PiperVoices.ENGINE, App.orderOf(4))
+        check("a stop for Piper's engine reaches Piper's", App.engine.orders == listOf(App.orderOf(4)))
+        check("and not Phonon's", App.phonon.orders.isEmpty())
+        App.stoppedThrough = Long.MIN_VALUE
+        App.engine.orders.clear(); App.phonon.orders.clear()
+        // A HARNESS REPORTS, IT DOES NOT CRASH (2027-01-01): the route throws for a name it does not know, and an
+        // uncaught throw would end the process with a stack trace instead of a FAIL line that says which case it was.
+        val threw = try { App.stop(PhononVoices.ENGINE, App.orderOf(9)); null } catch (ex: Throwable) { ex }
+        check("a stop for Phonon's engine reaches Phonon's" + (threw?.let { " (threw " + it + ")" } ?: ""),
+              threw == null && App.phonon.orders == listOf(App.orderOf(9)))
+        check("and not Piper's", App.engine.orders.isEmpty())
+        cases++
+    }
+
     // ---- stop before start, and stop with nothing playing: the same call, two questions ----
     run {
         App.instanceSerial = 7L

@@ -78,13 +78,13 @@ object InAppVoices {
     // The one way the service hands a chunk to an in-app engine: the routing rule itself is PhononVoices.routeInApp,
     // tested with these two names.
     @JvmStatic fun speak(ctx: Context, engine: String, request: PiperEngine.Request) {
-        routeInApp(engine, PiperVoices.ENGINE, PhononVoices.ENGINE_NAME,
+        routeInApp(engine, PiperVoices.ENGINE, PhononVoices.ENGINE,
             { PiperEngine.speak(ctx, request) }, { PhononEngine.speak(ctx, request) })
     }
 
     // The one way it asks for a voice to be held: a Phonon voice is its own model folder, loaded on the same thread.
     @JvmStatic fun hold(ctx: Context, engine: String, key: String) {
-        routeInApp(engine, PiperVoices.ENGINE, PhononVoices.ENGINE_NAME,
+        routeInApp(engine, PiperVoices.ENGINE, PhononVoices.ENGINE,
             { PiperEngine.hold(ctx, key) }, { PhononEngine.hold(ctx, key) })
     }
 
@@ -147,7 +147,7 @@ object InAppVoices {
     // Ends Piper's requests up to `order` (its inference and its track).
     @JvmStatic fun stop(pkg: String, order: Long) {
         if (!isInApp(pkg)) return
-        routeInApp(pkg, PiperVoices.ENGINE, PhononVoices.ENGINE_NAME,
+        routeInApp(pkg, PiperVoices.ENGINE, PhononVoices.ENGINE,
             { PiperEngine.stop(order) }, { PhononEngine.stop(order) })
     }
 }
