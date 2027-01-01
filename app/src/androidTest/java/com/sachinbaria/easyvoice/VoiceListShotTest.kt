@@ -48,13 +48,16 @@ class VoiceListShotTest {
         println("VOICE-LIST-SHOT " + name + " bytes=" + out.length())
     }
 
-    @Test
-    fun theVoiceListCarriesThePhononVoices() {
-        // ENGLISH, SET UP THE WAY THIS TREE'S OTHER SCREEN TESTS SET IT UP (AccessibilityChecksTest): the language entry
-        // names the engine that speaks it, the scan voices are what the screen lists, and the service's own defaults
-        // are stated. The first version invented an entry with NO ENGINE and relied on persistLanguages, and the screen
-        // drew its "This language is no longer in the list" branch - which voice-list-before.png proved, instead of the
-        // two guesses before it (a missing scrollable, then a row below the fold) that were both wrong.
+    /** ENGLISH, SET UP THE WAY THIS TREE'S OTHER SCREEN TESTS SET IT UP (AccessibilityChecksTest): the language entry
+     *  names the engine that speaks it, the scan voices are what the screen lists, and the service's own defaults are
+     *  stated. Two earlier versions of this test invented their own setup and the screen drew its "This language is no
+     *  longer in the list" branch both times - voice-list-before.png is what proved it.
+     *
+     *  THE MODE MATTERS AS MUCH AS THE ENTRY: VoiceScreen reads LangStore.voiceEntryAt(modeIntOf(readingMode), i), and
+     *  readingMode() answers "google" for an unset mode - a view that keeps only rows the BUILT-IN engine offers, and
+     *  builtInEngine is the image's default TTS (empty on an emulator with none). Mix shows every enabled row, which is
+     *  the list these tests are about. */
+    private fun setUpEnglish(): Int {
         Locale.setDefault(Locale.forLanguageTag("en-US"))
         LangStore.ensureLoaded(ctx)
         EngineFinder.lastScanVoices = listOf(
@@ -70,49 +73,42 @@ class VoiceListShotTest {
                 LangEntry("English", "eng", 100, 100, 100, "com.google.android.tts", "en-US", "*Default"))
             0
         }
-        // THE MODE THE SCREEN READS THE LIST THROUGH. VoiceScreen asks LangStore.voiceEntryAt(modeIntOf(readingMode), i),
-        // and readingMode() answers "google" for an unset mode - a view that shows only rows the BUILT-IN engine offers,
-        // and builtInEngine is whatever the image's default TTS is (empty on an emulator with none). The list was then
-        // empty and the screen drew its "language is gone" branch. Mix (4) shows every enabled row, which is the list
-        // this test is about; AccessibilityChecksTest sets modeInt the same way.
         EasyVoiceTtsService.modeInt = 4
         EasyVoiceTtsService.autoLang = "eng"
         EasyVoiceTtsService.mixLatinLang = "eng"
         EasyVoiceTtsService.mixNonLatinLang = "eng"
+        return index
+    }
 
-        // THE SCREEN BRINGS ITS OWN SCROLLER, SO THE TEST MUST NOT ADD ONE (2027-01-01). Wrapping it in
-        // Column(Modifier.verticalScroll(...)) put a second vertical scroller inside the screen's own and Compose refused
-        // the inner one: "Vertically scrollable component was measured with an infinity maximum height constraints" -
-        // twice, with and without a height on the outer Column. Rendered as the app renders it, the screen scrolls
-        // itself, and the conditional performScrollToNode below finds that scroller.
+    /** THE SCREEN AS THE APP RENDERS IT, with no wrapper of the test's own: the screen brings its own scroller, and a
+     *  second Column(Modifier.verticalScroll(...)) around it is measured with an infinite maximum height and Compose
+     *  refuses it. */
+    private fun render(index: Int) {
         rule.setContent {
             MaterialTheme {
                 VoiceScreen(index, LangStore.languages.size, {}, testTtsProvider = { null })
             }
         }
         rule.waitForIdle()
-        // WHAT THE SCREEN DRAWS BEFORE ANYTHING IS TOUCHED, always: the run that failed said the voice dropdown's own
-        // label was not on screen at all, and a picture answers "what is there instead" without another guess.
-        shot("voice-list-before.png")
+    }
 
-        // THE FIRST DROPDOWN, OPEN: it must carry "Phonon USA" and "Phonon UK" beside "Piper USA" and "Piper UK".
-        val label = ctx.getString(R.string.choose_voice)
-        // THE LISTS ARE LOADED ON A BACKGROUND DISPATCHER, so the screen can be drawn before they are there: wait for
-        // the row rather than for idleness, and say so when it never comes.
+    /** WAIT FOR A ROW, NOT FOR IDLENESS: the screen loads its voices and its catalogue on a background dispatcher, so it
+     *  can be drawn before either is there - which is how an earlier run photographed "There is no Phonon voice for this
+     *  language yet" and then clicked into nothing. */
+    private fun waitFor(text: String) {
         try {
-            rule.waitUntil(timeoutMillis = 20_000) {
-                rule.onAllNodes(hasText(label, substring = true)).fetchSemanticsNodes().isNotEmpty()
+            rule.waitUntil(timeoutMillis = 30_000) {
+                rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
             }
         } catch (ex: Throwable) {
-            println("VOICE-LIST-NO-LABEL " + ex.message)
+            println("VOICE-LIST-MISSING " + text + ": " + ex.message)
         }
-        // A SCROLLABLE IS NOT ASSUMED (2027-01-01): onNode(hasScrollAction()) threw "Failed: performScrollToNode(...)"
-        // on the first run of this test because the screen did not have one, and that told us nothing about the list.
-        // Scroll only when there is something to scroll, and when the row is missing print the tree so the next run
-        // reads the screen instead of guessing at it again.
+    }
+
+    /** OPEN THE FIRST DROPDOWN, scrolling to it only when there is something to scroll. */
+    private fun openFirstDropdown() {
+        val label = ctx.getString(R.string.choose_voice)
         if (rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty()) {
-            // A PLAIN try, NOT runCatching: this module builds with -Werror, and runCatching's result is a value nothing
-            // reads ("Unused return value of 'runCatching'"), which is a warning and therefore a red.
             try {
                 rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(label, substring = true))
             } catch (ex: Throwable) {
@@ -120,23 +116,39 @@ class VoiceListShotTest {
             }
             rule.waitForIdle()
         }
-        // NO TREE DUMP OF OUR OWN: Compose's own failure message already prints the semantics tree when a matcher finds
-        // nothing, and instrument-phonon.log keeps it. printToString and onRoot are extensions this module would have to
-        // import one by one - two of them cost two red androidTest compiles in a row (2027-01-01), and neither added a
-        // fact the compiler's own message does not.
         rule.onNodeWithText(label, substring = true).performClick()
         rule.waitForIdle()
-        shot("voice-list.png")
-        val phononEntries = rule.onAllNodes(hasText("Phonon ", substring = true)).fetchSemanticsNodes()
-        println("VOICE-LIST-SHOT entries=" + phononEntries.size)
+    }
 
-        // PHONON USA CHOSEN: the second dropdown now lists its voices, and the picture is of that.
+    /** THE FIRST DROPDOWN, OPEN, WITH PHONON IN IT (2027-01-01). This is the picture main asked for before anything goes
+     *  to the owner: the entries he walks must include "Phonon USA" and "Phonon UK", the same kind of entry as Piper's
+     *  countries. It is a test of its own so that a failure in the second dropdown cannot take this picture with it. */
+    @Test
+    fun theFirstDropdownCarriesPhonon() {
+        val index = setUpEnglish()
+        render(index)
+        waitFor("Phonon USA")
+        shot("voice-list-before.png")
+        openFirstDropdown()
+        shot("voice-list.png")
+        val entries = rule.onAllNodes(hasText("Phonon ", substring = true)).fetchSemanticsNodes()
+        println("VOICE-LIST-SHOT entries=" + entries.size)
+        assertTrue("the first dropdown carries no Phonon entry", entries.isNotEmpty())
+    }
+
+    /** PHONON USA CHOSEN: the second dropdown is that entry's voices, each row the sentence it announces. */
+    @Test
+    fun phononUsaOffersItsVoicesInTheSecondDropdown() {
+        val index = setUpEnglish()
+        render(index)
+        waitFor("Phonon USA")
+        openFirstDropdown()
         rule.onNodeWithText("Phonon USA", substring = true).performClick()
         rule.waitForIdle()
         shot("voice-list-phonon.png")
         val voices = rule.onAllNodes(hasText("31 million model", substring = true)).fetchSemanticsNodes()
-        assertTrue("Phonon USA was chosen and its voices are not in the second dropdown", voices.isNotEmpty())
         println("VOICE-LIST-SHOT rows=" + voices.size + " files=" +
             (ctx.getExternalFilesDir(null)?.listFiles()?.joinToString { it.name } ?: "none"))
+        assertTrue("Phonon USA was chosen and its voices are not in the second dropdown", voices.isNotEmpty())
     }
 }
