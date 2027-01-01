@@ -332,7 +332,6 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     val piperCountries = remember(selectedIso, catalogue, scanCodes) {
         VoiceChoices.countriesFor(selectedIso, catalogue, scanCodes)
     }
-    val allVoiceLabels = voiceLabels + piperCountries.map { it.label } + phononOffered.map { it.second }
     // WHICH PHONON VOICES THIS LANGUAGE MAY BE GIVEN: those whose checkpoint has spoken on a device, each with the
     // sentence it is announced by. The licence comes from the model the voice runs on, so a row can never show one
     // model's licence beside another model's voice.
@@ -347,6 +346,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
             phononLicence[checkpointFor(phononLanguage, model)].orEmpty()
         }
     }
+    val allVoiceLabels = voiceLabels + piperCountries.map { it.label } + phononOffered.map { it.second }
     val downloadedWord = stringResource(R.string.piper_state_downloaded)
     val notDownloadedWord = stringResource(R.string.piper_state_not_downloaded)
     // The screen's own convention: the chosen row is rows[0], so a Piper row in front means Piper is the active engine.
