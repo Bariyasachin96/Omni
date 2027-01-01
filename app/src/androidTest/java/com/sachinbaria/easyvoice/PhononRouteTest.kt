@@ -101,6 +101,10 @@ class PhononRouteTest {
 
     private fun download(url: String, dest: File) {
         if (dest.isFile && dest.length() > 0) return
+        // THE FOLDER A FIRST DOWNLOAD WRITES INTO DOES NOT EXIST YET (2027-01-01: the first run of this test failed with
+        // ENOENT on files/phonon/catalog/... because nothing had made it). The app's own transport makes it; a test that
+        // skips that is testing a folder it invented.
+        dest.parentFile?.mkdirs()
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.instanceFollowRedirects = true
         conn.connectTimeout = 30000
