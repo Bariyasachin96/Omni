@@ -5,7 +5,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.performScrollToNode
@@ -78,9 +77,10 @@ class VoiceListShotTest {
             runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(label, substring = true)) }
             rule.waitForIdle()
         }
-        if (rule.onAllNodes(hasText(label, substring = true)).fetchSemanticsNodes().isEmpty()) {
-            println("VOICE-LIST-TREE " + rule.onRoot().printToString(Int.MAX_VALUE))
-        }
+        // NO TREE DUMP OF OUR OWN: Compose's own failure message already prints the semantics tree when a matcher finds
+        // nothing, and instrument-phonon.log keeps it. printToString and onRoot are extensions this module would have to
+        // import one by one - two of them cost two red androidTest compiles in a row (2027-01-01), and neither added a
+        // fact the compiler's own message does not.
         rule.onNodeWithText(label, substring = true).performClick()
         rule.waitForIdle()
         shot("voice-list.png")
