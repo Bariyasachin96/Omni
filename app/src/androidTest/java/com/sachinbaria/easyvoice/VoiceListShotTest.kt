@@ -69,8 +69,17 @@ class VoiceListShotTest {
 
         // THE FIRST DROPDOWN, OPEN: it must carry "Phonon USA" and "Phonon UK" beside "Piper USA" and "Piper UK".
         val label = ctx.getString(R.string.choose_voice)
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText(label, substring = true))
-        rule.waitForIdle()
+        // A SCROLLABLE IS NOT ASSUMED (2027-01-01): onNode(hasScrollAction()) threw "Failed: performScrollToNode(...)"
+        // on the first run of this test because the screen did not have one, and that told us nothing about the list.
+        // Scroll only when there is something to scroll, and when the row is missing print the tree so the next run
+        // reads the screen instead of guessing at it again.
+        if (rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty()) {
+            runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(label, substring = true)) }
+            rule.waitForIdle()
+        }
+        if (rule.onAllNodes(hasText(label, substring = true)).fetchSemanticsNodes().isEmpty()) {
+            println("VOICE-LIST-TREE " + rule.onRoot().printToString(Int.MAX_VALUE))
+        }
         rule.onNodeWithText(label, substring = true).performClick()
         rule.waitForIdle()
         shot("voice-list.png")
