@@ -68,7 +68,7 @@ class VoiceListShotTest {
         try {
             val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(
                 "mkdir -p " + dir + "; run-as " + ctx.packageName + " cat files/" + name + " > " + dir + "/" + name +
-                    "; ls -l " + dir + "/" + name)
+                    "; ls -l " + dir + "/" + name + " 2>&1")
             pfd.use { descriptor ->
                 java.io.FileInputStream(descriptor.fileDescriptor).use { stream ->
                     // LOGCAT, NOT println (2027-01-01): println goes to the instrumentation's stdout, which the job's
@@ -157,8 +157,11 @@ class VoiceListShotTest {
         // screen's two branches - so the tree itself is the only thing that can say what was drawn instead of it. The
         // whole tree goes to the logcat the job already reads, before the assertion throws it away.
         if (rule.onAllNodes(hasText(label, substring = true)).fetchSemanticsNodes().isEmpty()) {
+            // ONE LINE, BECAUSE THE JOB GREPS FOR ONE (2027-01-01): the dump is a dozen lines, logcat keeps only the
+            // first as a VOICE-LIST line and the job's grep drops the rest, which is why the run that first printed this
+            // said nothing but "Printing with useUnmergedTree = 'true'". Newlines become " | " so the whole tree arrives.
             android.util.Log.e("EasyVoice", "VOICE-LIST no label on the tree; tree=" +
-                rule.onRoot(useUnmergedTree = true).printToString(maxDepth = 14))
+                rule.onRoot(useUnmergedTree = true).printToString(maxDepth = 14).replace("\n", " | "))
         }
         rule.onNodeWithText(label, substring = true).performClick()
         rule.waitForIdle()
