@@ -81,7 +81,12 @@ SHARED = ("config.json", "tokenizer.json", "default-voice.safetensors")
 LICENSE = {code: "CC-BY-NC-4.0" for code in NAMES} if False else {}
 LICENSE = {code: "CC-BY-NC-4.0" for code in
            ("ar", "de", "es", "fi", "fr", "hi", "it", "ja", "ko", "multilingual", "nl", "no", "pl", "pt", "sv")}
-LICENSE["en"] = "Apache-2.0"
+# THE `en` FOLDER IS NOT THE APACHE MODEL (2027-01-01). Its files are phonon-40m-en's, by size and by the mirror's own
+# record, and upstream states CC BY-NC 4.0 for that family - the Apache-2.0 card belongs to phonon-31m-en, a different
+# repository, which the mirror now carries at phonon/models/phonon-31m-en. Recording Apache here was a wrong statement
+# about someone else's licence, and the owner has since said a free, non-commercial app is what these are used in,
+# which is what makes the non-commercial family permissible. The label below is upstream's, not a reinterpretation.
+LICENSE["en"] = "CC-BY-NC-4.0"
 # The ones whose licence is settled enough to ship. An entry whose licence is not in here is written and held back.
 SHIPPED = ("en",)
 
@@ -221,6 +226,12 @@ def main():
         "engine": "phonon",
         "held_back": "licence not settled (CC BY-NC 4.0, non-commercial): " + ", ".join(sorted(held_back)),
         "url_base": BASE,
+        # WHY A NON-COMMERCIAL LICENCE IS ALLOWED TO SIT HERE AT ALL (owner, 2027-01-01, through main): this app is free
+        # and not for sale, which is the use CC BY-NC 4.0 permits. The line is part of the catalogue because it is the
+        # thing that has to be read if that ever stops being true: the entries marked CC-BY-NC-4.0 are the ones that
+        # would have to come out of a paid build.
+        "licence_context": ("This app is free and not sold. Entries licensed CC-BY-NC-4.0 are used under that "
+                            "non-commercial term; a paid build would have to drop them."),
         "license": "",
         "abi": "",
         "voices": voices,

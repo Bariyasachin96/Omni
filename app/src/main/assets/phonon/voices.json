@@ -2150,6 +2150,7 @@
   "catalog_voices_note": "165 voice(s) listed; 0 of gradium/phonon-voices' 165 are waiting for their bytes to land in sachinbaria/easyvoice/phonon/voices",
   "engine": "phonon",
   "held_back": "licence not settled (CC BY-NC 4.0, non-commercial): ar, de, es, fi, fr, hi, it, ja, ko, multilingual, nl, no, pl, pt, sv",
+  "licence_context": "This app is free and not sold. Entries licensed CC-BY-NC-4.0 are used under that non-commercial term; a paid build would have to drop them.",
   "license": "",
   "url_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/",
   "voices": {
@@ -2192,7 +2193,7 @@
         "code": "en",
         "name_english": "English"
       },
-      "license": "Apache-2.0",
+      "license": "CC-BY-NC-4.0",
       "num_speakers": 1,
       "shared": [
         "config.json",

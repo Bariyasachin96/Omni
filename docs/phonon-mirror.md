@@ -50,6 +50,13 @@ cannot be read anonymously, and their licence cannot be read by this tool withou
 granted access. What is known about them comes from the `31m-en` card's own family table - 40m and the multilingual
 model are **CC BY-NC 4.0** - and from our mirror's README, which says the same of the language folders it holds.
 
+**AND THE OWNER HAS SETTLED THE USE OF IT (2027-01-01, through main):** the app is free and not sold, so the
+non-commercial family is permissible here, and every licence stays written exactly as upstream states it - the
+catalogue carries a `licence_context` line saying the same, so the entries a paid build would have to drop are named
+in one place rather than remembered. What that does NOT settle is quality: a voice the voices README assigns to the
+40m model of its language (it, ar, hi, sv, ko, pl, nl, fi, no, ja - 58 of the 165) has never been heard on the 31M
+checkpoint, and each entry records its `intended_model` so that stays visible.
+
 ## What the token has to be
 
 `HF_TOKEN` in the `mirror` job must be a token that can **write** `sachinbaria/easyvoice` **and read the gated

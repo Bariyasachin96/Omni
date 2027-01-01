@@ -38,6 +38,10 @@ def faults(cat):
         # A GATED URL IS A DEAD DOWNLOAD: this names the base rather than saying "wrong", because the answer to "which
         # one" is the whole point.
         out.append("url-base-is-not-our-mirror:%s" % base)
+    # THE LINE THAT MAKES A NON-COMMERCIAL LICENCE LEGIBLE IS PART OF THE FILE, not a comment in a generator: it is
+    # what says which entries a paid build would have to drop.
+    if not str(cat.get("licence_context", "")).strip():
+        out.append("no-licence-context")
     voices = cat.get("voices")
     if not isinstance(voices, dict) or not voices:
         out.append("no-voices")
@@ -156,6 +160,7 @@ def selftest():
     # phonon/voices/ is a URL the mirror does not serve.
     dup = {"id": "d1", "name": "Dup", "locale": "en-us", "file": "phonon/voices/d1.safetensors",
            "size_bytes": 256136, "sha256_digest": "b" * 64}
+    case("no licence context", lambda v, c: c.update(licence_context=""), "no-licence-context")
     case("a voice with no intended model", lambda v, c: c.update(catalog_voices=[{k: x for k, x in
          {"id": "n1", "name": "N", "locale": "en-us", "file": "phonon/voices/n1.safetensors",
           "size_bytes": 256136, "sha256_digest": "c" * 64}.items()}]), "n1-no-intended-model")
