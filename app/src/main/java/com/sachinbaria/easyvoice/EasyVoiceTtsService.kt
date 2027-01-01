@@ -322,6 +322,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // Somebody else started it: its rate is not ours to change.
             if (cb.hasStarted()) return false
             callbackRate = rate
+            // THE ROUTE BEFORE THE SOUND (2026-12-31, through main): start() is what enqueues the item whose run() creates
+            // the platform's AudioTrack, so this is the last moment at which the route can be made right for this
+            // sentence's FIRST buffer. It asks nothing when the route is already the phone speaker (one read), and it is
+            // bounded, so a wrong route costs this sentence some milliseconds rather than its first syllable.
+            try { PhoneSpeakerRoute.recheckAtSentence(applicationContext) } catch (ex: Throwable) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: the sentence gate failed: " + ex.toString())
+            }
             if (cb.start(rate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1) != TextToSpeech.SUCCESS) {
                 // A TRACK THAT WILL NOT START IS NOT A SILENCE (2026-12-25): the chunk's listener ends the utterance with an error, and
                 // this line is what says, in logcat and in the log file, why it was not heard.

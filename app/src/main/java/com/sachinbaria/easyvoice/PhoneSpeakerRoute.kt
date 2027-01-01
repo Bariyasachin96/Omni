@@ -428,6 +428,85 @@ object PhoneSpeakerRoute {
         keeper = null
     }
 
+    // THE SENTENCE'S OWN GATE (2026-12-31, through main: "the route is right before the first buffer of a sentence
+    // leaves"). Every other path in this file answers an EVENT, and the one event that matters here arrives too late: our
+    // playback callback runs after the platform has already started the sentence's player, so the first buffer is written
+    // to whatever route was in place and the ask that follows repairs the route behind the sound. That is measured, not
+    // argued: with the check armed per request and the route read at the instant a sentence starts, this tree put 1462
+    // sentences of 5084 on the wrong device against 1419 for the build before the keeper (tools/verify/phoneroute).
+    // THE LAST MOMENT WE OWN is the synthesis thread just before SynthesisCallback.start(): start() enqueues the item whose
+    // run() creates the platform's AudioTrack, so a route settled before it is the route the first buffer takes.
+    // IT ASKS NOTHING WHEN THE ROUTE IS ALREADY RIGHT, which is the common case with the silent track up: one read and no
+    // binder write, no sleep, no ask. When the route is wrong it asks ONCE and waits for the APPLIED route, never for the
+    // request: isSpeakerphoneOn and getCommunicationDevice report what was asked for, and reading those is what hid this
+    // leak from the app in build 1415.
+    // THE GUARDS ARE THE RECHECK'S, so this cannot become a route thief: never during a call or a voice chat, never over
+    // another app's voice session, never with no Bluetooth media output to move away from.
+    @JvmStatic fun recheckAtSentence(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+        return try {
+            recheckAtSentence33(ctx.applicationContext)
+        } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker at the sentence: " + ex.toString()); false
+        }
+    }
+
+    // BOUNDED, AND THE BOUND IS THE POINT: a sentence may start late, it may never start on the wrong device. The wait is
+    // spent only when the route is actually wrong, and 120 ms is about twice the longest output latency the platform
+    // itself allows a route change (AudioPolicyManager's own touch-sound delay is 100 ms).
+    private const val SENTENCE_GATE_MS = 120L
+    private const val SENTENCE_GATE_STEP_MS = 5L
+
+    // THE DEVICE-TYPE ASK, for the one case the port-id ask cannot cover: the platform's list is not up yet.
+    @Suppress("DEPRECATION")
+    private fun askByType(am: AudioManager) { am.setSpeakerphoneOn(true) }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun recheckAtSentence33(app: Context): Boolean {
+        if (!EasyVoiceTtsService.phoneSpeakerFlag) return true
+        val am = app.getSystemService<AudioManager>() ?: return true
+        if (am.mode != AudioManager.MODE_NORMAL) return true
+        if (!hasBluetoothMedia(am)) return true
+        if (inVoiceSession(am)) return true
+        if (strategyDevice(am) == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) return true
+        val was = strategyDevice(am)
+        val speaker = am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+            ?: return false
+        var accepted = am.setCommunicationDevice(speaker)
+        // A REFUSED PORT ID IS NOT A REFUSED ROUTE (2026-12-31). setCommunicationDevice hands the platform a port id and
+        // the platform resolves it against ITS OWN list, which is empty for a few seconds after the process starts - his
+        // log of build 1407 has fourteen seconds of "invalid portID" for exactly this. setSpeakerphoneOn names a device
+        // TYPE instead: the broker builds AudioDeviceAttributes(DEVICE_OUT_SPEAKER, "") itself (AudioDeviceBroker
+        // 310-318), so there is no id to resolve and nothing to be stale. Same client stack, same request, same six
+        // second rule. It is used ONLY where the other one was refused, so the ask stays the modern one on every path
+        // that works today.
+        if (!accepted) {
+            askByType(am)
+            accepted = true
+        }
+        synchronized(lock) { requested = accepted; askedAt = android.os.SystemClock.elapsedRealtime() }
+        val start = android.os.SystemClock.elapsedRealtime()
+        var settled = false
+        while (android.os.SystemClock.elapsedRealtime() - start < SENTENCE_GATE_MS) {
+            if (strategyDevice(am) == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) { settled = true; break }
+            try { Thread.sleep(SENTENCE_GATE_STEP_MS) } catch (ex: InterruptedException) {
+                Thread.currentThread().interrupt(); break
+            }
+        }
+        val took = android.os.SystemClock.elapsedRealtime() - start
+        if (settled) {
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "phone speaker at the sentence: the strategy was " +
+                deviceName(was) + ", asked and settled in " + took + " ms")
+        } else {
+            utterancesOnWrongDevice++
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker at the sentence: the strategy was " +
+                deviceName(was) + " and is " + deviceName(strategyDevice(am)) + " after " + took + " ms (" +
+                (if (requested) "the ask was accepted" else "THE ASK WAS REFUSED") +
+                "); this sentence's first buffer goes there (" + utterancesOnWrongDevice + " so far)")
+        }
+        return settled
+    }
+
     // ONE READ, NO ASK, PER UTTERANCE (owner, 2026-12-31, through main: "हर वाक्य पे कुछ भी माँगना नहीं चाहिए"): this
     // never asks for anything and never delays a word. It exists so that afterwards the claim "not one utterance started
     // on the wrong device" can be read from his log instead of believed.

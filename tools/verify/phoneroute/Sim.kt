@@ -204,6 +204,15 @@ fun main(args: Array<String>) {
                         // lets the app's own re-ask repair the route inside the same step, so a repair counted as held
                         // and the model could not see the failure it exists for. On the phone the first buffer is
                         // already out by the time the re-ask lands.
+                        // THE APP'S SENTENCE GATE, WHEN THE BUILD HAS ONE (2026-12-31). The fix under test is an entry
+                        // point the synthesis path calls before SynthesisCallback.start(); a build without it - the
+                        // reference - is measured exactly as before, which is why this is reflection and not a
+                        // compile-time reference: the reference arm must not gain a hook it never had.
+                        try {
+                            PhoneSpeakerRoute::class.java
+                                .getMethod("recheckAtSentence", Context::class.java)
+                                .invoke(null, ctx)
+                        } catch (_: NoSuchMethodException) { }
                         startDevice = Broker.commDevice()
                     }
                     val bt = Broker.outputs.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
