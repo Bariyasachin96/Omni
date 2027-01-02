@@ -146,15 +146,35 @@ class TextToSpeech(val engine: FakeEngine) {
     }
     @Volatile var listener: UtteranceProgressListener? = null
     var rate = 1f; var pitch = 1f; var lang = ""; val boundTo = engine.raw
-    fun setSpeechRate(r: Float): Int { rate = r; return SUCCESS }
-    fun setPitch(p: Float): Int { pitch = p; return SUCCESS }
+    // WHAT THIS CLIENT WAS TOLD ABOUT RATE AND PITCH, AND HOW OFTEN (2027-01-02). The app pushes both before a chunk
+    // (owner, 2027-01-02, through main: "rate और pitch सिर्फ़ बदलने पर"), so the client is where the push can be seen.
+    // `pushedRate` is what THIS client was last given by the app - not the fake's own 1f start, which the app has
+    // never seen - so a repeat here means the app told one client the same number twice, which is the call the
+    // cache exists to remove. Counted into the run, so each arm keeps its own figures.
+    private var pushedRate: Float? = null
+    private var pushedPitch: Float? = null
+    fun setSpeechRate(r: Float): Int {
+        engine.run.ratePushes++
+        if (pushedRate != null && r == pushedRate) engine.run.rateRepeats++
+        pushedRate = r; rate = r; return SUCCESS
+    }
+    fun setPitch(p: Float): Int {
+        engine.run.pitchPushes++
+        if (pushedPitch != null && p == pushedPitch) engine.run.pitchRepeats++
+        pushedPitch = p; pitch = p; return SUCCESS
+    }
     fun setOnUtteranceProgressListener(l: UtteranceProgressListener?): Int { listener = l; return SUCCESS }
     // WHAT THIS CLIENT WAS TOLD (2026-12-30, 0157): the switch is applied to the client, so the client is where it can
     // be seen. The last value and the number of calls, because "told once" is part of the rule as much as "told what".
     var attrsTold: AudioAttributes? = null
     var attrsCalls = 0
     fun setAudioAttributes(a: AudioAttributes): Int { attrsTold = a; attrsCalls++; return SUCCESS }
-    fun speak(text: CharSequence, mode: Int, params: Bundle?, id: String?): Int = engine.speak(this, text.toString(), mode, params, id)
+    fun speak(text: CharSequence, mode: Int, params: Bundle?, id: String?): Int {
+        // THE DENOMINATOR (2027-01-02): the chunks an installed engine's client was actually handed, so a push count
+        // can be read per chunk instead of on its own.
+        engine.run.nativeChunks++
+        return engine.speak(this, text.toString(), mode, params, id)
+    }
     fun stop(): Int = engine.stop()
     fun shutdown() {}
     val voice: Voice? get() = null
@@ -225,7 +245,12 @@ class Fault(val immediate: Boolean, val at: Double, val code: Int)
 // stripAttr is the one surviving switch (2026-12-30, 0157): the sweep runs with it OFF, which is the default the app
 // ships and the setting every figure in this harness is measured at. The ON direction is run by the self-check below,
 // because a switch whose ON position does nothing would otherwise never be measured and would read as a pass.
-class Scenario(val seed: Int, val stripAttr: Boolean = false) {
+class Scenario(val seed: Int, val stripAttr: Boolean = false,
+               // THE TWO VOICES A DETERMINISTIC CASE HAS TO BE ABLE TO REFUSE (2027-01-02). The sweep draws an
+               // in-app Piper voice for some languages and an app voice in front for some scenarios, both at random,
+               // and a case that is about the INSTALLED engine's client must not depend on those draws. Defaults keep
+               // every existing scenario exactly as it was.
+               val noPiper: Boolean = false, val noApps: Boolean = false) {
     val r = java.util.Random(seed.toLong())
     val engines = listOf("com.a.tts", "com.b_x.tts", "com.c-y.tts")
     val latency = engines.associateWith { listOf(15.0, 60.0, 150.0, 400.0)[r.nextInt(4)] }
@@ -305,7 +330,7 @@ class Scenario(val seed: Int, val stripAttr: Boolean = false) {
     val appSetup: LangStore.AppSetup? get() = appCached
     private var appCached: LangStore.AppSetup? = null
     private var appDrawn = false
-    fun drawApp() { if (!appDrawn) { appDrawn = true; appCached = appSetupFor(this) } }
+    fun drawApp() { if (!appDrawn) { appDrawn = true; appCached = if (noApps) null else appSetupFor(this) } }
     init {
         if (interrupt == null && death == null && r.nextInt(3) == 0) {
             raceKind = 1 + r.nextInt(4)
@@ -321,6 +346,7 @@ class Scenario(val seed: Int, val stripAttr: Boolean = false) {
     var piperLatency = 0.0
     val piperFaults = HashSet<String>()      // chunk texts whose Piper synthesis fails at once
     fun drawPiper() {
+        if (noPiper) return
         if (System.getenv("EV_PIPER") == "0") return
         val pr = java.util.Random(seed * 104729L + 31)
         if (pr.nextInt(2) == 0) return
@@ -395,6 +421,12 @@ class Run(val sc: Scenario, val negLabel: String) {
     // the classification in main says what became of it.
     var stopOnSilence = false
     var rebuildRequests = 0
+    // RATE AND PITCH PUSHES TO AN INSTALLED ENGINE'S CLIENT (2027-01-02). Counted at the client (TextToSpeech above),
+    // per arm, because that is the only place a push exists: an in-app voice is handed its numbers inside the request
+    // and never sees setSpeechRate. A `repeat` is a push of the value this same client was already given.
+    var ratePushes = 0; var pitchPushes = 0
+    var rateRepeats = 0; var pitchRepeats = 0
+    var nativeChunks = 0
     val callbacks = HashMap<Int, SynthesisCallback>()
     // WHAT THE CLIENT'S OWN CALLBACK CARRIED (2026-12-29, 0076). The app hands an in-app chunk to the client's
     // SynthesisCallback only on the direct path (EasyVoiceTtsService: `direct` -> sink -> writeToCallback), and this
@@ -1055,6 +1087,46 @@ fun emptyPoolCases(): Int {
     return fails
 }
 
+// ---- THE NATIVE PATH: WHERE setSpeechRate AND setPitch ACTUALLY GO (2027-01-02) ----
+// WHY THIS CASE EXISTS. The rate/pitch cache (EngineWrapper.rateFor/pitchFor) is on the path that hands a chunk to an
+// INSTALLED engine's client, and a count of those pushes is only worth reading if something reaches that path: the
+// first attempt at this figure read 0 over 2000 scenarios and said nothing about the app, because the draws had put
+// every language on an in-app voice, which is handed its rate and pitch inside the request and never sees either
+// setter. So the reachability is a case, not a hope: this builds the scenario by hand - one language, one installed
+// engine, one utterance of three chunks, no in-app voice and no app in front - runs both arms, and asserts that the
+// client was pushed on each. A count with no such case behind it is a 0 nobody can trust.
+// PROVED IT CAN GO RED FOR THE RIGHT REASON (2027-01-02): with both push sites deleted from EasyVoiceTtsService.kt the
+// case reads "new: setSpeechRate reached that client (pushes=0)" and the verdict carries nativePushFails=2; with them
+// back it reads 0. That is the whole reason this is a case and not a sentence in a comment.
+// WHAT IT PRINTS, AND WHY THE REPEAT IS PRINTED RATHER THAN GATED. `repeat` is a push of a number the same client was
+// already given - the call the cache exists to remove. It is printed per arm because the answer is a finding about
+// the tree, and a gate on it would be a gate on a number nobody has agreed a direction for. Read it with the chunks.
+fun nativePushCases(): Int {
+    var fails = 0
+    fun check(ok: Boolean, what: String) { if (!ok) { fails++; println("NATIVEPUSH FAIL: " + what) } else println("NATIVEPUSH ok: " + what) }
+    for (newCode in listOf(false, true)) {
+        val arm = if (newCode) "new" else "old"
+        val sc = Scenario(1, false, noPiper = true, noApps = true)
+        // A type-1 chunk in dual mode (its English), a type-0 chunk in the others: a type-0 chunk in dual mode is
+        // whitespace only and is never spoken, which would leave this case measuring an empty utterance.
+        val type = if (sc.mode == 1) 1 else 0
+        sc.utts.clear()
+        sc.utts.add(UttSpec(listOf(ChunkSpec("np1", "eng", type, 300.0), ChunkSpec("np2", "eng", type, 300.0),
+            ChunkSpec("np3", "eng", type, 300.0)), "eng", ""))
+        sc.faults.clear(); sc.piperLangs.clear(); sc.piperFaults.clear()
+        sc.interrupt = null; sc.death = null; sc.raceKind = 0
+        sc.config["eng"] = sc.engines[0]
+        val run = runOne(sc, newCode)
+        println("NATIVEPUSH " + arm + ": mode " + sc.mode + " chunks " + run.nativeChunks + " plays " + run.plays.size +
+            " ratePushes " + run.ratePushes + " rateRepeats " + run.rateRepeats +
+            " pitchPushes " + run.pitchPushes + " pitchRepeats " + run.pitchRepeats)
+        check(run.nativeChunks > 0, arm + ": a chunk reached an installed engine's client at all (chunks=" + run.nativeChunks + ")")
+        check(run.ratePushes > 0, arm + ": setSpeechRate reached that client (pushes=" + run.ratePushes + ")")
+        check(run.pitchPushes > 0, arm + ": setPitch reached that client (pushes=" + run.pitchPushes + ")")
+    }
+    return fails
+}
+
 // audio of utterance 1 still playing after the interrupt and its stop
 fun leakOf(run: Run, sc: Scenario): Double {
     val t = run.interruptAt[0] ?: return 0.0
@@ -1382,6 +1454,9 @@ fun main(args: Array<String>) {
     // LIMIT line beside the figures, so the number cannot be read as covering the whole sweep.
     var routeWork = 0
     var postsOld = 0L; var postsNew = 0L
+    var ratePushesOld = 0; var ratePushesNew = 0; var rateRepeatsOld = 0; var rateRepeatsNew = 0
+    var pitchPushesOld = 0; var pitchPushesNew = 0; var pitchRepeatsOld = 0; var pitchRepeatsNew = 0
+    var nativeChunksOld = 0; var nativeChunksNew = 0; var nativeScenarios = 0
     var queuedUsed = 0; var oldLeakHarm = 0; var stopWindow = 0; var stopWindowMs = 0.0; var maxLonger = 0.0; var idleN = 0; var idleOld = 0.0; var idleNew = 0.0
     // the windows of the speak path (2026-11-04), per kind 1..4
     val raceN = IntArray(5); val raceOldHeard = IntArray(5); val raceOldMs = DoubleArray(5); val raceNewHeard = IntArray(5)
@@ -1454,6 +1529,12 @@ fun main(args: Array<String>) {
         EasyVoiceLogger.loggingOn = true
         cases++
         if (w.sinkChunks > 0) sinkScenarios++
+        ratePushesOld += o.ratePushes; ratePushesNew += w.ratePushes
+        rateRepeatsOld += o.rateRepeats; rateRepeatsNew += w.rateRepeats
+        pitchPushesOld += o.pitchPushes; pitchPushesNew += w.pitchPushes
+        pitchRepeatsOld += o.pitchRepeats; pitchRepeatsNew += w.pitchRepeats
+        nativeChunksOld += o.nativeChunks; nativeChunksNew += w.nativeChunks
+        if (w.nativeChunks > 0 || o.nativeChunks > 0) nativeScenarios++
         // A REFUSAL IS NOT A FAULT (2026-12-29, 0150). The old line here failed the run on ANY refused chunk. The
         // platform's own answer says otherwise: writeToCallback stops at `cb.start(...) != SUCCESS`, which is the
         // client's callback having been aborted - the app then declines to write into it, logs "this utterance is not
@@ -1883,6 +1964,22 @@ fun main(args: Array<String>) {
     println("  queued chunk heard after the chunk in front failed: %d cases, %.0f ms".format(glitch, glitchMs))
     println("  callbacks started (each one an AudioTrack in our process): old $startsOld, new $startsNew")
     println("  speak-thread wake-ups (posts): old $postsOld, new $postsNew")
+    // RATE AND PITCH, MEASURED WHERE THEY ARE PUSHED (2027-01-02). Printed figures, not verdict keys: a verdict key
+    // needs a baseline row with a direction, and this one's direction is the open question below. Read it with the
+    // scenario count, always. `repeat` is a push of a number the same client already had - the call the cache removes.
+    // If `chunks` reads 0 the whole row measures nothing, which is why nativePushCases() gates reachability separately.
+    // THE DENOMINATOR IS PART OF THE FIGURE (2027-01-02). The two arms hand different numbers of chunks to an installed
+    // engine - the new arm reaches chunks the old never did, which is what `startsNew` above counts - so a raw push
+    // count is not comparable across them: at 500 scenarios the new arm made MORE pushes than the old (1213 against
+    // 1141) while pushing a repeat less often per chunk. Pushes per 100 chunks is the figure that survives that, and
+    // the deterministic case below is the one that compares two arms on the same three chunks.
+    val rateRepeatOld100 = if (nativeChunksOld > 0) rateRepeatsOld * 100.0 / nativeChunksOld else 0.0
+    val rateRepeatNew100 = if (nativeChunksNew > 0) rateRepeatsNew * 100.0 / nativeChunksNew else 0.0
+    val pitchRepeatOld100 = if (nativeChunksOld > 0) pitchRepeatsOld * 100.0 / nativeChunksOld else 0.0
+    val pitchRepeatNew100 = if (nativeChunksNew > 0) pitchRepeatsNew * 100.0 / nativeChunksNew else 0.0
+    println("  chunks handed to an installed engine's client: old $nativeChunksOld, new $nativeChunksNew, in $nativeScenarios scenarios of $cases")
+    println("    rate pushed: old $ratePushesOld, new $ratePushesNew; of those a number that client already had: old $rateRepeatsOld (%.1f per 100 chunks), new $rateRepeatsNew (%.1f per 100 chunks)".format(rateRepeatOld100, rateRepeatNew100))
+    println("    pitch pushed: old $pitchPushesOld, new $pitchPushesNew; of those a number that client already had: old $pitchRepeatsOld (%.1f per 100 chunks), new $pitchRepeatsNew (%.1f per 100 chunks)".format(pitchRepeatOld100, pitchRepeatNew100))
     println("  queued chunk started between an interrupt and its stop: %d cases, %.0f ms".format(stopWindow, stopWindowMs))
     val kinds = arrayOf("", "in AOSP's window before the utterance began", "a late stop just after the utterance before ended",
         "between a chunk's last check and its commit", "after the commit, the stop thread first")
@@ -2033,7 +2130,8 @@ fun main(args: Array<String>) {
         routeWork = routeWorkDiff
     }
     val emptyPoolFails = emptyPoolCases()
-    val red = emptyPoolFails > 0 || differ > 0 || wrongNew > 0 || hangNew > hangOld || newLonger > 0 || startsLater > 0 ||
+    val nativePushFails = nativePushCases()
+    val red = emptyPoolFails > 0 || nativePushFails > 0 || differ > 0 || wrongNew > 0 || hangNew > hangOld || newLonger > 0 || startsLater > 0 ||
               selfCheckFails > 0 || budgetFails > 0 ||
               cutLaterNew > 0 || startsNewOnly > 0 || heldNew > 0 || raceNewHeard.sum() > 0 || endedEarlyNew > 0 ||
               sinkFails > 0 || sinkBlind > 0 || attrWrong > 0 || stripOnFails > 0 || routeWork > 0
@@ -2047,7 +2145,7 @@ fun main(args: Array<String>) {
     // because a chunk nobody declared is the finding this row exists for.
     println("HARNESS VERDICT: " + (if (red) "FAIL" else "PASS") + " speakpipe emptyPoolFails=$emptyPoolFails differ=$differ wrongNew=$wrongNew " +
             "newLonger=$newLonger startsLater=$startsLater startsNew=$startsNewOnly heldNew=$heldNew " +
-            "endedEarlyNew=$endedEarlyNew anchorMissed=$anchorMissed selfcheck=$selfCheckFails discardedUndeclared=$undeclared attrWrong=$attrWrong stripOnFails=$stripOnFails routeWorkDiff=$routeWork")
+            "endedEarlyNew=$endedEarlyNew anchorMissed=$anchorMissed selfcheck=$selfCheckFails discardedUndeclared=$undeclared attrWrong=$attrWrong stripOnFails=$stripOnFails routeWorkDiff=$routeWork nativePushFails=$nativePushFails")
     if (red) kotlin.system.exitProcess(1)
 }
 
