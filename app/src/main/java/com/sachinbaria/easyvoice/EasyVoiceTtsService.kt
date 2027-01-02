@@ -4274,7 +4274,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val finalRate   = sysRate  * appRate
             val finalPitch  = sysPitch * appPitch
             val finalVolume = requestVolume * appVolume
-            tts.setSpeechRate(finalRate); tts.setPitch(finalPitch)
+            // Pushed only when it changes: the same cache the queued-ahead chunk reads (see EngineWrapper.rateFor). The
+            // engine keeps both numbers until it is told otherwise, and this site not recording what it pushed is what
+            // left one repeat in every utterance: the chunk queued ahead of it compared against a cache that was still
+            // NaN and pushed the same number again.
+            if (wrapper.rateFor != finalRate) { tts.setSpeechRate(finalRate); wrapper.rateFor = finalRate }
+            if (wrapper.pitchFor != finalPitch) { tts.setPitch(finalPitch); wrapper.pitchFor = finalPitch }
             if (currentChunk == 1) chunkCounter = 1
             // THE UTTERANCE ID IS UNIQUE (owner, 2026-09-09) - the generation makes it so - and the framework hands it
             // back verbatim, so the guards below mean what they say (CODE_NOTES: SERVICE SLICE H).

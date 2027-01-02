@@ -332,7 +332,11 @@ elif NEG == "norate":
     # THE LINE AFTER IT CHANGED (2026-12-24): this replacement used to require "val expectedId =" on the next line, and
     # a comment sits there now - so the mutation matched nothing and the control had stopped controlling (the guard at
     # the end of this file is what said so). It now names only the call it means, which is what the negative is about.
-    nb = nb.replace("            tts.setSpeechRate(finalRate); tts.setPitch(finalPitch)", "            tts.setPitch(finalPitch)", 1)
+    # THE SITE IT NAMES CHANGED SHAPE (2027-01-02): rate and pitch are pushed only when they differ now, so the call this
+    # negative removes is the guarded one. That line stands at BOTH push sites - the queued-ahead chunk and the first
+    # chunk of an utterance - and replace(count=1) takes the FIRST in the file, which is the queued-ahead one this
+    # negative has always meant. With it gone the queued chunk is spoken at whatever rate the chunk in front left.
+    nb = nb.replace("            if (wrapper.rateFor != finalRate) { tts.setSpeechRate(finalRate); wrapper.rateFor = finalRate }", "", 1)
 elif NEG == "nobackup":
     # the per-language Backup TTS answer ignored: the hand-over never happens
     nb = nb.replace("if (!backupFor(lang) ||", "if (true ||", 1).replace("if (!backupFor(currentPairLang)) return false", "return false", 1)

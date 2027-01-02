@@ -119,7 +119,7 @@ tools/verify/speakpipe/gen.py	319	py	app/src/main/java/com/sachinbaria/easyvoice
 tools/verify/speakpipe/gen.py	322	py	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	                    cancelAhead(false)\n                    retryChunkElsewhere(rawPkg
 tools/verify/speakpipe/gen.py	327	py	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	            if (wrapper.pkg != speakingPkg) return\n
 tools/verify/speakpipe/gen.py	328	py	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	myGeneration == synthesisGeneration && !isStopped && !isFlushed && speakingPkg == wrapper.pkg
-tools/verify/speakpipe/gen.py	335	py	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	            tts.setSpeechRate(finalRate); tts.setPitch(finalPitch)
+tools/verify/speakpipe/gen.py	339	py	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	            if (wrapper.rateFor != finalRate) { tts.setSpeechRate(finalRate); wrapper.rateFor = finalRate }
 tools/verify/speakpipe/gen.py	338	py	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (!backupFor(currentPairLang)) return false
 tools/verify/speakpipe/gen.py	341	py	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	loadLanguage(lang, "", "", true, stale)
 tools/verify/speakpipe/gen.py	350	py	app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt	if (synchronized(chunkQueue) { chunkQueue.isNotEmpty() }) {\n                            speakHandler.post
