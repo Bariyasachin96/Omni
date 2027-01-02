@@ -791,6 +791,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         fun forgetClientState() {
             currentVoice = null
             currentVoiceKnown = true
+            rateFor = Float.NaN
+            pitchFor = Float.NaN
             localeSet = false
             paramLocale = null
             refusedLocale = null
@@ -836,6 +838,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // for so a late stop cannot land on the next utterance. CODE_NOTES, FOURTH SLICE, THE STOP ORDER CARRIES ITS
         // GENERATION.
         @Volatile var flushedGeneration: Int = -1
+        // RATE AND PITCH ARE PUSHED ONLY WHEN THEY CHANGE (owner, 2027-01-02, through main: "rate और pitch सिर्फ़ बदलने
+        // पर"). Two binder calls per chunk were spent setting the same two numbers again; a chunk whose numbers match what
+        // this engine already has now costs neither. NaN means "never pushed", so the first chunk always pushes. The cache
+        // is reset whenever the client is rebuilt (forgetClientState), because a new client starts at the engine's own
+        // defaults, and a changed setting is picked up by the comparison itself: a new value differs from the cached one.
+        var rateFor: Float = Float.NaN
+        var pitchFor: Float = Float.NaN
         val speakLock = Any()
         fun stop(forGeneration: Int = -1) {
             val client = tts ?: return
@@ -4064,7 +4073,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val finalRate   = sysRate  * (voiceParams[0] / 100.0f)
             val finalPitch  = sysPitch * (voiceParams[1] / 100.0f)
             val finalVolume = requestVolume * (voiceParams[2] / 100.0f)
-            tts.setSpeechRate(finalRate); tts.setPitch(finalPitch)
+            // Pushed only when it changes: see the cache on EngineWrapper. The engine keeps both until it is told otherwise,
+            // so an unchanged number is not a call worth making per chunk.
+            if (wrapper.rateFor != finalRate) { tts.setSpeechRate(finalRate); wrapper.rateFor = finalRate }
+            if (wrapper.pitchFor != finalPitch) { tts.setPitch(finalPitch); wrapper.pitchFor = finalPitch }
             // ONE LINE PER UTTERANCE (owner via main, 2026-12-23): which voice is speaking and at what rate, from values
             // already in hand - asking the client would marshal the voice list. CODE_NOTES, SERVICE SLICE EL.
             val expectedId = callbackId(utteranceId, myGeneration, chunkCounter, retryCount)
