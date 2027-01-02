@@ -3149,9 +3149,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val workStart = System.nanoTime()
         // WHAT ARRIVED, BEFORE ANYTHING CAN RETURN (2026-12-27, matrix #87): the boundary that tells a request which
         // never arrived from one that returned early. CODE_NOTES, SERVICE SLICE FR.
-        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "onSynthesizeText entry: id " +
-            (request?.params?.getString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID) ?: "none") +
-            ", callback " + (callback?.javaClass?.simpleName ?: "none"))
+        // BUILT ONLY WHEN THE SWITCH IS ON (owner, 2027-01-02, through main: "जब लॉगिंग बंद है तो लाइन पढ़ी ही न जाए
+        // ... वही समय बर्बाद करता है"). The id lookup, the class name and the concatenation used to be done on every
+        // utterance and then thrown away by writeLine, which also logged to logcat unconditionally. Now nothing is read
+        // and nothing is written when logging is off; the line is still there, whole, when it is on - which is when it is
+        // wanted. WHAT THIS COSTS: with the switch off this line no longer reaches logcat either, so tools/ci/piper-speak.sh
+        // counts zero entry lines unless the run has logging on (its message says so now).
+        if (EasyVoiceLogger.loggingOn) {
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "onSynthesizeText entry: id " +
+                (request?.params?.getString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID) ?: "none") +
+                ", callback " + (callback?.javaClass?.simpleName ?: "none"))
+        }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "\n-------------------------------\nonSynthesizeText" }
         // NO LANGUAGE WORK IN THE UTTERANCE (2026-12-29, owner: "the notification list, ISO maps, all these things
         // should not come in the utterance ... the user has already added the languages"). What used to run here -

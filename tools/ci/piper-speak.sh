@@ -191,6 +191,9 @@ entry_lines=${entry_lines:-0}
     echo "ZERO: no synthesis request reached the app's entry point on this level, so a client left"
     echo "with no answer here was never handed to the app. Look at the test that asked, not at the"
     echo "service's early returns."
+    echo "ONE MORE READING FIRST (2027-01-02): this line is written only while the app's logging switch"
+    echo "is ON - with it off the entry line is not built at all, which is what the owner asked for. A"
+    echo "run with logging off therefore reports zero here however many requests it made."
   else
     # THE ID IS NOT THE IDENTIFIER HERE. Every entry line says `id none`, because the tests never pass
     # KEY_PARAM_UTTERANCE_ID - so the id cannot tell two requests apart and printing it as though it could is
