@@ -409,8 +409,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
             LabeledDropdown(stringResource(R.string.choose_voice), voiceLabels, voiceIndex) { picked ->
                 if (picked != 0 && picked < voiceRows.size) {
                     // A row the scan reported: that engine exists on the phone, so choosing it is a real choice and
-                    // moveToFront stores it. Any preview of a country is dropped with it.
-                    previewCode = null
+                    // moveToFront stores it.
                     if (entry != null) {
                         voiceRows = VoiceRows.moveToFront(voiceRows, picked, selectedIso, entry)
                         if (!VoiceRows.offersVariant(voiceRows, entry.variant)) entry.variant = "*Default"
