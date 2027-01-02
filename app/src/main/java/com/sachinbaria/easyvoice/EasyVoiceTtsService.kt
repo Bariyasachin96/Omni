@@ -590,11 +590,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // it, which is exactly what awaitFirstScan waited for inside the utterance until 2026-12-29.
         try {
             backgroundWork.launch {
-                try {
-                    EngineFinder.scanState.first { it.applied > 0 }
-                    firstScanApplied.countDown()
-                    languageReady.countDown()
-                } catch (_: Throwable) { }
+                try { EngineFinder.scanState.first { it.applied > 0 }; languageReady.countDown() } catch (_: Throwable) { }
             }
         } catch (_: Throwable) { }
         // THE SETTINGS READ IS RETRIED HERE, NOT IN AN UTTERANCE (2026-12-29). When the settings file could not be
@@ -3063,22 +3059,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // THE UTTERANCE'S WHOLE SHARE OF THE LANGUAGE WORK (2026-12-29): a latch read, open in steady state, and in the
     // cold case the same RESTORE_INIT_BOUND_MS awaitFirstScan already used - so the worst case is the one the utterance
     // already had, not a new one. It falls through rather than hanging, and says which happened.
-    // The bound is RESTORE_INIT_BOUND_MS, the same one every other start-up wait uses, and it EXPIRES INTO THE CURRENT
-    // BEHAVIOUR rather than hanging: an utterance that runs out of it goes on with an empty list exactly as it does
-    // today, and says so in the log.
-    private fun awaitFirstScanIfListEmpty() {
-        if (firstScanApplied.count == 0L) return
-        if (synchronized(LangStore.languages) { LangStore.languages.isNotEmpty() }) return
-        val began = android.os.SystemClock.uptimeMillis()
-        val applied = try { firstScanApplied.await(RESTORE_INIT_BOUND_MS, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: Throwable) { false }
-        val waited = android.os.SystemClock.uptimeMillis() - began
-        if (EasyVoiceLogger.loggingOn) {
-            EasyVoiceLogger.info(EasyVoiceLogger.TAG, if (applied)
-                "the first scan applied after " + waited + " ms; the utterance goes on with the list it wrote"
-            else "the first scan did not apply in " + RESTORE_INIT_BOUND_MS + " ms (" + waited +
-                " ms waited); the utterance goes on as before, with an empty list")
-        }
-    }
     private fun awaitLanguageState() {
         if (languageReady.count == 0L) return
         val began = android.os.SystemClock.uptimeMillis()
@@ -3197,11 +3177,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // latch that is open in steady state, bounded by the same RESTORE_INIT_BOUND_MS the scan wait used, so the
         // worst case is the one the utterance already had rather than a new one. CODE_NOTES, "nothing in the utterance".
         awaitLanguageState()
-        // THE FIRST UTTERANCE WAITS FOR THE FIRST SCAN'S APPLY, AND ONLY WHEN THE LIST IS STILL EMPTY (owner, 2027-01-02,
-        // through main). On a fresh install the first client asks before any scan has been applied: the list is empty,
-        // loadLanguage answers AVAILABLE by design, and the utterance then fails with -1 - the silence he reported. A
-        // normal utterance, with the list already there, waits for nothing: the first line is a read and a return.
-        awaitFirstScanIfListEmpty()
         // The start onCreate asked for, once more if it has not arrived (a volatile read once it has): a screen reader
         // speaking through us means our uid is active, which is when Android allows it.
         if (!keptStarted) keepStarted("utterance")
@@ -4527,11 +4502,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // work happens once, at engine start and when the list really changes, and the utterance waits on this - which
         // is open in steady state. Released in onDestroy too, so nothing waits on a dead instance.
         private val languageReady = java.util.concurrent.CountDownLatch(1)
-        // THE SCAN'S FIRST APPLY, ON ITS OWN LATCH (owner, 2027-01-02, through main). languageReady is released by
-        // ensureLanguageState as well, so on a fresh install it is already open when the list is still empty - which is
-        // why the first client was answered before any scan had applied. This one is released by the scan's apply and
-        // by nothing else.
-        private val firstScanApplied = java.util.concurrent.CountDownLatch(1)
         /** The list changed, or a screen rebuilt it: bring the language state up to date, off the utterance path. */
         @JvmStatic
         fun languageStateChanged(why: String) { running?.get()?.ensureLanguageState(why) }
