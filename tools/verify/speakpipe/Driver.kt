@@ -1951,22 +1951,19 @@ fun main(args: Array<String>) {
         println("  IN-APP CALLBACK: FAIL - " + sinkLost + " of " + sinkRefused + " refused chunk(s) never played on the player's track either, so the sound was lost (first: scenario " + sinkLostSample + ")")
         println("::error::speakpipe: IN-APP CALLBACK FAIL - " + sinkLost + " of " + sinkRefused + " refused chunk(s) never played on the player's track either, so the sound was lost (first: scenario " + sinkLostSample + ")")
     }
-    // THE CLAUSE HAS TWO SIDES, AND BOTH ARE THINGS A PERSON HEARS (2026-12-29). At the app's own pitch the chunk
-    // goes out on the client's callback and this run must see it. At a tuned pitch it must NOT: it goes to the
-    // player's own track, which is the other thing the app does with the same chunk.
+    // THE CLAUSE, AFTER 2027-01-02 (owner, through main: "हम ज़बरदस्ती प्लेयर को आवाज़ पहुँचा रहे हैं अभी ... पाइपर इंजन का
+    // वह प्लेयर खुद बजे"). The service no longer pushes a PLAYBACK client's audio into the framework's track at any
+    // pitch: the engine's own player plays it, the way an installed engine answers us. So what this run must see is the
+    // ABSENCE, in both arms - the old clause required the opposite at the app's own pitch, and that requirement is what
+    // this replaces. The one path that keeps the sink is a FILE client, which this harness does not model; PiperSpeakTest
+    // t4b measures it on a device (synthesizeToFile and the file growing).
     val tuned = APP_PITCH != 100
-    val sinkBlind = if (piperExpected && sinkChunks == 0 && !tuned) 1 else 0
+    val sinkBlind = if (sinkChunks > 0) 1 else 0
     if (sinkBlind > 0) {
-        println("  IN-APP CALLBACK: FAIL - no in-app chunk reached the client's callback in " + cases + " scenarios, so this path was not measured")
-        // A CHECK THAT CAN FAIL ONLY IN THE LOG IS HALF A CHECK (2026-12-29, 0149). harness-run.sh's annotation for this
-        // harness quotes the verdict line, and the verdict line carries no in-app key - so a run whose newest red was
-        // this one was annotated as the held defect and nothing else, and a reader could not see the second reason.
-        // This line is the annotation, with the count in it so a reader can tell when it changes.
-        println("::error::speakpipe: IN-APP CALLBACK FAIL - no in-app chunk reached the client's callback in " + cases + " scenarios, so this path was not measured")
-    }
-    if (tuned) {
-        println("  IN-APP CALLBACK, tuned pitch " + APP_PITCH + "%: " + sinkChunks + " chunk(s) on the client's callback in " + sinkScenarios + " scenario(s)")
-        if (sinkChunks > 0) println("  IN-APP CALLBACK: FAIL - a tuned pitch must send the chunk to the player's own track, and " + sinkChunks + " went to the client's callback")
+        println("  IN-APP CALLBACK: FAIL - " + sinkChunks + " in-app chunk(s) went out on a playback client's callback in " + sinkScenarios + " scenario(s), and nothing of ours may feed a playback client")
+        println("::error::speakpipe: IN-APP CALLBACK FAIL - " + sinkChunks + " in-app chunk(s) went out on a playback client's callback in " + sinkScenarios + " scenario(s), and nothing of ours may feed a playback client")
+    } else {
+        println("  IN-APP CALLBACK: 0 chunk(s) on a playback client's callback in " + cases + " scenarios (the engine's player plays, at pitch " + APP_PITCH + "%)")
     }
     // WHAT EACH PATH CARRIED (2026-12-30, 0157). Three paths, named, with how many requests each one made, so a path
     // that stopped being exercised reads as zero here instead of reading as a pass.

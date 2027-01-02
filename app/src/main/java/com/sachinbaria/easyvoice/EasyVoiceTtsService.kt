@@ -4176,7 +4176,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // THE SOUND GOES STRAIGHT OUT OF THE SERVICE (owner, 2026-12-22), on the conditions in CODE_NOTES:
                 // SERVICE SLICE E - one stream at one rate, so only when nothing else will be spoken in this utterance.
                 val voiceGain = (ownParams[2] / 100.0f).coerceIn(0f, 1f)
-                val direct = callback != null && callback.hasStarted() == false &&
+                // THE PUSH IS FOR A FILE CLIENT ONLY (owner, 2027-01-02, through main: "प्लेयर नहीं छोड़ रहे हैं ... हम
+                // ज़बरदस्ती प्लेयर को आवाज़ पहुँचा रहे हैं अभी"). No track of ours plays, and the service does not push
+                // audio into the framework's track for a client that is listening: a PLAYBACK client is answered by the
+                // engine's own player (InAppPlayer, inside PiperEngine), exactly as an installed engine answers us - we
+                // hand over the text and it plays. A FILE client is the one case with no player to hand anything to (it
+                // asked for a file), so it is the one case that keeps the sink; the framework's own file callback is
+                // where its audio goes. Until 2027-01-02 this also covered playback at pitch 1.0, which is what the
+                // owner saw as our service playing the sound itself.
+                val direct = callback != null && callback.javaClass.simpleName == "FileSynthesisCallback" &&
+                    callback.hasStarted() == false &&
                     kotlin.math.abs(ownPitch - 1f) < 0.001f &&
                     synchronized(chunkQueue) { first && !handingAhead && ahead.get() == null && chunkQueue.isEmpty() }
                 // WHICH PATH A CHUNK TAKES, AND WHY (2026-12-31): the split between the framework's own track and the one we
