@@ -1,0 +1,75 @@
+# THE CHECKS' OWN GUARD RUNS WHERE THE CHECKS RUN (2026-12-27, CI health).
+#
+# tools/check/invariants.sh runs as app-compile's first step, so every invariant is enforced on every push.
+# Nothing enforced the suite that proves each invariant's CASE still fires. tools/check/selftest.sh was
+# hand-run only, which makes it a comment about a comment: the six stale cases found by hand on 2026-12-27
+# (#30, #39, #52, #60 and both #75s) would have sat there reporting "the check does not fire" about six live
+# rules indefinitely, because no job was ever going to print them.
+#
+# THE COST, measured rather than guessed: one invariants.sh run is 1.71s and every case runs it once, so 165
+# cases are ~5 minutes, with the copy+git the script makes first at 0.92s. Two routes agreed - that
+# arithmetic, and a run stopped at case #56 at the 112s mark. No SDK, no Gradle, no emulator: it is grep and
+# python over source, so this job's setup is a checkout and nothing else.
+#
+# DO NOT READ THIS JOB'S RUNTIME AS A HEALTH SIGNAL. A case whose break can no longer apply prints NOT CAUGHT
+# and moves on WITHOUT ever running the checker, so a broken suite is CHEAPER than a working one: the full run
+# in the log at 16:43 on 2026-12-27 took 55s because six cases were broken. Shorter is worse here. That is
+# also why the cases are not split across four parallel copies to shave five minutes - it would turn the
+# runtime into a number that looks like a signal when it is the opposite of one.
+#
+# WHY A NIGHTLY AND NOT ONLY A PUSH FILTER: every case's anchor is a line in app/**. All six of the 2026-12-27
+# stale cases were broken by app commits moving that code (23f796d7 deleted `wrapper.answered`), not by
+# anything under tools/check. A job that ran only on tools/check/** would have missed every one of them until
+# somebody happened to touch a check. The push filter catches a check-side change immediately; the cron
+# catches an app-side change within a day, for five runner-minutes a day.
+#
+# AND THE CRON IS INERT UNTIL THIS FILE IS ON THE DEFAULT BRANCH - a `schedule:` fires from the default branch
+# and only from there, the same constraint nightly-piper.yml records. Until then only the push filter runs,
+# on every branch. Said out loud because a scheduled job that has never fired reads as coverage.
+#
+# THE CHECKOUT REF IS THE FEATURE BRANCH ON PURPOSE (2027-01-02, main's call). This file now sits on the default
+# branch so the cron fires at all - but main carries no app tree: its whole tree is .github, .gitignore and
+# manage_testers.lua, with no tools/check/selftest.sh to run, so a job checking out main would die on its first
+# step with "No such file or directory" every night and measure nothing. The checkout below therefore names
+# feature/voice-setup-downloads, which is where the code and the checks actually are.
+# REPOINT IT WHEN THE BRANCH LANDS ON MAIN: on that day this ref becomes unnecessary and the default checkout is
+# the right one, and leaving it here would keep the nightly measuring a branch that no longer leads the work.
+# CI health's own flag, 2027-01-02: the stale case #28 was caught only because a tools/check file happened to
+# move minutes after the app did.
+name: invariant selftest
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'tools/check/**'
+      - '.github/workflows/selftest.yml'
+  schedule:
+    - cron: '29 21 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A CANCELLED RUN IS AN UNRUN GATE (2026-12-24, the rule harness-compile learned by measuring it): a new push
+# queues behind the run in progress instead of killing it, so every tree that is pushed gets measured.
+concurrency:
+  group: invariant-selftest-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    # Five minutes measured, twenty allowed: room for a runner half the speed of the box it was timed on, and
+    # a hang arrives as a red with a log instead of a job GitHub kills at its default with nothing to read.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # See the header: main has no app tree yet, so the suite is checked out where it lives. Repoint this
+          # line when the branch lands on main.
+          ref: feature/voice-setup-downloads
+      # The script copies the tree into its own directory, makes that copy its own repository and commits
+      # there, and refuses to run anywhere else - so it needs no history and no fetch-depth.
+      - name: every invariant's case still fires
+        run: bash tools/check/selftest.sh
