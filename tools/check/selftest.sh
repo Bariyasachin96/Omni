@@ -222,8 +222,14 @@ run "#16 bring a useCld3 flag back into the service" "#16" \
     "sed -i 's/var utteranceId = \"\"/var useCld3Flag = false/' $K/EasyVoiceTtsService.kt"
 run "#14 log with a stray tag literal" "#14" \
     "perl -0pi -e 's/EasyVoiceLogger\\.debug\\(EasyVoiceLogger\\.TAG/EasyVoiceLogger.debug(\"TAG\"/' $K/LangStore.kt"
+# THE ANCHOR IS THE FUNCTION, NOT TWO NEIGHBOURING LINES (2027-01-02, selftest #134 at 4e5395c). This case matched
+# `currentVoiceKnown = true` followed on the NEXT line by `localeSet = false`. d0c14ca put rateFor and pitchFor between
+# them ("rate and pitch go to the engine only when they change"), so the break matched no line in the tree and the case
+# reported THE BREAK CHANGED NOTHING - a stale case, not a sleeping rule, and it sat unseen because this job only runs on
+# tools/check/** (the nightly is the net that would have caught it). What the case means is the clearing itself, so it
+# now deletes `localeSet = false` inside forgetClientState(), wherever in that function it sits.
 run "#28 stop clearing localeSet on a client swap" "#28" \
-    "perl -0pi -e 's/            currentVoiceKnown = true\\n            localeSet = false\\n/            currentVoiceKnown = true\\n/' $K/EasyVoiceTtsService.kt"
+    "sed -i '/fun forgetClientState() {/,/^        }/{/localeSet = false/d}' $K/EasyVoiceTtsService.kt"
 run "#28 replace a client without forgetting its state" "#28" \
     "perl -0pi -e 's/wrapper\\.tts = initializingTts; wrapper\\.forgetClientState\\(\\)/wrapper.tts = initializingTts/' $K/EasyVoiceTtsService.kt"
 run "#28 stop clearing the current voice" "#28" \
