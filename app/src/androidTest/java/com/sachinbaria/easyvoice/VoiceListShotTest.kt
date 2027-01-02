@@ -25,8 +25,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 // THE VOICE LIST, AS HE WALKS IT (2027-01-01). This renders the real VoiceScreen for English and photographs the open
-// list, so what the screen shows is a picture before it is a claim: the engine rows and Piper's countries, each option
-// the sentence the row announces. It was written while a second in-app engine sat in the same list; that engine is out
+// list, so what the screen shows is a picture before it is a claim: the engine rows the scan reported, each option the
+// sentence the row announces - and no Piper country among them (owner, 2027-01-02: the countries and their "Not
+// downloaded" came out of this list, because downloading is the Voices tab's business). It was written while a second in-app engine sat in the same list; that engine is out
 // of the app by the owner's instruction, and the photograph of this screen is worth keeping on its own - it is the
 // screen he keeps finding defects in.
 //
@@ -206,45 +207,38 @@ class VoiceListShotTest {
         rule.waitForIdle()
     }
 
-    /** THE FIRST DROPDOWN, OPEN, WITH PIPER'S COUNTRIES IN IT. Photographed, then asserted: a picture of a list that does
-     *  not carry them would be a picture of the wrong thing, and the assertion says which. */
+    /** THE FIRST DROPDOWN, OPEN, WITH NO PIPER COUNTRY IN IT (owner, 2027-01-02, through main: "उस ड्रॉपडाउन लिस्ट से
+     *  आपने हटाया नहीं है ... वहाँ पे 'नॉट डाउनलोडेड' ये सब क्यों दिख रही है"). The catalogue is loaded first, so the
+     *  absence is not the accident of an empty catalogue: the count below says how many voices it had to offer, and the
+     *  assertion is that none of them reached this list. Photographed as before, so a red comes with the picture. */
     @Test
-    fun theFirstDropdownCarriesPiperCountries() {
+    fun theFirstDropdownCarriesNoPiperCountry() {
         val index = setUpEnglish()
         val catalogueSize = loadCatalogue()
-        // What the list must carry, from the same function the screen uses: the catalogue's English countries, none of
-        // which the scan reported (the scan here is Google's rows only).
-        val expected = VoiceChoices.countriesFor("eng", PiperVoices.catalog.value.orEmpty(), emptySet()).map { it.label }
-        android.util.Log.e("EasyVoice", "VOICE-LIST catalogue=" + catalogueSize + " expected=" + expected)
         render(index)
-        // WAIT FOR THE LABEL THE MAIN BRANCH DRAWS, and say WHICH branch is on screen when it never comes: the screen's
-        // other branch is the "this language is no longer in the list" sentence, and a test that waits for a Piper row
-        // cannot tell "the rows have not loaded" from "the screen drew the other branch" - which cost three runs on the
-        // engine that has since been removed.
         val label = ctx.getString(R.string.choose_voice)
         val gone = ctx.getString(R.string.voices_language_gone)
         waitFor(label)
-        android.util.Log.e("EasyVoice", "VOICE-LIST branch: label=" +
+        android.util.Log.e("EasyVoice", "VOICE-LIST catalogue=" + catalogueSize + " branch: label=" +
             rule.onAllNodes(hasContentDescription(label, substring = true)).fetchSemanticsNodes().size + " gone=" +
             rule.onAllNodes(hasText(gone, substring = true)).fetchSemanticsNodes().size)
         shot("voice-list-before.png")
         openFirstDropdown()
         shot("voice-list.png")
-        // THE ROWS ARRIVE WITH THE CATALOGUE, WHICH IS A FLOW: poll rather than read once, and when nothing comes say
-        // what the open list did draw - the picture cannot be relied on to come back from the device.
+        // THE CATALOGUE MUST HAVE HAD SOMETHING TO ADD, or "no country row" would pass on a list that could never have
+        // carried one. This is the half that makes the absence mean anything.
+        assertTrue("the catalogue was not loaded, so 'no Piper country' proves nothing", catalogueSize > 0)
+        // Poll, because the rows arrive with the catalogue flow; by content description, because a menu item's name is
+        // its contentDescription and its text is SilentText (2027-01-01, run 53132814995).
         var entries = 0
         for (attempt in 0 until 20) {
-            // BY CONTENT DESCRIPTION, NOT BY TEXT (2027-01-01, run 53132814995): the menu item's name is its
-            // contentDescription and its visible text is SilentText, which draws the glyphs with drawBehind and puts no
-            // text in the semantics tree at all - the same trap as the control itself. A hasText lookup here can never
-            // find a row, however many rows there are.
             entries = rule.onAllNodes(hasContentDescription("Piper ", substring = true)).fetchSemanticsNodes().size
             if (entries > 0) break
             Thread.sleep(250)
             rule.waitForIdle()
         }
-        if (entries == 0) dumpNames("open list")
-        assertTrue("the first dropdown carries no Piper country (expected " + expected + ", catalogue entries " +
-            catalogueSize + ")", entries > 0)
+        if (entries > 0) dumpNames("open list")
+        assertTrue("the first dropdown carries a Piper country and must not (" + entries + " row(s), catalogue entries " +
+            catalogueSize + ")", entries == 0)
     }
 }
