@@ -21,39 +21,8 @@ object VoiceChoices {
     // "medium"), and its speakers - the catalogue's own names with the model ids the engine is given.
     class Voice(val code: String, val name: String, val qualities: List<String>, val speakers: List<Pair<String, Long>>)
 
-    // A Piper country that the catalogue knows and the scan did not report, i.e. nothing of it is on the phone.
-    class Country(val code: String, val label: String)
-
     // The tiers in the order a reader expects them, and the order the quality list shows them in.
     private val TIER_ORDER = listOf("x_low", "low", "medium", "high")
-
-    // "Piper USA", "Piper UK", else the region code itself ("AU", "IN"). The owner's own words for the two he named.
-    fun label(region: String): String {
-        val short = when (region.uppercase(java.util.Locale.ROOT)) {
-            "US" -> "USA"
-            "GB" -> "UK"
-            else -> region.uppercase(java.util.Locale.ROOT)
-        }
-        return if (short.isEmpty()) PiperVoices.ENGINE_NAME else PiperVoices.ENGINE_NAME + " " + short
-    }
-
-    // The region of a catalogue code: "en_US" -> "US".
-    fun regionOf(code: String): String = code.substringAfter('_', "")
-
-    // THE COUNTRIES THE VOICE LIST MUST ADD: every catalogue country for this language whose code the scan did not
-    // already report as a Piper row. A country that IS on the phone is already a row, and adding it again would list
-    // the same thing twice.
-    fun countriesFor(selectedIso: String, catalog: List<PiperVoices.Voice>, scanCodes: Set<String>): List<Country> {
-        if (selectedIso.isEmpty()) return emptyList()
-        val out = LinkedHashMap<String, Country>()
-        for (voice in catalog) {
-            val code = voice.code
-            if (code in scanCodes || code in out) continue
-            if (EngineFinder.iso3Of(voice.locale) != selectedIso) continue
-            out[code] = Country(code, label(regionOf(code)))
-        }
-        return out.values.sortedBy { it.label }
-    }
 
     // THE VOICES OF ONE COUNTRY, from the union of the catalogue and what is on the phone. Installed wins for a voice
     // the catalogue no longer lists: a voice the phone can speak must never disappear from the list because the asset

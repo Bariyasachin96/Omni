@@ -239,13 +239,13 @@ fun ValueSlider(label: String, decrease: String, increase: String, value: Int, m
  *  with the caller, because only Piper's voices have several speakers. */
 @Composable
 private fun VoiceAndQualityRows(
-    voiceLabel: String, voiceOptions: List<String>, voiceStates: List<String>, voiceIndex: Int, onVoice: (Int) -> Unit,
-    qualityLabel: String, qualityOptions: List<String>, qualityStates: List<String>, qualityIndex: Int,
+    voiceLabel: String, voiceOptions: List<String>, voiceIndex: Int, onVoice: (Int) -> Unit,
+    qualityLabel: String, qualityOptions: List<String>, qualityIndex: Int,
     onQuality: (Int) -> Unit, showQuality: Boolean,
 ) {
-    LabeledDropdown(voiceLabel, voiceOptions, voiceIndex, optionStates = voiceStates) { onVoice(it) }
+    LabeledDropdown(voiceLabel, voiceOptions, voiceIndex) { onVoice(it) }
     if (showQuality && qualityOptions.size > 1) {
-        LabeledDropdown(qualityLabel, qualityOptions, qualityIndex, optionStates = qualityStates) { onQuality(it) }
+        LabeledDropdown(qualityLabel, qualityOptions, qualityIndex) { onQuality(it) }
     }
 }
 
@@ -326,25 +326,15 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     // scan without the rows changing.
     val unavailableVersion = EngineFinder.unavailableVersion()
     val voiceLabels = remember(voiceRows, unavailableVersion) { voiceRows.map { VoiceRows.label(context, it) } }
-    // The Piper countries the scan did not report: a country whose voices are all still undownloaded still gets a row.
-    val scanCodes = remember(voiceRows) {
-        voiceRows.filterNotNull().filter { it.pkg == PiperVoices.ENGINE }.map { it.locale.toString() }.toSet()
-    }
-    val piperCountries = remember(selectedIso, catalogue, scanCodes) {
-        VoiceChoices.countriesFor(selectedIso, catalogue, scanCodes)
-    }
-    val allVoiceLabels = voiceLabels + piperCountries.map { it.label }
-    val downloadedWord = stringResource(R.string.piper_state_downloaded)
-    val notDownloadedWord = stringResource(R.string.piper_state_not_downloaded)
+    // NO PIPER COUNTRY IS OFFERED HERE, AND NOTHING IS MARKED "NOT DOWNLOADED" (owner, 2027-01-02, through main: the
+    // language's voice list showed "Piper UK" and "Piper USA" with a "Not downloaded" beside them, and "वो तो जब हम वॉइस
+    // टैब में से डाउनलोड करें तभी दिखना चाहिए"). This list is the scan's rows - what the phone can actually speak for
+    // this language. A Piper voice that IS on the phone is already one of those rows; a voice that is not downloaded is
+    // the Voices tab's business, not this screen's.
     // The screen's own convention: the chosen row is rows[0], so a Piper row in front means Piper is the active engine.
     val activePiperCode = voiceRows.firstOrNull()?.takeIf { it.pkg == PiperVoices.ENGINE }?.locale?.toString()
-    // A COUNTRY ROW IS A PREVIEW UNTIL ITS VOICE IS ON THE PHONE (2026-12-31, owner through main, by ear on 1427): "it
-    // should stay set only if it is downloaded; if it is not downloaded the previous engine should remain". Selecting a
-    // country only decides WHICH lists this screen draws. Nothing stored - engine, language tag, variant - moves until
-    // the composed voice is actually on the phone, so an undownloaded pick can never leave his screen reader on an
-    // engine with no voice behind it. Keyed on the language: the whole subtree is rebuilt per language, but the row list
-    // is not, so a preview must not survive a move to the next language.
-    var previewCode by remember(selectedIso) { mutableStateOf<String?>(null) }
+    // No preview: with the country rows gone there is nothing to preview, and every row in the list is a voice the
+    // phone has. The stored engine still moves only when he picks one of them.
     // The engine the store names for this language, as a VALUE, so a change in it is a change this screen can see. The
     // refresh below is deliberately narrow: it runs only when the store's engine differs from the row on screen, so this
     // screen's own commit (which sets the engine it just promoted) is not a rebuild, and the service's move is exactly
@@ -360,11 +350,12 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
         voiceIndex = 0
         variantOptions = VoiceRows.variantsFor(voiceRows, variantNow())
         variantIndex = 0
-        previewCode = null
     }
-    val piperCode = previewCode ?: activePiperCode
-    val piperVoices = remember(piperCode, catalogue, installedNow) {
-        piperCode?.let { VoiceChoices.voicesFor(it, catalogue, installedNow) } ?: emptyList()
+    val piperCode = activePiperCode
+    // ONLY WHAT IS ON THE PHONE (owner, 2027-01-02): the catalogue used to be merged in, which is what put undownloaded
+    // voices and their "Not downloaded" in front of him. The installed list is the whole of it now.
+    val piperVoices = remember(piperCode, installedNow) {
+        piperCode?.let { VoiceChoices.voicesFor(it, emptyList(), installedNow) } ?: emptyList()
     }
     // Only a stored variant of the country on screen says anything about these lists; another country's key, or another
     // engine's variant, names no voice here and partsOf returns null for it anyway.
@@ -398,22 +389,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
         if (code == null || name == null || quality == null) return
         val key = VoiceChoices.keyOf(code, name, quality, speakerId.toLong())
         if (!PiperVoices.isInstalled(context, PiperVoices.keyOf(key))) return
-        // A previewed country goes in front, so the rest of this screen - Test, the sliders, the next visit - speaks the
-        // voice he just chose, exactly as it does for an engine the scan reported.
-        val promoted = previewCode != null
-        if (promoted) {
-            val loc = PiperVoices.localeOfCode(code, code.substringBefore('_'))
-            val row = EngineFinder.ScanVoice(PiperVoices.ENGINE, PiperVoices.ENGINE_NAME, loc, arrayListOf())
-            voiceRows = listOf(row) + voiceRows.filterNotNull().filter {
-                it.pkg != PiperVoices.ENGINE || it.locale.toString() != code
-            }
-            previewCode = null
-            voiceIndex = 0
-            variantIndex = 0
-            if (entry != null) { entry.enginePkg = PiperVoices.ENGINE; entry.localeTag = loc.toString() }
-            else appVoice()?.let { voice -> voice.enginePkg = PiperVoices.ENGINE; voice.localeTag = loc.toString() }
-        }
-        if (promoted || variantNow() != key) {
+        if (variantNow() != key) {
             if (entry != null) { entry.variant = key; LangStore.persistLanguages(context, later = true) }
             else if (appPkg != null) { appVoice()?.variant = key; LangStore.persistAppLangVoice(context, appPkg, selectedIso) }
         }
@@ -428,27 +404,10 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
-            // A Piper row states whether anything of that country is on the phone, so the voice list says it while it is
-            // being walked rather than only at the control below. The engine rows say nothing: their state is the scan's.
-            val voiceRowStates = voiceLabels.map { "" } + piperCountries.map { country ->
-                val here = installedNow.any { it.code == country.code }
-                if (here) downloadedWord else notDownloadedWord
-            }
-            // ONE LIST: the engine rows and the countries, and whichever of them he chose last is the one it shows as
-            // selected.
-            LabeledDropdown(stringResource(R.string.choose_voice), allVoiceLabels, voiceIndex,
-                optionStates = voiceRowStates) { picked ->
-                if (picked >= voiceRows.size) {
-                    // A Piper country nothing of which is on the phone: this only chooses which lists the screen draws
-                    // below - its Voice, its Quality, its Download. The stored engine stays where it is, so picking a
-                    // country with nothing downloaded cannot take his speech away (2026-12-31, owner through main).
-                    val country = piperCountries.getOrNull(picked - voiceRows.size)
-                    if (country != null) {
-                        previewCode = country.code
-                        voiceIndex = 0
-                        variantIndex = 0
-                    }
-                } else if (picked != 0 && picked < voiceRows.size) {
+            // ONE LIST: the rows the scan reported for this language, and whichever of them he chose last is the one it
+            // shows as selected. Nothing here carries a state word: nothing in it is downloadable.
+            LabeledDropdown(stringResource(R.string.choose_voice), voiceLabels, voiceIndex) { picked ->
+                if (picked != 0 && picked < voiceRows.size) {
                     // A row the scan reported: that engine exists on the phone, so choosing it is a real choice and
                     // moveToFront stores it. Any preview of a country is dropped with it.
                     previewCode = null
@@ -478,10 +437,6 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     // THE THREE SELECTIONS, each drawn only when it has something to say: a voice list of names with no
                     // quality in them ("amy"), a quality list of the tiers this voice is actually published in, and a
                     // speaker list only for a voice of several speakers.
-                    val voiceStates = piperVoices.map { voice ->
-                        if (voice.qualities.any { tier -> PiperVoices.isInstalled(context, VoiceChoices.keyOf(piperCode, voice.name, tier, -1)) })
-                            downloadedWord else notDownloadedWord
-                    }
                     val onVoice: (Int) -> Unit = { picked ->
                         val voice = piperVoices.getOrNull(picked)
                         val tiers = voice?.qualities ?: emptyList()
@@ -512,13 +467,9 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                         commitPiper(piperCode, piperVoice.name, piperVoice.qualities.getOrNull(picked), piperSpeakerId)
                     }
                     VoiceAndQualityRows(
-                        stringResource(R.string.piper_voice), piperVoices.map { it.name }, voiceStates, piperNameIndex, onVoice,
+                        stringResource(R.string.piper_voice), piperVoices.map { it.name }, piperNameIndex, onVoice,
                         stringResource(R.string.piper_quality),
                         piperVoice.qualities.map { PiperVoices.qualityLabel(context, it) },
-                        piperVoice.qualities.map { tier ->
-                            if (PiperVoices.isInstalled(context, VoiceChoices.keyOf(piperCode, piperVoice.name, tier, -1)))
-                                downloadedWord else notDownloadedWord
-                        },
                         piperQualityIndex, onQuality, true,
                     )
                     if (piperVoice.speakers.size > 1) {
