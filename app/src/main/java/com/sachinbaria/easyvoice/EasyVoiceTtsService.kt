@@ -3254,6 +3254,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val latinFallback = fallbacks.latin
         val nonLatinFallback = fallbacks.nonLatin
         val chunks = mutableListOf<TextChunk>()
+        // ONE LOOKUP PER LANGUAGE PER UTTERANCE (owner, 2027-01-02, through main: "जो एक्स्ट्रा काम है वह हटाओ"). The
+        // language's engine used to be looked up twice on this path - once where a detected language decides whether it
+        // can stand or falls back, and once in speakChunk when the engine that should have taken the chunk is missing.
+        // Both want the same answer for the same language and the same mode, so it is asked once and kept for this
+        // utterance. WHAT IT CANNOT SEE: a setting changed in the middle of one utterance; the next utterance asks again.
+        val engineForLang = HashMap<String, String>()
+        fun engineOf(lang: String): String = synchronized(engineForLang) {
+            engineForLang.getOrPut(lang) { try { LangStore.engineFor(lang, modeInt) } catch (_: Throwable) { "" } }
+        }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Speak: " + EasyVoiceLogger.shape(trimmedText) + " id: " + utteranceId }
         var requestedLang = request?.language ?: ""
         val bypassPrefix = trimmedText.length >= 11 && trimmedText.substring(0, 11) == "[EasyVoice:"
@@ -3472,7 +3481,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // The app in front's own language (App voice configuration) needs no
                     // engine in the main setup.
                     if (!appRoutesLanguage(resolved)) {
-                        val engAuto = LangStore.engineFor(resolved, modeInt)
+                        val engAuto = engineOf(resolved)
                         if (engAuto.isEmpty() || engAuto == "Disable") resolved = autoModeF
                     }
                     chunks.add(TextChunk(spanChunk.text, resolved))
@@ -4242,7 +4251,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (wrapper == null) {
                 // The engine that failed is the chunk's own, never the main setup's for the language (CODE_NOTES: SERVICE
                 // SLICE E).
-                val failedPkg = if (chunkAppVoice != null) chunk.forcedEngine ?: "" else LangStore.engineFor(effectiveLang, modeInt)
+                val failedPkg = if (chunkAppVoice != null) chunk.forcedEngine ?: "" else engineOf(effectiveLang)
                 if (retryChunkElsewhere(failedPkg, "no engine could take " + effectiveLang, FAIL_AWAY)) return
                 releaseWaitWithoutSpeaking("engine index out of range", TextToSpeech.ERROR_SERVICE)
                 return
