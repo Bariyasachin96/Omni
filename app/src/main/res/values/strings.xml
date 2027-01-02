@@ -32,7 +32,7 @@
     <!-- Tab name in the tab bar at the bottom of the main screen. -->
     <string name="tab_modes">Modes</string>
     <string name="tab_configuration">Configuration</string>
-    <string name="tab_download_voices">Download voices</string>
+    <string name="tab_voices">Voices</string>
     <string name="tab_advanced">Advanced</string>
     <!-- The two tabs at the top of the Configuration tab: the voices the system uses, and each app's own. -->
     <string name="tab_system_voice">System voice configuration</string>
@@ -308,7 +308,7 @@
     <string name="app_languages_header"><xliff:g id="app" example="WhatsApp">%1$s</xliff:g> languages</string>
     <string name="app_languages_intro">Select the languages to set up for this app.</string>
     <string name="app_language_voices"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> voices in <xliff:g id="app" example="WhatsApp">%2$s</xliff:g></string>
-    <!-- The Download voices tab: the voices Easy Voice can download and speak itself (Piper's). Its first heading. -->
+    <!-- The Voices tab: the voices Easy Voice can download and speak itself (Piper's). Its first heading. -->
     <string name="download_voices_title">Voices to download</string>
     <!-- Piper is the name of the voice software; keep it. -->
     <string name="download_piper_button"><xliff:g id="piper" example="Piper">Piper</xliff:g> voices</string>
@@ -369,7 +369,7 @@
     <!-- The system downloader is handed a voice only with room for twice its size,
          because promotion copies it across volumes; a phone that cannot give that
          gets the in-place fetch, and this is said when even that has no room. -->
-    <!-- Download voices: the button to the list of voices already on the phone. -->
+    <!-- The Voices tab: the button to the list of voices already on the phone. -->
     <string name="downloaded_voices_button">Downloaded voices</string>
     <string name="downloaded_voices_description">The voices on your phone, each with its own Delete button.</string>
     <!-- The Downloaded voices screen. -->

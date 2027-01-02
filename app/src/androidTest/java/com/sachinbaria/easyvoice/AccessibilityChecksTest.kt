@@ -538,7 +538,7 @@ class AccessibilityChecksTest {
         // help wala Jo aapane tab banaya tha vah fir se Mor option Mein Hi Dal
         // Do"), and it is no tab: its name is on the menu alone. Since
         // 2026-12-09 the menu holds nothing else but the TTS settings: the
-        // donation is part of About. The Download voices tab was removed on
+        // donation is part of About. The Voices tab was removed on
         // 2026-12-31 and the owner asked for it back on 2027-01-02, so its name
         // is on the tab row again - and still not in this menu, which is what
         // the assertions below say.
@@ -550,9 +550,9 @@ class AccessibilityChecksTest {
         // जैसा था"). It is a tab, so its name is on the tab row and still not in this menu; and its page is the two
         // entries he named. The assertion walks to the page rather than only checking that a tab exists, because "the
         // tab is back" is not what he asked for - "Piper voices and Downloaded voices are back" is.
-        org.junit.Assert.assertEquals("one Download voices tab", 1,
-            rule.onAllNodesWithContentDescription("Download voices").fetchSemanticsNodes().size)
-        rule.onNodeWithContentDescription("Download voices").performClick()
+        org.junit.Assert.assertEquals("one Voices tab", 1,
+            rule.onAllNodesWithContentDescription("Voices").fetchSemanticsNodes().size)
+        rule.onNodeWithContentDescription("Voices").performClick()
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Piper voices").assertExists()
         rule.onNodeWithContentDescription("Downloaded voices").assertExists()
@@ -717,15 +717,15 @@ class AccessibilityChecksTest {
         }
         on("Modes", null)
         // THE SWIPE WALKS ALL FOUR TABS, IN BOTH DIRECTIONS (2027-01-02). The three-tab version of this test stepped
-        // Modes -> Configuration -> Advanced, which was right only while Download voices was gone; with the tab back, the
-        // second swipe lands on Download voices and "Advanced" is not selected, which is how this went red. Every tab
+        // Modes -> Configuration -> Advanced, which was right only while Voices was gone; with the tab back, the
+        // second swipe lands on Voices and "Advanced" is not selected, which is how this went red. Every tab
         // between the ends is asserted selected, so no tab can be skipped without failing.
         for ((main, sub) in listOf("Configuration" to "System voice configuration",
-                "Download voices" to null, "Advanced" to null)) {
+                "Voices" to null, "Advanced" to null)) {
             pane.performTouchInput { swipeLeft() }
             on(main, sub)
         }
-        for ((main, sub) in listOf("Download voices" to null,
+        for ((main, sub) in listOf("Voices" to null,
                 "Configuration" to "System voice configuration", "Modes" to null)) {
             pane.performTouchInput { swipeRight() }
             on(main, sub)
@@ -736,7 +736,7 @@ class AccessibilityChecksTest {
         rule.onNode(hasContentDescription("App voice configuration").and(isTab)).performClick()
         on("Configuration", "App voice configuration")
         pane.performTouchInput { swipeLeft() }
-        on("Download voices", null)
+        on("Voices", null)
         pane.performTouchInput { swipeRight() }
         on("Configuration", "App voice configuration")
         pane.performTouchInput { swipeRight() }

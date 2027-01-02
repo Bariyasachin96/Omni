@@ -210,7 +210,7 @@ fun MainScreen(
 ) {
     val context = LocalContext.current
     val pageTitles = listOf(stringResource(R.string.tab_modes), stringResource(R.string.tab_configuration),
-        stringResource(R.string.tab_download_voices), stringResource(R.string.tab_advanced))
+        stringResource(R.string.tab_voices), stringResource(R.string.tab_advanced))
     val pageIcons = listOf(R.drawable.ic_tab_modes, R.drawable.ic_tune, R.drawable.ic_download, R.drawable.ic_tab_advanced)
     val configTitles = listOf(stringResource(R.string.tab_system_voice), stringResource(R.string.tab_per_app))
     // A var, because the Modes tab changes the mode without bumping modeRefresh, and both FABs read it.

@@ -37,7 +37,7 @@ import kotlinx.coroutines.withContext
 //
 //  A TAB OF THE MAIN SCREEN since 2026-12-09 (owner: "download voiceis wala
 //  uska alag se tab rakhiye vah thoda Sahi rahega"); until then More options ->
-//  Download voices opened it as its own screen. The voices Easy Voice downloads
+//  The Voices tab opens it as its own screen. The voices Easy Voice downloads
 //  and speaks itself, one button each, each opening its own screen -- Piper's
 //  (a language, a voice, a quality; each voice its own download). A sentence
 //  under each says what it is, read on its own swipe after the button.
@@ -49,7 +49,7 @@ import kotlinx.coroutines.withContext
 //  the list of every voice on the phone, each with its own Delete button.
 //
 //  Its first heading is "Voices to download", not the tab's own name: the tab
-//  above says "Download voices", and a heading repeating the selected tab's
+//  above says "Voices", and a heading repeating the selected tab's
 //  name would be heard twice in a row.
 // ==========================================================================
 @Composable
